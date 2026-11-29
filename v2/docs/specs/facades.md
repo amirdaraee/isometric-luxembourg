@@ -288,3 +288,27 @@ has the openings its sources show, in the rule's own kinds: a two-light window i
 whatever its real tracery; a triple window is three lights side by side. The cathedral's north front, its west
 side and its west portal are not described: the map's camera does not see them. Its green copper spire over the
 crossing is still drawn in slate and stone: materials are per building (landmark_styles.json), not per part.
+
+## Openings stand on ground (owner, 28 Nov 2026: a door opening onto a cliff)
+
+36. **No opening without its ground** (`facades.on_ground`, `params.json` facades.on_ground). The rule lays a
+    wall out from the building's base up; on a slope or a cliff side the ground covers part of the wall or falls
+    away before it.
+    - a window is left out, after every other rule, where the ground at its wall (0.6 m outside it) covers more
+      than half its height: a sliver of a window over the ground line. One the ground covers less of stays, cut
+      by the ground;
+    - a door or a shop front has ground (`facades.stands`) where the ground at the wall is no more than 1 m
+      under its foot (else it hangs: a door laid out on the wall of an upper storey) and the ground 2 m before
+      it no more than 1.5 m under it (else it opens onto a drop). One the ground partly covers has (a street
+      door on a sloping street). The house rule places none without ground (`entrances.place`, its rule 8), so
+      the ground-floor windows it would have replaced stay: an OSM door goes to the building's next nearest
+      wall, a rule door to the next bay, the next street-facing wall, and last any other outside wall of the
+      building; a shop front is not made. (The second full build left the door or shop front out after the
+      windows had made way for it: blank walls on upper storeys and along a sloping street.) What the church
+      and landmark rules add later is tested after every other rule, and one of a house's that still has no
+      ground is left out;
+    - the doors of a place of worship and of a described landmark stay as described; dormer windows are on
+      roofs and are not touched.
+    A wall records what it lost or did not get (`left_out_for_the_ground`), so a building whose street-facing
+    wall took no door for want of ground is not counted as missing its door (F8). Checks F30, F30b.
+

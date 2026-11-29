@@ -438,3 +438,69 @@ def test_every_landmarks_description_is_well_formed():
         assert len(names) == len(set(names))
         for d in b["walls"]:
             assert landmarks.bad_description(d) is None, d["name"]
+
+
+def test_openings_stand_on_ground():
+    import numpy as np
+    from v2.data.scene.facades import on_ground
+    from v2.data.scene.grid import Grid
+    P = {"near_m": 0.6, "buried_share": 0.5, "hang_m": 1.0, "front_m": 2.0, "drop_m": 1.5}
+    z = np.zeros((40, 80), np.float32)                         # flat ground at 0 ...
+    z[:, 40:] = -6.0                                           # ... with a drop east of x = 20 m
+    z[:, :10] = 2.0                                            # ... and ground 2 m up west of x = 5 m
+    g = Grid(z, 0.0, 0.0, 0.5)
+
+    def wall(x, normal, **k):
+        return {"base": [[x, 4.0, 0.0], [x, 14.0, 0.0]], "length": 10.0, "normal": normal, "windows": [], "doors": [],
+                "shopfronts": [], **k}
+    ok = wall(12.0, [1.0, 0.0], windows=[[1, 1.0, 2, 2.5, "w"]], doors=[[4, 0.0, 5, 2.2, "r", "door"]])
+    cliff = wall(19.0, [1.0, 0.0], windows=[[1, 1.0, 2, 2.5, "w"]], doors=[[4, 0.0, 5, 2.2, "r", "door"]],
+                 shopfronts=[[6, 0.0, 9, 3.0]])                 # the ground 2 m before it is 6 m down
+    over = wall(21.0, [1.0, 0.0], doors=[[4, 0.0, 5, 2.2, "r", "door"]])   # it hangs 6 m over the ground
+    hill = wall(5.0, [-1.0, 0.0], windows=[[1, 1.0, 2, 2.5, "w"], [3, 0.5, 4, 2.0, "w"], [5, 3.0, 6, 4.5, "w"]],
+                doors=[[7, 0.0, 8, 2.2, "r", "door"]])          # the ground at the wall is 2 m over its base
+    church = wall(19.0, [1.0, 0.0], doors=[[4, 0.0, 5, 2.2, "r", "door"]], worship=True)
+    n = on_ground([ok, cliff, over, hill, church], g, P)
+    assert len(ok["windows"]) == 1 and len(ok["doors"]) == 1
+    assert len(cliff["windows"]) == 1 and not cliff["doors"] and not cliff["shopfronts"]
+    assert not over["doors"]
+    assert [w[1] for w in hill["windows"]] == [3.0] and len(hill["doors"]) == 1   # the covered windows go, the door stays
+    assert len(church["doors"]) == 1
+    assert n == {"windows": 2, "doors": 2, "shopfronts": 1}
+
+
+def test_a_door_or_a_shop_front_is_placed_only_where_it_has_ground():
+    """entrances.place, rule 8: where the street-facing wall hangs over the ground, no door and no shop front is
+    placed on it, its ground-floor windows stay, and the door goes to a wall that has ground."""
+    import numpy as np
+    from shapely.geometry import box
+    from v2.data.scene import entrances
+    from v2.data.scene.facades import stands
+    from v2.data.scene.grid import Grid
+    z = np.zeros((60, 80), np.float32)
+    z[:, 30:] = -6.0                                           # the ground east of x = 15 m lies 6 m lower
+    g = Grid(z, 0.0, 0.0, 0.5)
+    fp = box(5.0, 5.0, 15.0, 20.0)
+
+    def wall(i, a, b, normal):
+        L = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+        wins = [[u - 0.5, 1.0, u + 0.5, 2.5, "w"] for u in np.arange(2.0, L - 1.0, 3.0)]
+        return {"b": 0, "building": "h", "wall": f"w{i}", "base": [[*a, 0.0], [*b, 0.0]], "normal": normal, "length": L,
+                "height": 9.0, "outline": [[0, 0], [L, 0], [L, 9.0], [0, 9.0], [0, 0]], "party": False, "windows": wins}
+    mk = lambda: [wall(0, (15.0, 5.0), (15.0, 20.0), [1.0, 0.0]),   # east: onto the street below, over the drop
+                  wall(1, (5.0, 20.0), (5.0, 5.0), [-1.0, 0.0]),    # west: on the ground, no street
+                  wall(2, (5.0, 5.0), (15.0, 5.0), [0.0, -1.0]), wall(3, (15.0, 20.0), (5.0, 20.0), [0.0, 1.0])]
+    blds = [{"id": "h", "height": 9.0, "footprint_m2": 150.0}]
+    graph = {"edges": [{"id": "e1", "cls": "residential", "structure": "ground", "name": "Rue Basse",
+                        "en": [[19.0, 0.0], [19.0, 30.0]]}]}
+    pois = {"elements": []}
+    free = mk()
+    ds, _, _ = entrances.place(free, blds, [fp], graph, pois, P)
+    assert free[0]["street"] and len(free[0]["doors"]) == 1                 # without the test: on the street wall
+    walls = mk()
+    ds, _, _ = entrances.place(walls, blds, [fp], graph, pois, P, ground=lambda w, r: stands(w, r, g, P["on_ground"]))
+    assert not walls[0]["doors"] and walls[0]["left_out_for_the_ground"] == {"doors": 1}
+    assert len(walls[0]["windows"]) == len(mk()[0]["windows"])              # its windows stay
+    assert sum(len(w["doors"]) for w in walls) == 1 and not walls[0]["doors"]
+    assert ds["not_placed_for_the_ground"] == {"doors": 1, "shopfronts": 0}
+

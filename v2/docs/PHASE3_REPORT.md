@@ -4104,8 +4104,203 @@ requests refused; C6 0 faults. 216 Python tests pass (3 new).
 - A level part of a pitched roof (the flat top of a mansard) is not a flat roof: it has no rim and no surface.
 - The parapet is drawn, not built: it has no height and casts no shadow.
 - Notes 1 and 2 (paths and a building on cliffs) are not built. A trial is on a sample page for the owner
-  (section 45 will record the choice).
+  (section 45).
 
 ### 44.6 Open questions
 
 44, 46, 65, 66, 67 and 69 stand. No new question.
+
+## 45. Cliff sides: the ground gives way to the buildings, steps as a clean band (28 November, $0)
+
+The owner's notes 1 and 2 of section 42: "this is totally wrong" (the terrace above the Corniche footbridge) and
+"seems wrong, building inside cliff".
+
+### 45.1 The cause
+
+The map is drawn from three surveys that do not agree at the metre: the LiDAR ground, the ACT building models
+and the OSM lines of paths. On level streets nobody sees it. On a cliff side every disagreement shows:
+
+- the LiDAR ground ran over buildings (a roof terrace taken for ground; 9 m over the base of a house built
+  against the rock), so rock and paving covered their walls;
+- a ledge with steps on it was drawn as paving with a ragged border against the rock on both sides;
+- doors and shop fronts, laid out from a building's base, opened onto a drop.
+
+### 45.2 Samples, and what the owner said
+
+| Round | Shown | The owner |
+|---|---|---|
+| 1 | A: buildings stand free of the ground | "Steps samples first" |
+| 2 | A; B: A and the steps as a clean band; C: A and the steps left out | sent a crop of A: "do you see these as acceptibles?" |
+| 3 | the same three, with the faults of the crop fixed | A and B |
+
+The crop of round 2 showed rock teeth up two buildings' walls, a door over the cliff and the steps ending in a
+ragged blob. The samples had been looked at from far only before they were offered. The owner also asked why
+every detail takes a round of questions. Since then: one rule of precedence instead of a fix per note, every
+rule tried with the real code on six places before the build, and the result looked over zoomed in before it is
+shown (45.5).
+
+### 45.3 What was built
+
+One precedence: the buildings are right, the ground gives way to them, and a way is drawn where the ground holds
+it.
+
+- **The ground gives way to the buildings** (`terrain.free_buildings`, in `scene_terrain`, so every stage and
+  layer sees one ground). Beside a building, a crust of ground left between the building and lower ground, under
+  5 m wide and over 1 m high, is taken down: that crust was the rock teeth. Level ground is no crust: a piece of
+  8 m² or more that slopes less than 20° is a ledge a house stands on, and stays. Inside an outline the ground is
+  never above the ground just outside the nearest wall (evened out over 1 m), and never nearer than 0.5 m under
+  the lowest point of the roof surface over it; beside ground taken down under a roof, the ground rises from the
+  roof's lowest point at the wall to its own height over 1.5 m, so the step up to higher ground is a steep face
+  along the wall, outside the building. Wide ground beside a wall stays (a street uphill of a house). What
+  else stands on the ground keeps it: a way's ground, a road's or rail's ground without condition, a paved
+  square, the rock over the casemates, and ground that is itself the top over 1,000 m² or more (an earthwork, a
+  deck). The rule in full: scene.md, "Terrain".
+- **Openings stand on ground** (`facades.on_ground`, `entrances.place`, facades.md rule 36). A window the ground
+  covers more than half of is left out. A door or a shop front that would hang more than 1 m over the ground or
+  open onto a drop of more than 1.5 m is not placed: the windows stay, and the door goes to a bay or a wall that
+  has ground.
+- **A tree looks the same from build to build** (`render.tree_keys`). What is random about a tree's look was a
+  hash of its place in the list; it is now a hash of its id in the survey. Found in this step: about 30 trees
+  near buildings came or went with the new ground, and every one of the 12,400 trees changed its shape.
+- **A narrow ledge in a rock face is rock** (`cliffs.ledges`): a strip of bare ground under 6 m wide inside a
+  face. A lawn or a garden on a ledge stays. A small stone patch (under 10 m²) in a tall face is rock like the
+  face.
+- **A path on a face is drawn where the ground holds it** (`render._held`): within its own width, where the
+  ground is within 0.35 m of its own height. The steps under the terrace are a straight-edged band.
+- **The shadows' height map is level at walls** (`light.level_at_walls`, layer-09-light.md): under a building,
+  by a wall, its ground is stored as high as the ground outside that wall, so a roof next to higher ground casts
+  no shadow over itself.
+- **New gate checks**: TR9 (no ground stands through a roof inside an outline, roof surface by roof surface, but
+  for what keeps its ground by the rule), TR10 (no road's or rail's ground was lowered) and F30 (no opening left
+  that the rule would leave out).
+
+Three versions of the crust rule were tried with the real code before the first build, and two were dropped:
+lowering a 1 m margin round every outline dug a trench along walls on ordinary sloping streets; treating
+buildings as solid blocks left the teeth standing.
+
+**The first full build failed, and what it showed.** It took the ground inside every outline down to the
+building's base. 58 of 62 stages passed; four checks failed (L4.1, X1, X3d, X7d), and looking the result over
+found two more faults that no check had caught, because the shadow checks never ran after the first failure:
+
+| Fault | Where | Cause |
+|---|---|---|
+| A lane's roadway dug out (L4.1) | Rue du Saint-Esprit | on a lane climbing 13%, the lane's own height was read 1 m too low, and the lane taken for a crust |
+| A passage sunk into its house (L4.1) | Rue du Palais de Justice | the ground under the passage went down to the house's base |
+| Two tunnels with a bent floor (X1, X3d) | Rue Laurent Menager, a footpath on the Plateau du Saint-Esprit | one mouth on lowered ground, the other not |
+| No rock over a casemate (X7d) | gallery n05 on the Bock | a tower's model reaches the cliff's foot; the ground in its outline went down 18 m under the gallery |
+| False shadows along eaves | roofs all over the area | the height map stores a roof above its own ground, which now lay in a pit |
+| A fort drawn as a house | Fort Obergrünewald | its top is earth and grass with paths; the model under it won, with a flat roof and windows |
+
+243 of the 3,157 ways had changed height by more than 0.3 m. The cause was one: the ground under a building is
+read by much more than the picture of that building. The rule was narrowed to what a building needs to be seen
+(the crust beside it, no ground over its roof or lapping over its freed walls), and the ground kept for
+everything else that stands on it. With it 37 ways change height, all of them paths and steps where a building
+now wins; no road, rail, tunnel or passage changes.
+
+**The second full build passed every check, and was still not right.** All 62 stages and 303 gate entries
+passed. Screenshots of the whole test area, old release against new (56 views each, trees off: see below), gave
+917 places that differ; the largest 84 were looked at, each old beside new. Most were what was meant. Three
+kinds of fault were not, and no check had caught them:
+
+| Fault | Where | Cause | Now |
+|---|---|---|---|
+| A paved terrace with five trees before a house gone, its trees left on long trunks; jagged trenches along house walls | a house on the Corniche side; a row of houses along a street; 3,648 m² of the 6,504 m² taken down as crust | the rule took every narrow strip beside a building for a crust; a real ledge is narrow too | level ground of 8 m² or more is a ledge and stays (the teeth measure 0 to 16% level, the ledges 31 to 89%) |
+| Needles of shadow up the rock behind a freed roof | a house under the cliff of the Rham plateau | the ground was taken down under the roof and stood, one cell on, 7 m higher: a step inside one cell, which the shadows' height map cannot follow | the cell next to it goes down too, to the roof's lowest point: the step lies between two measured cells |
+| Blank walls where shop fronts had been | upper storeys set back over a lower roof; a house over a sloping street | the door or shop front was left out after the ground-floor windows had made way for it | none is placed without ground, so the windows stay; the door goes where there is ground |
+
+**The third full build, and two more faults.** One check failed, and the check was wrong: the shadow detector
+keys a material by building and class, and Neumünster Abbey is one building with walls of two colours (the
+rendered wings, the stone church). A real strip of cast shadow on a wing was compared with the lit church wall
+beside it, 13% apart. Comparing face by face was tried first and did not part them (the two walls are parallel);
+the detector now knows the four buildings whose walls are of two colours by design and compares with the lit
+pixels of the nearer colour. Every other material is compared as before. The comparison of the whole area was
+taken again (828 places differ from the last release, the largest 96 looked at) and six places at three times
+the size, one of them at 09:00 as well. Two faults:
+
+| Fault | Where | Cause | Now |
+|---|---|---|---|
+| The ground meets a wall in a saw's edge | a round tower on the Chemin de la Corniche | the ground inside an outline was held under the nearest outside cell; on a steep slope along a wall that cell's height jumps from cell to cell | held under the outside ground evened out over 1 m |
+| Stripes down the rock behind a freed roof at 09:00 (none at 13:00) | the same house under the Rham plateau | the cut was made cell by cell, so the face followed the grid in stairs; a sun beside it lit every second stair | the face rises by its exact distance from the wall, over 1.5 m |
+
+Both were tried on the real data and drawn at 13:00 and 09:00 before the fourth build.
+
+Two fixes were tried on the real data and dropped before any rebuild: only taking down crusts that touch ground
+standing through a roof (the teeth of the owner's crop came back), and crusts under 3 m wide only (the terrace
+with the trees still went). Width does not tell a tooth from a ledge; whether one can stand on it does.
+
+The forest made the first comparison useless: 37% of every wooded view differed. About 30 trees had come or gone
+and all the others had changed shape with them (above). The comparison was taken again with trees off.
+
+![Notes 1 and 2: the cliff side above the Corniche footbridge, before and after](img/test_a_notes_cliff_side.jpg)
+![The owner's crop, before and after](img/test_a_notes_cliff_crop.jpg)
+
+### 45.4 Results
+
+The fourth build: all 62 stages pass; 303 gate entries pass, none fails; gates G1 and G3 pass. New release
+`3e4e3e96229c`.
+
+| The ground and the buildings, test area | |
+|---|---|
+| Buildings with ground lowered in them by more than 0.5 m | 293 |
+| The most the ground was lowered in an outline | 18.8 m |
+| Ground taken down as a crust beside buildings | 10,435 cells (2,609 m²), the tallest 21.7 m |
+| Ground beside a wall taken down to the roof's lowest point | 6,425 cells (1,606 m²) |
+| Wide open tops kept (earthworks, decks) | 2, together 5,030 m² |
+| TR9: cells standing through a roof that the rule does not keep | 0 |
+| TR10: cells of a road's or a rail's ground lowered | 0 |
+| F30: openings left that the rule would leave out | 0 |
+| F30b: left out for the ground | 5,848 windows, 43 doors, 89 shop fronts |
+| F8: buildings with a street-facing wall and no door | 0 |
+| Ways whose height changed by more than 0.3 m | 30 of 3,157: 16 paths, 13 steps, 1 path through a passage (0.44 m) |
+
+L5.1/L9.2: 0 of 228 materials over the limit; the worst on the buildings layer is 3.53% apart (limit 5%).
+
+Speed: C2a first view 0.10 s (limit 0.5); C2b panning 91.4 fps (limit 60); X8b 113.7 fps (limit 60); C5 0
+requests refused; C6 0 faults. 228 Python tests pass (12 new).
+
+### 45.5 Looked over before showing
+
+Every build of this step was looked over before anything was shown, and each look found faults that no check
+had caught (45.3). The fourth build:
+
+- **The whole area against the third build** (56 views, trees off): 67 places differ, 20,685 pixels in all. 60 of
+  them were looked at, each old beside new: the saw's edge and the stairs of the cut are gone where they were, and
+  nothing else changed but small borders between rock and paving.
+- **The whole area against the last release**: 830 places differ. They are the third build's 828, of which the
+  largest 96 had been looked at, and the 67 above.
+- **At three times the size**, old beside new: the owner's crop, notes 1 and 2, the house under the Rham plateau
+  at 13:00 and at 09:00, the terrace with its five trees, two round towers, a house with a garden behind it, the
+  Chemin de la Corniche by the Cité judiciaire, two ordinary streets. One wide view with trees on.
+
+What is not right yet, seen in that look:
+
+- **A ragged shadow behind a freed roof in a low sun.** At 09:00 the house under the Rham plateau throws its
+  shadow on the face cut behind it, and the shadow's edge stands in spikes about a metre long along the eave; at
+  13:00 three marks of a few pixels. The shadows' height map has one height every 0.5 m and the face is nearly
+  upright. The third build's stripes down the whole face are gone.
+- **Chemin de la Corniche, by the Cité judiciaire's round tower.** A paved link 3 m wide between an upper walk
+  and the Corniche is drawn as rock (a strip of bare ground under 6 m inside a face: the rule the owner chose for
+  the steps), and the survey's ground rises 2 to 4 m into two inner corners of the building, which shows as three
+  points of rock against its wall. The last release had a mound of ground there that stood through the building.
+- **A grassy ledge behind a house in a rock face** (5 m by 12 m, no map data classes it) is rock by the same
+  rule.
+
+### 45.6 Not done
+
+- The pale rock blobs inside the lawn below the steps are as before.
+- A low stone wall along the drop side of the steps and the Corniche was tried and came out in broken pieces: not
+  built.
+- A house's terrace that the survey took for ground is drawn as the house's roof (the blue building above the
+  Corniche, 469 m²; the wings under note 1, 304 m²). If the terrace is a real garden on the roof, the map does not
+  show it: no data says so. Above 1,000 m² in one piece the ground stays (the fort, the court).
+- 30 paths and steps (of 3,157 ways) lie lower than before where a building now stands over them; the part
+  inside the outline is hidden by the building.
+- The shadows on a nearly upright face are as coarse as the height map (45.5).
+- A small paved landing or link inside a rock face is rock (45.5).
+- The windows the ground mostly covers are left out, not moved: the facade is not laid out again from the ground
+  line.
+
+### 45.7 Open questions
+
+44, 46, 65, 66, 67 and 69 stand. No new question.
+

@@ -144,12 +144,10 @@ def footprint(polys):
     return unary_union(gs)
 
 
-def build(ctx):
-    p = ctx.params["buildings"]
-    poly = area_polygon(ctx.area)
+def kept(area, p, log=print):
+    """Yields (meta, polygons, footprint) of every building of the area: the ones the scene holds."""
+    poly = area_polygon(area)
     pre = poly.buffer(30)
-    terrain = Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt")
-    oe, on = camera()["origin_en"]
 
     def keep(polys):
         g = [r[0] for k, r, _, _ in polys if k == 0]
@@ -157,17 +155,59 @@ def build(ctx):
         c = pts[:, :2].mean(axis=0)
         return pre.contains(Point(c))
 
-    out, V, T, TK, TB = [], [], [], [], []
-    repairs = []
-    nv = 0
-    for meta, polys in parse(raw_dir() / BATI, keep, log=ctx.log):
+    for meta, polys in parse(raw_dir() / BATI, keep, log=log):
         fp = footprint(polys)
         if fp is None or fp.area < p["min_footprint_m2"]:
             continue
         if not poly.contains(fp.representative_point()):
             continue
+        # the footprint is stored at 1 mm; an ACT outline whose rings nearly touch can cross itself once rounded:
+        # repair it (shapely make_valid, polygonal parts only) and record which and why
+        repair = None
+        fp_r = shapely.set_precision(fp, 0.001)
+        if not fp_r.is_valid or fp_r.is_empty:
+            why = explain_validity(fp_r)
+            fp_r = shapely.make_valid(fp_r)
+            fp_r = shapely.union_all([g for g in getattr(fp_r, "geoms", [fp_r]) if g.geom_type in ("Polygon", "MultiPolygon")])
+            repair = {"id": meta["id"], "reason": why, "area_before_m2": round(fp.area, 2), "area_after_m2": round(fp_r.area, 2)}
+        yield meta, polys, fp_r, repair
+
+
+def base_z(polys):
+    """A building's base: the lowest point of its model's ground surfaces (of all its surfaces if it has none)."""
+    zs = [r[0][:, 2].min() for k, r, _, _ in polys if k == 0]
+    return float(min(zs)) if zs else float(min(r[0][:, 2].min() for _, r, _, _ in polys))
+
+
+def roof_low(polys):
+    """The lowest point of a building's roof surfaces (None if its model has none)."""
+    zs = [r[0][:, 2].min() for k, r, _, _ in polys if k == 1]
+    return float(min(zs)) if zs else None
+
+
+def roof_parts(polys):
+    """A building's roof surfaces as (outline on the map, lowest point): the ground under each stays under it."""
+    return [(np.asarray(r[0][:, :2], float), float(r[0][:, 2].min())) for k, r, _, _ in polys if k == 1 and len(r[0]) >= 3]
+
+
+def bases(area, p, log=print):
+    """(footprint, base height, roof surfaces) of every building of the area, from the ACT file itself. The terrain
+    stage frees the buildings of the ground with them (terrain.free_buildings); it runs before this stage, which
+    needs the terrain."""
+    return [(fp, round(base_z(polys), 2), roof_parts(polys)) for _, polys, fp, _ in kept(area, p, log)]
+
+
+def build(ctx):
+    p = ctx.params["buildings"]
+    terrain = Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt")
+    oe, on = camera()["origin_en"]
+    out, V, T, TK, TB = [], [], [], [], []
+    repairs = []
+    nv = 0
+    for meta, polys, fp, repair in kept(ctx.area, p, ctx.log):
         bi = len(out)
-        zs_ground = [r[0][:, 2].min() for k, r, _, _ in polys if k == 0]
+        if repair:
+            repairs.append(repair)
         roofs, walls, parts = [], [], {}
         for k, rings, sid, inst in polys:
             if k == 1:
@@ -191,18 +231,9 @@ def build(ctx):
             V.append(np.column_stack((verts[:, 0] - oe, verts[:, 1] - on, verts[:, 2])).astype(np.float32))
             T.append(idx.reshape(-1, 3) + nv); nv += len(verts)
             TK.append(np.full(len(idx) // 3, k, np.int8)); TB.append(np.full(len(idx) // 3, bi, np.int32))
-        ground_z = float(min(zs_ground)) if zs_ground else float(min(r[0][:, 2].min() for _, r, _, _ in polys))
+        ground_z = base_z(polys)
         ridge = max((r["z"][1] for r in roofs), default=ground_z)
         eave = min((r["z"][0] for r in roofs), default=ridge)
-        # the footprint is stored at 1 mm; an ACT outline whose rings nearly touch can cross itself once rounded:
-        # repair it (shapely make_valid, polygonal parts only) and record which and why
-        fp_r = shapely.set_precision(fp, 0.001)
-        if not fp_r.is_valid or fp_r.is_empty:
-            why = explain_validity(fp_r)
-            fp_r = shapely.make_valid(fp_r)
-            fp_r = shapely.union_all([g for g in getattr(fp_r, "geoms", [fp_r]) if g.geom_type in ("Polygon", "MultiPolygon")])
-            repairs.append({"id": meta["id"], "reason": why, "area_before_m2": round(fp.area, 2), "area_after_m2": round(fp_r.area, 2)})
-        fp = fp_r
         rings = [fp] if fp.geom_type == "Polygon" else list(fp.geoms)
         # the terrain under the footprint: does the building sit on the ground model?
         c = fp.representative_point()

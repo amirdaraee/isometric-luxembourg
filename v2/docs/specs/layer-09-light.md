@@ -25,6 +25,13 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
    a shadow is a line and not steps of half a metre. The march starts 0.5 m off the surface along its normal's
    level part (`march.normal_m`), so a sunlit wall is not shadowed by its own cells (that drew dotted lines down
    walls). The viewer's shader (`hmAt`, `marchTo`) and the reference (`light.py` `hm_at`, `shadow_ref`) do the same.
+   A building's top is stored above its own cell's ground. Where the ground steps up at a wall (higher outside
+   than under the building), the ground read near the wall is part of the way up the step, and the top added to
+   it stands over the roof: false shadows along the eaves (28 Nov 2026, in a build whose ground had pits under
+   the buildings; in the survey's own ground the step is 9 m at the worst wall). Nobody sees the ground under a
+   building, so in the map's cells under a building that touch a cell without one, the ground is stored as high
+   as the highest ground among those, never over the building's top (`light.level_at_walls`). The map's ground
+   is read by the shadow march only.
    The viewer keeps, for blocks of 4 x 4 cells, a height nothing in the block reaches and whether the block has a
    tree or a structure (`heightmap.ts`); it reads the cells only where a ray is below that height, and their
    second texture only where the block has one: the same shadows with far fewer reads (C2b).

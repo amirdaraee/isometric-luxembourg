@@ -58,7 +58,9 @@ on top; a crown under 1.2 m radius stays one shape.
 - **Lines.** Ink (the foliage's dark at 0.55): 0.9 where foliage meets anything that is not foliage; 0.75 where two
   clumps meet, whether of one tree or of two, so a wood is drawn as one mass of clumps and not as a row of crowns;
   0.15 between the tufts of one clump.
-- **Nothing follows the sun.** Clumps, colours and lines are hashes of the tree's index and of the place; the dark
+- **Nothing follows the sun.** Clumps, colours and lines are hashes of the tree's own number and of the place (the
+  number is a hash of the tree's id in the survey, `render.tree_keys`, so a tree looks the same from build to build;
+  it was the tree's place in the list, and one tree more or fewer gave every tree after it another look); the dark
   underside follows "up". What moves with the hour is the viewer's light on each clump's own normal (bright on the
   sunward side) and layer 9's cast shadows, from the same shapes.
 - Before 23 Nov 2026 a crown was a core with five to seven large lobes, a mid green with a 0.8 m cell pattern.

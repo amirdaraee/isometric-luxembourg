@@ -20,6 +20,9 @@ And two rules on where rock is:
   rock_zone   a rock face is rock from top to foot: the scene's cliff cells, the steep cells beside them, and the
               small gaps between them (no patches of lawn inside a face)
   face_height how tall the face is at a cell (the terrain's range close by): under LOW_FACE_M it is a low wall
+  ledges      a strip of bare ground narrower than ledge_m inside a face is rock too (28 Nov 2026); a way on it is
+              drawn at its own width where the ground holds it (render._held)
+  tall_faces  a small low patch that is part of a tall face is rock like the face
 """
 from __future__ import annotations
 
@@ -48,6 +51,10 @@ ZONE = {"reach_m": 2.5, "gap_m2": 60.0, "height_r_m": 2.5,
         "wall_reach_m": 5.0,
         "wall_stub_m": 15.0,        # a piece of wall shorter than this left over beside a face is not drawn either
         "edge_m": 0.5,              # a face's border is smoothed over this (render.rock_soft)
+        "ledge_m": 6.0,             # a strip of bare ground narrower than this inside a face is rock (ledges)
+        "low_patch_m2": 10.0,       # a low patch smaller than this that is part of a tall face is rock like the face
+        "held_dz_m": 0.35,          # a path on a face is drawn where the ground is within this of its own height
+        "held_beyond_m": 0.25,      # ... and within its half width and this (render._held)
         "way_share": 0.3}           # wall_reach_m: a wall this near a rock face (in plan) is part of the face, not drawn
                                        # as a wall; way_share: a path lying on a face along this share of its length is not drawn
 
@@ -196,6 +203,29 @@ def rock_zone(cls, slope, step, steep_deg, p=ZONE):
         touch[np.unique(lab[near])] = True
         zone |= (small & touch)[lab]
     return zone
+
+
+def ledges(zone, step, p=ZONE):
+    """The strips of ground inside a rock face that are narrower than ledge_m: cells off the face that an opening
+    of the ground off the face (over a disc of half that width) takes away, and that lie within that of the face.
+    A ledge in a cliff, the foot of a wall on a cliff: drawn as paving its border with the rock is ragged on both
+    sides (the owner, 27 Nov 2026: "this is totally wrong"). The caller leaves lawns and gardens out."""
+    r = max(int(round(p["ledge_m"] / 2 / step)), 1)
+    yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
+    disc = xx * xx + yy * yy <= r * r
+    return ~zone & ~ndi.binary_opening(~zone, structure=disc) & ndi.binary_dilation(zone, structure=disc)
+
+
+def tall_faces(zone, low, step, p=ZONE):
+    """`low` without its small patches that are part of a tall face: a low patch (dry stone) smaller than
+    low_patch_m2 that touches the face's tall part is rock like the face, not a wall of its own."""
+    lab, k = ndi.label(low)
+    if not k:
+        return low
+    idx = np.arange(1, k + 1)
+    area = ndi.sum(low, lab, idx) * step * step
+    touch = ndi.maximum(ndi.binary_dilation(zone & ~low, iterations=2), lab, idx) > 0
+    return low & ~np.r_[False, (area < p["low_patch_m2"]) & touch][lab]
 
 
 def face_height(z, step, p=ZONE):

@@ -114,7 +114,12 @@ index) for hover.
 
 **Checks.**
 - L5.1 (gate) No baked shadows: on each building the mean luminance of the same material on sunlit and shadow
-  sides (for the photo's sun) differs by ≤ 5%; the shadow detector finds nothing (brief 5).
+  sides (for the photo's sun) differs by ≤ 5%; the shadow detector finds nothing (brief 5). A material is
+  one building's surfaces of one class. Where a building's walls are of two colours by design (a church that is a
+  part of it, a part left in bare stone: four buildings in the test area), the shadow is compared with the lit
+  pixels of the nearer colour (28 Nov 2026: a strip of cast shadow on Neumünster Abbey's rendered wing was
+  compared with the lit stone wall of its church beside it, 13% apart; comparing face by face was tried and did
+  not part them, the two walls are parallel).
 - L5.2 (gate) Line score: building edges and window rows within 1 px of the 3D model's lines over 95% of their
   length (brief 6). Measured (`check_lines`, phase 2): every crease (surfaces meeting at 20° or more, or of
   different classes) and outline of the model, and the top and bottom of every window (of an arched church window,

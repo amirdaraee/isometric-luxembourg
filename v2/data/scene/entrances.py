@@ -24,6 +24,11 @@ it is mapped, by rule where it is not; ground-floor windows give way to them; do
      span from it to at most shopfront_h_m above it, below the first floor line. Both must fit inside the outline
      (shrunk by inset_m at the sides and top); a door inside a shop front is the shop's door.
   7. Ground-floor windows that a door or a shop front overlaps (with door_window_gap_m) are removed.
+  8. A door or a shop front is placed only where it has ground (facades.md rule 36; `ground`, a test of the wall
+     and the rectangle): one that would hang over the ground or open onto a drop is not placed, so the windows it
+     would have replaced stay. An OSM door then goes to the building's next nearest wall, a rule door to the next
+     bay, the next street-facing wall, and last any other outside wall of the building. Each wall that lost one
+     this way records it ("left_out_for_the_ground").
 """
 from __future__ import annotations
 
@@ -119,9 +124,16 @@ def fits(poly, rect, inset):
     return poly.buffer(0.02).contains(shrunk)
 
 
-def place(walls, blds, fps, graph, pois_json, p):
+def place(walls, blds, fps, graph, pois_json, p, ground=None):
     """Adds "doors" and "shopfronts" to the wall records (facades.json) and removes the ground-floor windows they
-    replace. Returns a summary and the list of OSM entrances that could not be placed, with the reason."""
+    replace. `ground(wall, rectangle)`: whether a door or a shop front there has ground (rule 8; None: all have).
+    Returns a summary and the list of OSM entrances that could not be placed, with the reason."""
+    lost = {"doors": 0, "shopfronts": 0}
+
+    def no_ground(w, kind):
+        lost[kind] += 1
+        q = w.setdefault("left_out_for_the_ground", {})
+        q[kind] = q.get(kind, 0) + 1
     ent, shops = poi_points(pois_json)
     st = streets(graph)
     st_geoms = [g for g, _, _ in st]
@@ -200,6 +212,9 @@ def place(walls, blds, fps, graph, pois_json, p):
         r = [round(a, 3), round(v0, 3), round(b, 3), round(v1, 3)]
         if not fits(poly, r, p["inset_m"] * 0.5):
             return False
+        if ground is not None and not ground(w, r):
+            no_ground(w, "shopfronts")
+            return False
         w["shopfronts"].append(r + [src])
         return True
 
@@ -213,6 +228,9 @@ def place(walls, blds, fps, graph, pois_json, p):
         h = p["garage_door_h_m"] if kind == "garage" else p["door_h_m"]
         r = [round(a, 3), round(v0, 3), round(b, 3), round(v0 + h, 3)]
         if not fits(poly, r, 0.15):
+            return False
+        if ground is not None and not ground(w, r):
+            w["_no_ground"] = True
             return False
         w["doors"].append(r + [src, kind])
         return True
@@ -241,7 +259,11 @@ def place(walls, blds, fps, graph, pois_json, p):
             if add_door(w, w["_seg"].project(pt), width, f"osm:{oid}", kind):
                 ok = True
                 break
-            reason = "does not fit the wall outline"
+            if w.pop("_no_ground", False):
+                no_ground(w, "doors")
+                reason = "no ground before it"
+            else:
+                reason = "does not fit the wall outline"
         if ok:
             placed += 1
         else:
@@ -277,15 +299,25 @@ def place(walls, blds, fps, graph, pois_json, p):
             continue
         if blds[bi]["height"] < p["min_wall_height_m"] or blds[bi]["footprint_m2"] < p["door_min_footprint_m2"]:
             continue
-        pool = street_ws or [w for w in ws if not w["party"] and w["length"] >= p["min_wall_len_m"]
-                             and w["height"] >= p["min_wall_height_m"]]
-        done = False
-        for w in sorted(pool, key=lambda w: -w["length"]):
-            centres, _ = bay_centres(w["length"], p)
-            for c in sorted(centres, key=lambda c: abs(c - w["length"] / 2)):
-                if add_door(w, c, p["door_w_m"], "rule:street door" if street_ws else "rule:no street-facing wall"):
-                    done = True
+        others = [w for w in ws if not w["street"] and not w["party"] and w["length"] >= p["min_wall_len_m"]
+                  and w["height"] >= p["min_wall_height_m"]]
+        done = None
+        for pool, src in ((street_ws, "rule:street door"),
+                          (others, "rule:no ground before a street-facing wall" if street_ws else "rule:no street-facing wall")):
+            if pool is others and street_ws and not any(w.get("_lost") for w in street_ws):
+                break                                  # the street-facing walls took none for another reason: as before
+            for w in sorted(pool, key=lambda w: -w["length"]):
+                centres, _ = bay_centres(w["length"], p)
+                for c in sorted(centres, key=lambda c: abs(c - w["length"] / 2)):
+                    if add_door(w, c, p["door_w_m"], src):
+                        done = src
+                        break
+                if done:
                     break
+                if w.pop("_no_ground", False):
+                    w["_lost"] = True
+                    if w["street"]:
+                        no_ground(w, "doors")
             if done:
                 break
         if done:
@@ -303,12 +335,12 @@ def place(walls, blds, fps, graph, pois_json, p):
             removed += len(w["windows"]) - len(keep)
             w["windows"] = keep
     for w in walls:
-        for k in ("_seg", "_poly"):
+        for k in ("_seg", "_poly", "_no_ground", "_lost"):
             w.pop(k, None)
     summary = {"street_facing_walls": sum(1 for w in walls if w["street"]), "commercial_streets": len(commercial),
                "osm_entrances_near_buildings": placed + len(unplaced), "osm_doors_placed": placed,
                "osm_doors_unplaced": len(unplaced), "shopfronts_from_osm": shop_bld,
                "shopfronts": sum(len(w["shopfronts"]) for w in walls), "rule_doors": rule_doors,
                "doors": sum(len(w["doors"]) for w in walls), "windows_removed": removed,
-               "doors_without_street_wall": len(no_street)}
+               "doors_without_street_wall": len(no_street), "not_placed_for_the_ground": lost}
     return summary, unplaced, sorted(commercial)

@@ -18,8 +18,70 @@ One scene per area, built once from raw data and versioned by the build graph (`
   is within 0.3 m of it; the filling is repeated until no such dip is left. Larger dips are kept: they are the
   square's own shape. The ground model is changed before slope and classes are computed, so every layer sees the
   filled ground.
+- **The ground gives way to the buildings** (`terrain.free_buildings`; owner, 27 and 28 Nov 2026: "this is
+  totally wrong", "building inside cliff", and of a first sample: "do you see these as acceptable?"). The surveys
+  disagree at buildings: the building model is measured, the LiDAR ground under and beside a building is not (the
+  survey sees the roof). On a cliff side the ground ran over roof terraces and up walls: 9 m over the base of a
+  house built against the rock. One rule of precedence: the ground gives way to a building as far as the building
+  needs to be seen, and no further.
+  1. Beside a building: a crust of ground left between a building and lower ground, narrower than 5 m and more
+     than 1 m high, is taken down to that lower ground (the ground's opening over a disc 5 m wide, with every
+     building taken as a hole down to its base: the lowest point of its model's ground surfaces, read from the
+     ACT file by the same code as the buildings stage; within 5 m of ground standing more than 0.5 m over a
+     base). It showed as teeth of rock up the walls.
+     Level ground is no crust. A piece of 8 m² or more that slopes less than 20° is a ledge a house stands on,
+     with its paving and its trees, and it stays, with the cells within 1 m of it that do not stand over it (its
+     rim, its foot at the wall). Level ground within 2 m of ground standing through a roof does not count: that
+     is the roof's terrace going on a metre or two past the outline, and it goes. Measured in the test area on
+     what a rule without this took down: the teeth are 0 to 16% level (2 m² at most), the ledges 31 to 89%
+     (18 m² at least). Width does not tell them apart: the teeth are 1 to 2.2 m wide, but a paved terrace with
+     five trees before a house is under 3 m in places. Without the test of level that terrace went, and jagged
+     trenches ran along the walls of ordinary streets (the second full build).
+     Wide ground beside a wall stays, whatever its height: a street uphill of a house is not dug out (a first
+     rule that lowered a 1 m margin round every outline dug a trench along such walls).
+  2. Inside a building's outline the ground is never above the ground just outside the nearest wall (so none
+     laps over a wall) and never nearer than 0.5 m under the lowest point of the roof surface over it, or of one
+     within a cell of it (so none shows through a roof). The ground outside the nearest wall is evened out over
+     1 m: along a wall on a steep slope the nearest cell's height jumps from cell to cell, and in the third build
+     the ground met such walls in a saw's edge. (Leaving the ground inside as surveyed wherever the ground
+     outside was not taken down was tried on the real data: ground lapped up the walls again, in the owner's own
+     crop.) The roof is taken surface by surface, from the ACT file: with one height for the whole building, a
+     low annex made the street beside the main house count as ground standing through a roof.
+  3. The step up to ground that stays lies outside the building and runs along its wall. The ground within
+     1.5 m of an outline, next to ground that step 2 took down under a roof, goes down to that roof's lowest
+     point at the wall and rises to its own height over those 1.5 m, by its exact distance from the outline. A
+     house freed from a cliff that rises over its eave has that cliff as a steep face behind its wall. With the
+     step at the outline itself, inside one cell, the shadows' height map threw needles of shadow up the rock
+     behind the roof (second build). With the cells that touch the building taken down whole, the face followed
+     the grid in stairs and showed as stripes when the sun stood beside it (third build, at 09:00). A slope cut
+     back from the lowered ground at 2:1 was tried on the real data: behind a house at a cliff's foot it cut 24 m
+     into the cliff. A road's, a tunnel's and a way's ground is not taken down this way.
+  The ground inside an outline is not dug to the building's base. A first build did that. The pits under the
+  buildings (28 m at the deepest) took down everything that reads the ground there: a steep lane's roadway, a
+  passage through a house, two tunnels' mouths, the rock over a casemate, the height of 243 ways; the shadows'
+  height map threw false shadows along the eaves (layer-09-light.md); and Fort Obergrünewald, which lies under
+  its own earth, was drawn as a house with a flat roof. So what else stands on the ground keeps it:
+  - *a way's ground*: cells within 2.5 m of a road's, path's or track's line and within 1 m of the way's own
+    height. The way's own height is the ground under its line, as its lower quartile over 20 m (a line drawn a
+    metre off a path at a cliff's foot runs over the cliff's top for a stretch) plus half of what that climbs
+    over 5 m either side (a steep lane: the quartile alone lies a metre under it). It is never taken down as a
+    crust, unless it is a patch under 6 m² that touches no ground that stays (needles of rock by a path's line).
+    Inside an outline a path's ground stays where the building covers it (the surface model 2 m or more over it:
+    a path under an arch); where it would stand over the roof, the building wins;
+  - *a road's or a rail's ground*: within 2.5 m of its line it is never lowered, as a crust or inside an
+    outline (a road's line is surveyed; a path's is drawn by hand). The same holds inside an outline for every
+    way mapped as a tunnel or a passage;
+  - *ground that is itself the top*: where the survey's ground lies on a building with nothing of the surface
+    model over it (less than 2 m), in one piece of 1,000 m² or more, it is an earthwork or a deck, with its
+    paths, and it stays (in the test area: Fort Obergrünewald, 3,512 m², and a court over a car park, 1,518 m²).
+    A smaller piece is a house's terrace (the two of the owner's notes: 469 and 304 m²) and the house wins. No
+    data says which is which; the size is the rule;
+  - *paved squares* (a square's level wins over the base of what stands in it) and *the ground over the
+    casemates' galleries* are left as they are.
+  The rule never raises a cell, and runs before slope and classes are computed, so every stage and layer sees
+  one ground.
 - **Output:** `terrain.npz` (mnt, mns, slope, cls, e0, n0, step), `walls.json`.
-- **Checks:** TR1–TR8.
+- **Checks:** TR1–TR10.
 
 ## Water (`scene_water`)
 OSM natural=water, waterway=riverbank, landuse=reservoir/basin and outdoor pools as polygons; rivers, streams and

@@ -24,6 +24,10 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | TR5–7 | report | 90th percentile of TR4; steep and cliff area; OSM walls measured |
 | TR8 | yes | No small deep pit left in a paved square (filling the pits again fills nothing) |
 | TR8b | report | Paved squares, pits filled in them, cells filled |
+| TR9 | yes | No terrain cell inside a building's outline stands through its roof (over the lowest point of the roof surface over it less 0.5 m; the roofs read again from the ACT file), not counting paved squares, the casemates' galleries, the ground of roads, rails, tunnels and passages, a path's ground under cover, and ground that is itself the top over 1,000 m² or more |
+| TR9b | report | Buildings with ground lowered in them, such cells, the most; crust cells taken down beside buildings, the tallest crust; cells beside a wall taken down to the roof's lowest point, the most |
+| TR9c | report | Ground kept inside outlines: cells of ways' ground; wide open tops and their area; cells standing through a roof for each reason |
+| TR10 | yes | No cell under the line of a road or a rail under the sky was lowered by the buildings' rule (more than 0.1 m) |
 | **Buildings** | | |
 | B1 | yes | Every footprint ring closed |
 | B2 | yes | No invalid or empty footprint |
@@ -41,7 +45,7 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | F5 | yes | Floor count fits the eave height |
 | F6 | yes | ≥ 90% of buildings ≥ 5 m tall and ≥ 40 m² have a window |
 | F7 | report | Walls, with windows, party walls, windows |
-| F8 | yes | Every building with a street-facing wall has a door on one |
+| F8 | yes | Every building with a street-facing wall has a door on one (a street-facing wall that took none for want of ground counts) |
 | F9 | yes | No door or shop front on a party (shared) wall |
 | F10 | yes | Shop fronts only on the ground floor |
 | F11 | yes | Doors and shop fronts inside their wall outline |
@@ -59,6 +63,8 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | F23 | yes | Buttresses are upright strips of the rule's width with one top line per wall, inside the outline, 0.4 m clear of every opening, never on a tower |
 | F24 | yes | No church wall's normal points into the building's footprint (where the footprint tells the side) |
 | F25 | report | Per place of worship: how the entrance front was told, portal, rose, windows by kind, tower walls, buttresses; the exceptions list |
+| F30 | yes | No window the ground mostly covers, no door or shop front hanging or opening onto a drop (facades.md rule 36) |
+| F30b | report | Openings left out or not placed for the ground (windows, doors, shop fronts) |
 | **Trees** | | |
 | GC1 | yes | The orthophoto covers ≥ 99% of the area's cells |
 | GC2 | yes | Of OSM's squares, car parks and rail ground (outside buildings), ≤ 15% of the cells come out vegetated (the classing measured on land it is not used for) |
@@ -142,7 +148,7 @@ Stages of the build graph (`python -m v2.build test g1`), each a gate; threshold
 |---|---|---|
 | `check_layers` (`v2/checks/layer_checks.py`) | L1.1, L1.2, L2.1, L2.2, L3.1, L4.1, L4.3, L4.6, L4.7, L8.1-L8.3, P-1 | 7 |
 | `check_independence` (`g1_checks.py`) | C1a every layer re-rendered without each other layer's own inputs is identical; C1b/C1c the tiles are the renderer's | 4 |
-| `check_shadows` | L5.1/L9.2 shadow detector (median luminance of a material in the 3D shadow of the photo's sun vs lit next to it, inside surfaces: not within 2 px of a change of object, class, depth or, off the ground layer, direction), L9.0, L9.1 (08, 13, 19 h), L2.3 | 5 |
+| `check_shadows` | L5.1/L9.2 shadow detector (median luminance of a material in the 3D shadow of the photo's sun vs lit next to it, inside surfaces: not within 2 px of a change of object, class, depth or, off the ground layer, direction; on a building whose walls are of two colours by design, a church that is a part of it or a part left in bare stone, with the lit pixels of the nearer colour), L9.0, L9.1 (08, 13, 19 h), L2.3 | 5 |
 | `check_seams` | v1's seam rule per colour layer at the tiles' scale; L8.4 depth across borders against the tiles' middle lines | seams |
 | `check_vehicles` | L4.2, L12.4 on drawn road/track over a simulated day; L12.1a none drawn in a tunnel past its portal; C4 probes at every portal, bridge and way under a deck vs the exact geometry; L12.2 heights between frames; L12.3 | 7, 8 |
 | `check_no_cars` (`owl_detect.py`) | OWLv2 (v1's detector, local cache, offline) on every colour layer tile: 0 vehicles >= 0.1. The water layer is also asked for boats, and is looked at over the ground layer: a gap a bank cuts in it is the land's shape, and alone on black it read as a boat (26 Nov 2026) | 9 |
