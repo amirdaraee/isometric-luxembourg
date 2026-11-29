@@ -383,3 +383,27 @@ def test_a_flat_roofs_own_colour_is_the_larger_part_of_every_patch_of_it():
         for j in range(0, x.shape[1] - w, 5):
             patch = tone[:, j:j + w]
             assert np.median(patch) == 1.0 and (~np.isclose(patch, 1)).mean() < 0.5
+
+
+def test_a_roof_by_higher_ground_casts_no_shadow_over_itself():
+    """The shadow height map by a wall: a building whose ground lies 20 m under the ground outside its wall (a house
+    against a cliff, its roof over the cliff's top). Read between the cells, the building's top must not stand over
+    its roof."""
+    from v2.layers.light import HeightMap, hm_at, level_at_walls
+    hm = HeightMap(0.0, 0.0, 0.5, (40, 40), 0.0)
+    terrain = np.full((40, 40), 20.0)
+    top = np.full((40, 40), np.nan)
+    terrain[10:30, 10:30] = 0.0                              # the ground under the house
+    top[10:30, 10:30] = 25.0                                 # its roof: 5 m over the ground outside
+    e = np.linspace(4.0, 16.0, 241)
+    n = np.full(e.shape, 10.0)
+    hm.terrain, hm.b_top = terrain, np.where(np.isfinite(top), top - terrain, 0)
+    T, b = hm_at(hm, e, n)[:2]
+    assert (T + b).max() > 30.0                              # stored on its own ground: 10 m over the roof by the wall
+    hm.terrain = level_at_walls(terrain, top)
+    hm.b_top = np.where(np.isfinite(top), top - hm.terrain, 0)
+    T, b = hm_at(hm, e, n)[:2]
+    assert (T + b).max() <= 25.0 + 1e-6
+    assert (hm.terrain[12:28, 12:28] == 0.0).all() and (hm.terrain[np.isnan(top)] == 20.0).all()
+    low = level_at_walls(np.full((40, 40), 20.0), np.where(np.isfinite(top), 12.0, np.nan))   # a roof under the ground
+    assert (low == 20.0).all()

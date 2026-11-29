@@ -9,7 +9,7 @@
    "entries": [
     {
      "id": "L1.1",
-     "title": "ground pixels of the area without a class (of 50443090)",
+     "title": "ground pixels of the area without a class (of 50441138)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -20,63 +20,63 @@
      "id": "L1.2",
      "title": "no shading: worst relative luminance difference of a ground class, north vs south slopes",
      "passed": true,
-     "value": 0.0087,
+     "value": 0.0066,
      "threshold": "<= 0.02",
      "severity": "gate",
      "examples": [
       {
        "class": "drystone",
-       "north": 128.34,
-       "south": 127.24,
-       "diff": 0.0087
-      },
-      {
-       "class": "rock",
-       "north": 171.57,
-       "south": 170.5,
-       "diff": 0.0063
+       "north": 128.22,
+       "south": 127.38,
+       "diff": 0.0066
       },
       {
        "class": "scrub",
-       "north": 94.97,
-       "south": 94.44,
-       "diff": 0.0057
+       "north": 95.04,
+       "south": 94.42,
+       "diff": 0.0065
+      },
+      {
+       "class": "rock",
+       "north": 171.52,
+       "south": 170.69,
+       "diff": 0.0049
       },
       {
        "class": "pitch",
-       "north": 118.73,
-       "south": 118.94,
-       "diff": 0.0018
+       "north": 118.75,
+       "south": 119.09,
+       "diff": 0.0028
       },
       {
        "class": "meadow",
-       "north": 125.4,
-       "south": 125.19,
-       "diff": 0.0017
-      },
-      {
-       "class": "square",
-       "north": 140.44,
-       "south": 140.59,
-       "diff": 0.0011
+       "north": 125.35,
+       "south": 125.18,
+       "diff": 0.0013
       },
       {
        "class": "railground",
        "north": 137.71,
-       "south": 137.85,
+       "south": 137.86,
        "diff": 0.001
       },
       {
        "class": "garden",
-       "north": 113.5,
-       "south": 113.58,
-       "diff": 0.0007
+       "north": 113.48,
+       "south": 113.57,
+       "diff": 0.0008
+      },
+      {
+       "class": "parking",
+       "north": 146.1,
+       "south": 146.01,
+       "diff": 0.0006
       }
      ]
     },
     {
      "id": "L2.1",
-     "title": "flat ground changed by the relief (of 13184274 flat pixels)",
+     "title": "flat ground changed by the relief (of 14169955 flat pixels)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -85,7 +85,7 @@
     },
     {
      "id": "L8.1",
-     "title": "pixels where a layer's depth differs from layer 8's by > 1.0 cm (of 51219273)",
+     "title": "pixels where a layer's depth differs from layer 8's by > 1.0 cm (of 51218666)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -94,7 +94,7 @@
     },
     {
      "id": "L8.2",
-     "title": "normals not unit or facing away from the camera (of 51219273)",
+     "title": "normals not unit or facing away from the camera (of 51218666)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -114,14 +114,14 @@
      "id": "L8.3b",
      "title": "buildings with at least one pixel in layer 8",
      "passed": true,
-     "value": "1061 of 1135",
+     "value": "1065 of 1135",
      "threshold": null,
      "severity": "report",
      "examples": []
     },
     {
      "id": "L2.2",
-     "title": "walls (drop >= 1.5 m, in the area, in view) drawn along < 90% of their visible length (of 339)",
+     "title": "walls (drop >= 1.5 m, in the area, in view) drawn along < 90% of their visible length (of 336)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -130,7 +130,7 @@
     },
     {
      "id": "L3.1",
-     "title": "OSM water pixels not drawn as water, and water pixels outside OSM water (+- 1 px; 1335856 water pixels)",
+     "title": "OSM water pixels not drawn as water, and water pixels outside OSM water (+- 1 px; 1335866 water pixels)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -144,7 +144,7 @@
     },
     {
      "id": "L4.1",
-     "title": "road, rail and tram centre-line samples (every 0.5 m) inside the drawn surface (of 63162; 4153 behind the terrain; 189 within 1 px of the surface's edge)",
+     "title": "road, rail and tram centre-line samples (every 0.5 m) inside the drawn surface (of 63176; 4139 behind the terrain; 194 within 1 px of the surface's edge)",
      "passed": true,
      "value": 1.0,
      "threshold": ">= 1.0",
@@ -184,7 +184,7 @@
     },
     {
      "id": "L4.6",
-     "title": "samples within 6.0 m of the 120 bridge ends in the area where the drawn way has a gap, or a step over 2.0 px (of 5249; 195 under another deck, 57 seen edge-on, 408 of paths on a rock face, which are not drawn; largest step 1.28 px)",
+     "title": "samples within 6.0 m of the 120 bridge ends in the area where the drawn way has a gap, or a step over 2.0 px (of 5252; 198 under another deck, 55 seen edge-on, 404 of paths on a rock face, which are not drawn; largest step 1.28 px)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -241,7 +241,7 @@
      "id": "C1c",
      "title": "mean colour difference of a built tile from the renderer (WebP: lossy for ground and transport; lossless for relief, water, layers 5-7)",
      "passed": true,
-     "value": 2.36,
+     "value": 2.34,
      "threshold": "<= 3.0",
      "severity": "gate",
      "examples": []
@@ -271,7 +271,7 @@
     },
     {
      "id": "L5.1/L9.2",
-     "title": "materials darker or lighter in the 3D shadow of the photo's sun (2024-06-15T11:00:00+02:00) than lit next to it by > 5% (median luminance inside surfaces; of 209 compared)",
+     "title": "materials darker or lighter in the 3D shadow of the photo's sun (2024-06-15T11:00:00+02:00) than lit next to it by > 5% (median luminance inside surfaces; of 228 compared)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -284,8 +284,8 @@
      "passed": true,
      "value": {
       "ground": 0.0097,
-      "buildings": 0.0164,
-      "structures": 0.0053,
+      "buildings": 0.0353,
+      "structures": 0.0074,
       "water": 0.0,
       "transport": 0.022
      },
@@ -295,27 +295,27 @@
     },
     {
      "id": "L9.1-08",
-     "title": "shadow direction vs the sun at 08:00 on 2026-06-21 (az 78.3, el 21.3): median angle error over 843 buildings (deg; 90th pct 22.7)",
+     "title": "shadow direction vs the sun at 08:00 on 2026-06-21 (az 78.3, el 21.3): median angle error over 842 buildings (deg; 90th pct 22.4)",
      "passed": true,
-     "value": 7.5,
+     "value": 7.45,
      "threshold": "<= 10.0",
      "severity": "gate",
      "examples": []
     },
     {
      "id": "L9.1-13",
-     "title": "shadow direction vs the sun at 13:00 on 2026-06-21 (az 161.0, el 62.8): median angle error over 405 buildings (deg; 90th pct 44.0)",
+     "title": "shadow direction vs the sun at 13:00 on 2026-06-21 (az 161.0, el 62.8): median angle error over 406 buildings (deg; 90th pct 44.1)",
      "passed": true,
-     "value": 9.49,
+     "value": 9.52,
      "threshold": "<= 10.0",
      "severity": "gate",
      "examples": []
     },
     {
      "id": "L9.1-19",
-     "title": "shadow direction vs the sun at 19:00 on 2026-06-21 (az 279.1, el 23.6): median angle error over 813 buildings (deg; 90th pct 25.2)",
+     "title": "shadow direction vs the sun at 19:00 on 2026-06-21 (az 279.1, el 23.6): median angle error over 812 buildings (deg; 90th pct 25.1)",
      "passed": true,
-     "value": 7.66,
+     "value": 7.62,
      "threshold": "<= 10.0",
      "severity": "gate",
      "examples": []
@@ -338,7 +338,7 @@
      "id": "S-ground",
      "title": "ground: largest LAB step of a 64 x 4 px band beside a border (its mean colour), built tiles vs one render across the border (24 borders, 375 chunks)",
      "passed": true,
-     "value": 0.86,
+     "value": 0.857,
      "threshold": "<= 3.0",
      "severity": "gate",
      "examples": []
@@ -348,8 +348,8 @@
      "title": "ground: v1's seam rule, flagged chunks at the borders and (control) through the tiles' middles, of 3073",
      "passed": true,
      "value": {
-      "borders": 31,
-      "middles": 6.0
+      "borders": 29,
+      "middles": 12.0
      },
      "threshold": null,
      "severity": "report",
@@ -357,7 +357,7 @@
     },
     {
      "id": "S-relief",
-     "title": "relief: largest LAB step of a 64 x 4 px band beside a border (its mean colour), built tiles vs one render across the border (24 borders, 350 chunks)",
+     "title": "relief: largest LAB step of a 64 x 4 px band beside a border (its mean colour), built tiles vs one render across the border (24 borders, 352 chunks)",
      "passed": true,
      "value": 0.0,
      "threshold": "<= 3.0",
@@ -370,7 +370,7 @@
      "passed": true,
      "value": {
       "borders": 4,
-      "middles": 6.0
+      "middles": 3.0
      },
      "threshold": null,
      "severity": "report",
@@ -387,7 +387,7 @@
     },
     {
      "id": "S-water-v1",
-     "title": "water: v1's seam rule, flagged chunks at the borders and (control) through the tiles' middles, of 34",
+     "title": "water: v1's seam rule, flagged chunks at the borders and (control) through the tiles' middles, of 35",
      "passed": true,
      "value": {
       "borders": 0,
@@ -401,7 +401,7 @@
      "id": "S-transport",
      "title": "transport: largest LAB step of a 64 x 4 px band beside a border (its mean colour), built tiles vs one render across the border (24 borders, 52 chunks)",
      "passed": true,
-     "value": 1.113,
+     "value": 1.144,
      "threshold": "<= 3.0",
      "severity": "gate",
      "examples": []
@@ -462,7 +462,7 @@
     },
     {
      "id": "S-trees",
-     "title": "trees: largest LAB step of a 64 x 4 px band beside a border (its mean colour), built tiles vs one render across the border (24 borders, 162 chunks)",
+     "title": "trees: largest LAB step of a 64 x 4 px band beside a border (its mean colour), built tiles vs one render across the border (24 borders, 127 chunks)",
      "passed": true,
      "value": 0.0,
      "threshold": "<= 3.0",
@@ -471,11 +471,11 @@
     },
     {
      "id": "S-trees-v1",
-     "title": "trees: v1's seam rule, flagged chunks at the borders and (control) through the tiles' middles, of 643",
+     "title": "trees: v1's seam rule, flagged chunks at the borders and (control) through the tiles' middles, of 632",
      "passed": true,
      "value": {
-      "borders": 12,
-      "middles": 3.0
+      "borders": 3,
+      "middles": 6.0
      },
      "threshold": null,
      "severity": "report",
@@ -483,9 +483,9 @@
     },
     {
      "id": "L8.4",
-     "title": "depth: share of border pixels with a step on one surface, over the share across the tiles' middle lines (4539 of 191663 vs 4260 of 187370; a seam would make it larger)",
+     "title": "depth: share of border pixels with a step on one surface, over the share across the tiles' middle lines (4590 of 191640 vs 4332 of 187402; a seam would make it larger)",
      "passed": true,
-     "value": 1.042,
+     "value": 1.036,
      "threshold": "<= 1.5",
      "severity": "gate",
      "examples": []
@@ -503,7 +503,7 @@
       "car_samples": 901179,
       "transit_samples": 30106,
       "every_s": 20,
-      "audit_s": 75.7
+      "audit_s": 76.0
      },
      "threshold": null,
      "severity": "report",
@@ -513,7 +513,7 @@
      "id": "V0b",
      "title": "vehicle samples in the area behind the terrain (not in view)",
      "passed": true,
-     "value": 21861,
+     "value": 21699,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -522,16 +522,16 @@
      "id": "V0c",
      "title": "vehicle samples under another way's deck (not in view)",
      "passed": true,
-     "value": 2388,
+     "value": 2397,
      "threshold": null,
      "severity": "report",
      "examples": []
     },
     {
      "id": "L4.2",
-     "title": "car samples on drawn road (of 559678 in the area, out of tunnels)",
+     "title": "car samples on drawn road (of 559831 in the area, out of tunnels)",
      "passed": true,
-     "value": 0.99965,
+     "value": 0.99971,
      "threshold": ">= 0.995",
      "severity": "gate",
      "examples": [
@@ -561,11 +561,6 @@
        "edge": "w50786532_545"
       },
       {
-       "e": 77569.1,
-       "n": 75090.5,
-       "edge": "w147557545_1244"
-      },
-      {
        "e": 77609.6,
        "n": 75074.2,
        "edge": "w32860655_268"
@@ -574,6 +569,11 @@
        "e": 77592.1,
        "n": 74945.9,
        "edge": "w32860655_269"
+      },
+      {
+       "e": 77791.1,
+       "n": 75450.7,
+       "edge": "w26621044_203"
       }
      ]
     },
@@ -590,7 +590,7 @@
      "id": "L12.3",
      "title": "share of car samples the v1 fade guard would act on (off the drawn road)",
      "passed": true,
-     "value": 0.00035,
+     "value": 0.00029,
      "threshold": "<= 0.001",
      "severity": "gate",
      "examples": []
@@ -641,8 +641,8 @@
      "title": "probe pixels hidden (under decks or past portals)",
      "passed": true,
      "value": {
-      "deck_and_under": 1408735,
-      "portals": 2123488
+      "deck_and_under": 1408795,
+      "portals": 2123301
      },
      "threshold": null,
      "severity": "report",
@@ -689,7 +689,7 @@
      "id": "V9",
      "title": "seconds",
      "passed": true,
-     "value": 243.0,
+     "value": 245.0,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -701,9 +701,9 @@
    "entries": [
     {
      "id": "L5.2-edges",
-     "title": "line score, building edges (creases and outlines of the 3D model): share of 729867 seen samples (every 0.25 m, of 1672050) whose drawn line is within 1.0 px of the model's",
+     "title": "line score, building edges (creases and outlines of the 3D model): share of 730310 seen samples (every 0.25 m, of 1679418) whose drawn line is within 1.0 px of the model's",
      "passed": true,
-     "value": 0.964,
+     "value": 0.9634,
      "threshold": ">= 0.95",
      "severity": "gate",
      "examples": [
@@ -713,59 +713,59 @@
        "z": 323.24
       },
       {
-       "e": 77587.73,
-       "n": 75010.49,
-       "z": 257.42
+       "e": 77479.47,
+       "n": 75207.38,
+       "z": 318.91
       },
       {
        "e": 77428.21,
        "n": 74896.11,
-       "z": 310.82
+       "z": 303.82
       },
       {
-       "e": 77955.63,
-       "n": 74587.79,
-       "z": 295.6
+       "e": 77963.58,
+       "n": 74587.32,
+       "z": 295.34
       },
       {
-       "e": 77500.25,
-       "n": 74788.6,
-       "z": 311.08
+       "e": 77674.82,
+       "n": 74815.89,
+       "z": 260.65
       },
       {
-       "e": 77686.23,
-       "n": 75432.14,
-       "z": 246.64
+       "e": 77217.44,
+       "n": 75279.99,
+       "z": 318.29
       },
       {
-       "e": 77198.97,
-       "n": 75401.25,
-       "z": 317.69
+       "e": 77313.52,
+       "n": 75931.63,
+       "z": 244.19
       },
       {
-       "e": 77446.96,
-       "n": 75093.48,
-       "z": 316.19
+       "e": 77467.57,
+       "n": 75262.89,
+       "z": 320.99
       }
      ]
     },
     {
      "id": "L5.2-windows",
-     "title": "line score, window rows (top and bottom of every window): share of 79108 seen samples (every 0.25 m, of 230636) whose drawn line is within 1.0 px of the model's",
+     "title": "line score, window rows (top and bottom of every window): share of 67846 seen samples (every 0.25 m, of 196511) whose drawn line is within 1.0 px of the model's",
      "passed": true,
-     "value": 0.9974,
+     "value": 0.9972,
      "threshold": ">= 0.95",
      "severity": "gate",
      "examples": [
       {
-       "e": 77331.84,
-       "n": 75164.42,
-       "z": 314.66
+       "e": 77256.93,
+       "n": 75175.85,
+       "z": 314.54
       },
       {
-       "e": 78312.17,
-       "n": 75404.78,
-       "z": 253.1
+       "e": 78288.07,
+       "n": 75377.89,
+       "z": 246.5
       },
       {
        "e": 77712.68,
@@ -773,9 +773,9 @@
        "z": 254.5
       },
       {
-       "e": 77671.91,
-       "n": 75467.46,
-       "z": 258.45
+       "e": 77669.96,
+       "n": 75468.61,
+       "z": 257.0
       },
       {
        "e": 77407.51,
@@ -783,9 +783,9 @@
        "z": 313.03
       },
       {
-       "e": 78038.29,
-       "n": 75461.17,
-       "z": 256.38
+       "e": 77576.08,
+       "n": 75213.7,
+       "z": 312.95
       },
       {
        "e": 77420.77,
@@ -793,9 +793,9 @@
        "z": 304.59
       },
       {
-       "e": 77406.01,
-       "n": 75120.52,
-       "z": 318.3
+       "e": 77698.9,
+       "n": 75452.67,
+       "z": 262.9
       }
      ]
     },
@@ -884,11 +884,11 @@
      "title": "buildings whose walls were continued down; of them by more than 0.5 m and by more than 2 m; the largest (m); faces added",
      "passed": true,
      "value": [
-      331,
-      91,
-      16,
+      383,
+      121,
+      28,
       8.84,
-      914
+      1275
      ],
      "threshold": null,
      "severity": "report",
@@ -908,9 +908,9 @@
      "title": "bridges on arches; arches; piers; bridges on slanted legs; legs",
      "passed": true,
      "value": [
-      38,
-      97,
-      57,
+      39,
+      105,
+      64,
       1,
       4
      ],
@@ -930,8 +930,8 @@
      "value": {
       "model": "google/owlv2-base-patch16-ensemble",
       "device": "mps",
-      "images": 947,
-      "seconds": 310.8,
+      "images": 948,
+      "seconds": 321.2,
       "queries": [
        "a car",
        "a parked car",
@@ -1011,7 +1011,7 @@
      "id": "D9",
      "title": "highest score of any query on any tile (below the threshold)",
      "passed": true,
-     "value": 0.1428,
+     "value": 0.1154,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1107,9 +1107,9 @@
     },
     {
      "id": "V3-10",
-     "title": "shadows at 10:00 on 2026-06-21 match the Python reference (share of pixels; 10.8% in shadow)",
+     "title": "shadows at 10:00 on 2026-06-21 match the Python reference (share of pixels; 10.9% in shadow)",
      "passed": true,
-     "value": 0.9924,
+     "value": 0.9921,
      "threshold": ">= 0.97",
      "severity": "gate",
      "examples": []
@@ -1118,16 +1118,16 @@
      "id": "V3-16",
      "title": "shadows at 16:00 on 2026-06-21 match the Python reference (share of pixels; 20.1% in shadow)",
      "passed": true,
-     "value": 0.9881,
+     "value": 0.9882,
      "threshold": ">= 0.97",
      "severity": "gate",
      "examples": []
     },
     {
      "id": "V3-13",
-     "title": "shadows at 13:00 on 2026-06-21 match the Python reference (share of pixels; 6.3% in shadow)",
+     "title": "shadows at 13:00 on 2026-06-21 match the Python reference (share of pixels; 6.4% in shadow)",
      "passed": true,
-     "value": 0.998,
+     "value": 0.9981,
      "threshold": ">= 0.97",
      "severity": "gate",
      "examples": []
@@ -1136,7 +1136,7 @@
      "id": "V2",
      "title": "?off=buildings: the viewer's shadows equal the reference without buildings (share of pixels)",
      "passed": true,
-     "value": 0.9932,
+     "value": 0.9931,
      "threshold": ">= 0.97",
      "severity": "gate",
      "examples": []
@@ -1145,7 +1145,7 @@
      "id": "V3b",
      "title": "share of pixels whose shadow changes between 10:00 and 16:00 (shadows move with ?hour)",
      "passed": true,
-     "value": 0.2249,
+     "value": 0.2238,
      "threshold": ">= 0.02",
      "severity": "gate",
      "examples": []
@@ -1190,7 +1190,7 @@
      "id": "V8n",
      "title": "coloured pixels lit to the screen's white at 13:00 (what V8 looks at)",
      "passed": true,
-     "value": 49510,
+     "value": 49888,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -1222,23 +1222,23 @@
      "title": "speed (desktop, this machine's GPU)",
      "passed": true,
      "value": {
-      "first_view_cold_s": 0.15229999995231627,
-      "first_view_warm_s": 0.103,
+      "first_view_cold_s": 0.1583000000715256,
+      "first_view_warm_s": 0.0955,
       "pan_whole_area": {
-       "fps": 91.50978680962473,
-       "frame_ms_median": 0.6000000238418579,
+       "fps": 91.38576779026218,
+       "frame_ms_median": 0.5,
        "tiles_missing": 0
       },
       "pan_zoom1": {
-       "fps": 98.00987580544502,
-       "frame_ms_median": 0.3999999761581421,
+       "fps": 97.855662897809,
+       "frame_ms_median": 0.30000007152557373,
        "tiles_missing": 0
       },
-      "pan_fps": 91.50978680962473,
+      "pan_fps": 91.38576779026218,
       "throttled": {
        "cpu_slowdown": 4,
        "pan_zoom1": {
-        "fps": 93.68910208587789,
+        "fps": 92.86302703567588,
         "frame_ms_median": 0.7999999523162842,
         "tiles_missing": 0
        }
@@ -1253,7 +1253,7 @@
      "id": "C2a",
      "title": "first view, warm (s)",
      "passed": true,
-     "value": 0.103,
+     "value": 0.096,
      "threshold": "<= 0.5",
      "severity": "gate",
      "examples": []
@@ -1262,7 +1262,7 @@
      "id": "C2b",
      "title": "panning, desktop (frames per second, all layers on, vehicles moving)",
      "passed": true,
-     "value": 91.5,
+     "value": 91.4,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -1274,7 +1274,7 @@
      "value": {
       "cpu_slowdown": 4,
       "pan_zoom1": {
-       "fps": 93.68910208587789,
+       "fps": 92.86302703567588,
        "frame_ms_median": 0.7999999523162842,
        "tiles_missing": 0
       }
@@ -1308,7 +1308,7 @@
      "value": {
       "requests": 2019,
       "tiles": 643,
-      "first_view_s": 8.778800000071525
+      "first_view_s": 6.707300000071526
      },
      "threshold": null,
      "severity": "report",
@@ -1435,7 +1435,7 @@
      "id": "TR4",
      "title": "median |building ground - LiDAR terrain| (m)",
      "passed": true,
-     "value": 1.04,
+     "value": 0.75,
      "threshold": "<= 1.5",
      "severity": "gate",
      "examples": []
@@ -1444,7 +1444,7 @@
      "id": "TR5",
      "title": "90th percentile |building ground - terrain| (m)",
      "passed": true,
-     "value": 3.84,
+     "value": 2.98,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1454,8 +1454,8 @@
      "title": "steep / cliff area (m2)",
      "passed": true,
      "value": [
-      245102.25,
-      73874.25
+      246828.75,
+      77493.25
      ],
      "threshold": null,
      "severity": "report",
@@ -1493,6 +1493,57 @@
      ],
      "threshold": null,
      "severity": "report",
+     "examples": []
+    },
+    {
+     "id": "TR9",
+     "title": "terrain cells inside a building's outline that stand through its roof (over the lowest point of the roof surface over them less 0.5 m), not counting paved squares, the casemates' galleries, the ground of roads, rails, tunnels and passages, a path's ground under cover, and ground that is itself the top over 1000 m2 or more",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "TR9b",
+     "title": "buildings with ground lowered in them by more than 0.5 m; such cells; the most (m); crust cells taken down beside buildings; the tallest crust (m); cells beside a wall taken down to the roof's lowest point; the most (m)",
+     "passed": true,
+     "value": [
+      293,
+      170174,
+      18.8,
+      10435,
+      21.73,
+      6425,
+      19.08
+     ],
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
+     "id": "TR9c",
+     "title": "ground kept inside outlines: cells of ways' ground; wide open tops (earthworks, decks) and their area (m2); cells standing through a roof for a way, a path under cover, an open top",
+     "passed": true,
+     "value": [
+      52849,
+      2,
+      5030.2,
+      1006,
+      25,
+      19112
+     ],
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
+     "id": "TR10",
+     "title": "cells under the lines of roads and rails under the sky that the buildings' rule lowered by more than 0.1 m",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
      "examples": []
     }
    ]
@@ -1590,6 +1641,34 @@
    "passed": true,
    "entries": [
     {
+     "id": "F30",
+     "title": "windows the ground mostly covers, doors and shop fronts hanging or opening onto a drop",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": [
+      {
+       "windows": 0,
+       "doors": 0,
+       "shopfronts": 0
+      }
+     ]
+    },
+    {
+     "id": "F30b",
+     "title": "openings left out for the ground (windows, doors, shop fronts)",
+     "passed": true,
+     "value": {
+      "windows": 5848,
+      "doors": 43,
+      "shopfronts": 89
+     },
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
      "id": "F1",
      "title": "walls with a window outside the wall outline",
      "passed": true,
@@ -1659,14 +1738,14 @@
      "id": "F6",
      "title": "share of buildings >= 5 m tall and >= 40 m2 with at least one window",
      "passed": true,
-     "value": 0.997,
+     "value": 0.995,
      "threshold": ">= 0.9",
      "severity": "gate",
      "examples": []
     },
     {
      "id": "F8",
-     "title": "buildings with a street-facing wall but no door on one",
+     "title": "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -1754,8 +1833,8 @@
      "passed": true,
      "value": {
       "door rule": 1066,
-      "shopfront rule": 524,
-      "shopfront osm": 287,
+      "shopfront rule": 476,
+      "shopfront osm": 258,
       "door osm": 73
      },
      "threshold": null,
@@ -1851,8 +1930,8 @@
        ]
       },
       1237,
-      316,
-      1006
+      311,
+      1011
      ],
      "threshold": null,
      "severity": "report",
@@ -2109,9 +2188,9 @@
      "passed": true,
      "value": [
       25618,
-      8840,
+      8498,
       4421,
-      39713
+      34023
      ],
      "threshold": null,
      "severity": "report",
@@ -2201,7 +2280,7 @@
      "id": "TE5",
      "title": "trees",
      "passed": true,
-     "value": 12396,
+     "value": 12400,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -2219,7 +2298,7 @@
      "id": "TE13b",
      "title": "trees whose trunk was put on the nearest ground off a face",
      "passed": true,
-     "value": 479,
+     "value": 484,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -2259,12 +2338,12 @@
       "register": 734,
       "osm": 4,
       "named": 66,
-      "type": 665,
+      "type": 666,
       "water": 632,
-      "street": 733,
+      "street": 734,
       "wood": 7088,
-      "park": 2474,
-      "known_share": 0.0649
+      "park": 2476,
+      "known_share": 0.0648
      },
      "threshold": null,
      "severity": "report",
@@ -2275,29 +2354,29 @@
      "title": "trees by species",
      "passed": true,
      "value": {
-      "maple": 2952,
+      "maple": 2951,
       "maple_column": 81,
-      "lime": 1191,
-      "oak": 1536,
-      "oak_column": 23,
-      "ash": 1940,
-      "plane": 286,
-      "hornbeam": 965,
+      "lime": 1195,
+      "oak": 1535,
+      "oak_column": 25,
+      "ash": 1943,
+      "plane": 284,
+      "hornbeam": 964,
       "hornbeam_column": 104,
-      "chestnut": 313,
+      "chestnut": 314,
       "elm": 219,
       "cherry": 186,
       "cherry_plum_red": 19,
       "beech": 667,
       "copper_beech": 76,
-      "birch": 483,
-      "robinia": 572,
+      "birch": 482,
+      "robinia": 571,
       "poplar": 34,
       "willow": 28,
       "ginkgo": 105,
-      "pine": 322,
+      "pine": 321,
       "spruce": 186,
-      "yew": 108
+      "yew": 110
      },
      "threshold": null,
      "severity": "report",
@@ -2361,7 +2440,7 @@
        107468
       ],
       "parking": [
-       0.0653,
+       0.0654,
        70911
       ],
       "square": [
@@ -2411,7 +2490,7 @@
      "passed": true,
      "value": [
       1956452,
-      0.2566
+      0.2565
      ],
      "threshold": null,
      "severity": "report",
@@ -2579,7 +2658,7 @@
      "passed": true,
      "value": [
       50,
-      56
+      59
      ],
      "threshold": null,
      "severity": "report",
@@ -2876,9 +2955,9 @@
      "passed": true,
      "value": [
       47,
-      97,
-      57,
-      1
+      105,
+      64,
+      2
      ],
      "threshold": null,
      "severity": "report",
@@ -2993,7 +3072,7 @@
      "id": "PL2",
      "title": "median |v2 terrain - v1 terrain| at the places (m)",
      "passed": true,
-     "value": 0.11,
+     "value": 0.1,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -3078,23 +3157,23 @@
   }
  },
  "speed": {
-  "first_view_cold_s": 0.15229999995231627,
-  "first_view_warm_s": 0.103,
+  "first_view_cold_s": 0.1583000000715256,
+  "first_view_warm_s": 0.0955,
   "pan_whole_area": {
-   "fps": 91.50978680962473,
-   "frame_ms_median": 0.6000000238418579,
+   "fps": 91.38576779026218,
+   "frame_ms_median": 0.5,
    "tiles_missing": 0
   },
   "pan_zoom1": {
-   "fps": 98.00987580544502,
-   "frame_ms_median": 0.3999999761581421,
+   "fps": 97.855662897809,
+   "frame_ms_median": 0.30000007152557373,
    "tiles_missing": 0
   },
-  "pan_fps": 91.50978680962473,
+  "pan_fps": 91.38576779026218,
   "throttled": {
    "cpu_slowdown": 4,
    "pan_zoom1": {
-    "fps": 93.68910208587789,
+    "fps": 92.86302703567588,
     "frame_ms_median": 0.7999999523162842,
     "tiles_missing": 0
    }
@@ -3229,5 +3308,5 @@
    }
   }
  },
- "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/f5b6ce4662b8"
+ "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/3e4e3e96229c"
 }

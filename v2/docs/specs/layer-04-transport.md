@@ -22,6 +22,11 @@ lossless "drivable" id tile set (edge id per pixel) for the vehicle check.
    climbs a face keeps its line (L4.1). Where a road's width in plan reaches over a face, the face stays rock;
    steps and paths cut into a face are at their own height and stay. A face is layer 1's rock face, top to foot
    (the scene's cliff cells until 26 Nov 2026, which left a way's surface on the steep ground between them).
+   **A path, steps or a pedestrian street on a rock face is drawn where the ground holds it** (`render._held`;
+   owner, 28 Nov 2026, of three samples: the steps as a clean band): within the way's half width (and 0.25 m)
+   of its line, where the ground is within 0.35 m of the way's own height (the graph's profile). There it keeps
+   its own straight edges, and neither rule above takes it away. Whether a way is hidden whole for lying on a
+   face (`face_ways`) is settled on the faces proper, without the narrow ledges inside them.
 2. Tunnels are not drawn; a portal is drawn at each found portal (`portals`), on the cliff face.
 3. Markings: lane dashes from `lanes` (drawn 0.25 m wide, so they read at 0.125 m a pixel), rails as two ink lines
    with sleepers, tram tracks as grooved lines, steps as treads across the width.

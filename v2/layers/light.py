@@ -86,6 +86,20 @@ def _plan_raster(hm, V, T, top=True):
     return z, tb
 
 
+def level_at_walls(terrain, top):
+    """The height map's ground under the buildings (top: a building's top per cell, NaN where there is none). A
+    building's top is stored above its own cell's ground, and the march reads the ground between the cells'
+    centres. Where the ground steps up at a wall (higher outside than under the building), the ground read near
+    the wall is part of the way up the step, and the top added to it stands over the roof: false shadows along the
+    eaves (seen along the roofs of a first build whose ground had pits under the buildings; in the survey's own
+    ground it is 9 m at the worst wall). Nobody sees the ground under a building, so in the cells that touch a
+    cell without a building it is stored as high as the highest ground among those, never over the building's top."""
+    from scipy import ndimage
+    ok = np.isfinite(top)
+    outside = ndimage.maximum_filter(np.where(ok, -np.inf, terrain), size=3, mode="nearest")
+    return np.where(ok, np.maximum(terrain, np.minimum(outside, np.where(ok, top, np.inf))), terrain)
+
+
 def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures")) -> HeightMap:
     """The shadow height map of a scene, from the renderer's geometry (R: render.Renderer)."""
     sc = R.scene
@@ -104,6 +118,7 @@ def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures")) 
         B = R.building_meshes[0]
         z, tb = _plan_raster(hm, B["V"], B["T"], top=True)
         ok = np.isfinite(z)
+        hm.terrain = level_at_walls(hm.terrain, z)
         hm.b_top = np.where(ok, np.maximum(z - hm.terrain, 0), 0)
         hm.b_id = np.where(ok, B["obj"][np.maximum(tb, 0)], -1)
     if "trees" in sources and R.tree_geo is not None:

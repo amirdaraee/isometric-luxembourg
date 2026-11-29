@@ -191,3 +191,26 @@ def test_water_is_flat_up_to_its_own_edge_and_the_bank_rises_outside_it():
     out = ~w & (shapely.distance(shapely.points(pe, pn), river.exterior) > 1.5)
     assert np.allclose(hf.sample(pe[out], pn[out]), HeightField(mnt, 0.0, 0.0, step).sample(pe[out], pn[out]))
 
+
+
+def test_a_narrow_strip_of_ground_inside_a_face_is_a_ledge_and_a_wide_one_is_not():
+    step = 0.5
+    zone = np.zeros((120, 200), bool)
+    zone[20:50, 20:180] = True                                 # a face ...
+    zone[58:90, 20:100] = True                                 # ... a second one 4 m from it
+    zone[76:90, 100:180] = True                                # ... and 13 m from it further on
+    led = cliffs.ledges(zone, step)
+    assert led[51:57, 30:90].all()                             # the 4 m strip between two faces
+    assert not led[55:70, 115:170].any()                       # the 13 m one is open ground
+    assert not led[zone].any() and not led[100:].any()         # never the face itself, never the land beyond it
+
+
+def test_a_small_low_patch_in_a_tall_face_is_rock_and_a_long_low_wall_is_not():
+    step = 0.5
+    zone = np.zeros((80, 160), bool)
+    zone[10:40, 10:150] = True
+    low = np.zeros_like(zone)
+    low[20:24, 20:26] = True                                   # 2 m by 3 m, inside the tall face
+    low[36:40, 60:140] = True                                  # a low wall 40 m long at the face's foot
+    out = cliffs.tall_faces(zone, low, step)
+    assert not out[20:24, 20:26].any() and out[36:40, 60:140].all()

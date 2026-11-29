@@ -19,9 +19,12 @@ needed (layer 5 covers them), but the ground is complete under them so a buildin
    - **rock**, a rock face from its top to its foot (`cliffs.rock_zone`): the scene's cliff cells (terrain class 2:
      60° or steeper with a drop of 2.5 m or more), the steep cells (35° or more) within 2.5 m of them, and the gaps
      between them smaller than 60 m². The owner: "the green patches are not good": a patch of lawn inside a face
-     is rock; a real ledge stays what it is.
+     is rock; a real ledge stays what it is. A strip of bare ground narrower than 6 m inside a face is rock
+     too (`cliffs.ledges`; owner, 27 Nov 2026, of a paved ledge with ragged borders on both sides: "this is
+     totally wrong"); a lawn or a garden on such a ledge stays, by the photo's reading (scene.md, Ground cover).
+     A way on the ledge is drawn by layer 4 where the ground holds it.
    - **drystone**, a low face on it (the terrain's range within 2.5 m is under 3.5 m: a terrace's or a garden's
-     wall).
+     wall). A low patch under 10 m² that is part of a tall face is rock like the face (`cliffs.tall_faces`).
    A rock face is one thing. A first build (26 Nov 2026) also drew the built walls that stand on a face as bands
    of stonework, from the OSM wall lines and their measured heights, and the ways' raised sides and surfaces
    hung over it; shown the Bock drawn so, the owner said: "which does not make sense", and: "simplify it and not

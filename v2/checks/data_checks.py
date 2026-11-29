@@ -103,6 +103,47 @@ def check_terrain(ctx):
     _, left, _ = fill_pits(T["mnt"], float(T["e0"]), float(T["n0"]), float(T["step"]), sq, params()["terrain"]["square_pits"])
     r.at_most("TR8", "small deep pits left in paved squares", left, 0)
     r.info("TR8b", "paved squares; pits filled in them; cells filled", [m.get("squares"), m.get("square_pits_filled"), m.get("square_pit_cells")])
+    # TR9: the ground gives way to the buildings (terrain.free_buildings): no ground stands through a roof (over the
+    # lowest point of the roof surface over it less roof_gap_m; the roofs read again from the ACT file), but for what
+    # keeps its ground by the rule; TR10: no road's or rail's ground under the sky was lowered
+    from scipy import ndimage
+    from v2.data.scene.terrain import CASEMATES, cells_in, galleries, near_lines, roof_caps, way_lines
+    from v2.data.scene.buildings import bases as _bases
+    fp_ = params()["terrain"]["free_buildings"]
+    e0, n0, step = float(T["e0"]), float(T["n0"]), float(T["step"])
+    mnt, shape = T["mnt"], T["mnt"].shape
+    tr_osm = json.loads((ctx.dep("fetch_osm_transport") / "transport.json").read_text())
+    keep = np.zeros(shape, bool)
+    for g in sq + galleries(json.loads(CASEMATES.read_text())):
+        ii, jj = cells_in(g, e0, n0, step, shape)
+        keep[ii, jj] = True
+    inside, base, cap = roof_caps(_bases(ctx.area, params()["buildings"], lambda *a, **k: None), e0, n0, step, shape,
+                                  fp_["roof_gap_m"])
+    over = inside & ~keep & (mnt > cap + 0.02)          # heights are stored at 1 cm
+    ii, jj = np.nonzero(over)
+    on_way = near_lines(way_lines(tr_osm, "carriageway") + way_lines(tr_osm, "through"), e0, n0, step, shape, ii, jj,
+                        fp_["way_half_m"])
+    on_path = near_lines(way_lines(tr_osm), e0, n0, step, shape, ii, jj, fp_["way_half_m"]) \
+        & (mnt[ii, jj] <= T["mns"][ii, jj] - fp_["covered_m"])
+    lab, k_ = ndimage.label(inside & (mnt > T["mns"] - fp_["covered_m"]) & (mnt - base > fp_["min_m"]))
+    big = np.r_[False, ndimage.sum(lab > 0, lab, np.arange(1, k_ + 1)) * step * step >= fp_["open_top_m2"]] if k_ else np.zeros(1, bool)
+    open_top = big[lab[ii, jj]]
+    left = ~(on_way | on_path | open_top)
+    r.at_most("TR9", "terrain cells inside a building's outline that stand through its roof (over the lowest point of the roof surface over them less "
+              f"{fp_['roof_gap_m']} m), not counting paved squares, the casemates' galleries, the ground of roads, rails, tunnels "
+              f"and passages, a path's ground under cover, and ground that is itself the top over {fp_['open_top_m2']:.0f} m2 or more",
+              int(left.sum()), 0)
+    fb = m.get("free_buildings", {})
+    r.info("TR9b", "buildings with ground lowered in them by more than 0.5 m; such cells; the most (m); crust cells taken down "
+           "beside buildings; the tallest crust (m); cells beside a wall taken down to the roof's lowest point; the most (m)",
+           [fb.get("buildings"), fb.get("cells"), fb.get("largest_m"), fb.get("crust_cells"), fb.get("crust_largest_m"),
+            fb.get("margin_cells"), fb.get("margin_largest_m")])
+    r.info("TR9c", "ground kept inside outlines: cells of ways' ground; wide open tops (earthworks, decks) and their area (m2); "
+           "cells standing through a roof for a way, a path under cover, an open top",
+           [fb.get("way_cells_kept"), fb.get("open_top_kept"), fb.get("open_top_kept_m2"),
+            int(on_way.sum()), int((on_path & ~on_way).sum()), int((open_top & ~on_way & ~on_path).sum())])
+    r.at_most("TR10", "cells under the lines of roads and rails under the sky that the buildings' rule lowered by more than 0.1 m",
+              fb.get("carriageway_cells_lowered", -1) if fb.get("carriageway_cells_lowered") is not None else -1, 0)
     return r.result()
 
 
@@ -147,6 +188,15 @@ def check_facades(ctx):
     r = Report("facades")
     f = json.loads((ctx.dep("scene_facades") / "facades.json").read_text())
     p, walls = f["rule"], f["walls"]
+    # F30: openings stand on ground (facades.on_ground): the rule, run again on the built walls, leaves none out
+    import copy
+    from v2.data.scene.facades import on_ground
+    from v2.data.scene.grid import Grid
+    left = on_ground(copy.deepcopy([w for w in walls if not w.get("dormer")]),
+                     Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt"), p["on_ground"])
+    r.at_most("F30", "windows the ground mostly covers, doors and shop fronts hanging or opening onto a drop", sum(left.values()), 0, [left])
+    fm = json.loads((ctx.dep("scene_facades") / "manifest.json").read_text())["summary"]
+    r.info("F30b", "openings left out for the ground (windows, doors, shop fronts)", fm.get("left_out_for_the_ground"))
     outside, overlap, misrow, party_win, bad_floors = [], [], [], [], []
     lines = lambda n: [0.0] + [p["ground_floor_m"] + (k - 1) * p["floor_m"] for k in range(1, n)]  # noqa: E731
     for w in walls:
@@ -214,9 +264,10 @@ def check_facades(ctx):
         if b is None or b["height"] < p["min_wall_height_m"] or b["footprint_m2"] < p["door_min_footprint_m2"]:
             continue
         sw = [w for w in ws if w.get("street")]
-        if sw and not any(w["doors"] for w in sw):
+        # a door left out because it had no ground before it (facades.on_ground) is not a missing door
+        if sw and not any(w["doors"] or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
             missing.append(bid)
-    r.at_most("F8", "buildings with a street-facing wall but no door on one", len(missing), 0, missing)
+    r.at_most("F8", "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b)", len(missing), 0, missing)
     on_party = [w["wall"] for w in walls if w["party"] and (w.get("doors") or w.get("shopfronts"))]
     r.at_most("F9", "doors or shop fronts on a party (shared) wall", len(on_party), 0, on_party)
     high, outside, floating, clash = [], [], [], []

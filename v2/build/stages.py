@@ -60,13 +60,15 @@ def graph() -> Graph:
     # ---------------------------------------------------------------- the scene
     bati = lambda area: [raw_dir() / "bati3d" / "act2023v2-bati3d-luxembourg.zip"]  # noqa: E731
     S += [
-        Stage("scene_terrain", terrain.build, deps=("fetch_lidar", "fetch_osm_ground", "fetch_osm_transport"), params=_p("terrain"), code=GEO,
-              doc="terrain and surface grids, slope, cliffs and walls"),
+        Stage("scene_terrain", terrain.build, deps=("fetch_lidar", "fetch_osm_ground", "fetch_osm_transport"),
+              params=_p("terrain", "buildings"), raw=lambda area: bati(area) + [terrain.CASEMATES],
+              code=GEO + ("v2.data.scene.buildings",),
+              doc="terrain and surface grids, slope, cliffs and walls; the ground gives way to the buildings"),
         Stage("scene_water", water.build, deps=("fetch_osm_ground",), code=GEO, doc="water polygons and river lines"),
         Stage("scene_buildings", buildings.build, deps=("scene_terrain",), params=_p("buildings"), raw=bati, code=GEO,
               doc="ACT LoD2 buildings: id, roof shape, heights, footprint, walls, mesh"),
         Stage("scene_facades", facades.build, deps=("scene_buildings", "scene_transport", "fetch_osm_pois", "fetch_osm_worship",
-                                                     "scene_places"), params=_p("facades"),
+                                                     "scene_places", "scene_terrain"), params=_p("facades"),
               code=GEO + ("v2.data.scene.entrances", "v2.data.scene.worship", "v2.data.scene.church", "v2.data.scene.landmarks"),
               raw=lambda area: [REPO / "v2/data/structures/landmark_styles.json",
                                 REPO / "v2/data/structures/worship_exceptions.json",
@@ -107,9 +109,12 @@ def graph() -> Graph:
                raw=lambda area: [REPO / "v2/data/exceptions.json"])
     S += [
         Stage("check_scope", dc.check_scope, deps=("scene",), **chk, doc="every part of the scene lies within the area"),
-        Stage("check_terrain", dc.check_terrain, deps=("scene_terrain", "scene_buildings", "fetch_osm_transport"), **chk, doc="terrain complete; buildings sit on it"),
+        Stage("check_terrain", dc.check_terrain, deps=("scene_terrain", "scene_buildings", "fetch_osm_transport"),
+              **{**chk, "code": chk["code"] + ("v2.data.scene.terrain", "v2.data.scene.buildings"),
+                 "raw": lambda area: chk["raw"](area) + bati(area) + [terrain.CASEMATES]},
+              doc="terrain complete; buildings sit on it"),
         Stage("check_buildings", dc.check_buildings, deps=("scene_buildings",), **chk, doc="closed, valid, non-overlapping footprints"),
-        Stage("check_facades", dc.check_facades, deps=("scene_facades", "scene_buildings"), **chk, doc="facade layout sanity"),
+        Stage("check_facades", dc.check_facades, deps=("scene_facades", "scene_buildings", "scene_terrain"), **chk, doc="facade layout sanity"),
         Stage("check_trees", dc.check_trees, deps=("scene_trees", "scene_buildings", "scene_water", "scene_terrain"), **chk,
               doc="no trees inside buildings or water or on a cliff's face; crowns, heights and species by their rules"),
         Stage("check_groundcover", dc.check_groundcover, deps=("scene_groundcover", "scene_buildings", "fetch_osm_ground"),

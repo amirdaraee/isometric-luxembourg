@@ -111,6 +111,23 @@ def _when(s):
     return dt.datetime.fromisoformat(s)
 
 
+def _two_wall_colours(sc):
+    """The buildings (by index) whose walls are of two colours by design: a church that is a part of a building
+    (its walls stone, the others rendered: layer-05, places of worship) and a rendered well-known building with a
+    part left in bare stone (landmark_styles.json, stone_parts). The shadow detector keys a material by building
+    and class, and both colours are one building's walls. (28 Nov 2026: a strip of cast shadow on the rendered
+    wing of Neumünster Abbey was compared with the lit stone wall of its church beside it, 13% apart.)"""
+    from v2.data.scene import worship
+    idx = {b["id"]: i for i, b in enumerate(sc.buildings)}
+    church, other = set(), set()
+    for w in sc.facades["walls"]:
+        if not w.get("dormer"):
+            (church if w.get("worship") else other).add(w["building"])
+    known = worship.load_styles()["buildings"]
+    stone = {k for k, v in known.items() if v.get("stone_parts")}
+    return {idx[b] for b in (church & other) | stone if b in idx}
+
+
 def check_shadows(ctx):
     P = ctx.params["g1"]
     rel = ctx.dep("release")
@@ -185,6 +202,7 @@ def check_shadows(ctx):
                 for k, part in zip(kk[np.r_[0, cut]], np.split(vv, cut)):
                     d = stats.setdefault((L, int(k)), {"sh": [], "lit": []})
                     d[which].append(part)
+    two = _two_wall_colours(R.scene)
     worst, bad, ex, by_layer = 0.0, 0, [], {}
     for (L, k), d in stats.items():
         a = np.concatenate(d["sh"]) if d["sh"] else np.zeros(0)
@@ -193,6 +211,17 @@ def check_shadows(ctx):
             continue
         # the median: the material's own colour (its ink lines, markings and grain are a minority of its pixels)
         r = float(np.median(a)) / max(float(np.median(b)), 1e-9)
+        if L == "buildings" and k % 512 == CLASS["building"] * 2 and k // 512 in two:
+            # walls of two colours by design: the lit pixels next to a shadow on one may be the other's. Compared
+            # with the lit pixels of the nearer colour (the two split at the middle of their two means)
+            lo, hi = float(b.min()), float(b.max())
+            for _ in range(20):
+                t = (lo + hi) / 2
+                if not (b <= t).any() or not (b > t).any():
+                    break
+                lo, hi = float(b[b <= t].mean()), float(b[b > t].mean())
+            parts = [g for g in (b[b <= (lo + hi) / 2], b[b > (lo + hi) / 2]) if len(g) >= 50]
+            r = min((float(np.median(a)) / max(float(np.median(g)), 1e-9) for g in parts), key=lambda q: abs(q - 1), default=r)
         dev = abs(r - 1)
         bl = by_layer.setdefault(L, [0, 0.0])
         bl[0] += 1; bl[1] = max(bl[1], dev)

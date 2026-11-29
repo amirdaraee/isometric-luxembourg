@@ -344,12 +344,22 @@ class Renderer:
         from v2.layers import cliffs
         T = self.scene.terrain
         step = float(T["step"])
-        zone = cliffs.rock_zone(T["cls"], T["slope"], step, params()["terrain"]["steep_deg"])
-        low = cliffs.face_height(T["mnt"], step) < cliffs.LOW_FACE_M
+        face = cliffs.rock_zone(T["cls"], T["slope"], step, params()["terrain"]["steep_deg"])
+        # a narrow strip of bare ground inside a face is rock too (cliffs.ledges); a lawn or a garden on a ledge
+        # stays (the photo's reading, scene/groundcover.py)
+        strip = cliffs.ledges(face, step)
+        gc = self.scene.groundcover
+        if gc is not None and strip.any():
+            from v2.data.scene.groundcover import vegetated
+            ii, jj = np.nonzero(strip)
+            green = vegetated(gc, float(T["e0"]) + (jj + 0.5) * step, float(T["n0"]) + (ii + 0.5) * step)
+            strip[ii[green], jj[green]] = False
+        zone = face | strip
+        low = cliffs.tall_faces(zone, face & (cliffs.face_height(T["mnt"], step) < cliffs.LOW_FACE_M), step)
         r = max(int(round(cliffs.ZONE["wall_reach_m"] / step)), 1)
         yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
         near = ndimage.binary_dilation(zone, structure=xx * xx + yy * yy <= r * r)
-        return zone, zone & low, near
+        return zone, low, near, face
 
     def near_rock(self, e, n):
         """True at world points within cliffs.ZONE["wall_reach_m"] of a rock face (in plan): a wall there is part of
@@ -370,15 +380,19 @@ class Renderer:
         T = self.scene.terrain
         step = float(T["step"])
         s = cliffs.ZONE["edge_m"] / step
-        return (soft_mask(self.rock_grids[0], s),
-                soft_mask(cliffs.face_height(T["mnt"], step) < cliffs.LOW_FACE_M, s))
+        zone, low, _, face = self.rock_grids
+        # low: the low faces as built above, and off the face any low ground (so a face's low border stays smooth)
+        return (soft_mask(zone, s),
+                soft_mask(low | (~zone & (cliffs.face_height(T["mnt"], step) < cliffs.LOW_FACE_M)), s),
+                soft_mask(face, s))
 
-    def rock_face_en(self, e, n):
-        """(rock face, low face) at world points, in plan."""
+    def rock_face_en(self, e, n, ledges=True):
+        """(rock face, low face) at world points, in plan. `ledges` False: the faces proper, without the narrow
+        strips of ground inside them (cliffs.ledges)."""
         from v2.data.scene.grid import read_soft
-        zf, lf = self.rock_soft
+        zf, lf, ff = self.rock_soft
         gi, gj = self.hf.ij(np.asarray(e, float), np.asarray(n, float))
-        rock = read_soft(zf, gi, gj)
+        rock = read_soft(zf if ledges else ff, gi, gj)
         return rock, rock & read_soft(lf, gi, gj)
 
     def rock_at(self, t):
@@ -700,7 +714,7 @@ class Renderer:
             en = np.asarray(d["en"], float)
             if len(en) < 2:
                 continue
-            rock, low = self.rock_face_en(en[:, 0], en[:, 1])
+            rock, low = self.rock_face_en(en[:, 0], en[:, 1], ledges=False)     # a ledge holds a way: _held
             if (rock & ~low).mean() >= ZONE["way_share"]:
                 out.add(e["id"])
         return out
@@ -885,6 +899,40 @@ class Renderer:
             out[np.flatnonzero(out)[d <= WAY_CENTRE_M]] = False
         return out
 
+    @cached_property
+    def _foot_ways(self):
+        """The drawn paths, steps and pedestrian streets on the ground as points every 0.5 m: (tree, the way's own
+        height at each point (the graph's profile), its half width)."""
+        from scipy.spatial import cKDTree
+        pts, zz, hw = [], [], []
+        for i, e in enumerate(self.edges):
+            if e["structure"] != "ground" or e["id"] in self.face_ways or surface_style(e) not in ("path", "steps", "pedestrian"):
+                continue
+            d = self.dense_edges[i]
+            en, z = np.asarray(d["en"], float), np.asarray(d["z"], float)
+            if len(en) < 2 or not np.isfinite(z).all():
+                continue
+            pts.append(en); zz.append(z); hw.append(np.full(len(en), float(e["width"]) / 2))
+        if not pts:
+            return None
+        return cKDTree(np.concatenate(pts)), np.concatenate(zz), np.concatenate(hw)
+
+    def _held(self, t, on):
+        """The pixels of `on` (a terrain scan's) that the ground holds a foot way at: within the way's half width
+        (and cliffs.ZONE["held_beyond_m"]) of its line, the ground within held_dz_m of the way's own height there.
+        A path or steps on a ledge in a rock face is drawn there, at its own width (the owner, 28 Nov 2026, of three
+        samples: the steps as a clean band)."""
+        from v2.layers.cliffs import ZONE
+        out = np.zeros(on.shape, bool)
+        if self._foot_ways is None or not on.any():
+            return out
+        tree, wz, hw = self._foot_ways
+        d, j = tree.query(np.column_stack([t["e"][on], t["n"][on]]), distance_upper_bound=6.0)
+        ok = np.isfinite(d)
+        j = np.where(ok, j, 0)
+        out[on] = ok & (d <= hw[j] + ZONE["held_beyond_m"]) & (np.abs(t["z"][on] - wz[j]) <= ZONE["held_dz_m"])
+        return out
+
     def transport(self, tile) -> LayerTile:
         self._guard("transport")
         t = self.terrain(tile)
@@ -905,15 +953,17 @@ class Renderer:
             # or a wall (a rock face, top to foot: rock_at) the ground there is metres above or below the way, and
             # the face stays rock (a metre of plan is many metres of face). Steps and paths cut into a face are at
             # their own height and stay.
-            face = on & self.rock_at(t)[0]
+            rockface, lowface = self.rock_at(t)
+            held = self._held(t, on & rockface)
+            face = on & rockface & ~held
             if face.any():
                 fid = cv.sample(cids, t["u"][face], t["f"][face]).astype(np.uint32)
                 off = self._off_the_way((fid >> 8).astype(np.int64) - 1, t["e"][face], t["n"][face], t["z"][face])
                 on.reshape(-1)[np.flatnonzero(face.ravel())[off]] = False
             # a path or steps on a rock face (not a low one) are not drawn: such a way runs on a wall or a ledge the
-            # ground model does not hold, and on the model it falls down the face (the Bock's top paths, 26 Nov 2026)
-            rockface, lowface = self.rock_at(t)
-            foot = on & rockface & ~lowface
+            # ground model does not hold, and on the model it falls down the face (the Bock's top paths, 26 Nov 2026).
+            # Where the ground does hold it (a ledge at the way's own height: _held) it is drawn
+            foot = on & rockface & ~lowface & ~held
             if foot.any():
                 fc = cv.sample(cids, t["u"][foot], t["f"][foot]).astype(np.uint32) & 255
                 on.reshape(-1)[np.flatnonzero(foot.ravel())[np.isin(fc, [CLASS["path"], CLASS["steps"]])]] = False
@@ -1256,7 +1306,7 @@ class Renderer:
         owner, kind = np.arange(len(e)), np.zeros(len(e), np.int64)
         group, sky = owner * 1024, np.ones(len(e))
         if self.art != "plain":
-            C, r, b, owner, kind, group, sky = crown_lobes(C, r, b, typ, tree_forms.form_of(sp))
+            C, r, b, owner, kind, group, sky = crown_lobes(C, r, b, typ, tree_forms.form_of(sp), tree_keys(T))
         # trunks: thin boxes from the ground to the crown's centre, in the species' bark
         M = G.Mesh()
         for i in range(len(e)):
@@ -1266,7 +1316,7 @@ class Renderer:
             G.box(M, np.array([e[i], n[i]]), np.array([1.0, 0.0]), w, w, base[i], cz[i], CLASS["trunk"], i,
                   "trees." + (F["trunk"][sp[i]] if self.art != "plain" else "trunk"))
         return {"C": C, "r": r, "b": b, "type": typ, "species": sp, "tree": owner, "kind": kind, "group": group,
-                "sky": sky, "trunks": M.done()}
+                "sky": sky, "trunks": M.done(), "key": tree_keys(T)}
 
     def trees(self, tile) -> LayerTile:
         """Layer 7 (code crowns for methods A and B, both with A's leaf clumps: owner, 10 Nov 2026): every surveyed tree at its measured place and size, a flat crown colour by type
@@ -1303,8 +1353,8 @@ class Renderer:
                 # follows the sun)
                 F = tree_forms.table()
                 sp = g["species"][ib[crown]]
-                mix = 0.36 + 0.3 * detail.ihash(ib[crown], 31)
-                lean = detail.ihash(ib[crown], 32)[:, None]
+                mix = 0.36 + 0.3 * detail.ihash(g["key"][ib[crown]], 31)
+                lean = detail.ihash(g["key"][ib[crown]], 32)[:, None]
                 broad = np.isin(typ, (0, 3))[:, None]
                 ref = pal("trees", "summer_light")
                 warm, cool = pal("trees", "summer_light_warm") / ref, pal("trees", "summer_light_cool") / ref
@@ -1371,7 +1421,18 @@ SPECIES_LEAN = 0.45                  # tree to tree, within a species: this shar
 CROWN_WHOLE, CROWN_CORE_KIND, CROWN_CLUMP = 0, 1, 2
 
 
-def crown_lobes(C, r, b, typ, form=None):
+def tree_keys(T):
+    """A number per tree that is the tree's own from build to build: a hash of its id in the survey. What is random
+    about a tree's look (the place and size of its clumps, its depth of green) is a hash of this number. It was a
+    hash of the tree's place in the list, so one tree more or fewer in the scene gave every tree after it another
+    look."""
+    import zlib
+    if "uuid" not in T:
+        return np.arange(len(T["e"]))
+    return np.array([zlib.crc32(str(u).encode()) for u in T["uuid"]], np.int64)
+
+
+def crown_lobes(C, r, b, typ, form=None, key=None):
     """A tree's crown as rounded shapes inside its size (centres C, radius r, half-height b) and its species'
     outline (`form`: tree_forms.form_of; None: each type's species): a dark core with leaf clumps all over the
     outline's surface, one of them on top (v1's trees: the owner, 23 Nov 2026), each clump a cluster of leaf tufts
@@ -1379,11 +1440,13 @@ def crown_lobes(C, r, b, typ, form=None):
     uneven it is, the clumps' size, how many are left out (a see-through crown) and whether the lower ones hang
     (species: the owner, 24 Nov 2026). A small crown is one shape. No shape reaches beyond the tree's crown radius,
     above its top or below its crown's foot, so the scene's size holds, and the top clump's outward tuft ends at
-    the tree's top. Each clump's and tuft's place and size is a hash of its tree's index. Returns, per shape: C, r,
+    the tree's top. Each clump's and tuft's place and size is a hash of its tree's `key` (tree_keys; its index if
+    none is given). Returns, per shape: C, r,
     b, its tree, its kind (CROWN_WHOLE a whole small crown, CROWN_CORE_KIND, CROWN_CLUMP a tuft), its group (tree x
     1024 + the clump: the tufts of one clump share it), and how much sky it sees (0 to 1; 1 for all but tufts)."""
     n = len(r)
     idx = np.arange(n)
+    key = idx if key is None else np.asarray(key)
     if form is None:
         form = tree_forms.form_of(tree_forms.by_type(typ))
     W, PT, PB = form["widest"], form["top"], form["bottom"]
@@ -1411,18 +1474,18 @@ def crown_lobes(C, r, b, typ, form=None):
     area = area * tree_forms.surface_share(W, PT, PB)
     count = np.clip(np.round(area / (np.pi * cr * cb * CLUMP_COVER)), 8, 120).astype(int)
     golden = np.pi * (3 - 5 ** 0.5)
-    a0 = 2 * np.pi * detail.ihash(idx, 43)
-    waves, phase = 2 + (detail.ihash(idx, 44) > 0.5), 2 * np.pi * detail.ihash(idx, 45)
+    a0 = 2 * np.pi * detail.ihash(key, 43)
+    waves, phase = 2 + (detail.ihash(key, 44) > 0.5), 2 * np.pi * detail.ihash(key, 45)
     for j in range(int(count[lob].max()) if lob.any() else 0):
         m = lob & (j < count)
         if j == 0:
             zz, lr, lb = np.ones(n), cr, cb                                           # the top clump
         else:
-            m = m & (detail.ihash(idx, 120 + j) >= form["open"])
-            zz = tree_forms.spread((j + 0.5) / count - (detail.ihash(idx, 70 + j) - 0.5) / (2 * count), W, PT, PB)
-            size = 1 - CLUMP_SPREAD / 2 + CLUMP_SPREAD * detail.ihash(idx, 50 + j)
+            m = m & (detail.ihash(key, 120 + j) >= form["open"])
+            zz = tree_forms.spread((j + 0.5) / count - (detail.ihash(key, 70 + j) - 0.5) / (2 * count), W, PT, PB)
+            size = 1 - CLUMP_SPREAD / 2 + CLUMP_SPREAD * detail.ihash(key, 50 + j)
             lr, lb = np.minimum(cr * size, r * 0.6), np.minimum(cb * size, b * 0.6)
-        ang = a0 + golden * j + 0.5 * (detail.ihash(idx, 60 + j) - 0.5)
+        ang = a0 + golden * j + 0.5 * (detail.ihash(key, 60 + j) - 0.5)
         # an uneven outline: the crown reaches less far on some sides
         reach = 1 - form["lobes"] * (0.5 + 0.5 * np.sin(waves * ang + phase))
         # a clump is no wider than the crown where it sits (a cone's tip, a vase's foot)
@@ -1446,7 +1509,7 @@ def crown_lobes(C, r, b, typ, form=None):
             out = np.tile([0.0, 0.0, 1.0], (n, 1))
         t1 = np.column_stack([-np.sin(ang), np.cos(ang), np.zeros(n)])
         t2 = np.cross(out, t1)
-        turn = 2 * np.pi * detail.ihash(idx, 90 + j)
+        turn = 2 * np.pi * detail.ihash(key, 90 + j)
         for q in range(CLUMP_PETALS):
             if q == 0:
                 d, pr = out, np.full(n, PETAL_R)
@@ -1454,7 +1517,7 @@ def crown_lobes(C, r, b, typ, form=None):
                 psi = turn + 2 * np.pi * q / (CLUMP_PETALS - 1)
                 d = 0.3 * out + np.cos(psi)[:, None] * t1 + np.sin(psi)[:, None] * t2
                 d = d / np.linalg.norm(d, axis=1, keepdims=True)
-                pr = PETAL_R * (0.75 + 0.25 * detail.ihash(idx, 100 + j * 8 + q))
+                pr = PETAL_R * (0.75 + 0.25 * detail.ihash(key, 100 + j * 8 + q))
             off = d * (1 - pr)[:, None]
             add(m, cc + off * np.column_stack([lr, lr, lb]), lr * pr, lb * pr, CROWN_CLUMP, 1 + j,
                 TUFT_SKY[0] * zz + TUFT_SKY[1] * d[:, 2])

@@ -326,7 +326,10 @@ def build(ctx):
     import json as _json
     graph = _json.loads((ctx.dep("scene_transport") / "graph.json").read_text())
     pois = _json.loads((ctx.dep("fetch_osm_pois") / "pois.json").read_text())
-    ds, unplaced, commercial = entrances.place(out, blds, fps, graph, pois, p)
+    from v2.data.scene.grid import Grid
+    terrain = Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt")
+    ds, unplaced, commercial = entrances.place(out, blds, fps, graph, pois, p,
+                                               ground=lambda w, r: stands(w, r, terrain, p["on_ground"]))
     # places of worship (rule 6): the church rule on their walls, in place of what the house rule gave
     from v2.data.scene import church, worship
     styles = worship.load_styles()
@@ -412,6 +415,11 @@ def build(ctx):
                                       **fronts.get(j, {"main_eave": None, "front": {"how": "no wall to lay out", "portal": False, "rose": False}})}
     for w in out:
         w.pop("b", None)
+    # openings stand on ground (rule 36): no window the ground covers; the doors and shop fronts were placed where
+    # they have ground (entrances.place), and what the church and landmark rules added since is tested here
+    lost = ds.pop("not_placed_for_the_ground")
+    grounded = on_ground(out, terrain, p["on_ground"])
+    grounded = {k: grounded[k] + lost.get(k, 0) for k in grounded}
     # dormers (rule 7): each front a record after every other wall
     mesh = np.load(ctx.dep("scene_buildings") / "mesh.npz")
     dorm = dormer_fronts(mesh["verts"], mesh["tris"], mesh["tri_kind"], mesh["tri_bld"], mesh["origin_en"], blds, p)
@@ -429,7 +437,67 @@ def build(ctx):
             "church_portals": sum(1 for v in worship_out.values() if v["front"]["portal"]),
             "house_windows_replaced": n_church["house_windows"], "shopfronts_removed_from_churches": n_church["shopfronts"],
             "landmark_walls": sum(v["walls"] for v in landmark_out.values()),
-            "landmark_openings": sum(sum(v["openings"].values()) for v in landmark_out.values())}
+            "landmark_openings": sum(sum(v["openings"].values()) for v in landmark_out.values()),
+            "left_out_for_the_ground": grounded}
+
+
+def stands(w, r, terrain, p):
+    """Whether a door or a shop front (rectangle r: u0, v0, u1, v1 on wall record w) has ground (params
+    facades.on_ground): the ground at the wall (near_m outside it) is no more than hang_m under its foot, and the
+    ground front_m before it no more than drop_m under it. Where the ground is not known, it has."""
+    (e0, n0, z0), (e1, n1, _) = w["base"]
+    L = w["length"] or 1.0
+    u, foot = (float(r[0]) + float(r[2])) / 2, z0 + float(r[1])
+    e, n = e0 + (e1 - e0) / L * u, n0 + (n1 - n0) / L * u
+    nx, ny = w["normal"]
+    near = float(terrain.sample(np.array([e + nx * p["near_m"]]), np.array([n + ny * p["near_m"]]))[0])
+    if not np.isfinite(near):
+        return True
+    front = float(terrain.sample(np.array([e + nx * p["front_m"]]), np.array([n + ny * p["front_m"]]))[0])
+    return not (foot - near > p["hang_m"] or (np.isfinite(front) and foot - front > p["drop_m"]))
+
+
+def on_ground(walls, terrain, p):
+    """Openings stand on ground (params facades.on_ground; the owner, 28 Nov 2026, of a door opening onto a cliff
+    and windows half under rock: "do you see these as acceptable?"). The rule lays a wall out from the building's
+    base up; on a slope or a cliff side the ground covers part of the wall or falls away before it. In place:
+      a window  is left out where the ground at the wall (near_m outside it) covers more than buried_share of its
+        height: a sliver of a window over the ground line. One the ground covers less of stays, cut by the ground,
+        as a window on the uphill side of a house is;
+      a door or a shop front  has ground (`stands`): the ground at the wall is no more than hang_m under its foot
+        (else it hangs: a door laid out on the wall of an upper storey), and the ground front_m before it no more
+        than drop_m under it (else it opens onto a drop). One the ground partly covers stays (a street door on a
+        sloping street). The house rule places none without ground (entrances.place, rule 8: the windows stay, the
+        door goes where there is ground); here one that still has none is left out. A place of worship's and a
+        landmark's doors are as described and stay.
+    Returns the numbers left out."""
+    n = {"windows": 0, "doors": 0, "shopfronts": 0}
+    for w in walls:
+        (e0, n0, z0), (e1, n1, _) = w["base"]
+        L = w["length"] or 1.0
+        ux, uy = (e1 - e0) / L, (n1 - n0) / L
+        nx, ny = w["normal"]
+        fixed = bool(w.get("worship") or w.get("landmark"))
+        for kind in n:
+            keep = []
+            for r in w.get(kind, []):
+                if kind == "windows":
+                    u, foot = (float(r[0]) + float(r[2])) / 2, z0 + float(r[1])
+                    near = float(terrain.sample(np.array([e0 + ux * u + nx * p["near_m"]]),
+                                                np.array([n0 + uy * u + ny * p["near_m"]]))[0])
+                    out = np.isfinite(near) and near - foot > p["buried_share"] * (float(r[3]) - float(r[1]))
+                else:
+                    out = not fixed and not stands(w, r, terrain, p)
+                if out:
+                    n[kind] += 1
+                else:
+                    keep.append(r)
+            if kind in w:
+                if len(keep) < len(w[kind]):
+                    q = w.setdefault("left_out_for_the_ground", {})
+                    q[kind] = q.get(kind, 0) + len(w[kind]) - len(keep)
+                w[kind] = keep
+    return n
 
 
 def window_world(w, win):
