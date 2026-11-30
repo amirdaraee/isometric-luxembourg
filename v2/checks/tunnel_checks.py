@@ -31,14 +31,21 @@ import shapely
 from shapely.geometry import LineString, MultiPoint
 
 from v2.checks.framework import Report
-from v2.checks.g1_checks import WEB, _jumps, _lab, box_pixels, box_tris, viewer_server
+from v2.checks.g1_checks import WEB, _jumps, _lab, box_tris, viewer_server
+from v2.checks import g1_checks
 from v2.checks.layer_checks import TileCache
 from v2.layers import tunnels as T
-from v2.layers.common import CLASS, COLOUR_LAYERS, TILE, Scene, project, project_local, unproject
+from v2.layers.common import CLASS, COLOUR_LAYERS, MAP_Z, TILE, Scene
+# every pixel here is a map pixel: the viewer's frames at ?z=1 and the tiles at zoom MAP_Z
+from v2.checks.layer_checks import project_local_map as project_local, project_map as project, unproject_map as unproject
 from v2.layers.light import LIGHT
 from v2.layers.raster import HeightField, raster_tris
 
 VIEW_W, VIEW_H = 1600, 1200
+
+
+def box_pixels(V, T_):
+    return g1_checks.box_pixels(V, T_, project)
 DATE = "2026-06-21"
 FLOOR_CLASSES = (1, 4)            # the debug frame's classes: 1 floor, 2 wall, 3 end, 4 centre line, 5 vehicle
 
@@ -255,7 +262,7 @@ def measure_portals(F, views, which, ends, rel, P, mpp, depth_cm):
     portal_px  how far the portal pixels of layer 4 (its tiles' ids) reach outside the face's rectangle (the way's
                width + 1 m by its clearance, standing on the face's foot), in px: 0 when layer 4's portal is where
                the tube ends."""
-    tr = TileCache(rel, "transport", maxn=64)
+    tr = TileCache(rel, "transport", maxn=64, z=MAP_Z)
     other = {}
     for r in ends:
         if r["drawn"]:

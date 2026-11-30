@@ -9,7 +9,7 @@ from shapely.geometry import Polygon
 from v2.checks import cutaway_checks as cc
 from v2.layers import cutaways as cw
 from v2.layers import geometry as G
-from v2.layers.common import CLASS, TILE, Tile, project, unproject
+from v2.layers.common import CLASS, TILE, Tile, cam, project, unproject
 
 E0, N0, Z0 = 77000.0, 75000.0, 300.0
 P = {"cutaway_wall_m": 0.5, "cutaway_roof_m": 0.4, "cutaway_slab_m": 0.3, "cutaway_min_storey_m": 2.4,
@@ -121,7 +121,7 @@ def test_cut_faces_lie_on_the_plane_and_the_opening_stays_in_the_outline():
     assert np.allclose(unproject(X[fl], Y[fl], L.depth[fl])[2], FLOOR)
     assert {int(v) for v in np.unique(k)} >= {cw.KIND[x] for x in ("outside", "cut", "inside_wall", "floor", "slab")}
     # the section's area, seen on its plane (normal east): pixels x pixel area / the cosine to the view
-    area = on_plane.sum() * 0.125 ** 2 / abs(float(np.array([1.0, 0, 0]) @ cw.TO_CAMERA))
+    area = on_plane.sum() * cam()["mpp"] ** 2 / abs(float(np.array([1.0, 0, 0]) @ cw.TO_CAMERA))
     assert area == pytest.approx(m["stats"][0]["section_m2"], rel=0.06)
 
 
@@ -175,7 +175,8 @@ def test_the_checks_own_model_agrees_with_the_drawing_and_catches_a_wrong_depth(
     deep = np.column_stack(unproject(px["px"], px["py"], px["depth"] + 0.05))
     near2 = M.near(deep, px["normal"])
     assert (~(near2["kept"] & near2["free"]))[interior].mean() > 0.9
-    assert M.face_depth_error(px["px"][cut], px["py"][cut], px["depth"][cut] + 0.05).min() > 0.01
+    # (all but the pixels at a corner of the slice, where the next face is that near along the ray)
+    assert (M.face_depth_error(px["px"][cut], px["py"][cut], px["depth"][cut] + 0.05) > 0.01).mean() > 0.99
     # an interior that spills one pixel over the mask is counted
     grown = interior.copy()
     grown[np.flatnonzero(~possible)[:7]] = True

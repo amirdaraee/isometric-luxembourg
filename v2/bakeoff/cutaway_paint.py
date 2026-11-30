@@ -738,7 +738,8 @@ def adopt(job: str = "K1", name: str = "cathedral", label: str | None = None, ds
     light = {"status": "reported, not a gate", "limit": c.get("light_across_limit"), "worst": c.get("light_across_worst"),
              "by_kind": c.get("light_across_kind"), "within_limit": c.get("light_across_within_limit")}
     return cw.write_painting(Path(dst) if dst else cw.PAINTINGS, name, raw, d["mask"], d["meta"]["frame_px"],
-                             {"job": job, "run": k7["run"], "candidate": label, "seed": c["seed"], "input": c["input"],
+                             {"mpp": d["meta"].get("mpp", cw.cam()["map_mpp"]),
+                              "job": job, "run": k7["run"], "candidate": label, "seed": c["seed"], "input": c["input"],
                               "painting_sha256": sha, "pass": c["pass"],
                               "gates": {g: c.get(g) for g in GATES}, "light_across": light,
                               "K7": {k: k7[k] for k in ("asked", "owner_words", "date", "candidate", "painting_sha256")},

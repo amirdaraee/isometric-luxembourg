@@ -1,7 +1,7 @@
 // The v2 viewer: navigation, the clock, the compositor, the simulation, labels and hover.
 // Test hooks for the headless checks live on window.__v2 (scripts/viewer_checks.mjs).
 
-import { BASE, fetchBin, fetchBytes, fetchJSON, inflate, undelta, type ReleaseIndex } from "./data.ts";
+import { BASE, fetchBin, fetchBytes, fetchJSON, inflate, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
@@ -161,17 +161,17 @@ async function main() {
   };
   const bufDecoded = new Map<string, { g: Uint8Array | null; i: Uint8Array | null } | null>();
   const bufferAt = (mx: number, my: number, z: number) => {
-    const size = 512 * 2 ** z, tx = Math.floor(mx / size), ty = Math.floor(my / size), name = `${tx}_${ty}`;
+    const size = 512 * levelScale(idx, z), tx = Math.floor(mx / size), ty = Math.floor(my / size), name = `${tx}_${ty}`;
     const key = `${z}/${name}`;
     if (!bufDecoded.has(key)) { bufDecoded.set(key, null); bufTile(z, name).then((b) => { bufDecoded.set(key, b); dirty = true; }); }
     const b = bufDecoded.get(key);
     if (!b || !b.g) return null;
-    const px = Math.floor((mx - tx * size) / 2 ** z), py = Math.floor((my - ty * size) / 2 ** z);
+    const px = Math.floor((mx - tx * size) / levelScale(idx, z)), py = Math.floor((my - ty * size) / levelScale(idx, z));
     const o = (py * 512 + px) * 4;
     const code = b.g[o] + b.g[o + 1] * 256;
     const dmin = idx.layers.buffers.tiles[String(z)][name];
     const id = b.i ? b.i[o] | (b.i[o + 1] << 8) | (b.i[o + 2] << 16) | (b.i[o + 3] << 24) : 0;
-    const sy = idx.camera.frame.sy1 - (ty * 512 + py + 0.5) * 2 ** z * idx.camera.mpp;
+    const sy = idx.camera.frame.sy1 - (ty * 512 + py + 0.5) * levelScale(idx, z) * idx.camera.mpp;
     return { depth: code === 65535 ? Infinity : (code + dmin) / 100 + Math.sqrt(3) * sy, id: id >>> 0 };
   };
   hooks.bufferAt = bufferAt;
@@ -179,7 +179,7 @@ async function main() {
   const cutDecoded = new Map<string, Uint8Array | null>();
   const cutDepthAt = (mx: number, my: number, z: number) => {
     let depth = Infinity;
-    const size = 512 * 2 ** z, tx = Math.floor(mx / size), ty = Math.floor(my / size), name = `${tx}_${ty}`;
+    const size = 512 * levelScale(idx, z), tx = Math.floor(mx / size), ty = Math.floor(my / size), name = `${tx}_${ty}`;
     for (const n of cutOn) {
       const lm = idx.cutaways!.landmarks[n];
       const dmin = lm.tiles[String(z)]?.[name];
@@ -191,10 +191,10 @@ async function main() {
       }
       const g = cutDecoded.get(key);
       if (!g) return NaN;                               // still loading: not known yet
-      const px = Math.floor((mx - tx * size) / 2 ** z), py = Math.floor((my - ty * size) / 2 ** z);
+      const px = Math.floor((mx - tx * size) / levelScale(idx, z)), py = Math.floor((my - ty * size) / levelScale(idx, z));
       const o = (py * 512 + px) * 4, code = g[o] + g[o + 1] * 256;
       if (code === 65535) continue;
-      const sy = idx.camera.frame.sy1 - (ty * 512 + py + 0.5) * 2 ** z * idx.camera.mpp;
+      const sy = idx.camera.frame.sy1 - (ty * 512 + py + 0.5) * levelScale(idx, z) * idx.camera.mpp;
       depth = Math.min(depth, (code + dmin) / 100 + Math.sqrt(3) * sy);
     }
     return depth;
@@ -209,7 +209,7 @@ async function main() {
   };
   const labelHidden = (px: number, py: number, depth: number, z: number) => {
     const d = depthAt(px, py, z);
-    return d !== null && Number.isFinite(d) && d < depth - 1.5 * 2 ** z;
+    return d !== null && Number.isFinite(d) && d < depth - 1.5 * levelScale(idx, z);
   };
   hooks.depthAt = depthAt;
   hooks.labelHidden = labelHidden;

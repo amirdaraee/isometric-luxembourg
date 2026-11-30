@@ -3,17 +3,18 @@ tile: a replaced building's pixels of layer 5 are gone, the cutaway's are in the
 import numpy as np
 
 from v2.checks.cutaway_view_checks import Window, probe_grid
-from v2.layers.common import TILE, depth_ref, write_tile
+from v2.layers.common import MAP_Z, TILE, depth_ref, write_tile
 
 NAME = "3_2"
+Z = str(MAP_Z)                      # the zoom the viewer shows at ?z=1: one pixel per map pixel
 
 
 def tile(folder, depth_m, k=None, ids=None, value=100):
-    ref = depth_ref(NAME)[:, None]
+    ref = depth_ref(NAME, MAP_Z)[:, None]
     d = np.where(np.isfinite(depth_m), ref + depth_m, np.inf)
     rgb = np.full((TILE, TILE, 3), value, np.uint8)
-    return write_tile(folder / "0", NAME, rgb=rgb, depth=d, normal=np.tile([0.0, 0.0, 1.0], (TILE, TILE, 1)),
-                      k=k, ids=ids, q=101)
+    return write_tile(folder / Z, NAME, rgb=rgb, depth=d, normal=np.tile([0.0, 0.0, 1.0], (TILE, TILE, 1)),
+                      k=k, ids=ids, q=101, z=MAP_Z)
 
 
 def test_expected_frame_with_and_without_the_cutaway(tmp_path):
@@ -25,11 +26,11 @@ def test_expected_frame_with_and_without_the_cutaway(tmp_path):
     c = inf.copy(); ck = np.zeros((TILE, TILE), np.uint8)
     c[100:200, 150:200] = 7.0; ck[100:200, 150:200] = 2                    # the kept half's section, further back
     c[100:200, 300:400] = 6.0; ck[100:200, 300:400] = 7                    # the other building, at layer 5's depth
-    idx = {"layers": {L: {"tiles": {"0": {}}} for L in ("ground", "relief", "water", "transport", "buildings", "structures", "trees")},
-           "cutaways": {"landmarks": {"x": {"replaces_index": [3], "tiles": {"0": {}}}}}}
-    idx["layers"]["ground"]["tiles"]["0"][NAME] = tile(tmp_path / "ground", ground, k=np.full((TILE, TILE), 6, np.uint8))
-    idx["layers"]["buildings"]["tiles"]["0"][NAME] = tile(tmp_path / "buildings", b, k=(np.isfinite(b)).astype(np.uint8), ids=bid, value=50)
-    idx["cutaways"]["landmarks"]["x"]["tiles"]["0"][NAME] = tile(tmp_path / "cutaways" / "x", c, k=ck, ids=bid, value=200)
+    idx = {"layers": {L: {"tiles": {Z: {}}} for L in ("ground", "relief", "water", "transport", "buildings", "structures", "trees")},
+           "cutaways": {"landmarks": {"x": {"replaces_index": [3], "tiles": {Z: {}}}}}}
+    idx["layers"]["ground"]["tiles"][Z][NAME] = tile(tmp_path / "ground", ground, k=np.full((TILE, TILE), 6, np.uint8))
+    idx["layers"]["buildings"]["tiles"][Z][NAME] = tile(tmp_path / "buildings", b, k=(np.isfinite(b)).astype(np.uint8), ids=bid, value=50)
+    idx["cutaways"]["landmarks"]["x"]["tiles"][Z][NAME] = tile(tmp_path / "cutaways" / "x", c, k=ck, ids=bid, value=200)
     w = Window(tmp_path, idx, 3 * TILE, 2 * TILE, TILE, TILE)
     off = w.expected([])
     assert (off["layer"][100:200, 100:200] == 5).all() and (off["k"][100:200, 100:200] == 1).all() and not off["from_cut"].any()
@@ -37,7 +38,7 @@ def test_expected_frame_with_and_without_the_cutaway(tmp_path):
     on = w.expected(["x"])
     assert (on["layer"][100:200, 100:150] == 1).all()                       # the slice: open to the ground behind
     assert (on["layer"][100:200, 150:200] == 5).all() and (on["k"][100:200, 150:200] == 2).all()
-    assert np.allclose(on["depth"][150, 175] - depth_ref(NAME)[150], 7.0, atol=0.006) and (on["rgb"][150, 175] == 200).all()
+    assert np.allclose(on["depth"][150, 175] - depth_ref(NAME, MAP_Z)[150], 7.0, atol=0.006) and (on["rgb"][150, 175] == 200).all()
     assert on["from_cut"][100:200, 300:400].all() and (on["k"][100:200, 300:400] == 7).all()   # a tie: the later one
     assert np.array_equal(on["depth"][:, 300:400], off["depth"][:, 300:400])
 

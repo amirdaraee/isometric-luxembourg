@@ -7,7 +7,7 @@ grounds, rail ground, building sites, under everything else. **Made by:** code (
 place=square, area:highway), the palette (`ground.*`), paper grain. The orthophoto may be used to *classify* only
 (lawn vs paving where OSM is silent), never as colour, so no car or shadow in the photo can reach the layer.
 
-**Output.** RGBA tiles, 0.125 m/px, at the terrain's height (depth = terrain depth). Alpha 0 under buildings is not
+**Output.** RGBA tiles, one art pixel a pixel (camera.md), at the terrain's height (depth = terrain depth). Alpha 0 under buildings is not
 needed (layer 5 covers them), but the ground is complete under them so a building can be switched off.
 
 **Rules.**

@@ -26,7 +26,7 @@ from shapely.strtree import STRtree
 from v2.layers import detail
 from v2.layers import geometry as G
 from v2.layers import tree_forms
-from v2.layers.common import (C30, CLASS, R2, S30, VIEW, cam, grain, pal, project)
+from v2.layers.common import (C30, CLASS, LINE, R2, S30, VIEW, cam, grain, ink_mask, pal, project)
 from v2.layers.raster import HeightField, bary, raster_ellipsoids, raster_tris, terrain_scan
 
 # ground classes, lowest priority first (layer-01-ground.md rule 1); k byte = index
@@ -41,7 +41,7 @@ GREEN = {"grass", "cemetery", "garden", "meadow", "scrub", "wood", "pitch"}
 URBAN = {"residential", "commercial", "retail", "industrial", "construction", "railway", "education", "religious",
          "civic", "institutional", "garages", "military"}
 TREE_TYPES = ["deciduous_green", "deciduous_red", "conifer", "other"]
-DU = 0.125            # plan canvas: metres per column (= one screen column) and per row
+DU = cam()["mpp"]      # plan canvas: metres per column (= one screen column) and per row
 
 
 def ground_class(tg: dict):
@@ -520,10 +520,11 @@ class Renderer:
             rgb[hi_] = self.rock_rgb(t["e"][hi_], t["n"][hi_], t["z"][hi_])
         if lo_.any():
             rgb[lo_] = cliffs.dry_stone(t["e"][lo_], t["n"][lo_], t["z"][lo_])
-        # class borders: 1 px soft ink (40%) where the class changes to the right or below
-        edge = np.zeros(m.shape, bool)
-        edge[:, :-1] |= (k[:, :-1] != k[:, 1:]) & m[:, :-1] & m[:, 1:]
-        edge[:-1, :] |= (k[:-1, :] != k[1:, :]) & m[:-1, :] & m[1:, :]
+        # class borders: soft ink (40%), one map pixel wide, where the class changes to the right or below
+        eh, ev = np.zeros(m.shape, bool), np.zeros(m.shape, bool)
+        eh[:, :-1] = (k[:, :-1] != k[:, 1:]) & m[:, :-1] & m[:, 1:]
+        ev[:-1, :] = (k[:-1, :] != k[1:, :]) & m[:-1, :] & m[1:, :]
+        edge = ink_mask(eh, ev, False, False) & m
         ink = pal("ink", "line_soft")
         rgb[edge] = rgb[edge] * 0.6 + ink * 0.4
         out.rgb = np.clip(np.round(rgb), 0, 255).astype(np.uint8) * m[..., None]
@@ -818,16 +819,16 @@ class Renderer:
                     for s, t0 in sleepers(en, 0.65):
                         a = s - t0 * 1.3
                         b = s + t0 * 1.3
-                        d_rgb.line([tuple(cv_xy(cv, a)), tuple(cv_xy(cv, b))], fill=_c("transport.sleeper"), width=2)
+                        d_rgb.line([tuple(cv_xy(cv, a)), tuple(cv_xy(cv, b))], fill=_c("transport.sleeper"), width=2 * LINE)
                 col = _c("transport.rail") if style != "tram" else _c("transport.tram")
                 for off in (gauge / 2, -gauge / 2):
                     o = offset_line(en, off)
-                    d_rgb.line([tuple(cv_xy(cv, p)) for p in o], fill=col, width=1)
+                    d_rgb.line([tuple(cv_xy(cv, p)) for p in o], fill=col, width=LINE)
             elif style == "steps":
                 for s, t0 in sleepers(en, 0.32):
                     w = float(e["width"]) / 2
                     d_rgb.line([tuple(cv_xy(cv, s - t0 * w)), tuple(cv_xy(cv, s + t0 * w))],
-                               fill=_c("transport.steps|ink.line|0.35"), width=1)
+                               fill=_c("transport.steps|ink.line|0.35"), width=LINE)
             elif style == "road":
                 lanes = int(float(e.get("lanes") or 1))
                 oneway = str(e.get("oneway")) == "True"
@@ -1148,17 +1149,12 @@ class Renderer:
             dzy = (np.abs(np.diff(zf, axis=0)) > 0.6) & ~sv
             e[:-1, :] |= (gdv | dzy) & (got[:-1, :] | got[1:, :])
             # the line goes on the nearer side of a change (so outlines hug the object, not what is behind it)
-            e2 = np.zeros((H, W), bool)
             zz = np.where(got, zb, np.inf)
             right_nearer = np.zeros((H, W), bool); right_nearer[:, :-1] = zz[:, 1:] < zz[:, :-1]
             down_nearer = np.zeros((H, W), bool); down_nearer[:-1, :] = zz[1:, :] < zz[:-1, :]
             eh = np.zeros((H, W), bool); eh[:, :-1] = (gdh | dz) & (got[:, :-1] | got[:, 1:])
             ev = np.zeros((H, W), bool); ev[:-1, :] = (gdv | dzy) & (got[:-1, :] | got[1:, :])
-            e2 |= eh & ~right_nearer
-            e2[:, 1:] |= eh[:, :-1] & right_nearer[:, :-1]
-            e2 |= ev & ~down_nearer
-            e2[1:, :] |= ev[:-1, :] & down_nearer[:-1, :]
-            e2 &= got
+            e2 = ink_mask(eh, ev, right_nearer, down_nearer) & got
             rgb[e2] = rgb[e2] * 0.35 + ink * 0.65
         n = np.zeros((H, W, 3))
         nn = nr[t]
@@ -1384,15 +1380,12 @@ class Renderer:
             w_tuft, w_lobe, w_out = CROWN_LINES if self.art in ("a", "b") else (0.32, 0.32, 0.5)
             grp = np.where(crown, g["group"][np.maximum(lobe, 0)], -1)
             edge = np.where(crown, 1, 0) if self.art in ("a", "b") else np.where(crown, ib, -1)
+            rn = np.zeros((H, W), bool); rn[:, :-1] = zb[:, 1:] < zb[:, :-1]
+            dn = np.zeros((H, W), bool); dn[:-1, :] = zb[1:, :] < zb[:-1, :]
             for idg, wgt, two_sided in ((np.where(crown, lobe, -1), w_tuft, False), (grp, w_lobe, False), (edge, w_out, True)):
-                dh, dv = idg[:, :-1] != idg[:, 1:], idg[:-1, :] != idg[1:, :]
-                e = np.zeros((H, W), bool)
-                if two_sided:
-                    e[:, :-1] |= dh; e[:, 1:] |= dh; e[:-1, :] |= dv; e[1:, :] |= dv
-                else:
-                    e[:, :-1] |= dh & (zb[:, :-1] <= zb[:, 1:]); e[:, 1:] |= dh & (zb[:, 1:] < zb[:, :-1])
-                    e[:-1, :] |= dv & (zb[:-1, :] <= zb[1:, :]); e[1:, :] |= dv & (zb[1:, :] < zb[:-1, :])
-                e &= crown
+                eh = np.zeros((H, W), bool); eh[:, :-1] = idg[:, :-1] != idg[:, 1:]
+                ev = np.zeros((H, W), bool); ev[:-1, :] = idg[:-1, :] != idg[1:, :]
+                e = ink_mask(eh, ev, rn, dn, both=two_sided) & crown
                 rgb[e] = rgb[e] * (1 - wgt) + ink * wgt
         got = np.isfinite(zb)
         k = np.where(crown, 1 + g["type"][np.maximum(ib, 0)], np.where(got, 8, 0)).astype(np.uint8)

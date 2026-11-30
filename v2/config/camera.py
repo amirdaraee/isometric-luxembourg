@@ -12,11 +12,18 @@ Map pixels: px = (sx - sx0) / mpp, py = (sy1 - sy) / mpp, with v2's mpp = 0.125 
 makes the conversion to v1 pixels exact and simple:
 
     v1_px = v2_px / 2 - v1_offset_px        (v1_offset_px from camera.json, whole multiples of 2048)
+
+**Map pixels and art pixels.** A map pixel (0.125 m, `camera()`) is the unit of places: the scene's pixel positions,
+the viewer's address (?x, ?y, ?z) and the owner's notes are in map pixels and never change. The art (every layer
+tile, and everything the layer stages and their checks measure in pixels) is drawn at `detail()` art pixels per map
+pixel along each axis: `art_camera()` is the same camera with mpp = 0.125 / detail. Detail 1 is the quick draft,
+detail 2 the fine build (camera.json "detail", or V2_DETAIL).
 """
 from __future__ import annotations
 
 import json
 import math
+import os
 from functools import lru_cache
 
 import numpy as np
@@ -29,6 +36,26 @@ R = 1 / math.sqrt(2)
 @lru_cache(maxsize=None)
 def camera() -> dict:
     return json.loads((CONFIG / "camera.json").read_text())
+
+
+DETAILS = (1, 2)
+
+
+def detail() -> int:
+    """Art pixels per map pixel along each axis: V2_DETAIL, or camera.json "detail" (1 the draft, 2 the fine build)."""
+    d = int(os.environ.get("V2_DETAIL") or camera().get("detail", 1))
+    if d not in DETAILS:
+        raise SystemExit(f"unknown detail {d!r}; known: {', '.join(map(str, DETAILS))}")
+    return d
+
+
+@lru_cache(maxsize=None)
+def art_camera() -> dict:
+    """The camera of the art: `camera()` with detail() art pixels per map pixel (mpp, and the frame's size in pixels)."""
+    c, d = camera(), detail()
+    f = c["frame"]
+    return {**c, "detail": d, "map_mpp": c["mpp"], "mpp": c["mpp"] / d,
+            "frame": {**f, "width_px": f["width_px"] * d, "height_px": f["height_px"] * d}}
 
 
 def _c():

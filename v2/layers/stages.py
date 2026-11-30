@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from v2.layers.common import COLOUR_LAYERS, Scene, TILE, pack_bin, write_tile
+from v2.layers.common import COLOUR_LAYERS, LINE, MAP_Z, Scene, TILE, pack_bin, write_tile
 from v2.layers.tiles import layer_writer, levels_for, pyramid, run_tiles, write_index
 
 # lossless colour: relief and water (masks-like), and layers 5-7: their drawn detail (windows, tiles, leaves) loses
@@ -118,7 +118,7 @@ def layer_buffers(ctx):
 
 # ------------------------------------------------------------------------------------------------ layer 9
 def layer_light(ctx):
-    from v2.layers.light import LIGHT, build_heightmap
+    from v2.layers.light import build_heightmap
     from v2.layers.render import Renderer
     sc = Scene(ctx.dep("scene"))
     g, t = _osm(ctx)
@@ -129,7 +129,7 @@ def layer_light(ctx):
     (ctx.out / "shadow_b.bin").write_bytes(pack_bin(B))
     np.save(ctx.out / "building_id.npy", hm.b_id.astype(np.int32))
     meta = {"e0": hm.e0, "n0": hm.n0, "step": hm.step, "width": hm.shape[1], "height": hm.shape[0], "zbase": hm.zbase,
-            "files": ["shadow_a.bin", "shadow_b.bin"], "encoding": LIGHT["heightmap"]}
+            "files": ["shadow_a.bin", "shadow_b.bin"], "encoding": hm.encoding()}
     ctx.write_json("light.json", meta, indent=1)
     return {"shape": list(hm.shape), "bytes": (ctx.out / "shadow_a.bin").stat().st_size + (ctx.out / "shadow_b.bin").stat().st_size}
 
@@ -169,11 +169,11 @@ def layer_labels(ctx):
 
 
 # ------------------------------------------------------------------------------------------------ release
-FAR_FROM_ZOOM = 2
+FAR_FROM_ZOOM = 2 + MAP_Z          # from 4 map pixels per tile pixel out, at any detail
 
 
 def layer_far(ctx):
-    """Far zoom (tiles-hosting.md "Far zoom", PLAN_V2 section 5): from zoom 2 out, the colour layers merged into one
+    """Far zoom (tiles-hosting.md "Far zoom", PLAN_V2 section 5): from FAR_FROM_ZOOM out, the colour layers merged into one
     tile set by depth (the nearest surface per pixel, ties to the later layer, the relief multiplied onto the ground
     under it), so a far view loads one set of tiles instead of seven. k = layer * 16 + the layer's class. Near zooms
     stay per layer; the viewer uses this set only while every colour layer is on."""
@@ -232,7 +232,9 @@ def release(ctx):
     from v2.config.camera import camera
     sc = Scene(ctx.dep("scene"))
     idx = {"area": sc.area, "camera": {k: camera()[k] for k in ("origin_en", "elevation_deg", "mpp", "frame", "v1_offset_px")},
-           "tile_px": TILE, "layers": {}, "depth_cm": [None, None]}
+           "tile_px": TILE, "detail": LINE, "layers": {}, "depth_cm": [None, None]}
+    # the camera above is the map's (0.125 m per map pixel): the viewer's places are in map pixels; a tile at zoom z
+    # has `detail` pixels per map pixel at zoom 0 (camera.py "Map pixels and art pixels")
     from v2.layers.common import depth_ref
     lo, hi = 10 ** 12, -10 ** 12
     for name in RELEASE_LAYERS:
@@ -251,7 +253,7 @@ def release(ctx):
     idx["far_from_zoom"] = FAR_FROM_ZOOM
     tx = [int(n.split("_")[0]) for n in idx["layers"]["buffers"]["tiles"]["0"]]
     ty = [int(n.split("_")[1]) for n in idx["layers"]["buffers"]["tiles"]["0"]]
-    idx["extent_px"] = [min(tx) * TILE, min(ty) * TILE, (max(tx) + 1) * TILE, (max(ty) + 1) * TILE]
+    idx["extent_px"] = [v * TILE // LINE for v in (min(tx), min(ty), max(tx) + 1, max(ty) + 1)]       # map pixels
     for name, files in (("layer_light", ["light.json", "shadow_a.bin", "shadow_b.bin"]),
                         ("layer_night", ["night.json", "windows.bin", "lamps.bin"]),
                         ("layer_vehicles", ["vehicles.json", "transit.json"]),

@@ -3,8 +3,11 @@
 **Why R2.** The commune at 0.125 m/px is 121 856 × 66 048 px per layer (8 Gpx); with several layers, buffers and
 seasons that is far over GitHub Pages' 1 GB. v1's viewer already reads tiles from a configurable URL.
 
-**Tile sets.** One per layer and channel group (`config/layers.json` "tiles"): 512 × 512 px, zoom 0 = full
-resolution (0.125 m), each level halves, down to one tile for the commune. Paths:
+**Tile sets.** One per layer and channel group (`config/layers.json` "tiles"): 512 × 512 px, zoom 0 = the art's
+full resolution (0.0625 m in a fine build, 0.125 m in a draft: camera.md "Art pixels"), each level halves, down to
+one tile for the commune. The index holds the map's camera (0.125 m per map pixel) and `detail`; a tile at zoom z
+covers `512 · 2^z / detail` map pixels (`levelScale` in the viewer). Measured on the test area (29 Nov 2026): a
+fine release is about 3 times a draft's bytes. Paths:
 
     <bucket>/<release>/<layer>[/<variant>]/<z>/<x>_<y>.webp
     <bucket>/<release>/index.json        layers, variants, zoom range, frame (camera.json), per-tile depth offsets

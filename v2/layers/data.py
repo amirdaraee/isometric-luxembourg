@@ -26,7 +26,7 @@ from shapely.geometry import LineString, Point, shape
 
 from v2.config import CONFIG, raw_dir
 from v2.config.camera import camera
-from v2.layers.common import R2, project
+from v2.layers.common import LINE, R2, project
 from v2.layers.light import LIGHT
 
 UNIT = 0.25            # simulation units: v1's map pixel was 0.25 m
@@ -328,8 +328,8 @@ def labels_data(R):
         out.append({"name": name, "cat": "street", "src": "osm", "e": float(en[k, 0]), "n": float(en[k, 1]),
                     "z": float(z[k]), "prio": 5, "angle": round(ang, 1), "len_m": round(L)})
     for o in out:
-        px, py, d = project(o["e"], o["n"], o["z"])
-        o["px"], o["py"], o["depth"] = round(float(px), 1), round(float(py), 1), round(float(d), 2)
+        px, py, d = project(o["e"], o["n"], o["z"])           # the viewer's places are in map pixels (camera.py)
+        o["px"], o["py"], o["depth"] = round(float(px) / LINE, 1), round(float(py) / LINE, 1), round(float(d), 2)
         o["e"], o["n"], o["z"] = round(o["e"], 2), round(o["n"], 2), round(o["z"], 2)
     out.sort(key=lambda o: (o["prio"], o["name"]))
     return out

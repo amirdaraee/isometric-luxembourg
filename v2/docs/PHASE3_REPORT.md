@@ -4304,3 +4304,167 @@ What is not right yet, seen in that look:
 
 44, 46, 65, 66, 67 and 69 stand. No new question.
 
+
+## 46. Twice the detail: the art's pixel is a setting (29 November, $0)
+
+The owner: "resolution of the map is a bit low, can't we do anything about it?" Asked once, with the measured
+costs: "Twice the detail".
+
+### 46.1 The cause
+
+The art was drawn at one pixel per map pixel, 12.5 cm. A Retina screen shows a map pixel on four device pixels,
+so the viewer enlarged every tile twice and a window's glazing bars, a shutter's slats and a roof's tiling were
+one pixel wide or lost. The pixel size was written into the drawing: line widths, tile aprons, the checks'
+distances and the viewer's zoom levels all took "a pixel" to be a map pixel.
+
+### 46.2 What was built
+
+One setting: `camera.json` "detail", the number of art pixels across a map pixel (1 the draft, 2 the fine build
+and the default; `V2_DETAIL` sets it for one build). Specs: camera.md "Art pixels", conventions.md, tiles-hosting.md.
+
+- **Map pixels and art pixels.** A map pixel stays the unit of places: the scene's positions, the viewer's
+  address, labels, notes and a release's extent. A link shows the same place at either detail. An art pixel
+  (`camera.art_camera()`, `common.cam()`) is the unit of drawing: every layer tile and what the tile checks
+  measure.
+- **The same drawing, sharper.** A width meant in metres was already in metres. A line "one pixel wide" is one map
+  pixel wide, `common.LINE` art pixels; the tiles' aprons are `2 * LINE`. So the fine build has the draft's line
+  weights and is not a thinner-lined drawing.
+- **Tiles.** Zoom 0 is the art's full resolution at either detail; the zoom with one pixel per map pixel is
+  `common.MAP_Z` (0 in a draft, 1 in a fine build). A release's index keeps the map camera and says its detail;
+  the far view starts one level later. The viewer's `levelScale(idx, z) = 2^z / detail` is the only place it
+  knows about the detail; a release without the field is a draft.
+- **Checks.** Checks that look at the screen, the shadow detector and the vehicle detector work at zoom `MAP_Z`
+  in map pixels, so their thresholds mean what they meant. Checks on tiles work at zoom 0 in art pixels
+  (checks.md "Pixels in these checks").
+- **Landmark cutaways.** The painted interior's inputs are written at the art's detail and a painting says its
+  own pixel size; an older painting is enlarged to the art's (`PAINT_EDGE_PX`, `PAINT_STRAY_SHARE`).
+- **Draft and fine builds keep their own folders**: the detail is part of every layer stage's key.
+
+### 46.3 What the fine build's first gate found
+
+56 of 62 stages passed. Four checks failed, each traced to its cause:
+
+| Check | What it showed | Cause | Fix |
+|---|---|---|---|
+| L5.1/L9.2 shadow detector, 1 of 229 materials | a railway 31% darker in the shadow than beside it | ballast and sleepers are two tones; 52 shadowed pixels lay on one, 1,900 lit ones on the other | a railway is compared with the lit pixels of the nearer colour, as a two-coloured wall is |
+| K5v labels in a cutaway, 35, 16 and 13 points | labels the check expected hidden were shown | the check script asked the viewer about zoom 0, not the zoom on screen | it asks about the zoom on screen |
+| K5b cathedral, 1 pixel | a section pixel with no material behind it | the check's 26 probes in the 1 cm around the point missed material 1 mm away under a steep roof | probes from just behind the face as well, inside the same ball |
+| K6b palace, 1 pixel | a pixel of the roof showing the courtyard behind | a real defect, below | `raster.EDGE_PX` |
+
+**Pinholes.** A wall is raised from the footprint and the roof over it is the model's own polygon: the two faces'
+common edge is not the same numbers in both, a few thousandths of a pixel apart, and a pixel centre between the
+two was on neither face. A detector for single pixels far behind the surface on both sides of them finds 327 in
+the test area's buildings, 101 of them gaps of this kind, in the draft too at twice the size; the fine build put
+one in a place a check looks at. The rasteriser now closes such a gap (conventions.md "Faces' edges",
+`raster.EDGE_PX`). The rule took three forms to get right: 46.4.
+
+### 46.4 A fix that made two defects, and what the gate could not see
+
+The first form of that rule let every face reach 0.01 px past its edges whatever its shape. The full gate then
+passed, 62 of 62. Looking over the pictures for the before/after page showed a dotted streak of shadow across a
+roof behind the cathedral that the old build did not have.
+
+- **The cause.** The shadow height map is drawn in plan, where a wall is a line as tall as the building. Outside
+  a face its depth is its plane's, and 0.01 px outside a face with no width is anywhere in its height range and
+  beyond: 1,698 cells along walls stood more than 3 m over their roofs, 294 of them at the map's ceiling of
+  76.5 m.
+- **The rule, corrected.** Where a face is thinner than a pixel across an edge, the margin is that share of its
+  thickness, so the depth a face writes is never more than 0.01 of its own range outside it (unit test: a wall
+  in plan beside a roof, and 200 random thin faces).
+- **Why every check passed.** L9.0 asks that the released height map is the one the same code draws again. No
+  check held the map to the buildings.
+- **`check_heightmap`, new in the gate** (`v2/checks/light_checks.py`, L9.7 to L9.10): no cell of a building or
+  a structure stands more than the map's unit and 1 cm over the highest corner of the faces over it, no
+  structure's underside hangs as much under the lowest, and no height sits at the most the map can store. On
+  the faulty map it finds 868 cells, the worst 75.9 m over its faces; on the corrected one none.
+- **The Red Bridge.** The new check's underside rule failed on the map as it had always been: 6,911 cells. The
+  bridge's deck is 75.2 m over the Alzette and a structure's height was stored in 255 units of 0.25 m, 63.75 m at
+  most. Top and underside were both stored there, a deck with no thickness: at 13:00 on 24 June, 449 of 10,400
+  points of the valley floor around the bridge had no shadow from it. The unit of each kind of height now
+  follows the tallest thing of that kind in the area, in steps of 0.05 m (`light.HeightMap.fit_units`; the test
+  area's structures: 0.3 m), and the map's `light.json` says which. The viewer already read the units from
+  there. Older than this step; found by the check written for my own mistake.
+
+**The second defect.** The gate on the layers rebuilt with the corrected rule failed on one pixel of 576,532 at
+Neumünster Abbey: K5c, the cutaway's roof one centimetre behind the buildings layer's.
+
+- **The cause.** Past its edge a face's plane carries on. A roof's far slope, hidden behind the ridge, ends at
+  the ridge like the near one; 0.01 px past the ridge its plane is in front of the roof beyond, and it took the
+  pixel. 2,223 roof pixels in the test area were drawn as a slope turned away from the camera, 28 without any
+  margin: single pixels, each lit as a face turned the other way.
+- **The rule in its third form: the margin closes gaps and changes nothing else.** A gap is a pixel centre inside
+  no face with faces within 0.01 px on opposing sides of it; an outline, faces on one side only, is not grown.
+  The gap's pixel goes to the face in front where the faces are, at the centre's mirror image inside them, and
+  only if the pixel is empty or held by something clearly behind. A face thinner than a pixel is one side of a
+  gap but takes the pixel only within that share of the margin (the height map's walls, above). Unit tests: a
+  hidden slope past a ridge, an outline, a gap beside a hidden face, a gap beside a hair-thin face, a gap in
+  front of a far building.
+- **Measured.** On 64 tiles round the abbey, 6.5 million building pixels, the layer differs from one drawn with
+  no margin at all in 10 pixels, each a gap closed in front of something 0.7 to 22 m behind; relief and transport
+  not at all; structures in 3. In the whole test area 25 roof pixels are drawn as a slope turned away (28 with
+  no margin), and the detector's count is 226 (327 with no margin, 233 with the second form).
+- **What stays open: the 226.** None is a gap under 0.02 px. 137 lie in slits the model itself has, between
+  0.02 and 1.6 px wide (1 mm to 10 cm on the ground, half of them over 4 cm): a roof ending short of the next
+  face. 79 have the surface's faces on one side only within a pixel, a notch one pixel wide. 10 were not
+  placed. Each shows what is behind it in one pixel. Closing them is a repair of the model, not of the
+  drawing, and is not done here.
+- **K5c itself.** Both depths are stored in whole centimetres and the check asked for "more than 1.0 cm": of two
+  pixels one step apart, one counted and one did not, as the two sums rounded. It now allows for the rounding
+  (a thousandth of a millimetre); the limit is unchanged.
+- **No new check.** K5c found it. A count of roof pixels turned away cannot be a gate at zero (28 are the
+  model's own), so the rule is held by its unit tests.
+
+### 46.5 Results
+
+| | Draft (detail 1) | Fine (detail 2) |
+|---|---|---|
+| Art pixel | 12.5 cm | 6.25 cm |
+| Drawing the layers, test area | 13 min | 38 min |
+| The gate's checks | to follow | 84 min |
+| Files in a release | 8,311 | 26,406 |
+| A release on disk | 609 MB | 1.6 GB |
+| Gate G3 | to follow | 63 of 63 |
+| Panning, all layers on (C2b, limit 60 fps) | to follow | 91.6 fps |
+| Panning in tunnel view (X8b, limit 60 fps) | to follow | 115.7 fps |
+
+Unit tests: 238 Python at either detail, 38 of the viewer.
+
+On the first fine gate the tunnel view's panning measured 12.4 fps against 113 to 118 before, with the cost of a
+frame unchanged at 0.5 ms. The owner's own browser tab was showing the map at the time. With nothing else on the
+GPU it measures as in the table.
+
+![Before and after at 13:00, three of the six places looked over, enlarged three times](img/test_fine_detail.jpg)
+
+### 46.6 Looked over before showing
+
+Six places at a Retina screen's density, 13:00 on 24 June, each cropped and enlarged three times, old release
+against new: behind the cathedral, the Grand Ducal Palace, Neumünster Abbey, a house by the Alzette in the
+Grund, a long roof south of the valley and a row of houses east of the Alzette. Windows have glazing bars and
+shutters have slats where they were smudges, roofs show their tiling, tree crowns keep the same outlines. Every
+layer is drawn at the fine size: the change of colour between neighbouring pixels inside a 2 x 2 block, over
+that between blocks, is 0.87 to 1.08 in all six colour layers (0 would be a draft enlarged). The streak of 46.4
+was found in this pass, and is gone in the builds after it. The Red Bridge's shadow lies across the valley floor
+at Pfaffenthal. The pictures here are from the fourth and final build; against the third's they differ in
+shadow edges by a pixel, in where the vehicles are, and in specks that are gone.
+
+Still to be seen:
+
+- **Shadow edges are as coarse as before.** The shadow height map has one height every 0.5 m. Against the finer
+  art the steps of a shadow's edge stand out more, and inside tree crowns they show as small teeth.
+- **The cathedral's painted interior** is its old painting enlarged: softer than the art around it, and one stray
+  pixel keeps the placeholder's colour.
+
+### 46.7 Not done
+
+- A finer shadow height map, or smoothing of shadow edges in the viewer.
+- A new painting of the cathedral's interior at the fine size (a paid run).
+- The whole city. The laptop's disk has 12 GB free; a rough estimate for the whole city is 15 GB as a draft and
+  60 GB fine. Old builds of the test area hold about 50 GB and are deleted only with the owner's word.
+- A building taller than 76.5 m gets a coarser unit by the same rule as the bridge; none stands in the test area,
+  so that side of the rule has run in a unit test only.
+- `?z=0` in the viewer's address is a magnification of nothing and the page does not load; the viewer does not
+  refuse it. As before this step.
+
+### 46.8 Open questions
+
+44, 46, 65, 66, 67 and 69 stand. No new question.

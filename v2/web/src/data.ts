@@ -10,6 +10,9 @@ export interface ReleaseIndex {
   camera: { origin_en: [number, number]; elevation_deg: number; mpp: number; frame: { sx0: number; sy1: number };
     v1_offset_px: [number, number] };
   tile_px: number;
+  /** Art pixels per map pixel along each axis (1 the draft, 2 the fine build; releases before it: 1). Every place
+   *  in the viewer (the view, labels, the address) is in map pixels; only the tiles are finer. */
+  detail?: number;
   levels: number;
   layers: Record<string, LayerIndex>;
   depth_cm: [number, number];
@@ -25,6 +28,12 @@ export interface ReleaseIndex {
   /** Landmark cutaways: their tiles under cutaways/<name>/ (releases built before them have none). */
   cutaways?: CutawaysIndex;
 }
+/** Map pixels per pixel of a tile at zoom z: 2^z over the release's detail (zoom 0 of a fine build is half a map
+ *  pixel per tile pixel). A tile at zoom z covers 512 times this. */
+export function levelScale(idx: { detail?: number }, z: number): number {
+  return 2 ** z / (idx.detail ?? 1);
+}
+
 export interface LightConfig {
   march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];

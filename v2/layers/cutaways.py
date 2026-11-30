@@ -51,7 +51,7 @@ from shapely.geometry import LineString, Polygon, box
 
 from v2.config import REPO, params
 from v2.layers import geometry as G
-from v2.layers.common import TILE, VIEW, Scene, Tile, pal, project, write_tile
+from v2.layers.common import LINE, TILE, VIEW, Scene, Tile, cam, pal, project, write_tile
 
 CUTS = REPO / "v2" / "data" / "structures" / "cutaways.json"
 PAINTINGS = REPO / "v2" / "data" / "structures" / "cutaway_paintings"
@@ -85,8 +85,10 @@ def owner_acceptance(record: dict) -> str | None:
 
 def write_painting(folder: Path, name: str, rgb, mask, frame_px, record: dict) -> dict:
     """A landmark's painted interior as the layer reads it: the painting cut to the opening mask (RGBA, alpha = the
-    mask) and its record. `frame_px`: the paint frame (x0, y0, width, height in map pixels); `record`: where it came
-    from (candidate, run), its checks with "pass" true, and the owner's acceptance of that candidate (K7)."""
+    mask) and its record. `frame_px`: the paint frame (x0, y0, width, height) in pixels of `record["mpp"]` metres
+    (the art pixels of the build whose paint inputs it was made from; none given: this build's); `record`: where it
+    came from (candidate, run), its checks with "pass" true, and the owner's acceptance of that candidate (K7). A
+    record without "mpp" on disk is a painting in map pixels (0.125 m): the paintings made before the fine build."""
     import hashlib
     from PIL import Image
     rgb, mask = np.asarray(rgb, np.uint8), np.asarray(mask, bool)
@@ -99,7 +101,7 @@ def write_painting(folder: Path, name: str, rgb, mask, frame_px, record: dict) -
     folder.mkdir(parents=True, exist_ok=True)
     rgba = np.dstack([np.where(mask[..., None], rgb, 0), (mask * 255).astype(np.uint8)])
     Image.fromarray(rgba, "RGBA").save(folder / f"{name}.png", optimize=True)
-    meta = {"landmark": name, "frame_px": [int(v) for v in frame_px], "opening_px": int(mask.sum()),
+    meta = {"landmark": name, "frame_px": [int(v) for v in frame_px], "mpp": cam()["mpp"], "opening_px": int(mask.sum()),
             "file": f"{name}.png", "sha256": hashlib.sha256((folder / f"{name}.png").read_bytes()).hexdigest(), **record}
     (folder / f"{name}.json").write_text(json.dumps(meta, indent=1))
     return meta
@@ -126,16 +128,31 @@ def load_painting(name: str, folder: Path | None = PAINTINGS) -> dict | None:
     return {"rgb": a[..., :3], "on": a[..., 3] > 127, "frame_px": meta["frame_px"], "meta": meta}
 
 
+PAINT_EDGE_PX = 3.0
+PAINT_STRAY_SHARE = 1e-4
+
+
 def paint_into(c: dict, frame, painting: dict) -> np.ndarray:
     """A painted interior into a drawn frame of the cut landmark (Cutaways.cut's dict), in place: the opening's
     pixels (k in OPENING) take the painting's colour at their map pixel; everything else, and depth, normals, ids
     and k, stay. Returns where it painted (bool, the frame's shape)."""
-    fx, fy, fw, fh = painting["frame_px"]
-    cols = np.floor(frame.centres[0]).astype(int) - fx
-    rows = np.floor(frame.centres[1]).astype(int) - fy
+    fx, fy, fw, fh = painting["frame_px"]                      # in the painting's own pixels (write_painting)
+    k = cam()["mpp"] / painting["meta"].get("mpp", cam()["map_mpp"])
+    cols = np.floor(frame.centres[0] * k).astype(int) - fx
+    rows = np.floor(frame.centres[1] * k).astype(int) - fy
     inside = ((rows >= 0) & (rows < fh))[:, None] & ((cols >= 0) & (cols < fw))[None, :]
     r, q = np.clip(rows, 0, fh - 1)[:, None], np.clip(cols, 0, fw - 1)[None, :]
-    on = np.isin(c["k"], OPENING) & inside & painting["on"][r, q]
+    painted = painting["on"][r, q]
+    if k != 1:
+        # drawn finer than the painting: the opening's edge falls inside pixels the painting's mask left out. There
+        # the pixel takes the nearest painted one, up to PAINT_EDGE_PX of the painting's pixels away
+        if "near" not in painting:
+            from scipy import ndimage
+            painting["near"] = ndimage.distance_transform_edt(~painting["on"], return_indices=True)
+        dist, (ir, iq) = painting["near"]
+        painted = dist[r, q] <= PAINT_EDGE_PX
+        r, q = ir[r, q], iq[r, q]
+    on = np.isin(c["k"], OPENING) & inside & painted
     c["rgb"] = np.where(on[..., None], painting["rgb"][r, q], c["rgb"]).astype(np.uint8)
     return on
 
@@ -150,7 +167,7 @@ def cut_params(P: dict | None = None) -> dict:
 
 
 def stage_params(area):
-    return cut_params()
+    return dict(cut_params(), detail=LINE)
 
 
 # ------------------------------------------------------------------------------------------------ convex clipping
@@ -819,7 +836,7 @@ def write_paint_inputs(C: Cutaways, name, folder: Path):
     lm = C.cuts["landmarks"][name]
     yy, xx = np.nonzero(mask)
     meta = {"landmark": name, "name": lm["name"], "slug": lm["slug"], "buildings": lm["buildings"],
-            "frame_px": [f.px0, f.py0, f.size, f.size], "mpp": 0.125, "zoom": 0,
+            "frame_px": [f.px0, f.py0, f.size, f.size], "mpp": cam()["mpp"], "zoom": 0,
             "about": "frame_px = x0, y0, width, height in v2 map pixels at zoom 0; one image pixel per map pixel",
             "opening_px": int(mask.sum()), "outline_px": int(c["outline"].sum()),
             "opening_bbox": [int(xx.min()), int(yy.min()), int(xx.max()) + 1, int(yy.max()) + 1] if len(xx) else None,
@@ -885,7 +902,9 @@ def layer_cutaways(ctx):
                                       k=k, ids=t.crop(c["ids"]), q=101)
             for kn, kv in KIND.items():
                 px[kn] += int((k == kv).sum())
-        if got[1]:
+        # drawn finer than the painting, a stray pixel of the inside can show where the painting's pixel held none (a
+        # gap one art pixel wide): it keeps the placeholder's colour. More than PAINT_STRAY_SHARE is another cut
+        if got[1] > (PAINT_STRAY_SHARE * got[0] if LINE > 1 else 0):
             raise RuntimeError(f"{name}: the painting leaves {got[1]} of the tiles' {got[0]} opening pixels unpainted "
                                f"(it was made for another cut or frame)")
         idx = pyramid(folder, idx0, levels, lossless=True, has_k=True, has_ids=True)

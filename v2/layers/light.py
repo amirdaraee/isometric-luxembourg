@@ -27,9 +27,17 @@ from v2.layers.raster import raster_tris
 LIGHT = json.loads((CONFIG / "light.json").read_text())
 
 
+UNITS = ("building_unit_m", "tree_unit_m", "structure_unit_m")
+CEILING = 254          # the most units a height is stored as: a cell at 255 is one the map could not hold
+UNIT_STEP_M = 0.05     # a unit made coarser for a tall thing is a multiple of this
+
+
 class HeightMap:
-    def __init__(self, e0, n0, step, shape, zbase):
+    def __init__(self, e0, n0, step, shape, zbase, units=None):
         self.e0, self.n0, self.step, self.shape, self.zbase = float(e0), float(n0), float(step), shape, float(zbase)
+        # metres per stored unit of a building's, a tree's and a structure's height (light.json "heightmap"; coarser
+        # where the area holds something taller than CEILING of them: fit_units)
+        self.units = {k: float((units or LIGHT["heightmap"])[k]) for k in UNITS}
         h, w = shape
         self.terrain = np.zeros(shape)
         self.b_top = np.zeros(shape)                 # building top above terrain (m), 0 = none
@@ -43,8 +51,23 @@ class HeightMap:
         h, w = self.shape
         return (self.e0 + (np.arange(w) + 0.5) * self.step, self.n0 + (np.arange(h) + 0.5) * self.step)
 
-    def encode(self):
+    def fit_units(self):
+        """Each height's unit is light.json's, or as much coarser as the tallest thing of its kind in the map needs to
+        be stored whole. (29 Nov 2026: the Red Bridge's deck is 75.2 m over the Alzette and a structure's height was
+        held to 255 units of 0.25 m, 63.75 m: its top and its underside were both stored there, a deck with no
+        thickness, and 449 of 10,400 points of the valley floor around it had lost its shadow at 13:00.)"""
         H = LIGHT["heightmap"]
+        for key, a in zip(UNITS, (self.b_top, self.t_top, self.s_top)):
+            need = math.ceil(float(a.max()) / CEILING / UNIT_STEP_M - 1e-9) * UNIT_STEP_M
+            self.units[key] = round(max(float(H[key]), need), 4)
+        return self
+
+    def encoding(self):
+        """light.json's "encoding": what the viewer and the checks read the stored map by."""
+        return {**LIGHT["heightmap"], **self.units}
+
+    def encode(self):
+        H = self.units
         A = np.zeros(self.shape + (4,), np.uint8)
         B = np.zeros(self.shape + (4,), np.uint8)
         t = np.clip(np.round((self.terrain - self.zbase) * 100), 0, 65535).astype(np.uint16)
@@ -60,9 +83,10 @@ class HeightMap:
         return A, B
 
     @classmethod
-    def decode(cls, A, B, e0, n0, step, zbase):
-        H = LIGHT["heightmap"]
-        hm = cls(e0, n0, step, A.shape[:2], zbase)
+    def decode(cls, A, B, e0, n0, step, zbase, units=None):
+        """units: the stored map's own (its light.json "encoding")."""
+        hm = cls(e0, n0, step, A.shape[:2], zbase, units)
+        H = hm.units
         hm.terrain = zbase + (A[..., 0].astype(float) + A[..., 1].astype(float) * 256) / 100
         hm.b_top = A[..., 2] * H["building_unit_m"]
         hm.t_top = A[..., 3] * H["tree_unit_m"]
@@ -156,7 +180,7 @@ def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures")) 
             ok = np.isfinite(zt)
             hm.s_top = np.where(ok, np.maximum(zt - hm.terrain, 0.25), 0)
             hm.s_bot = np.where(ok, np.clip(zbm - hm.terrain, 0, None), 0)
-    return hm
+    return hm.fit_units()
 
 
 # ------------------------------------------------------------------------------------------------ reference march

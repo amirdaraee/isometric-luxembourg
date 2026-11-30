@@ -3,7 +3,8 @@
 Specs: v2/docs/specs/conventions.md (tiles, depth, normals), layer-*.md, compositor.md.
 
 **Screen frame.** The camera (camera.md) maps a world point (E, N, z) to screen metres (sx, sy) and a view depth;
-v2 map pixels are px = (sx - sx0) / mpp, py = (sy1 - sy) / mpp. The three axes (sx, sy, depth) are orthonormal, so
+v2 art pixels are px = (sx - sx0) / mpp, py = (sy1 - sy) / mpp, with the art camera's mpp (0.125 m / detail; a
+"pixel" in the layers and their checks is an art pixel, camera.py). The three axes (sx, sy, depth) are orthonormal, so
 every layer can be drawn by casting view rays through pixel centres. A horizontal point can also be written in the
 *plan frame* (u, f): u = sx (along north-east) and f = (ln - le) / sqrt(2) (along north-west, away from the camera):
     sy = f sin30 + z cos30,  depth = f cos30 - z sin30,  le = (u - f) / sqrt(2),  ln = (u + f) / sqrt(2).
@@ -33,7 +34,6 @@ from v2.config import camera as cam_mod
 from v2.config import palette as palette_cfg
 
 TILE = 512
-APRON = 2                 # extra pixels drawn round every tile, for edge tests across tile borders; cropped
 EMPTY = 65535
 S30, C30 = 0.5, math.sqrt(3) / 2
 R2 = 1 / math.sqrt(2)
@@ -51,7 +51,31 @@ COLOUR_LAYERS = ["ground", "relief", "water", "transport", "buildings", "structu
 
 
 def cam():
-    return cam_mod.camera()
+    """The camera of the art (camera.py "Map pixels and art pixels"): every pixel of a layer is an art pixel."""
+    return cam_mod.art_camera()
+
+
+LINE = cam()["detail"]    # art pixels across one map pixel: a line drawn "one pixel wide" is this wide, at any detail
+MAP_Z = LINE.bit_length() - 1   # the zoom whose tiles have one pixel per map pixel (0 in the draft, 1 in the fine build)
+APRON = 2 * LINE          # extra pixels drawn round every tile, for edge tests across tile borders; cropped
+
+
+def ink_mask(eh, ev, right_nearer, down_nearer, width=None, both=False):
+    """The pixels of a line along marked pixel borders, `width` art pixels wide (LINE: one map pixel), on the nearer
+    side of each border (both: that wide on each side). eh[i, j] marks the border between pixels (i, j) and
+    (i, j + 1), ev[i, j] the one between (i, j) and (i + 1, j); all four arrays are (H, W)."""
+    w = LINE if width is None else width
+    H, W = eh.shape
+    out = np.zeros((H, W), bool)
+    rn, dn = np.broadcast_to(np.asarray(right_nearer, bool), (H, W)), np.broadcast_to(np.asarray(down_nearer, bool), (H, W))
+    left, right = (eh, eh) if both else (eh & ~rn, eh & rn)
+    up, down = (ev, ev) if both else (ev & ~dn, ev & dn)
+    for k in range(w):
+        out[:, :W - k] |= left[:, k:]
+        out[:, 1 + k:] |= right[:, :W - 1 - k]
+        out[:H - k, :] |= up[k:, :]
+        out[1 + k:, :] |= down[:H - 1 - k, :]
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ projection

@@ -158,28 +158,67 @@ def terrain_scan(hf: HeightField, tile, zmin, zmax, df=0.125):
 
 
 # ------------------------------------------------------------------------------------------------ triangles
+# A pixel centre this close to a triangle's edge (px) can be the triangle's. Faces that meet along an edge do not always
+# hold the same numbers for it (a wall is raised from the footprint, the roof over it is the model's own polygon): the
+# two edges lie a few thousandths of a pixel apart, and a pixel centre between them was on neither face, a pinhole
+# through the building to whatever stands behind it (29 Nov 2026: 101 such pixels in the test area's buildings, one in
+# the middle of the Grand Ducal Palace's roof, 0.0002 px from the roof's edge and 0.0004 px from the wall's; 226 more
+# single pixels show through slits the model itself has, a millimetre to 10 cm wide, which this does not close).
+# The margin closes such a gap and does nothing else:
+# - A gap has faces within the margin on opposing sides of the centre (more than a quarter turn apart, seen from
+#   it). Faces on one side only are an outline, and an outline is not grown.
+# - A face thinner than a pixel is one side of a gap like any other, but takes a pixel only within that share of the
+#   margin: outside a face its depth is its plane's, and a face seen edge-on has its whole depth within a hairline (a
+#   wall in the shadow height map's plan is a line as tall as the building: with the full margin, 1,698 cells along
+#   walls stood more than 3 m over their roofs, 294 of them at the map's ceiling, and cast streaks of shadow across
+#   the roofs).
+# - A pixel whose centre is inside a face stays that face's, unless the gap's is clearly in front: by more than the
+#   two could differ over twice the margin. Past an edge a plane carries on: a roof's far slope, hidden behind the
+#   ridge, came out a hair in front of the roof beyond the ridge (2,223 roof pixels in the test area drawn as the
+#   slope turned away from the camera, 28 without the margin).
+# - Of the faces at a gap the pixel goes to the one in front where they are, at the centre's mirror image inside
+#   them: of two faces sharing an edge the hidden one is in front only outside it.
+EDGE_PX = 0.01
+
+
 def raster_tris(P, D, tris, W, H, zbuf, tbuf, tri_offset=0, bias=None, max_cand=3_000_000):
     """Rasterise triangles into a depth buffer (in place).
 
     P: (V, 2) pixel coordinates in the buffer's frame (pixel i covers [i, i + 1), centre i + 0.5); D: (V,) depth;
     tris: (T, 3) vertex indices; zbuf: (H, W) float (inf = empty); tbuf: (H, W) int (-1 = empty) receives
-    tri_offset + triangle index. bias: optional per-triangle depth added (negative = pulled nearer) for decals."""
+    tri_offset + triangle index. bias: optional per-triangle depth added (negative = pulled nearer) for decals.
+    A triangle holds the pixel centres inside it, the nearest winning. A centre inside none, in a gap between
+    triangles within EDGE_PX of it, goes to one of them (one thinner than a pixel across an edge takes it only within
+    that share of EDGE_PX) when the pixel is empty or held by something clearly behind (see EDGE_PX): the depth
+    written there is its plane's, never more than EDGE_PX of the triangle's own depth range outside it."""
     if len(tris) == 0:
         return
     x = P[tris, 0]
     y = P[tris, 1]
     d = D[tris]
-    ix0 = np.ceil(x.min(1) - 0.5).astype(np.int64)
-    ix1 = np.floor(x.max(1) - 0.5).astype(np.int64)
-    iy0 = np.ceil(y.min(1) - 0.5).astype(np.int64)
-    iy1 = np.floor(y.max(1) - 0.5).astype(np.int64)
+    ix0 = np.ceil(x.min(1) - EDGE_PX - 0.5).astype(np.int64)
+    ix1 = np.floor(x.max(1) + EDGE_PX - 0.5).astype(np.int64)
+    iy0 = np.ceil(y.min(1) - EDGE_PX - 0.5).astype(np.int64)
+    iy1 = np.floor(y.max(1) + EDGE_PX - 0.5).astype(np.int64)
     ix0 = np.maximum(ix0, 0); iy0 = np.maximum(iy0, 0)
     ix1 = np.minimum(ix1, W - 1); iy1 = np.minimum(iy1, H - 1)
     area = (x[:, 1] - x[:, 0]) * (y[:, 2] - y[:, 0]) - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0])
     keep = (ix0 <= ix1) & (iy0 <= iy1) & (np.abs(area) > 1e-9)
+    # a weight is the distance to the edge opposite its corner, over the triangle's height on that edge: how far below
+    # zero each may go for the centre to be EDGE_PX outside that edge (reach), and to take the pixel never further
+    # than EDGE_PX itself (slack: the depth is the weights' sum, and a weight of -1 on a face seen edge-on is its
+    # whole depth range away)
+    edge = np.stack([np.hypot(x[:, 2] - x[:, 1], y[:, 2] - y[:, 1]), np.hypot(x[:, 0] - x[:, 2], y[:, 0] - y[:, 2]),
+                     np.hypot(x[:, 1] - x[:, 0], y[:, 1] - y[:, 0])], 1)
+    reach = -EDGE_PX * edge / np.maximum(np.abs(area), 1e-9)[:, None] - 1e-9
+    slack = np.maximum(reach, -EDGE_PX - 1e-9)
     idx = np.flatnonzero(keep)
     if not len(idx):
         return
+    zf = zbuf.reshape(-1)
+    tf = tbuf.reshape(-1)
+    mine = np.zeros(W * H, bool)                      # pixels this call's triangles hold by their inside
+    near = []                                         # centres at a margin: (pixel, triangle, its three weights)
     bw = ix1[idx] - ix0[idx] + 1
     bh = iy1[idx] - iy0[idx] + 1
     order = np.lexsort((bh, bw))
@@ -209,6 +248,11 @@ def raster_tris(P, D, tris, W, H, zbuf, tbuf, tri_offset=0, bias=None, max_cand=
         w2 = 1 - w0 - w1
         eps = -1e-9
         inside = inb & (w0 >= eps) & (w1 >= eps) & (w2 >= eps)
+        E = reach[sel][:, :, None, None]
+        t_i, r_i, c_i = np.nonzero(inb & ~inside & (w0 >= E[:, 0]) & (w1 >= E[:, 1]) & (w2 >= E[:, 2]))
+        if len(t_i):
+            near.append(((cy[t_i, r_i, c_i] - 0.5).astype(np.int64) * W + (cx[t_i, r_i, c_i] - 0.5).astype(np.int64), sel[t_i],
+                         np.column_stack([w0[t_i, r_i, c_i], w1[t_i, r_i, c_i], w2[t_i, r_i, c_i]])))
         dd = d[sel]
         dep = w0 * dd[:, 0, None, None] + w1 * dd[:, 1, None, None] + w2 * dd[:, 2, None, None]
         if bias is not None:
@@ -217,17 +261,58 @@ def raster_tris(P, D, tris, W, H, zbuf, tbuf, tri_offset=0, bias=None, max_cand=
         if len(t_i):
             pix = (cy[t_i, r_i, c_i] - 0.5).astype(np.int64) * W + (cx[t_i, r_i, c_i] - 0.5).astype(np.int64)
             dv = dep[t_i, r_i, c_i]
-            tv = sel[t_i] + tri_offset
+            tv = sel[t_i]
             o = np.lexsort((dv, pix))
             pix, dv, tv = pix[o], dv[o], tv[o]
             first = np.r_[True, pix[1:] != pix[:-1]]
             pix, dv, tv = pix[first], dv[first], tv[first]
-            zf = zbuf.reshape(-1)
-            tf = tbuf.reshape(-1)
             better = dv < zf[pix]
             zf[pix[better]] = dv[better]
-            tf[pix[better]] = tv[better]
+            tf[pix[better]] = tv[better] + tri_offset
+            mine[pix[better]] = True
         i = j
+    if not near:
+        return
+    # ---- the margins, once every inside is drawn
+    pix = np.concatenate([a[0] for a in near])
+    tv = np.concatenate([a[1] for a in near])
+    w = np.concatenate([a[2] for a in near])
+    dv = (w * d[tv]).sum(1) + (0.0 if bias is None else bias[tv])
+    # the depth's slope across each triangle (per px; none across one with no area), and each weight's across these
+    flat = np.where(np.abs(area) > 1e-9, area, np.inf)[:, None]
+    slope = np.column_stack([(d[:, 1] - d[:, 0]) * (y[:, 2] - y[:, 0]) - (d[:, 2] - d[:, 0]) * (y[:, 1] - y[:, 0]),
+                             (d[:, 2] - d[:, 0]) * (x[:, 1] - x[:, 0]) - (d[:, 1] - d[:, 0]) * (x[:, 2] - x[:, 0])]) / flat
+    steep = np.hypot(slope[:, 0], slope[:, 1])
+    gw = np.stack([np.column_stack([y[tv, 1] - y[tv, 2], x[tv, 2] - x[tv, 1]]),
+                   np.column_stack([y[tv, 2] - y[tv, 0], x[tv, 0] - x[tv, 2]]),
+                   np.column_stack([y[tv, 0] - y[tv, 1], x[tv, 1] - x[tv, 0]])], 1) / area[tv][:, None, None]
+    # the centre's mirror image in the edges it lies outside of: a weight below zero goes as far above it
+    step = ((-2 * np.minimum(w, 0.0) / (gw ** 2).sum(2))[:, :, None] * gw).sum(1)
+    within = dv + (slope[tv] * step).sum(1)
+    # a gap: seen from the centre the triangles lie more than a quarter turn apart (the widest empty turn between
+    # their directions is under three quarters)
+    turn = np.arctan2(step[:, 1], step[:, 0])
+    o = np.lexsort((turn, pix))
+    pix, tv, dv, within, turn = pix[o], tv[o], dv[o], within[o], turn[o]
+    first = np.r_[True, pix[1:] != pix[:-1]]
+    start = np.flatnonzero(first)
+    last = np.r_[start[1:], len(pix)] - 1
+    empty = np.where(first, 0.0, np.diff(turn, prepend=turn[0]))
+    widest = np.maximum(np.maximum.reduceat(empty, start), turn[start] + 2 * np.pi - turn[last])
+    gap = np.repeat(widest < 1.5 * np.pi, last - start + 1) & (w[o] >= slack[tv]).all(1)
+    pix, tv, dv, within = pix[gap], tv[gap], dv[gap], within[gap]
+    if not len(pix):
+        return
+    o = np.lexsort((within, pix))
+    pix, tv, dv = pix[o], tv[o], dv[o]
+    first = np.r_[True, pix[1:] != pix[:-1]]
+    pix, tv, dv = pix[first], tv[first], dv[first]
+    # what holds the pixel now: one of this call's triangles, or something drawn before (its slope is not known here:
+    # taken to be as steep as the triangle at the margin)
+    held = np.where(mine[pix], tf[pix] - tri_offset, tv)
+    take = ~np.isfinite(zf[pix]) | (dv + 2 * EDGE_PX * (steep[tv] + steep[held]) < zf[pix])
+    zf[pix[take]] = dv[take]
+    tf[pix[take]] = tv[take] + tri_offset
 
 
 def bary(P, tris, tri_idx, cx, cy):

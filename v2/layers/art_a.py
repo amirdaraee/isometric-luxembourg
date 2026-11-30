@@ -45,9 +45,11 @@ import shapely
 from shapely import contains_xy
 from shapely.geometry import Polygon
 
-from v2.layers.common import CLASS, RIGHT, UP, VIEW, pal
+from v2.layers.common import CLASS, RIGHT, UP, VIEW, cam, pal
 from v2.layers.detail import band, gp, ihash, slabs, soft_band, vnoise
 from v2.layers.geometry import Mesh, h01, tri_normals
+
+MPP = cam()["mpp"]      # metres per art pixel
 
 # a house's facade colour by rule: one of these by the building's id (the owner, 26 Nov 2026: the different colours
 # are back, in the cartoon look). No data says what colour a house is: the photo is from above
@@ -561,10 +563,10 @@ class ArtA:
         t_along = np.column_stack([e, np.zeros(n)])
         px_down, px_along = np.zeros(n), np.zeros(n)
         for axis in (RIGHT, UP):
-            d = 0.125 * (axis[None, :] - VIEW[None, :] * ((n3 @ axis) / vn)[:, None])
+            d = MPP * (axis[None, :] - VIEW[None, :] * ((n3 @ axis) / vn)[:, None])
             px_down = np.maximum(px_down, np.abs((d * t_down).sum(1)))
             px_along = np.maximum(px_along, np.abs((d * t_along).sum(1)))
-        px_down, px_along = np.maximum(px_down, 0.125), np.maximum(px_along, 0.125)
+        px_down, px_along = np.maximum(px_down, MPP), np.maximum(px_along, MPP)
         keep_c = np.clip((0.4 * course - px_down) / (0.1 * course), 0, 1) * slope_ok
         keep_j = np.clip((0.4 * width - px_along) / (0.1 * width), 0, 1) * keep_c
         RS = ROOF_STROKE

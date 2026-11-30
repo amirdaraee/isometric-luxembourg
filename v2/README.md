@@ -47,7 +47,14 @@ Phase 3 (gate G2 chose method A; `docs/PHASE3_REPORT.md`):
 .venv/bin/python -m v2.view test             # add ?xray (tunnel view) or ?cutaway (landmark cutaways) to the address
                                              # ?review: right-click a place to write a note on it (compositor.md, design 7)
 .venv/bin/python -m v2.build.sheets <before release folder> <after release folder>   # before/after sheets in docs/img
+V2_DETAIL=1 .venv/bin/python -m v2.build test g3   # a quick draft: the art at one pixel per map pixel (the default is 2)
 ```
+
+**Draft and fine builds** (`docs/specs/camera.md` "Art pixels"). `config/camera.json` "detail" is the number of art
+pixels across one map pixel: 2 (fine, 0.0625 m a pixel) is the default and what is shown and published; `V2_DETAIL=1`
+builds a draft at 0.125 m a pixel for day-to-day work. The drawing, its line weights, the viewer's addresses and
+labels are the same at both; each keeps its own output folders. On the test area the fine layers take about three
+times the draft's time and bytes.
 
 ## The build graph
 

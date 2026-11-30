@@ -19,6 +19,22 @@ commune (its bounding box + 300 m, at heights 150–480 m) has positive pixels:
 | v1 | 10373.3037 | 2774.1113 | 26 624 × 14 336 at 0.25 m |
 | v2 | 4741.3037 | 5334.1113 | 121 856 × 66 048 at 0.125 m |
 
+**Art pixels.** The art is drawn finer than the map is addressed. `camera.json` "detail" (1 or 2; `V2_DETAIL`
+overrides it for one build) is the number of art pixels across one map pixel:
+
+| detail | art pixel | for |
+|---|---|---|
+| 1 (draft) | 0.125 m | day-to-day work: a quick build of an area |
+| 2 (fine, the default) | 0.0625 m | what is looked at and what is published |
+
+A map pixel is the unit of places: the scene's stored positions, the viewer's address (`?x=&y=&z=`), labels, notes
+and a release's `extent_px`. It does not change with the detail, so a link shows the same place at either. An art
+pixel is the unit of drawing: every layer tile, and everything the layer stages and the tile checks measure
+(`camera.art_camera()`, which layers reach as `common.cam()`). A width meant in metres is given in metres; a "one
+pixel" line is one map pixel wide (`common.LINE` art pixels), so the drawing has the same line weights at either
+detail and the fine build is the same drawing, sharper. Draft and fine builds keep their own folders (the detail is
+part of every layer stage's key).
+
 Conversion, exact: `v1_px = v2_px / 2 − (22528, 10240)`; `v2_px = (v1_px + (22528, 10240)) · 2`
 (`camera.v2_to_v1_px`, `v1_to_v2_px`). v1 links (`?x=&y=`) map to v2 pixels with this.
 

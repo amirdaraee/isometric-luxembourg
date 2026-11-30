@@ -18,7 +18,7 @@
 // Any layer can be switched off (?off=...): it is then neither drawn nor casting shadows.
 
 import type { LightConfig, ReleaseIndex } from "../data.ts";
-import { fetchBin, fetchImage } from "../data.ts";
+import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { retryWaitMs, Stale } from "../loadq.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
@@ -478,12 +478,12 @@ export class Compositor {
   }
 
   level(view: View): number {
-    const z = Math.floor(Math.log2(1 / Math.max(view.scale, 1e-6)) + 0.25);
+    const z = Math.floor(Math.log2((this.idx.detail ?? 1) / Math.max(view.scale, 1e-6)) + 0.25);
     return Math.max(0, Math.min(this.idx.levels, z));
   }
 
   visibleTiles(view: View, z: number): [number, number][] {
-    const size = 512 * 2 ** z;
+    const size = 512 * levelScale(this.idx, z);
     const x0 = view.cx - this.W / 2 / view.scale, x1 = view.cx + this.W / 2 / view.scale;
     const y0 = view.cy - this.H / 2 / view.scale, y1 = view.cy + this.H / 2 / view.scale;
     const out: [number, number][] = [];
@@ -556,7 +556,7 @@ export class Compositor {
 
   /** The depth reference of a texture tile (row ty at zoom z): sy of its row 0 centre and the step per row. */
   syRef(z: number, ty: number): [number, number] {
-    const c = this.idx.camera, k = 2 ** z;
+    const c = this.idx.camera, k = levelScale(this.idx, z);
     return [c.frame.sy1 - (ty * 512 + 0.5) * k * c.mpp, -k * c.mpp];
   }
 
@@ -564,7 +564,7 @@ export class Compositor {
     const gl = this.gl, cfg = this.cfg;
     this.frameNo++;
     const z = this.level(view);
-    const size = 512 * 2 ** z;
+    const size = 512 * levelScale(this.idx, z);
     const tiles = this.visibleTiles(view, z);
     // ------------------------------------------------------------ 1. G-pass
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);

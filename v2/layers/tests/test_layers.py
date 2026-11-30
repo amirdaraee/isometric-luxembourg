@@ -77,6 +77,106 @@ def test_triangles_depth_buffer_keeps_the_nearest():
     assert abs((tb >= 0).sum() - (0.5 * 28 * 28 + 0.5 * 35 * 35 - 0.5 * 25 * 25 * 0)) < 400
 
 
+def test_faces_meeting_along_an_edge_leave_no_pinhole():
+    """Two faces whose common edge is not the same numbers in both (a hairline apart, through pixel centres): every
+    pixel centre along it is on one of them; a centre a tenth of a pixel outside a face is not on it."""
+    a = np.array([[2.5, 2.5], [40.5, 40.5], [2.5, 40.5]])                  # its long edge runs through pixel centres
+    b = np.array([[2.5 + 3e-4, 2.5 - 3e-4], [40.5 + 3e-4, 40.5 - 3e-4], [40.5, 2.5]])      # the same edge, 0.0004 px off
+    zb = np.full((48, 48), np.inf)
+    tb = np.full((48, 48), -1, np.int64)
+    raster_tris(np.concatenate([a, b]), np.full(6, 10.0), np.array([[0, 1, 2], [3, 4, 5]]), 48, 48, zb, tb)
+    assert (tb[np.arange(3, 40), np.arange(3, 40)] >= 0).all()
+    zb = np.full((48, 48), np.inf)
+    tb = np.full((48, 48), -1, np.int64)
+    raster_tris(np.array([[10.6, 2.0], [10.6, 30.0], [30.0, 16.0]]), np.full(3, 10.0), np.array([[0, 1, 2]]), 48, 48, zb, tb)
+    assert (tb[:, 10] == -1).all() and tb[16, 11] == 0                      # column 10's centres are 0.1 px outside
+
+
+def test_a_pinhole_is_closed_in_front_of_what_stands_behind():
+    a = np.array([[2.5, 2.5], [40.5, 40.5], [2.5, 40.5]])
+    b = np.array([[2.5 + 3e-4, 2.5 - 3e-4], [40.5 + 3e-4, 40.5 - 3e-4], [40.5, 2.5]])
+    far = np.array([[0.0, 0.0], [48.0, 0.0], [0.0, 96.0]])               # another building, 40 m behind, over all of it
+    zb = np.full((48, 48), np.inf)
+    tb = np.full((48, 48), -1, np.int64)
+    raster_tris(np.concatenate([a, b, far]), np.r_[np.full(6, 10.0), np.full(3, 50.0)], np.arange(9).reshape(3, 3), 48, 48, zb, tb)
+    k = np.arange(3, 40)
+    assert (tb[k, k] <= 1).all() and (tb[k, k] >= 0).all() and np.allclose(zb[k, k], 10.0)
+
+
+def _ridge(beyond=None):
+    """A roof's near slope and, behind it, its far slope: both end at the ridge, 0.004 px left of a column of pixel
+    centres. beyond: where another roof, level with the ridge, starts to the right of it (px), if there is one."""
+    x = 20.496
+    near = [[x, 2.0], [x, 40.0], [2.0, 20.0]]
+    hidden = [[x, 2.0], [x, 40.0], [5.0, 20.0]]
+    other = [] if beyond is None else [[beyond, 2.0], [beyond, 40.0], [40.0, 20.0]]
+    P = np.array(near + hidden + other)
+    D = np.array([10.0, 10.0, 8.0, 10.0, 10.0, 14.0] + [10.0] * len(other))   # past the ridge the far slope's plane is in front
+    zb = np.full((48, 48), np.inf)
+    tb = np.full((48, 48), -1, np.int64)
+    raster_tris(P, D, np.arange(len(P)).reshape(-1, 3), 48, 48, zb, tb)
+    return zb, tb
+
+
+def test_a_hidden_face_does_not_come_through_past_its_edge():
+    """Past the ridge the far slope's plane carries on in front of the roof beyond: the pixels there stay that roof's."""
+    zb, tb = _ridge(beyond=20.496)
+    assert (tb[4:38, 20] == 2).all() and np.allclose(zb[4:38, 20], 10.0)
+    assert (tb[18:22, 12] == 0).all()                                      # and the near slope is in front of the far one
+
+
+def test_an_outline_is_not_grown():
+    """Nothing beyond the ridge: the centres 0.004 px past it are on no face, as without a margin."""
+    zb, tb = _ridge()
+    assert (tb[:, 20] == -1).all() and (tb[18:22, 19] == 0).all()
+
+
+def test_a_gap_goes_to_a_face_that_is_seen():
+    """The roof beyond starts 0.0004 px past the centres: they are in a gap, and go to the near slope or to that
+    roof, never to the far slope behind the ridge."""
+    zb, tb = _ridge(beyond=20.5004)
+    assert np.isin(tb[4:38, 20], [0, 2]).all() and np.allclose(zb[4:38, 20], 10.0, atol=0.01)
+
+
+def test_a_gap_beside_a_hair_thin_face_is_closed_by_the_other():
+    """A strip 0.03 px wide lies 0.0006 px past the centres, a roof ends 0.0002 px before them: the strip is the
+    gap's other side, and the roof takes the pixels (the strip's own plane is not to be trusted outside it)."""
+    roof = [[20.4998, 2.0], [20.4998, 40.0], [2.0, 20.0]]
+    strip = [[20.5006, 2.0], [20.5006, 40.0], [20.5306, 40.0]]
+    P = np.array(roof + strip)
+    D = np.array([10.0, 10.0, 8.0, 10.0, 10.0, 30.0])                    # the strip is seen nearly edge-on: 20 m deep
+    zb = np.full((48, 48), np.inf)
+    tb = np.full((48, 48), -1, np.int64)
+    raster_tris(P, D, np.arange(6).reshape(2, 3), 48, 48, zb, tb)
+    assert (tb[4:38, 20] == 0).all() and np.allclose(zb[4:38, 20], 10.0, atol=0.01)
+
+
+def test_a_face_seen_edge_on_writes_no_depth_outside_its_own():
+    """A wall in plan: a line as tall as the building, a hair off straight, running through cell centres beside a
+    roof. No cell gets a depth outside the faces' own (as the shadow height map draws tops: depth = -z)."""
+    roof = np.array([[2.5, 2.0], [2.5, 40.0], [30.0, 20.0]])
+    wall = np.array([[2.5 - 2e-7, 2.0], [2.5 + 2e-7, 40.0], [2.5 - 2e-7, 40.0]])           # 4e-7 px wide, 38 px long
+    P = np.concatenate([roof, wall])
+    D = -np.array([20.0, 20.0, 24.0, 0.0, 20.0, 20.0])                    # the roof at 20 to 24 m, the wall 0 to 20 m
+    zb = np.full((48, 48), np.inf)
+    tb = np.full((48, 48), -1, np.int64)
+    raster_tris(P, D, np.array([[0, 1, 2], [3, 4, 5]]), 48, 48, zb, tb)
+    on = tb >= 0
+    assert on[20, 2] and on[20, 10]                                        # column 2's centres are on the roof's edge
+    assert (zb[on] >= -24.0 - 0.1).all() and (zb[on] <= 0.1).all()
+    rng = np.random.default_rng(3)
+    for _ in range(200):                                                   # any thin face, any place
+        a = rng.uniform(4, 44, 2)
+        b = a + rng.uniform(-30, 30, 2)
+        c = a + (b - a) * rng.uniform(0, 1) + rng.normal(0, 10 ** rng.uniform(-8, -1), 2)
+        d = rng.uniform(-50, 50, 3)
+        zb = np.full((48, 48), np.inf)
+        tb = np.full((48, 48), -1, np.int64)
+        raster_tris(np.array([a, b, c]), d, np.array([[0, 1, 2]]), 48, 48, zb, tb)
+        span = d.max() - d.min()
+        assert (zb[tb >= 0] >= d.min() - 0.03 * span - 1e-6).all() and (zb[tb >= 0] <= d.max() + 0.03 * span + 1e-6).all()
+
+
 def test_ellipsoid_front_is_nearer_by_its_radius():
     C = np.array([[77500.0, 75000.0, 300.0]])
     px, py, d = project(*C[0])
@@ -88,6 +188,25 @@ def test_ellipsoid_front_is_nearer_by_its_radius():
     r, c = int(py) - tile.py0, int(px) - tile.px0
     assert abs(zb[r, c] - (d - 2.0)) < 0.05
     assert np.allclose(np.linalg.norm(nb[ib >= 0], axis=1), 1)
+
+
+def test_the_height_map_holds_a_deck_taller_than_its_usual_units():
+    """A deck 74 to 75.2 m over the ground (the Red Bridge): the structure unit grows so that both are stored whole,
+    under the ceiling; a map of low things keeps light.json's units."""
+    from v2.layers.light import CEILING, LIGHT
+    hm = HeightMap(0, 0, 0.5, (20, 20), 240)
+    hm.terrain[:] = 245
+    hm.b_top[2:6, 2:6] = 12.0
+    hm.s_top[10:14, :] = 75.2
+    hm.s_bot[10:14, :] = 74.2
+    assert hm.units == {k: LIGHT["heightmap"][k] for k in hm.units}
+    hm.fit_units()
+    assert hm.units["building_unit_m"] == LIGHT["heightmap"]["building_unit_m"] and hm.units["structure_unit_m"] == 0.3
+    A, B = hm.encode()
+    assert B[..., 1].max() <= CEILING and B[..., 2].max() < B[..., 1].max()
+    back = HeightMap.decode(A, B, 0, 0, 0.5, 240, hm.encoding())
+    assert 75.2 <= back.s_top[12, 5] <= 75.5 and 73.9 <= back.s_bot[12, 5] <= 74.2 and back.b_top[3, 3] == 12.0
+    assert hm.encoding()["step_m"] == LIGHT["heightmap"]["step_m"]
 
 
 def test_shadow_of_a_tower_points_away_from_the_sun():
