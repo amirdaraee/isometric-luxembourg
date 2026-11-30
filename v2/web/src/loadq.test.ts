@@ -62,3 +62,16 @@ test("a failed request is made again, with a doubling wait, and its last failure
 test("a failed tile is asked for again after 1 s, then later each time, never later than 30 s", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 20].map(retryWaitMs), [1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000]);
 });
+
+test("of the loads waiting, the highest rank runs first, and those of one rank in the order asked", async () => {
+  const load = limiter(1);
+  let open!: () => void;
+  const ran: string[] = [];
+  const first = load(() => new Promise<void>((r) => { ran.push("first"); open = r; }));   // running: the others wait
+  const rest = [["fine a", 1], ["coarse a", 4], ["fine b", 1], ["coarse b", 4], ["other", 0], ["top", 7]]
+    .map(([name, rank]) => load(async () => { ran.push(name as string); }, undefined, rank as number));
+  await tick();
+  open();
+  await Promise.all([first, ...rest]);
+  assert.deepEqual(ran, ["first", "top", "coarse a", "coarse b", "fine a", "fine b", "other"]);
+});

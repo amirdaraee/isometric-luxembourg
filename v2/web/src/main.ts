@@ -160,10 +160,11 @@ async function main() {
     return bufCache.get(key)!;
   };
   const bufDecoded = new Map<string, { g: Uint8Array | null; i: Uint8Array | null } | null>();
+  let depthsAt = 0;                // counts the depth tiles that have arrived (the labels are placed again when one does)
   const bufferAt = (mx: number, my: number, z: number) => {
     const size = 512 * levelScale(idx, z), tx = Math.floor(mx / size), ty = Math.floor(my / size), name = `${tx}_${ty}`;
     const key = `${z}/${name}`;
-    if (!bufDecoded.has(key)) { bufDecoded.set(key, null); bufTile(z, name).then((b) => { bufDecoded.set(key, b); dirty = true; }); }
+    if (!bufDecoded.has(key)) { bufDecoded.set(key, null); bufTile(z, name).then((b) => { bufDecoded.set(key, b); depthsAt++; dirty = true; }); }
     const b = bufDecoded.get(key);
     if (!b || !b.g) return null;
     const px = Math.floor((mx - tx * size) / levelScale(idx, z)), py = Math.floor((my - ty * size) / levelScale(idx, z));
@@ -187,7 +188,7 @@ async function main() {
       const key = `${n}/${z}/${name}`;
       if (!cutDecoded.has(key)) {
         cutDecoded.set(key, null);
-        fetchBin(`cutaways/${key}.g.bin`, 512, 4).then((g) => { cutDecoded.set(key, g); dirty = true; });
+        fetchBin(`cutaways/${key}.g.bin`, 512, 4).then((g) => { cutDecoded.set(key, g); depthsAt++; dirty = true; });
       }
       const g = cutDecoded.get(key);
       if (!g) return NaN;                               // still loading: not known yet
@@ -215,7 +216,13 @@ async function main() {
   hooks.labelHidden = labelHidden;
   const loadLabels = async () => { labels = await fetchJSON<Label[]>("labels.json"); dirty = true; };
   const measureCtx = document.createElement("canvas").getContext("2d")!;
+  // The labels are placed when what they depend on changes (the view, the window, the labels, the depth tiles that
+  // hide them, what is switched off, the cutaways), not at every frame: with vehicles moving every frame is drawn.
+  let labelsFor = "";
   const placeLabels = () => {
+    const key = [view.cx, view.cy, view.scale, comp.W, comp.H, labels.length, depthsAt, [...off].join(), cutOn.join()].join("|");
+    if (key === labelsFor) return;
+    labelsFor = key;
     if (off.has("labels")) { labelsEl.replaceChildren(); return; }
     const z = comp.level(view);
     const shown = declutter(labels, view.scale, (l) => [(l.px - view.cx) * view.scale / dpr + comp.W / dpr / 2,
@@ -259,19 +266,28 @@ async function main() {
   let placeNotes = () => {};
   let lastT = performance.now();
   let frames = 0;
+  // On the live clock the sun is placed every SUN_MS, not every frame: it moves 0.04 degrees in ten seconds, and the
+  // shadows are kept for as long as it stays (compositor.md "Shadows are kept").
+  const SUN_MS = 10000;
+  let sunAt = performance.now();
+  // A frame that only the moving vehicles ask for is drawn at most sixty times a second (a 120 Hz screen would
+  // draw the whole map twice as often for them); a frame the reader asks for (a drag, a zoom, a switch) is drawn
+  // at once.
+  const SIM_FRAME_MS = 16;
+  let simDirty = false, drawnAt = 0;
   const loop = () => {
     const t = performance.now();
     const dt = Math.min((t - lastT) / 1000, 0.1);
     lastT = t;
     if (veh && !params.nosim && !off.has("vehicles")) {
-      if (hourOverride === null) updateSun();
+      if (hourOverride === null && t - sunAt >= SUN_MS) { sunAt = t; updateSun(); }
       veh.step(dt, st.hour);
       const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (t - t0) / 1000) % 86400;
       veh.update(sec, luxDayMask(now()));
-      dirty = true;
+      simDirty = true;
     }
-    if (dirty) {
-      dirty = false;
+    if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {
+      dirty = false; simDirty = false; drawnAt = t;
       draw();
       frames++;
       if (!first && comp.missing(view, off, cutOn) === 0 && comp.pending === 0) {
@@ -284,6 +300,7 @@ async function main() {
         loadTunnels();
       }
     }
+    if (comp.settling) dirty = true;          // the kept shadows are owed a frame once the view rests
     hooks.frames = frames;
     requestAnimationFrame(loop);
   };

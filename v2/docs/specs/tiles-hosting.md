@@ -14,9 +14,16 @@ fine release is about 3 times a draft's bytes. Paths:
 
 `variant` is a season or an hour band where a layer has them (trees per season). Formats: conventions.md.
 
-**Far zoom.** Below a set zoom (decided at G1 by measurement), layers 1–7 are merged into one colour tile set with
-gentle generalisation (small clutter dropped, main streets slightly emphasised: DECISIONS 9 Nov), and the buffers
-by nearest surface. The near zooms stay exact.
+**The merged set** (`far` in a release: it began as the far zooms' only). Layers 1 to 7 merged into one tile set
+by depth: per pixel the nearest surface's colour, depth, normal and class (k = layer x 16 + class), ties to the
+later layer, the relief multiplied onto the ground under it. It is made at every zoom, and the viewer draws it
+while every colour layer is on and no cutaway is (compositor.md 9), so a view loads one set of tiles instead of
+seven. Its colour is lossless nearer than 4 map pixels per tile pixel: there it stands in for layers that are
+lossless themselves or nearly, and the frame has to be theirs (check C9). From 4 map pixels per tile pixel out it
+is lossy (q90), as it has been since gate G1: those few tiles are what a view loads first. The layers' own tiles
+stay in the release: a layer switched off, a cutaway and the layer checks are drawn from them.
+Measured on the test area's fine build (30 Nov 2026): the set is 564 MB, a third as much again as the release
+without it.
 
 **Releases are immutable.** A release folder is never rewritten; a fix is a new release that copies the unchanged
 tiles server-side and ships the changed ones (OTHERS 7.4: London's patch-as-layer). The viewer's `index.json` URL

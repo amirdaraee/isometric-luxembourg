@@ -921,6 +921,26 @@ def check_viewer(ctx):
                 L["view_tiles_missing"] + L["tiles_waiting"] + (0 if L["shadows"] else 1) + (1 if L["timed_out"] or L["error"] else 0), 0)
     rep.info("C5c", "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",
              {"requests": L["requests"], "tiles": L["tiles"], "first_view_s": L["first_view_s"]})
+    # C7 to C10: a laptop's screen. The owner found the fine map slow and heavy (30 Nov 2026): every pixel's shadow was
+    # marched again every frame, and a view loaded seven layers a tile
+    T = V["laptop"]
+    K, F, M, N1 = T["kept"], T["frame_ms"], T["merged"], T["first"]
+    rep.at_most("C7", f"kept shadows against marching every pixel ({T['viewport']}): pixels that differ at rest, after a drag "
+                "in whole pixels, and after a zoom once it has rested", K["rest"] + K["drag"] + K["zoom_rested"], 0)
+    rep.info("C7b", "the same while a zoom is moving (near values, made exact at rest): pixels that differ, of",
+             [K["zoom_moving"], T["pixels"]])
+    rep.at_most("C8", "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
+                round(max(F["rest"], F["drag"]), 1), P["speed_frame_ms"])
+    rep.info("C8b", "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' "
+             "textures held (MB)", [round(F[k], 1) for k in ("rest", "drag", "zoom", "rest_marched")] + [round(T["tiles_mb"])])
+    rep.at_most("C9", "the merged set's frame against the layers' own: pixels that differ in the frame, its depth, normals, "
+                "layers and classes, shadows and colours", sum(M.values()), 0)
+    if sum(M.values()):
+        rep.info("C9-which", "by what differs", M)
+    rep.at_most("C10", "that screen's first view: tile files asked for", N1["files"], P["first_view_files"])
+    rep.at_most("C10b", "the same: their megabytes", round(N1["mb"], 1), P["first_view_mb"])
+    rep.info("C10c", "the same: the sets asked for, seconds to the first whole view (this machine)",
+             {"sets": N1["layers"], "first_view_s": round(N1["first_view_s"], 3)})
     # C6: the owner asked how to say where on the map something is wrong: ?review takes a note on a place, and the
     # address follows the view so that any view can be opened again
     N = V["notes"]

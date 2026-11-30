@@ -4,7 +4,9 @@
 import type { CutawaysIndex } from "./cutaways.ts";
 import { limiter, retry } from "./loadq.ts";
 
-export interface LayerIndex { levels: number; tiles: Record<string, Record<string, number>>; files: string[]; from_zoom?: number }
+/** from_zoom, k_step: the merged set's (far): the zoom it is made from, and its class byte = layer x k_step + class
+ *  (releases before it covered every zoom: 16, the classes over 15 cut down). */
+export interface LayerIndex { levels: number; tiles: Record<string, Record<string, number>>; files: string[]; from_zoom?: number; k_step?: number }
 export interface ReleaseIndex {
   area: string;
   camera: { origin_en: [number, number]; elevation_deg: number; mpp: number; frame: { sx0: number; sy1: number };
@@ -59,10 +61,11 @@ export const BASE = (typeof location !== "undefined" && new URLSearchParams(loca
 
 // Every file of the release is loaded through one queue (loadq.ts): at most LOADS at a time, a request the network
 // fails made again. `wanted` (tiles) is asked when the load's turn comes: false drops it (rejected with Stale).
+// `rank`: of the loads waiting, the highest runs first (a tile's is its zoom, so the coarse come first).
 const LOADS = 32;
 const load = limiter(LOADS);
-function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => boolean): Promise<T> {
-  return load(async () => read(await retry(() => fetch(BASE + name))), wanted);
+function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => boolean, rank = 0): Promise<T> {
+  return load(async () => read(await retry(() => fetch(BASE + name))), wanted, rank);
 }
 
 export function fetchJSON<T>(name: string): Promise<T> {
@@ -96,11 +99,11 @@ export async function inflate(buf: ArrayBuffer): Promise<Uint8Array> {
 }
 
 /** A data tile: rows x (cols * bpp) bytes. Null if the release has no such file. */
-export function fetchBin(name: string, rows: number, bpp: number, wanted?: () => boolean): Promise<Uint8Array | null> {
-  return get(name, async (r) => (r.ok ? undelta(await inflate(await r.arrayBuffer()), rows, bpp) : null), wanted);
+export function fetchBin(name: string, rows: number, bpp: number, wanted?: () => boolean, rank = 0): Promise<Uint8Array | null> {
+  return get(name, async (r) => (r.ok ? undelta(await inflate(await r.arrayBuffer()), rows, bpp) : null), wanted, rank);
 }
 
-export function fetchImage(name: string, wanted?: () => boolean): Promise<ImageBitmap | null> {
+export function fetchImage(name: string, wanted?: () => boolean, rank = 0): Promise<ImageBitmap | null> {
   return get(name, async (r) => (r.ok ? createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }) : null),
-    wanted);
+    wanted, rank);
 }

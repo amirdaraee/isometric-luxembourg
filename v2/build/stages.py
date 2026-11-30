@@ -210,7 +210,7 @@ def phase1(g0_checks) -> list:
               doc="layer 12: roads and profiles for the simulation; trams and trains on the graph"),
         Stage("layer_labels", L.layer_labels, deps=base, doc="layer 15: labels and pins", **art),
         Stage("layer_far", L.layer_far, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS), code=LAYER_CODE, params=_detail,
-              doc="far zoom: the colour layers merged by depth, from zoom 2 out"),
+              doc="the merged set: the colour layers merged by depth, at every zoom"),
     ]
     layers = tuple(s.name for s in S)
     S.append(Stage("release", L.release, deps=("scene",) + layers + ("layer_tunnels", "layer_cutaways"), code=LAYER_CODE, raw=_layer_raw,
@@ -231,13 +231,16 @@ def phase1(g0_checks) -> list:
               code=LAYER_CODE + ("v2.checks.framework", "v2.checks.light_checks"),
               doc="the shadow height map: nothing in it stands over, hangs under or is taller than the map can hold"),
         Stage("check_seams", gc.check_seams, deps=("release",) + base, **chk, doc="no edge or tone step at tile borders"),
-        Stage("check_vehicles", gc.check_vehicles, deps=("release",) + base, **{**chk, "raw": lambda area: chk["raw"](area) + web(area)},
+        Stage("check_vehicles", gc.check_vehicles, deps=("release",) + base,
+              **{**chk, "raw": lambda area: chk["raw"](area) + web(area) + [REPO / "v2/web/scripts/audit.ts"]},
               doc="briefs 7 and 8: vehicles on drawn road; hidden in tunnels, under decks and trees; smooth heights"),
         Stage("check_lines", lic.check_lines, deps=("release", "scene"), **chk,
               doc="brief 6: the line score of layer 5, building edges and window rows within 1 px of the 3D model's"),
         Stage("check_no_cars", gc.check_no_cars, deps=("release",), **chk,
               doc="brief 9: the vehicle detector finds no car in any colour layer"),
-        Stage("check_viewer", gc.check_viewer, deps=("release",) + base, **{**chk, "raw": lambda area: chk["raw"](area) + web(area)},
+        Stage("check_viewer", gc.check_viewer, deps=("release",) + base,
+              **{**chk, "raw": lambda area: chk["raw"](area) + web(area) + [REPO / "v2/web/scripts/viewer_checks.mjs",
+                                                                              REPO / "v2/web/scripts/shot.mjs"]},
               doc="the viewer: layers off leave no trace, shadows move with ?hour, speed"),
     ]
     g1c = tuple(s.name for s in S if s.kind == "check")

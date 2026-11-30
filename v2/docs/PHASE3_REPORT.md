@@ -4468,3 +4468,146 @@ Still to be seen:
 ### 46.8 Open questions
 
 44, 46, 65, 66, 67 and 69 stand. No new question.
+
+## 47. A fast map: shadows are kept, one tile set in place of seven (30 November, $0)
+
+The owner, on the fine map: "better, now the performance of the map is really bad and it's resource intensive,
+the rio map loads in an instant but this one take long time to load".
+
+### 47.1 What was measured
+
+The view the owner was given, on a laptop's screen: 1440 x 900 at two device pixels a pixel, one map pixel to two
+of the screen's, so 2880 x 1800 pixels of the fine build pixel for pixel. On the build machine (Apple M2 Pro),
+from the local server:
+
+- **A frame cost 29 to 44 ms** with the GPU's work counted, so the map ran at about 26 frames a second with
+  nothing moving but the vehicles. 24 ms of it was the cast shadows: 110 steps through the height map for each of
+  5.2 million pixels, every frame, for shadows that had not moved. The gate's own speed check (C2b, 91 fps) did
+  not see it: it runs on 1600 x 1000 pixels, a third as many.
+- **The first view asked for 642 files and 66 MB**: seven layers a tile, three files a layer, and every coarser
+  zoom of every tile as a stand-in while it loaded. The tiles' textures took 484 MB on the GPU; the viewer kept up
+  to 900 tiles whatever their size, 2 GB after some panning.
+- The labels were placed again at every frame, and on the live clock the sun was moved every frame.
+
+A fine build shows four times the tiles of a draft on the same screen, so twice the detail (section 46) made the
+load four times heavier. The frame's cost was the same before it.
+
+### 47.2 What was built
+
+One rule: what does not change with the frame is not made again with it.
+
+- **Shadows are kept** (compositor.md 8). A shadow pass holds, for every pixel of the map, the step of the march
+  at which the thing casting a shadow on it was met, with the pixel's depth and normal. A pixel that shows the
+  same surface as in the last frame keeps its value; only new pixels are marched. A drag moves the view by whole
+  pixels, so its kept values are the march's own. While the scale changes the values are taken from the nearest
+  pixel, and the whole frame is marched once when the view has rested for 0.15 s. Vehicles are marched in the
+  light pass, as before.
+- **The merged set at every zoom** (tiles-hosting.md). The far zooms already drew one tile set merged from the
+  seven layers; it is now made at every zoom and drawn whenever every layer is on and no cutaway is. A layer
+  switched off, a cutaway and the layer checks still draw the layers themselves, which stay in the release. Near
+  zooms are lossless, because the layers they stand in for are.
+- **Coarse first.** A view asks for its own tiles and one stand-in three zooms coarser, which is loaded first.
+- **The tile cache** is bounded by megabytes of texture (384 MB), not by a count of tiles.
+- The labels are placed when what they depend on changes; on the live clock the sun is placed every ten seconds;
+  a frame that only the vehicles ask for is drawn at most sixty times a second.
+
+### 47.3 What making the two frames the same found
+
+Check C9 compares the frame drawn from the merged set with the frame drawn from the layers, in the frame itself
+and in its depth, normals, layers and classes, shadows and colours. The far zooms had never been compared this
+way. It found, and the merge now follows the viewer's own rules for each:
+
+- **Classes over 15 were cut down to 15** (the class byte held layer x 16 + class; layer 5 has classes up to 23).
+  29,203 pixels of the test view. The byte is now layer x 32 + class, and the merge refuses a class that does not
+  fit.
+- **Normals came back a step off in 526 pixels**: they were decoded and encoded again. They are now written as
+  the layer's tile holds them.
+- **The relief**: the viewer draws a wall face of the relief as a surface where it is not behind the ground,
+  multiplies any other relief pixel onto the ground under it, and onto the paper where there is no ground. The
+  merge treated only class 3 as a wall and dropped relief with no ground under it. 510 pixels of the view of the
+  palace.
+- **One pixel in 5.2 million** kept a wrong shadow after the switch from one set to the other: a coarse stand-in
+  tile had given it the same depth with another normal, and the march starts off the surface along the normal.
+  A kept value is now tied to the depth and the normal.
+
+### 47.4 Results
+
+A laptop's screen (1440 x 900 at two device pixels a pixel, 5.18 million pixels), the Grund at 13:00, the fine
+build, on the build machine from the local server. "Before" is release `a7f672c7cab1` with the viewer of section
+46, measured by hand; "now" is the gate's own checks on release `55a5f5d98a09`.
+
+| | Before | Now | Check |
+|---|---|---|---|
+| Tile files for the first view | 633 | 96 | C10, limit 130 |
+| Their megabytes | 49 | 17.3 | C10b, limit 24 |
+| First whole view | 1.4 s | 0.24 s | C10c |
+| Requests for the page's data in all | 642, 66 MB | 105, 35 MB | by hand |
+| Tile textures on the GPU | 484 MB | 61 MB, 88 MB after panning | C8b |
+| A frame at rest, GPU counted | 29 to 44 ms | 6.4 ms | C8, limit 16.7 |
+| A frame of a drag | the same | 4.4 ms | C8 |
+| A frame of a zoom | the same | 8.3 ms | C8b |
+| A frame with every pixel marched | | 29.2 ms | C8b |
+| Kept shadows against marched, at rest, after a drag, after a zoom | | 0 pixels | C7 |
+| The same while a zoom moves | | 904 of 5.18 million | C7b |
+| The merged set's frame against the layers' | | 0 pixels | C9 |
+| Panning, all layers on, 1600 x 1000 (limit 60 fps) | 91.6 fps | 119.9 fps | C2b |
+| Panning in tunnel view (limit 60 fps) | 115.7 fps | 119.9 fps | X8b |
+
+The frame rates of the last two rows are the screen's own limit of 120.
+
+| | Draft (detail 1) | Fine (detail 2) |
+|---|---|---|
+| Drawing the layers, test area | 15 min (the merge is 1.5 of them) | 43 min (the merge is 5 of them) |
+| The gate's checks | 58 min | 86 min |
+| The merged set | 186 MB, 1,006 files | 564 MB, 3,586 files |
+| Files in a release | 9,211 | 29,886 |
+| A release on disk | 781 MB | 2.2 GB |
+| Gate G3 | 63 of 63 | 63 of 63 |
+| C8, a frame at rest and of a drag | 5.1 and 4.2 ms | 6.4 and 4.4 ms |
+| C10, files and megabytes of the first view | 31 and 7.5 | 96 and 17.3 |
+
+Unit tests: 242 Python at either detail, 39 of the viewer.
+
+### 47.5 Looked over before showing
+
+- **The frame is the same by count, not by eye**: C9 holds the merged set's frame to the layers' own in six
+  buffers at the Grund, and C7 holds kept shadows to marched ones. Both are zero in the gate. By hand the same
+  comparison was zero at four views.
+- **Against the pictures of section 46** (taken before this step, 1400 x 900): 39, 6 and 4 pixels of 1.26 million
+  differ at the Grund, the cathedral and the palace, each a single pixel at a shadow's edge fallen on the other
+  side. Two pictures taken now agree with each other exactly. Traced: they are the pixels where the shadow pass's
+  march and the light pass's own give different answers (39 of 1.26 million there, 112 of 5.18 million on the
+  laptop's screen), with the same source, the same inputs and every pixel marched. With the shadow pass switched
+  off the picture is the old one to the pixel. The march is compiled twice, once in each program, and its
+  coordinates are metres from the map's origin in 32-bit numbers, a step of about 0.3 mm at 5 km: a ray that
+  passes that close to the top of a wall or a crown falls on one side in one program and on the other in the
+  other. Neither is the truer; both are inside what the shadow check allows against the reference (V3).
+  C7 does not see it: it compares kept values with marched ones inside the shadow pass.
+- **The map itself** on the new release, at four zooms from the whole area down to twice life size at the Grund,
+  each looked over whole and cropped: no seam between tiles, no tile missing, no patch of coarser stand-in left
+  behind, shadows whole and in place after loading, labels where they were.
+- **The whole of the viewer's checks** ran clean on it: no error in the console, a layer switched off, night, the
+  seasons, labels and notes all as before.
+- **A frame at rest read 13.4 ms on the draft's first gate** against 6.3 on the fine's, with the shadows kept in
+  every frame. The 21 frames timed were the first after the load, while the page still took in what arrived
+  last; by hand the same frames are 4 to 6 ms with single frames up to 13. The check now lets 21 frames pass
+  before it times 21. Changing the script did not make its stage run again: `check_viewer` and `check_vehicles`
+  were keyed on the viewer's sources and not on the scripts they run (`viewer_checks.mjs`, `shot.mjs`,
+  `audit.ts`). They are now, as the tunnel and cutaway checks already were.
+- **Drift.** A long move by parts of a pixel before the view rests leaves 306 to 16,095 of 5.18 million shadow
+  pixels a step off until it rests; at rest they are marched again and are exact. No refresh on a timer was
+  added.
+
+### 47.6 Not done
+
+- **The shadow height map is one file for the whole area**, 14.5 MB for the test area, loaded after the first
+  view. For the whole city it has to be cut into tiles.
+- **A tile's depth and normals are 0.33 MB**, four fifths of what a view loads. A map of plain pictures loads
+  about a third of what this one does for the same screen; that is the price of light computed in the browser. A
+  closer coding of the depth is possible and was not tried.
+- With vehicles moving the whole frame is drawn again, sixty times a second, at about 5 ms each on this screen.
+- A phone was not measured.
+
+### 47.7 Open questions
+
+44, 46, 65, 66, 67 and 69 stand. No new question.

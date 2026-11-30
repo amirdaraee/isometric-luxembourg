@@ -629,7 +629,7 @@
       "car_samples": 901179,
       "transit_samples": 30106,
       "every_s": 20,
-      "audit_s": 75.8
+      "audit_s": 78.3
      },
      "threshold": null,
      "severity": "report",
@@ -815,7 +815,7 @@
      "id": "V9",
      "title": "seconds",
      "passed": true,
-     "value": 455.2,
+     "value": 464.5,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1036,7 +1036,7 @@
       "model": "google/owlv2-base-patch16-ensemble",
       "device": "mps",
       "images": 940,
-      "seconds": 308.0,
+      "seconds": 337.7,
       "queries": [
        "a car",
        "a parked car",
@@ -1327,24 +1327,24 @@
      "title": "speed (desktop, this machine's GPU)",
      "passed": true,
      "value": {
-      "first_view_cold_s": 0.1575,
-      "first_view_warm_s": 0.098,
+      "first_view_cold_s": 0.1392000000476837,
+      "first_view_warm_s": 0.07910000014305114,
       "pan_whole_area": {
-       "fps": 91.64689724060432,
-       "frame_ms_median": 0.6000000238418579,
+       "fps": 120.00099793072427,
+       "frame_ms_median": 0,
        "tiles_missing": 0
       },
       "pan_zoom1": {
-       "fps": 99.48507723782136,
-       "frame_ms_median": 0.3999999761581421,
+       "fps": 119.88610819864044,
+       "frame_ms_median": 0,
        "tiles_missing": 0
       },
-      "pan_fps": 91.64689724060432,
+      "pan_fps": 119.88610819864044,
       "throttled": {
        "cpu_slowdown": 4,
        "pan_zoom1": {
-        "fps": 99.7555987812023,
-        "frame_ms_median": 0.7999999523162842,
+        "fps": 120.13287045560207,
+        "frame_ms_median": 0,
         "tiles_missing": 0
        }
       },
@@ -1358,7 +1358,7 @@
      "id": "C2a",
      "title": "first view, warm (s)",
      "passed": true,
-     "value": 0.098,
+     "value": 0.079,
      "threshold": "<= 0.5",
      "severity": "gate",
      "examples": []
@@ -1367,7 +1367,7 @@
      "id": "C2b",
      "title": "panning, desktop (frames per second, all layers on, vehicles moving)",
      "passed": true,
-     "value": 91.6,
+     "value": 119.9,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -1379,8 +1379,8 @@
      "value": {
       "cpu_slowdown": 4,
       "pan_zoom1": {
-       "fps": 99.7555987812023,
-       "frame_ms_median": 0.7999999523162842,
+       "fps": 120.13287045560207,
+       "frame_ms_median": 0,
        "tiles_missing": 0
       }
      },
@@ -1411,9 +1411,96 @@
      "title": "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",
      "passed": true,
      "value": {
-      "requests": 2019,
-      "tiles": 643,
-      "first_view_s": 9.022399999976159
+      "requests": 299,
+      "tiles": 70,
+      "first_view_s": 0.5298999998569488
+     },
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
+     "id": "C7",
+     "title": "kept shadows against marching every pixel (1440x900 CSS px, device pixel ratio 2): pixels that differ at rest, after a drag in whole pixels, and after a zoom once it has rested",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "C7b",
+     "title": "the same while a zoom is moving (near values, made exact at rest): pixels that differ, of",
+     "passed": true,
+     "value": [
+      904,
+      5184000
+     ],
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
+     "id": "C8",
+     "title": "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
+     "passed": true,
+     "value": 6.4,
+     "threshold": "<= 16.7",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "C8b",
+     "title": "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' textures held (MB)",
+     "passed": true,
+     "value": [
+      6.4,
+      4.4,
+      8.3,
+      29.2,
+      88
+     ],
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
+     "id": "C9",
+     "title": "the merged set's frame against the layers' own: pixels that differ in the frame, its depth, normals, layers and classes, shadows and colours",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "C10",
+     "title": "that screen's first view: tile files asked for",
+     "passed": true,
+     "value": 96,
+     "threshold": "<= 130",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "C10b",
+     "title": "the same: their megabytes",
+     "passed": true,
+     "value": 17.3,
+     "threshold": "<= 24",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "C10c",
+     "title": "the same: the sets asked for, seconds to the first whole view (this machine)",
+     "passed": true,
+     "value": {
+      "sets": [
+       "buffers",
+       "far"
+      ],
+      "first_view_s": 0.238
      },
      "threshold": null,
      "severity": "report",
@@ -3262,24 +3349,24 @@
   }
  },
  "speed": {
-  "first_view_cold_s": 0.1575,
-  "first_view_warm_s": 0.098,
+  "first_view_cold_s": 0.1392000000476837,
+  "first_view_warm_s": 0.07910000014305114,
   "pan_whole_area": {
-   "fps": 91.64689724060432,
-   "frame_ms_median": 0.6000000238418579,
+   "fps": 120.00099793072427,
+   "frame_ms_median": 0,
    "tiles_missing": 0
   },
   "pan_zoom1": {
-   "fps": 99.48507723782136,
-   "frame_ms_median": 0.3999999761581421,
+   "fps": 119.88610819864044,
+   "frame_ms_median": 0,
    "tiles_missing": 0
   },
-  "pan_fps": 91.64689724060432,
+  "pan_fps": 119.88610819864044,
   "throttled": {
    "cpu_slowdown": 4,
    "pan_zoom1": {
-    "fps": 99.7555987812023,
-    "frame_ms_median": 0.7999999523162842,
+    "fps": 120.13287045560207,
+    "frame_ms_median": 0,
     "tiles_missing": 0
    }
   },
@@ -3413,5 +3500,5 @@
    }
   }
  },
- "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/a7f672c7cab1"
+ "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/55a5f5d98a09"
 }

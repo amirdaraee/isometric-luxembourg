@@ -2,22 +2,27 @@
 // parents. On a large window that is some 2,000 requests, and a browser refuses what it will not hold (Chrome:
 // net::ERR_INSUFFICIENT_RESOURCES, 549 of 1,947 on a 2552 x 1278 window at two device pixels a pixel). So at most
 // `max` loads run at a time and the rest wait their turn; a load no longer wanted when its turn comes is dropped;
-// and a request the network fails is made again.
+// and a request the network fails is made again. A load is asked with a rank: of those waiting, the highest rank
+// runs first (a coarse tile, which covers many of the view's tiles while they load, before the tiles themselves),
+// and those of one rank in the order asked.
 
 /** What a load is rejected with when it was dropped unrun: nothing wanted it any more. */
 export class Stale extends Error {
   constructor() { super("no longer wanted"); }
 }
 
-export type Limit = <T>(run: () => Promise<T>, wanted?: () => boolean) => Promise<T>;
+export type Limit = <T>(run: () => Promise<T>, wanted?: () => boolean, rank?: number) => Promise<T>;
 
-/** At most `max` runs at a time, in the order asked. `wanted` is asked when a load's turn comes: false drops it. */
+/** At most `max` runs at a time: the highest rank first, those of one rank in the order asked. `wanted` is asked
+ *  when a load's turn comes: false drops it. */
 export function limiter(max: number): Limit {
   let active = 0;
-  const queue: { run: () => Promise<unknown>; wanted?: () => boolean; res: (v: unknown) => void; rej: (e: unknown) => void }[] = [];
+  const queue: { run: () => Promise<unknown>; wanted?: () => boolean; rank: number; res: (v: unknown) => void; rej: (e: unknown) => void }[] = [];
   const next = () => {
     while (active < max && queue.length) {
-      const j = queue.shift()!;
+      let at = 0;
+      for (let i = 1; i < queue.length; i++) if (queue[i].rank > queue[at].rank) at = i;
+      const j = queue.splice(at, 1)[0];
       if (j.wanted && !j.wanted()) { j.rej(new Stale()); continue; }
       active++;
       let p: Promise<unknown>;
@@ -25,8 +30,8 @@ export function limiter(max: number): Limit {
       p.then(j.res, j.rej).finally(() => { active--; next(); });
     }
   };
-  return <T>(run: () => Promise<T>, wanted?: () => boolean) => new Promise<T>((res, rej) => {
-    queue.push({ run, wanted, res: res as (v: unknown) => void, rej });
+  return <T>(run: () => Promise<T>, wanted?: () => boolean, rank = 0) => new Promise<T>((res, rej) => {
+    queue.push({ run, wanted, rank, res: res as (v: unknown) => void, rej });
     next();
   });
 }

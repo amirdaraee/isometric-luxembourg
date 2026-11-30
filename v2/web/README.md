@@ -38,7 +38,9 @@ python -m v2.view test              # serve it: http://localhost:5174/  (install
 `?nosim` still vehicles · `?seed=` the traffic seed · `?noui` no panel · `?xray` the tunnel view on (also the panel's
 button, or X held down); `?off=casemates` leaves the Bock casemates out of it; `?debug=xid|xdepth` its checks' frames ·
 `?cutaway` the landmark cutaways on (also the panel's button), `?cutaway=cathedral,palace` those named;
-`?off=cutlight` lights a cutaway's opening as any building, not by the sky only (for the checks).
+`?off=cutlight` lights a cutaway's opening as any building, not by the sky only (for the checks) ·
+`?off=merged` draws the seven layers themselves, not the one set merged from them (the same frame, seven times the
+tiles; for the checks).
 
 ## Tests
 

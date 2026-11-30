@@ -95,6 +95,74 @@ const pixels = () => page.evaluate(() => {
   Object.assign(res.large, { requests, requests_failed: failed, timed_out, viewport: "2552x1278 CSS px, device pixel ratio 2" });
   await ctx3.close();
 }
+// ---------------------------------------------------------------- a laptop's screen (C7 to C10)
+// 1440 x 900 at two device pixels a pixel, one map pixel to two of the screen's: 2880 x 1800 pixels, the fine build
+// pixel for pixel. The owner found this view slow and heavy (30 Nov 2026): it asked for 642 files and 66 MB, and a
+// frame cost 31 ms because every pixel's shadow was marched again every frame. Measured here: what the first view
+// asks for; a frame's cost with the GPU's work counted (a pixel read back waits for it); the kept shadows against
+// marching every pixel; the merged set's frame against the layers' own.
+{
+  const ctx5 = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const p7 = await ctx5.newPage();
+  const tiles = [], bodies = [];
+  p7.on("response", (r) => {
+    const m = new URL(r.url()).pathname.match(/\/data\/(\w+)\/(\d+)\/[-\d]+_[-\d]+\.\w+\.\w+$/);
+    if (m && r.ok()) bodies.push(r.body().then((b) => tiles.push({ layer: m[1], zoom: +m[2], bytes: b.length }), () => {}));
+  });
+  await p7.goto(base + `?noui&nosim&x=63700&y=32300&z=1&hour=13&date=${DATE}`);
+  await settle(p7);
+  await Promise.all(bodies);
+  const first = { files: tiles.length, mb: tiles.reduce((a, f) => a + f.bytes, 0) / 1e6, layers: [...new Set(tiles.map((f) => f.layer))].sort(),
+    first_view_s: (await p7.evaluate(() => window.__v2.firstViewMs)) / 1000 };
+  const measured = await p7.evaluate(async () => {
+    const v = window.__v2, c = v.comp, gl = c.gl, W = c.W, H = c.H;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const whole = async () => { v.renderNow(); await wait(50); while (v.missing() > 0) await wait(100); await wait(200); };
+    const grab = () => {
+      v.renderNow(); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b;
+    };
+    const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++; return n; };
+    const one = new Uint8Array(4);
+    const cost = (move) => {                      // the middle of 21 frames (ms), each waited for
+      const ts = [];
+      for (let i = 1; i <= 21; i++) {
+        if (move) move(i);
+        const t = performance.now();
+        v.renderNow(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+        ts.push(performance.now() - t);
+      }
+      return ts.sort((a, b) => a - b)[10];
+    };
+    const marched = (f) => { c.keepShadows = false; const r = f(); c.keepShadows = true; grab(); return r; };
+    const x0 = v.view.cx, y0 = v.view.cy, s0 = v.view.scale;
+    const R = { pixels: W * H, level: c.level(v.view), tiles_mb: 0, kept: {}, frame_ms: {}, merged: {} };
+    // the frame's cost, and the kept shadows against marching every pixel
+    cost(null);                                   // the first frames after a load still take in what arrived last
+    R.frame_ms.rest = cost(null);
+    R.frame_ms.rest_marched = marched(() => cost(null));
+    R.kept.rest = differ(grab(), marched(grab));
+    R.frame_ms.drag = cost((i) => v.setView(x0 + i * 17 / s0, y0 + i * 9 / s0, s0));        // 17 and 9 screen pixels a frame
+    await whole();
+    R.kept.drag = differ(grab(), marched(grab));
+    R.frame_ms.zoom = cost((i) => v.setView(v.view.cx, v.view.cy, s0 * (1 + i * 0.01)));
+    R.kept.zoom_moving = differ(grab(), marched(grab));
+    await whole(); await wait(400);
+    R.kept.zoom_rested = differ(grab(), marched(grab));
+    R.tiles_mb = c.stats.tilesMB;
+    // the merged set's frame against the layers' own, pixel for pixel
+    v.setView(x0, y0, s0);
+    for (const debug of ["", "depth", "normal", "layer", "shadow", "albedo"]) {
+      v.setDebug(debug);
+      v.setOff([]); await whole(); const a = grab();
+      v.setOff(["merged"]); await whole(); const b = grab();
+      R.merged[debug || "frame"] = differ(a, b);
+    }
+    return R;
+  });
+  res.laptop = { viewport: "1440x900 CSS px, device pixel ratio 2", first, ...measured };
+  await ctx5.close();
+}
 // ---------------------------------------------------------------- review notes and the address (C6)
 // ?review: a right-click on a place asks for a note; its pin stands on the place and moves with the map; the notes
 // are kept over a reload. The address follows the view, and opened anew gives the same view. Without ?review there

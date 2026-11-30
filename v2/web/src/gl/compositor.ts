@@ -4,8 +4,11 @@
 //     (gl_FragDepth from its depth tile) into a G-buffer, so the nearest surface wins per pixel (ties: later layer).
 //     Layers 1 and 2 share a pass (the relief multiplies the ground). Vehicles (layer 12) are 3D boxes at their
 //     profile height, depth-tested against the same buffer, per pixel.
-//  2. Light pass (layers 9 and 11): sun shading from the normal, cast shadows marched through the shadow height map
-//     for the sun's real position, the sky grade, seasons and snow.
+//  2. Shadow pass (layer 9), before the vehicles are drawn: the cast shadow of every pixel, marched through the
+//     shadow height map for the sun's real position (the moon's at night). A shadow belongs to a place and a light,
+//     not to a frame, so a pixel that showed the same surface in the last frame keeps its value and only the others
+//     are marched (compositor.md "Shadows are kept").
+//     Light pass (layers 9 and 11): sun shading from the normal, the kept shadows, the sky grade, seasons and snow.
 //  3. Night (layer 10): lit windows and street lamps, depth-tested against the G-buffer, added on.
 //  4. Look (layer 14): grade and ink from the geometry, to the canvas.
 //  5. Tunnel view (?xray, tunnel-view.md), only while it is on: the look pass fades the city over a neutral ground,
@@ -22,7 +25,7 @@ import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { retryWaitMs, Stale } from "../loadq.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
-import { CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LOOK_FADE_FS, LOOK_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
+import { CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LOOK_FADE_FS, LOOK_FS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
@@ -30,6 +33,9 @@ import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
 export const LAYER_ID: Record<string, number> = { ground: 1, relief: 2, water: 3, transport: 4, buildings: 5, structures: 6, trees: 7 };
 const DRAW_ORDER = ["water", "transport", "buildings", "structures", "trees"];
 const STALE_FRAMES = 8;      // a waiting tile no frame has asked for in this many frames is not loaded
+const STAND_IN = 3;          // while a tile loads, the tile this many zooms coarser is asked for too and drawn in its place
+const TILES_MB = 384;        // the tiles' textures kept beyond those the frame uses (a tile of the merged set is 2.25 MB)
+const REST_MS = 150;         // a view that has not changed for this long is at rest (the kept shadows are then made exact)
 
 export interface View { cx: number; cy: number; scale: number }
 export interface LightState {
@@ -92,6 +98,15 @@ export class Compositor {
   private progWin: Prog; private progLamp: Prog; private progLook: Prog;
   private gbuf!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
   private litbuf!: { fb: WebGLFramebuffer; fbDepth: WebGLFramebuffer; color: WebGLTexture };
+  // the kept shadows: two targets (one is read while the other is written), which holds the last frame's, the view
+  // and the light they were made for, and whether every value in it is the march's own (not one read from near by)
+  private progShadow: Prog | null = null;
+  private sh: { fb: WebGLFramebuffer[]; depth: WebGLTexture[]; cast: WebGLTexture[]; cur: number; view: View | null; key: string;
+    exact: boolean; moved: number } | null = null;
+  /** Off: every pixel's shadow is marched every frame (the checks compare the two). */
+  keepShadows = true;
+  /** The kept shadows are near but not exact (the view is changing scale): a frame is owed once the view rests. */
+  settling = false;
   private tiles = new Map<string, TileTex>();
   private frameNo = 0;
   private hmA: WebGLTexture | null = null; private hmB: WebGLTexture | null = null;
@@ -110,7 +125,7 @@ export class Compositor {
   pending = 0;
   private failures = new Map<string, number>();     // tile key -> loads the network failed in a row
   onTile: () => void = () => {};
-  stats = { tilesDrawn: 0, tilesMissing: 0, tunnelVehicles: 0 };
+  stats = { tilesDrawn: 0, tilesMissing: 0, tunnelVehicles: 0, shadowKeep: 0, tilesMB: 0 };
 
   constructor(public canvas: HTMLCanvasElement, public idx: ReleaseIndex) {
     const gl = canvas.getContext("webgl2", { antialias: false, depth: false, alpha: false, preserveDrawingBuffer: true,
@@ -127,6 +142,8 @@ export class Compositor {
     this.progGround = new Prog(gl, compile(gl, TILE_VS, GROUND_FS));
     this.progVeh = new Prog(gl, compile(gl, VEH_VS, VEH_FS));
     this.progLight = new Prog(gl, compile(gl, FULL_VS, LIGHT_FS));
+    // the shadow pass writes floats (a distance and a depth): without the extension the light pass marches itself
+    if (gl.getExtension("EXT_color_buffer_float")) this.progShadow = new Prog(gl, compile(gl, FULL_VS, SHADOW_FS));
     this.progWin = new Prog(gl, compile(gl, WIN_VS, WIN_FS));
     this.progLamp = new Prog(gl, compile(gl, LAMP_VS, LAMP_FS));
     this.progLook = new Prog(gl, compile(gl, FULL_VS, LOOK_FS));
@@ -173,6 +190,10 @@ export class Compositor {
       gl.deleteFramebuffer(this.gbuf.fb); gl.deleteTexture(this.litbuf.color); gl.deleteFramebuffer(this.litbuf.fb);
       gl.deleteFramebuffer(this.litbuf.fbDepth);
     }
+    if (this.sh) {
+      [...this.sh.depth, ...this.sh.cast].forEach((x) => gl.deleteTexture(x)); this.sh.fb.forEach((x) => gl.deleteFramebuffer(x));
+      this.sh = null;
+    }
     const albedo = tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
     const normal = tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
     const depth = tex(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
@@ -192,6 +213,18 @@ export class Compositor {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
     this.litbuf = { fb: lfb, fbDepth: dfb, color };
+    if (this.progShadow) {
+      // per pixel 8 bytes, twice: the depth as a float (it says which surface a value is for), the value and the normal
+      const sd = [0, 1].map(() => tex(gl.R32F, gl.RED, gl.FLOAT)), sc = [0, 1].map(() => tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE));
+      const sf = [0, 1].map((i) => {
+        const f = gl.createFramebuffer()!;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sd[i], 0);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, sc[i], 0);
+        return f;
+      });
+      this.sh = { fb: sf, depth: sd, cast: sc, cur: 0, view: null, key: "", exact: true, moved: 0 };
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (this.xr) this.makeXbuf();
   }
@@ -418,14 +451,16 @@ export class Compositor {
     return t;
   }
 
-  /** A layer's tile: loaded on first request; undefined until ready, null if the layer has no such tile. */
-  tile(layer: string, z: number, name: string): TileTex | null | undefined {
+  /** A layer's tile: loaded on first request; undefined until ready, null if the layer has no such tile.
+   *  load false: it is not asked for, only used if it is there. */
+  tile(layer: string, z: number, name: string, load = true): TileTex | null | undefined {
     const cut = layer.startsWith("cutaways/") ? this.idx.cutaways?.landmarks[layer.slice(9)] : undefined;
     const li = cut ? { tiles: cut.tiles, files: this.idx.cutaways!.files } : this.idx.layers[layer];
     const dmin = li?.tiles[String(z)]?.[name];
     if (dmin === undefined) return null;
     const key = `${layer}/${z}/${name}`;
     let t = this.tiles.get(key);
+    if (!t && !load) return undefined;
     if (!t) {
       t = { dmin, ready: false, used: this.frameNo };
       this.tiles.set(key, t);
@@ -435,8 +470,10 @@ export class Compositor {
       const hasK = li.files.includes("k.bin");
       // a tile whose turn to load comes when no frame has asked for it lately is not loaded (the view moved on)
       const wanted = () => this.frameNo - tt.used <= STALE_FRAMES;
-      Promise.all([layer === "buffers" ? Promise.resolve(null) : fetchImage(`${base}.c.webp`, wanted), fetchBin(`${base}.g.bin`, 512, 4, wanted),
-        hasK ? fetchBin(`${base}.k.bin`, 512, 1, wanted) : Promise.resolve(null)])
+      // the coarse first (rank: the zoom, above every other file's 0): one covers many of the view's tiles
+      const rank = z + 1;
+      Promise.all([layer === "buffers" ? Promise.resolve(null) : fetchImage(`${base}.c.webp`, wanted, rank),
+        fetchBin(`${base}.g.bin`, 512, 4, wanted, rank), hasK ? fetchBin(`${base}.k.bin`, 512, 1, wanted, rank) : Promise.resolve(null)])
         .then(([c, g, k]) => {
           if (c) tt.c = this.texFrom(c, "rgba", true);
           if (g) tt.g = this.texFrom(g, "rgba", false);
@@ -462,13 +499,22 @@ export class Compositor {
     return t.ready ? t : undefined;
   }
 
-  private evict(max = 900) {
-    if (this.tiles.size <= max) return;
+  /** The tiles no frame has used lately are let go, the longest unused first, while the textures of all the tiles
+   *  held are over TILES_MB. (It was 900 tiles whatever their size: up to 2 GB of textures after some panning.) */
+  private evict() {
     const gl = this.gl;
-    const old = [...this.tiles.entries()].filter(([, t]) => t.ready && this.frameNo - t.used > 2).sort((a, b) => a[1].used - b[1].used);
-    for (const [k, t] of old.slice(0, this.tiles.size - max)) {
-      for (const x of [t.c, t.g, t.k]) if (x) gl.deleteTexture(x);
-      this.tiles.delete(k);
+    const size = (t: TileTex) => ((t.c ? 4 : 0) + (t.g ? 4 : 0) + (t.k ? 1 : 0)) * 512 * 512 / 2 ** 20;
+    let held = 0;
+    for (const t of this.tiles.values()) held += size(t);
+    this.stats.tilesMB = held;
+    if (held > TILES_MB) {
+      const old = [...this.tiles.entries()].filter(([, t]) => t.ready && this.frameNo - t.used > 2).sort((a, b) => a[1].used - b[1].used);
+      for (const [k, t] of old) {
+        if (held <= TILES_MB) break;
+        for (const x of [t.c, t.g, t.k]) if (x) gl.deleteTexture(x);
+        this.tiles.delete(k);
+        held -= size(t);
+      }
     }
     for (const [k, t] of this.idTiles) {
       if (!t.ready || this.frameNo - t.used <= 120) continue;
@@ -492,10 +538,12 @@ export class Compositor {
     return out;
   }
 
-  /** The merged far-zoom set is used while every colour layer is on and no cutaway is (it has no ids to cut by). */
+  /** The merged set (named far: it began as the far zooms') is drawn while every colour layer is on and no cutaway
+   *  is (it has no ids to cut by): one tile in place of seven. ?off=merged draws the layers themselves, for the
+   *  checks; a release made before the set covered every zoom has it from its from_zoom out. */
   useFar(z: number, off: Set<string>, cuts = 0): boolean {
     const f = this.idx.layers.far;
-    return !!f && !cuts && z >= (f as { from_zoom?: number }).from_zoom! && !Object.keys(LAYER_ID).some((L) => off.has(L));
+    return !!f && !cuts && !off.has("merged") && z >= (f.from_zoom ?? 0) && !Object.keys(LAYER_ID).some((L) => off.has(L));
   }
 
   /** Tiles of the view not yet loaded (for "first view drawn" timing). */
@@ -540,11 +588,93 @@ export class Compositor {
     return a;
   }
 
-  /** For a wanted tile, the loaded tile to draw and the part of it: itself, or a coarser one while it loads. */
+  /** The march's inputs (MARCH_GLSL): the height map's textures from unit `unit` on, and what casts shadows. */
+  private setMarch(p: Prog, unit: number, st: LightState) {
+    const gl = this.gl, cfg = this.cfg;
+    [this.hmA, this.hmB, this.hmTop].forEach((x, i) => {
+      gl.activeTexture(gl.TEXTURE0 + unit + i); gl.bindTexture(gl.TEXTURE_2D, x); p.i(["uHmA", "uHmB", "uHmTop"][i], unit + i);
+    });
+    const L = this.idx.light, o = this.idx.camera.origin_en;
+    p.f("uHm", L.e0 - o[0], L.n0 - o[1], L.step, L.zbase);
+    p.i("uHmSize", L.width, L.height);
+    p.f("uHmUnits", L.encoding.building_unit_m, L.encoding.tree_unit_m, L.encoding.structure_unit_m);
+    p.f("uMarch", cfg.march.t0_m, cfg.march.growth, cfg.march.steps, cfg.march.bias_m);
+    p.f("uNormalOff", cfg.march.normal_m ?? 0);
+    p.f("uHmTopCells", TOP_CELLS);
+    p.f("uZTop", this.zTop);
+    p.f("uSources", ...this.sources(st));
+  }
+
+  /** What casts shadows now: terrain, buildings, trees, structures (1/0); nothing until the height map is loaded. */
+  private sources(st: LightState): [number, number, number, number] {
+    const ready = this.hmA !== null;
+    return [ready && !(st.off.has("ground") && st.off.has("relief") && st.off.has("water")) ? 1 : 0,
+      ready && !st.off.has("buildings") ? 1 : 0, ready && !st.off.has("trees") ? 1 : 0,
+      ready && !(st.off.has("structures") && st.off.has("transport")) ? 1 : 0];
+  }
+
+  /** The shadow pass (SHADOW_FS), on the G-buffer as the tiles left it. Returns the light whose shadows the target
+   *  now holds (1 the sun, 2 the moon, 0 none: the light pass then marches itself). */
+  private shadowPass(view: View, st: LightState): number {
+    const gl = this.gl, sh = this.sh, p = this.progShadow;
+    this.settling = false;
+    if (!sh || !p || st.debug === 1 || st.debug === 2 || st.debug === 4 || st.debug === 5) return 0;
+    if (st.off.has("light") && st.debug !== 3) return 0;
+    const g = grade(this.cfg, st.el);
+    const of = st.el > 0 ? 1 : g.moon > 0 ? 2 : 0;
+    const dir = of === 1 ? st.sun : g.moonDir;
+    // what a kept value depends on besides the surface it is on
+    const key = JSON.stringify([of, dir, this.sources(st), this.zTop, this.cfg.march]);
+    const now = performance.now();
+    let keep = 0, sx = 0, sy = 0;
+    if (this.keepShadows && sh.view && sh.key === key) {
+      const dx = (view.cx - sh.view.cx) * view.scale, dy = (view.cy - sh.view.cy) * view.scale;
+      sx = Math.round(dx); sy = Math.round(dy);
+      keep = view.scale === sh.view.scale && Math.abs(dx - sx) < 0.01 && Math.abs(dy - sy) < 0.01 ? 1 : 2;
+    }
+    if (!sh.view || view.cx !== sh.view.cx || view.cy !== sh.view.cy || view.scale !== sh.view.scale) sh.moved = now;
+    if (keep === 2) sh.exact = false;
+    // at rest, values read from near by are replaced by the march's own, once
+    if (keep === 1 && !sh.exact && now - sh.moved >= REST_MS) keep = 0;
+    if (keep === 0) sh.exact = true;
+    this.settling = !sh.exact;
+    const to = 1 - sh.cur;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sh.fb[to]);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.useProgram(p.p);
+    this.setView(p, view); this.setCam(p);
+    this.bindQuad(p);
+    [this.gbuf.normal, this.gbuf.depth, sh.depth[sh.cur], sh.cast[sh.cur]].forEach((x, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); p.i(["uNormal", "uDepth", "uPrevDepth", "uPrevCast"][i], i);
+    });
+    this.setMarch(p, 4, st);
+    p.f("uLight", dir[0], dir[1], dir[2], of ? 1 : 0);
+    p.i("uKeep", keep);
+    p.i("uShift", sx, -sy);                    // the frame's y runs up, the map's down
+    if (sh.view) p.f("uPrevView", sh.view.cx, sh.view.cy, sh.view.scale);
+    // the same surface or the one beside it: within sixteen pixels' worth of depth (1 m at one map pixel to two of the
+    // screen). Trees and steep roofs differ by that much from pixel to pixel; tighter, and they are marched again
+    // every frame of a zoom (measured: 15 ms a frame at 4, 9 ms at 16, on 2880 x 1800)
+    p.f("uTol", keep === 2 ? (1600 * this.idx.camera.mpp / view.scale) / (this.idx.depth_cm[1] - this.idx.depth_cm[0]) : 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    sh.cur = to;
+    sh.view = { ...view };
+    sh.key = key;
+    this.stats.shadowKeep = keep;
+    return of;
+  }
+
+  /** For a wanted tile, the loaded tile to draw and the part of it: itself, or a coarser one while it loads. The
+   *  tile itself is asked for, and one stand-in STAND_IN zooms coarser (64 times fewer pixels: a few tiles cover the
+   *  view, and they are loaded first); the zooms between and beyond are used if they are there, not asked for (asked
+   *  for at every zoom, a first view loaded half as many tiles again as it shows). */
   private find(layer: string, z: number, tx: number, ty: number, minD = 0): [TileTex, number, number, number] | null {
+    const stand = Math.min(STAND_IN, this.idx.levels - z);
     for (let d = minD; z + d <= this.idx.levels; d++) {
       const ax = tx >> d, ay = ty >> d;
-      const t = this.tile(layer, z + d, `${ax}_${ay}`);
+      const t = this.tile(layer, z + d, `${ax}_${ay}`, d === 0 || d === stand);
       if (t === null) { if (d === 0) return null; continue; }
       if (t) {
         const k = 1 / 2 ** d;
@@ -580,7 +710,7 @@ export class Compositor {
     this.stats.tilesDrawn = 0; this.stats.tilesMissing = 0;
     const pal = this.idx.palette;
     const paper = pal.ink.paper.rgb.map((v) => v / 255);
-    // far zoom: one merged set while every colour layer is on (tiles-hosting.md "Far zoom")
+    // one merged set while every colour layer is on (tiles-hosting.md "The merged set")
     const cuts = this.cutsOn(st);
     const far = this.useFar(z, st.off, cuts.length);
     // layers 1 + 2
@@ -642,6 +772,7 @@ export class Compositor {
       for (const L of far ? ["far"] : DRAW_ORDER) {
         if (st.off.has(L)) continue;
         p.f("uLayer", LAYER_ID[L] ?? 0);
+        p.f("uKStep", this.idx.layers.far?.k_step ?? 16);
         const under: [number, number][] = [];          // layer 5's tiles that a cutaway meets
         for (const [tx, ty] of tiles) {
           if (L === "buildings" && cuts.some((c) => tileMeets(c.lm.bbox_px, z, tx, ty))) { under.push([tx, ty]); continue; }
@@ -679,8 +810,15 @@ export class Compositor {
         }
       }
     }
+    // ------------------------------------------------------------ 2. shadows, of the map without the vehicles
+    const shadowOf = this.shadowPass(view, st);
     // vehicles (layer 12): boxes, depth-tested per pixel
     if (veh && veh.count && !st.off.has("vehicles")) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(true);
       const p = this.progVeh;
       gl.useProgram(p.p);
       this.setView(p, view); this.setCam(p);
@@ -713,24 +851,14 @@ export class Compositor {
       gl.useProgram(p.p);
       this.setView(p, view); this.setCam(p);
       this.bindQuad(p);
-      const tex = [this.gbuf.albedo, this.gbuf.normal, this.gbuf.depth, this.hmA, this.hmB, this.hmTop];
-      ["uAlbedo", "uNormal", "uDepth", "uHmA", "uHmB", "uHmTop"].forEach((n, i) => {
+      const tex = [this.gbuf.albedo, this.gbuf.normal, this.gbuf.depth, this.sh ? this.sh.cast[this.sh.cur] : null];
+      ["uAlbedo", "uNormal", "uDepth", "uShadow"].forEach((n, i) => {
         gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); p.i(n, i);
       });
-      const L = this.idx.light, o = this.idx.camera.origin_en;
-      p.f("uHm", L.e0 - o[0], L.n0 - o[1], L.step, L.zbase);
-      p.i("uHmSize", L.width, L.height);
-      p.f("uHmUnits", L.encoding.building_unit_m, L.encoding.tree_unit_m, L.encoding.structure_unit_m);
-      p.f("uMarch", cfg.march.t0_m, cfg.march.growth, cfg.march.steps, cfg.march.bias_m);
-      p.f("uNormalOff", cfg.march.normal_m ?? 0);
-      p.f("uHmTopCells", TOP_CELLS);
-      p.f("uZTop", this.zTop);
+      this.setMarch(p, 4, st);
+      p.i("uShadowOf", shadowOf);
       p.f("uSun", st.sun[0], st.sun[1], st.sun[2], st.el);
       const lightOn = !st.off.has("light");
-      const shadowsReady = this.hmA !== null;
-      p.f("uSources", shadowsReady && !(st.off.has("ground") && st.off.has("relief") && st.off.has("water")) ? 1 : 0,
-        shadowsReady && !st.off.has("buildings") ? 1 : 0, shadowsReady && !st.off.has("trees") ? 1 : 0,
-        shadowsReady && !(st.off.has("structures") && st.off.has("transport")) ? 1 : 0);
       p.f("uLightK", cfg.sun.wrap, cfg.sun.ambient, cfg.sun.direct, 0);
       const g = grade(cfg, st.el);
       if (skyLit) {

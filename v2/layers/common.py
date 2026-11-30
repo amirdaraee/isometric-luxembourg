@@ -263,9 +263,10 @@ def unpack_bin(b: bytes, shape, dtype) -> np.ndarray:
     return r.reshape(H, -1).view(dtype).reshape(shape)
 
 
-def write_tile(folder: Path, name: str, rgb=None, depth=None, normal=None, k=None, ids=None, q=90, z=0):
+def write_tile(folder: Path, name: str, rgb=None, depth=None, normal=None, k=None, ids=None, q=90, z=0, oct=None):
     """Write one tile's files (tile `name` = "tx_ty" at zoom z); returns its depth minimum (cm, against
-    depth_ref)."""
+    depth_ref). oct: the normals as a tile holds them (read_tile's "oct"), written as they are: decoded and
+    encoded again, 1 in 10,000 comes back a step off."""
     folder.mkdir(parents=True, exist_ok=True)
     dmin = 0
     if rgb is not None:
@@ -279,7 +280,9 @@ def write_tile(folder: Path, name: str, rgb=None, depth=None, normal=None, k=Non
         g = np.zeros(depth.shape + (4,), np.uint8)
         g[..., 0] = code & 255
         g[..., 1] = code >> 8
-        if normal is not None:
+        if oct is not None:
+            g[..., 2:] = oct
+        elif normal is not None:
             g[..., 2:] = oct_encode(normal)
         (folder / f"{name}.g.bin").write_bytes(pack_bin(g))
     if k is not None:
