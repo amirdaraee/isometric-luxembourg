@@ -4602,7 +4602,7 @@ Unit tests: 242 Python at either detail, 39 of the viewer.
 
 - **The shadow height map is one file for the whole area**, 14.5 MB for the test area, loaded after the first
   view. For the whole city it has to be cut into tiles.
-- **A tile's depth and normals are 0.33 MB**, four fifths of what a view loads. A map of plain pictures loads
+- **A tile's depth and normals are 0.33 MB**, two thirds of what a view loads (11.4 of 17.3 MB). A map of plain pictures loads
   about a third of what this one does for the same screen; that is the price of light computed in the browser. A
   closer coding of the depth is possible and was not tried.
 - With vehicles moving the whole frame is drawn again, sixty times a second, at about 5 ms each on this screen.
