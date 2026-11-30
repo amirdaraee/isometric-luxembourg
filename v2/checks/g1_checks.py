@@ -941,6 +941,26 @@ def check_viewer(ctx):
     rep.at_most("C10b", "the same: their megabytes", round(N1["mb"], 1), P["first_view_mb"])
     rep.info("C10c", "the same: the sets asked for, seconds to the first whole view (this machine)",
              {"sets": N1["layers"], "first_view_s": round(N1["first_view_s"], 3)})
+    # C11 to C14: the vehicles as their models, the events as objects (the owner, 30 Nov 2026: "add the car, bus,
+    # train, trams to the test area (the good ones)", "add events")
+    M = V.get("models")
+    if M:
+        rep.at_least("C11", "vehicles drawn as their models: pixels of a model's glass or lamps in the first view (a box has none)",
+                     M["vehicle_part_pixels"], 1)
+        rep.info("C11b", "the models of the release; pixels of vehicles in that view", {"models": len(M["list"]), "pixels": M["vehicle_pixels"]})
+        dark = [k for k, e in M["events"].items() if e["pixels"] < 1]
+        rep.at_most("C12", "events whose objects are not in the frame when the event is picked", len(dark), 0, dark)
+        rep.info("C12b", "an event's objects, and their pixels at its place, by event",
+                 {k: [e["objects"], e["pixels"]] for k, e in M["events"].items()})
+        rep.at_most("C13", "pixels of an event's objects left with ?off=events (every event)",
+                    sum(e["pixels_off"] for e in M["events"].values()), 0)
+        if M.get("off_differs") is not None:
+            rep.at_most("C13b", "the frame with a picked event switched off against the frame of a day of no event (pixels that differ; "
+                        "an event is objects, never a change to the map)", M["off_differs"], 0)
+            rep.at_least("C13c", "the same frame with the event on (pixels it changes)", M["event_changes"], 1)
+            rep.at_most("C14", "events on a day of none (12 August)", len(M.get("on_a_plain_day", [])), 0, M.get("on_a_plain_day", []))
+            rep.at_least("C14b", "an event's objects in the frame on a day of its rule, by the date alone (5 December: pixels)",
+                         M["by_date"]["pixels"], 1)
     # C6: the owner asked how to say where on the map something is wrong: ?review takes a note on a place, and the
     # address follows the view so that any view can be opened again
     N = V["notes"]

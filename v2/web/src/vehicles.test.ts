@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { declutter, overlaps, type Label } from "./labels.ts";
-import { Vehicles, inside, type VehiclesData } from "./vehicles.ts";
+import { SIZES, Vehicles, inside, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
 import type { TransitData } from "./sim/transit.ts";
 
 const U = 0.25;
@@ -57,6 +57,35 @@ test("cars drive on the graph at their edge's profile height, with no jump betwe
   assert.ok(worst <= 0.5, `largest height step between frames ${worst}`);
 });
 
+test("a vehicle faces the way it drives where two roads join on a bend", () => {
+  // one street drawn as two roads that meet at a bend of 4 degrees: their lanes' ends lie side by side there, a few
+  // centimetres apart, and the move between them points along the road on the outside of the bend and back along
+  // it on the inside (in the René Konen tunnel: across it)
+  const d = network();
+  d.edges = [{ m: "road", st: "ground", s: [0, 200 / U], z: [300, 300], id: "a" },
+    { m: "road", st: "ground", s: [0, Math.hypot(200, 14) / U], z: [300, 300], id: "b" }];
+  d.roads = [{ id: 0, k: "secondary", o: false, p: [0, 0, 200 / U, 0], w: 7 },
+    { id: 1, k: "secondary", o: false, p: [200 / U, 0, 400 / U, -14 / U], w: 7 }];
+  const v = new Vehicles(d, { shapes: [], runs: [], tunnels: [], trips: [] }, 3);
+  const turn = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+  const last = new Map<number, [number, number]>();
+  let n = 0, worst = 0;
+  for (let f = 0; f < 30 * 240; f++) {
+    v.step(1 / 30, 8.5);
+    for (const c of v.traffic.cars()) {
+      const p = last.get(c.id);
+      last.set(c.id, [c.x, c.y]);
+      if (!p || Math.abs(c.x * U - 200) > 20) continue;        // the joint and the 20 m to either side of it
+      const dx = c.x - p[0], dy = c.y - p[1];
+      if (Math.hypot(dx, dy) * U < 0.1) continue;              // standing
+      worst = Math.max(worst, turn(c.headingScreenRad - Math.atan2(dy, dx)));
+      n++;
+    }
+  }
+  assert.ok(n > 500, `cars drove over the joint (${n} samples)`);
+  assert.ok(worst <= 0.3, `a car is turned ${worst.toFixed(2)} rad from the way it drives`);
+});
+
 test("trams run on their matched run and take its profile", () => {
   const v = new Vehicles(network(), tram(), 3);
   v.update(36050, 1, true);
@@ -81,4 +110,26 @@ test("labels never overlap after decluttering", () => {
   const shown = declutter(labels, 1, (l) => [l.px, l.py], (l) => l.name.length * 7, () => false, { w: 600, h: 500 });
   assert.ok(shown.length > 10);
   for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) assert.ok(!overlaps(shown[i].box, shown[j].box));
+});
+
+test("every vehicle says which model is its own and in which of its colours", () => {
+  const models: ModelInfo[] = Object.entries(SIZES).map(([kind, size], i) =>
+    ({ kind, first: i * 6, count: 6, size, colours: kind === "car" ? [[200, 50, 50], [50, 50, 200], [240, 240, 240]] : [] }));
+  assert.deepEqual(modelFaults(models), []);
+  const short = models.map((m) => m.kind === "bus" ? { ...m, size: [11, 2.55, 3.1] as [number, number, number] } : m).filter((m) => m.kind !== "van");
+  assert.equal(modelFaults(short).length, 2);                    // a bus of another length, and no van
+  const v = new Vehicles(network(), { stops: [], shapes: [], trips: [] } as unknown as TransitData, 5);
+  v.setModels(models);
+  for (let t = 0; t < 120; t += 0.1) v.step(0.1, 8);
+  const n = v.update(8 * 3600, 1, true);
+  assert.ok(n > 5);
+  const car = models.findIndex((m) => m.kind === "car");
+  const tints = new Set<string>();
+  for (let i = 0; i < n; i++) {
+    assert.equal(models[v.model[i]].kind, v.samples[i].kind);
+    const t = [...v.tint.slice(i * 4, i * 4 + 4)].map((x) => Math.round(x * 255));
+    if (v.model[i] === car) { assert.ok(models[car].colours.some((c) => c.every((x, k) => x === t[k]))); tints.add(t.join()); }
+    else assert.deepEqual(t, [255, 255, 255, 255]);
+  }
+  assert.ok(tints.size > 1);                                     // not every car the same colour
 });

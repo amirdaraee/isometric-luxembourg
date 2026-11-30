@@ -111,10 +111,14 @@ See facades.md. Checks F1–F7.
   commune while streaming (`fetch_trees`).
 - **Rules:** keep trees in the area 2–50 m tall (taller are survey spikes: cranes, masts); drop trees centred in a
   building footprint or in water; a trunk cannot stand on the face of a wall or a cliff (owner, 25 Nov 2026):
-  the survey's point is the crown's top, which can hang over a face, so a tree whose point is on a cliff cell
-  gets its trunk on the nearest ground that is not one, within its measured crown's radius plus 1 m (1.5 to 4 m):
-  above the point if there is such ground, else below it; its top keeps its height above the sea, so its own
-  height is its top above its new foot; a tree with no such ground in reach is left out (`trees.off_faces`); a trunk nearer than 1.5 m to a building's outline is put straight out from the wall, 1.5 m from it, and left out where that place is nearer than 1.5 m to any building, in water or on a cliff cell (`trees.wall_clear`; owner, 27 Nov 2026: "tree in the building"); crown radius = 0.85 × crown_mean / 2 (the POC's "measured crowns read too big"),
+  the survey's point is the crown's top, which can hang over a face, so a tree whose point is on a face
+  gets its trunk on the nearest ground that is not one and not lower, within its measured crown's radius plus 1 m
+  (1.5 to 4 m); its top keeps its height above the sea, so its own height is its top above its new foot; a tree
+  with no such ground in reach, or too low to be a tree there, is left out (`trees.off_faces`). A face is what is
+  drawn as rock (`cliffs.rock_zone`: the cliff cells, the steep cells beside them, the small gaps between them)
+  and the cells that touch it (`trees.face_zone`), and no tree is put at a face's foot: its trunk would stand up
+  the rock (owner, 30 Nov 2026: "there are trees in places they should not be for example cliffs"; until then a
+  face was the cliff cells only and a tree with no ground above went to the foot); a trunk nearer than 1.5 m to a building's outline is put straight out from the wall, 1.5 m from it, and left out where that place is nearer than 1.5 m to any building, in water or on a face (`trees.wall_clear`; owner, 27 Nov 2026: "tree in the building"); crown radius = 0.85 × crown_mean / 2 (the POC's "measured crowns read too big"),
   widened to the tree's shape by species and age (layer-07 rule 1, by the measured height), then
   reduced (bisection) until ≤ 30% of the crown disc lies over buildings, but never under half its shaped radius
   (`trees.min_thin_share`: a crown thinned to nothing is drawn as a pole). Water does not thin a crown: a tree on a

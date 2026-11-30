@@ -54,3 +54,15 @@ test("flat empty ground: every block's top is the ground", () => {
   const C = coarseTops(A, B, w, h, 10, [0.25, 0.25, 0.5]);
   for (let o = 0; o < C.width * C.height; o++) { assert.ok(Math.abs(C.data[o * 2] - 11.01) < 1e-4); assert.equal(C.data[o * 2 + 1], 0); }
 });
+
+test("a block with a building's cell that is not wholly covered is marked: its cover is in B", () => {
+  const w = 16, h = 16, A = new Uint8Array(w * h * 4), B = new Uint8Array(w * h * 4);
+  const at = (x: number, y: number) => (y * w + x) * 4;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { A[at(x, y) + 2] = 20; B[at(x, y) + 3] = 15; }   // whole cells
+  A[at(13, 13) + 2] = 20; B[at(13, 13) + 3] = 6;                                                          // a wall's edge
+  const C = coarseTops(A, B, w, h, 10, [0.3, 0.25, 0.25], TOP_CELLS, 15);
+  assert.equal(C.data[(0 * C.width + 0) * 2 + 1], 0);            // a block inside the building: nothing to read in B
+  assert.equal(C.data[(3 * C.width + 3) * 2 + 1], 1);            // the edge's block
+  const old = coarseTops(A, B, w, h, 10, [0.3, 0.25, 0.25]);     // a map without cover: every cell is whole
+  assert.equal(old.data[(3 * old.width + 3) * 2 + 1], 0);
+});

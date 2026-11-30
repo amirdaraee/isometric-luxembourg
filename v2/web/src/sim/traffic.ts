@@ -231,7 +231,16 @@ function sample(p: Path, s: number, out: { x: number; y: number; h: number }) {
   const f = seg > 1e-9 ? (s - p.cum[i]) / seg : 0;
   const dx = p.x[i + 1] - p.x[i], dy = p.y[i + 1] - p.y[i];
   out.x = p.x[i] + dx * f; out.y = p.y[i] + dy * f;
-  out.h = Math.atan2(dy, dx);
+  // v2: a repeated point has no direction of its own (atan2(0, 0) is "east": a vehicle on it stood across its
+  // road for a frame); it takes the direction of the nearest stretch that has one
+  let j = i;
+  if (seg <= 1e-9) {
+    for (let k = 1; k < n; k++) {
+      if (i + k < n - 1 && p.cum[i + k + 1] - p.cum[i + k] > 1e-9) { j = i + k; break; }
+      if (i - k >= 0 && p.cum[i - k + 1] - p.cum[i - k] > 1e-9) { j = i - k; break; }
+    }
+  }
+  out.h = Math.atan2(p.y[j + 1] - p.y[j], p.x[j + 1] - p.x[j]);
 }
 
 /** Heading over the first / last few metres of a path. */
@@ -801,7 +810,9 @@ export class Traffic {
       const q = this.rnd();
       type = q < 0.45 ? "police" : q < 0.8 ? "ambulance" : "fire";
     } else if (!(a & A_CAR)) type = "bus";
-    else type = a & A_BUS && lane.rank >= 3 && r < 0.05 ? "bus" : r < 0.17 ? "van" : "car";
+    // one vehicle in ten on a main road is a bus (v1: one in twenty; the owner, 30 Nov 2026, asked for the buses,
+    // and of 142 vehicles in the test area at 13:00 none was one)
+    else type = a & A_BUS && lane.rank >= 3 && r < 0.10 ? "bus" : r < 0.22 ? "van" : "car";
     const SIZE: Record<VehicleType, [number, number]> = { car: [4.4, 1.8], van: [5.4, 2], bus: [12, 2.55],
       police: [4.5, 1.85], ambulance: [5.8, 2.1], fire: [9, 2.5] };
     const [len, wid] = SIZE[type], emg = isEmg(type);
@@ -1476,6 +1487,14 @@ export class Traffic {
       // v2: a junction move shorter than half a car (lanes that simply join): the centre is still on the lane before
       if (s < 0 && el.kind === 1) { el = el.from; s += el.len; }
       sample(el, s, o);
+      // v2: where two lanes simply join, the move between them is one short chord from the end of the one to the
+      // start of the other (connect: under a metre, two points). On a bend the two ends lie side by side, a few
+      // centimetres apart, and the chord points across the road: a vehicle whose centre was on it stood across its
+      // lane for a frame. Its direction is the lanes': from the one's to the other's along the chord.
+      if (el.kind === 1 && el.x.length === 2) {
+        const u = el.len > 1e-9 ? Math.min(Math.max(s / el.len, 0), 1) : 0.5;
+        o.h = el.from.hEnd + wrap(el.to.hStart - el.from.hEnd) * u;
+      }
       const off = c.lat + c.pull; // metres to the right of travel
       if (off) { o.x -= Math.sin(o.h) * off; o.y += Math.cos(o.h) * off; }
       const lane = el.kind === 0 ? el : el.to, e = lane.edge, e2 = el.kind === 1 ? el.from.edge : e;

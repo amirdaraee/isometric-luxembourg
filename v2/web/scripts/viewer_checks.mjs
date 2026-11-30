@@ -163,6 +163,68 @@ const pixels = () => page.evaluate(() => {
   res.laptop = { viewport: "1440x900 CSS px, device pixel ratio 2", first, ...measured };
   await ctx5.close();
 }
+// ---------------------------------------------------------------- models and events (C11 to C14)
+// Vehicles are drawn as their models (a model's glass and lamps have classes of their own; a box had none). An
+// event's objects stand on its square on a day of its rule or when it is picked, and with ?off=events, or on a
+// day of no event, the frame is the map's own: an event is objects, never a change to the tiles.
+{
+  const pick = (a, f) => { let n = 0; for (let k = 0; k < a.length; k += 4) if (f(a[k], a[k + 1], a[k + 2])) n++; return n; };
+  // the object of an event nearest the middle of them all, in map pixels (the camera of v2/config/camera.py). Not
+  // the middle itself: the three stages of the Blues'n Jazz Rallye stand in three places, and between them is none
+  const spot = (id) => page.evaluate((id) => {
+    const v = window.__v2, c = v.idx.camera, e = v.eventList.find((x) => x.id === id);
+    if (!e) return null;
+    const R2 = Math.SQRT1_2, S30 = 0.5, C30 = Math.sqrt(3) / 2;
+    const at = e.objects.map((o) => {
+      const le = o[1] - c.origin_en[0], ln = o[2] - c.origin_en[1];
+      return [((le + ln) * R2 - c.frame.sx0) / c.mpp, (c.frame.sy1 - ((ln - le) * R2 * S30 + o[3] * C30)) / c.mpp];
+    });
+    const x = at.reduce((a, p) => a + p[0], 0) / at.length, y = at.reduce((a, p) => a + p[1], 0) / at.length;
+    const near = at.reduce((a, p) => (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(a[0] - x, a[1] - y) ? p : a));
+    return [near[0], near[1], e.objects.length];
+  }, id);
+  await go(`hour=13&date=${DATE}&simtime=600&debug=layer`, { vehicles: true });
+  res.models = {
+    list: await page.evaluate(() => (window.__v2.models ?? []).map((m) => m.kind)),
+    vehicle_pixels: 0, vehicle_part_pixels: 0, events: {}, off_differs: null, other_day_differs: null,
+  };
+  {
+    const a = await pixels();
+    res.models.vehicle_pixels = pick(a, (r, g, b) => r === 255 && b === 0);
+    res.models.vehicle_part_pixels = pick(a, (r, g, b) => r === 255 && b === 0 && g > 0);
+  }
+  const ids = await page.evaluate(() => (window.__v2.eventList ?? []).map((e) => e.id));
+  for (const id of ids) {
+    const at = await spot(id);
+    const q = `nosim&hour=13&date=${DATE}&x=${at[0].toFixed(0)}&y=${at[1].toFixed(0)}&z=1`;
+    await go(`${q}&event=${id}&debug=layer`, { vehicles: false });
+    const on = pick(await pixels(), (r, g, b) => b === 255);
+    await go(`${q}&event=${id}&off=events&debug=layer`, { vehicles: false });
+    const off = pick(await pixels(), (r, g, b) => b === 255);
+    res.models.events[id] = { objects: at[2], pixels: on, pixels_off: off };
+  }
+  if (ids.length) {
+    // the frame with the events switched off, and on a day of no event, against each other: the map's own
+    const at = await spot(ids[0]);
+    const q = `nosim&hour=13&x=${at[0].toFixed(0)}&y=${at[1].toFixed(0)}&z=1`;
+    await go(`${q}&date=2026-08-12`, { vehicles: false });
+    const plain = await pixels();
+    res.models.on_a_plain_day = await page.evaluate(() => window.__v2.events ?? []);
+    await go(`${q}&date=2026-08-12&event=${ids[0]}&off=events`, { vehicles: false });
+    const offed = await pixels();
+    let d = 0;
+    for (let k = 0; k < plain.length; k += 4) if (plain[k] !== offed[k] || plain[k + 1] !== offed[k + 1] || plain[k + 2] !== offed[k + 2]) d++;
+    res.models.off_differs = d;
+    await go(`${q}&date=2026-08-12&event=${ids[0]}`, { vehicles: false });
+    const with_ = await pixels();
+    d = 0;
+    for (let k = 0; k < plain.length; k += 4) if (plain[k] !== with_[k] || plain[k + 1] !== with_[k + 1] || plain[k + 2] !== with_[k + 2]) d++;
+    res.models.event_changes = d;
+    // by the date alone: a day of the first event's rule
+    await go(`${q}&date=2026-12-05&debug=layer`, { vehicles: false });
+    res.models.by_date = { on: await page.evaluate(() => window.__v2.events ?? []), pixels: pick(await pixels(), (r, g, b) => b === 255) };
+  }
+}
 // ---------------------------------------------------------------- review notes and the address (C6)
 // ?review: a right-click on a place asks for a note; its pin stands on the place and moves with the map; the notes
 // are kept over a reload. The address follows the view, and opened anew gives the same view. Without ?review there

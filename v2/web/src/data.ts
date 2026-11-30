@@ -20,7 +20,7 @@ export interface ReleaseIndex {
   depth_cm: [number, number];
   extent_px: [number, number, number, number];
   light: { e0: number; n0: number; step: number; width: number; height: number; zbase: number;
-    encoding: { building_unit_m: number; tree_unit_m: number; structure_unit_m: number } };
+    encoding: { building_unit_m: number; tree_unit_m: number; structure_unit_m: number; cover_steps?: number } };
   night: { windows: number; lamps: number };
   config: LightConfig;
   palette: Record<string, Record<string, { rgb: [number, number, number] }>>;
@@ -29,6 +29,11 @@ export interface ReleaseIndex {
   tunnels?: { file: string; tubes: number; casemates: number; depth_cm: [number, number] };
   /** Landmark cutaways: their tiles under cutaways/<name>/ (releases built before them have none). */
   cutaways?: CutawaysIndex;
+  /** The models of the vehicles and of the events' objects: their list and their mesh (releases before them: none,
+   *  and vehicles are boxes). */
+  models?: { file: string; mesh: string };
+  /** The events of the area and where their objects stand (releases before them: none). */
+  events?: { file: string };
 }
 /** Map pixels per pixel of a tile at zoom z: 2^z over the release's detail (zoom 0 of a fine build is half a map
  *  pixel per tile pixel). A tile at zoom z covers 512 times this. */
@@ -37,7 +42,7 @@ export function levelScale(idx: { detail?: number }, z: number): number {
 }
 
 export interface LightConfig {
-  march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number };
+  march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number; refine?: number };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
     toon: { bands: number[]; mid: number; floor: number; pale: number } };
   grade: { golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;

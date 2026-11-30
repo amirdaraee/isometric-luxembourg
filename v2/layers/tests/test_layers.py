@@ -199,6 +199,7 @@ def test_the_height_map_holds_a_deck_taller_than_its_usual_units():
     hm.b_top[2:6, 2:6] = 12.0
     hm.s_top[10:14, :] = 75.2
     hm.s_bot[10:14, :] = 74.2
+    hm.whole_cells()
     assert hm.units == {k: LIGHT["heightmap"][k] for k in hm.units}
     hm.fit_units()
     assert hm.units["building_unit_m"] == LIGHT["heightmap"]["building_unit_m"] and hm.units["structure_unit_m"] == 0.3
@@ -213,6 +214,7 @@ def test_shadow_of_a_tower_points_away_from_the_sun():
     hm = HeightMap(0, 0, 0.5, (200, 200), 200)
     hm.terrain[:] = 250
     hm.b_top[90:110, 90:110] = 20                      # a 10 x 10 m tower, 20 m tall, centre (50, 50)
+    hm.whole_cells()
     pts = {"north": (50, 70), "south": (50, 30), "east": (70, 50), "west": (30, 50)}
     for az, shaded in ((180, "north"), (90, "west"), (270, "east"), (0, "south")):
         for k, (e, n) in pts.items():
@@ -317,6 +319,7 @@ def test_the_shadow_height_map_is_read_between_its_cells():
     hm.terrain[:, 20:] = 252.0
     for i in range(40):                                   # a building whose edge runs askew to the grid
         hm.b_top[i, : 8 + i // 3] = 9.0
+    hm.whole_cells()
     T, bt, *_ = hm_at(hm, np.array([9.75, 10.0, 10.25]), np.array([5.25, 5.25, 5.25]))
     assert np.allclose(T, [250.0, 251.0, 252.0])          # the ground between two cells, not a step
     # along a row, the building's edge moves evenly with the row and not in steps of a cell
@@ -327,11 +330,95 @@ def test_the_shadow_height_map_is_read_between_its_cells():
     assert np.unique(np.round(edge, 2)).size > 20
 
 
+def test_an_edge_askew_to_the_grid_is_read_where_it_is():
+    """A building whose wall runs askew: with each cell's cover stored, the edge read from the map is the wall's own
+    line to within 7 cm; with whole cells it wanders by more than 10 (the owner, 30 Nov 2026: "shadows
+    are not smooth")."""
+    from v2.layers.light import COVER, hm_at
+    hm = HeightMap(0.0, 0.0, 0.5, (60, 60), 240.0)
+    hm.terrain[:] = 250.0
+    slope, at = 0.37, 9.3                                  # the building lies west of the line e = at + slope * n
+    sub = (np.arange(8) + 0.5) / 8
+    ee = (np.arange(60)[None, :, None, None] + sub[None, None, None, :]) * 0.5
+    nn = (np.arange(60)[:, None, None, None] + sub[None, None, :, None]) * 0.5
+    cov = (ee < at + slope * nn).mean((2, 3))
+    hm.b_cov = np.round(cov * COVER) / COVER
+    hm.b_top = np.where(hm.b_cov > 0, 9.0, 0.0)
+    n = np.linspace(4.0, 26.0, 89)
+    e = np.linspace(8.0, 22.0, 2801)
+    edge = np.array([e[np.flatnonzero(hm_at(hm, e, np.full(len(e), v))[1] > 0)[-1]] for v in n])
+    assert np.abs(edge - (at + slope * n)).max() < 0.07
+    whole = HeightMap(0.0, 0.0, 0.5, (60, 60), 240.0)
+    whole.terrain[:] = 250.0
+    whole.b_top = np.where(cov > 0.5, 9.0, 0.0)
+    whole.whole_cells()
+    was = np.array([e[np.flatnonzero(hm_at(whole, e, np.full(len(e), v))[1] > 0)[-1]] for v in n])
+    assert np.abs(was - (at + slope * n)).max() > 0.1
+
+
+def test_cover_and_a_crowns_rim_are_stored_and_read_back():
+    from v2.layers.light import COVER
+    hm = HeightMap(0, 0, 0.5, (8, 8), 240)
+    hm.terrain[:] = 245
+    hm.b_top[1, 1:4] = 6.0; hm.b_cov[1, 1:4] = [1.0, 7 / COVER, 0.01]
+    hm.s_top[3, 1:3] = 5.0; hm.s_bot[3, 1:3] = 4.0; hm.s_cov[3, 1:3] = [1.0, 4 / COVER]
+    hm.t_top[5, 1] = 6.0; hm.t_bot[5, 1] = 3.0                  # a crown's cell
+    hm.t_top[5, 2] = 4.3; hm.t_bot[5, 2] = 4.6                  # its rim: the bottom over the top
+    A, B = hm.encode()
+    back = HeightMap.decode(A, B, 0, 0, 0.5, 240, hm.encoding())
+    assert np.allclose(back.b_cov[1, 1:4], [1.0, 7 / COVER, 1 / COVER])     # a cell with a height has some cover
+    assert np.allclose(back.s_cov[3, 1:3], [1.0, 4 / COVER]) and back.b_cov[0, 0] == 0 and back.s_cov[1, 1] == 0
+    assert back.t_top[5, 1] >= 6.0 and back.t_bot[5, 1] <= 3.0              # a crown is rounded outwards
+    assert back.t_top[5, 2] <= 4.3 and back.t_bot[5, 2] >= 4.6 and back.t_top[5, 2] > 0   # and so is its rim
+
+
+def test_a_crown_ends_at_its_rim_and_a_small_one_keeps_its_middle():
+    """A crown in the height map, read between the cells: it is as wide as the crown (not as its cells), and a
+    crown hardly wider than a cell is still there."""
+    import types
+    import shapely
+    from v2.layers.light import build_heightmap, hm_at
+    C = np.array([[30.3, 30.1, 258.0], [50.2, 30.4, 255.0]])
+    R = types.SimpleNamespace(scene=types.SimpleNamespace(polygon=shapely.box(20, 20, 60, 40), z_range=(250.0, 260.0)),
+                              hf=types.SimpleNamespace(sample=lambda E, N: np.full(np.shape(E), 250.0)),
+                              tree_geo={"C": C, "r": np.array([3.3, 0.6]), "b": np.array([2.5, 0.8])}, building_meshes=None)
+    hm = build_heightmap(R, sources=("terrain", "trees"))
+    back = type(hm).decode(*hm.encode(), hm.e0, hm.n0, hm.step, hm.zbase, hm.encoding())
+    for m in (hm, back):
+        for a in np.linspace(0, 2 * np.pi, 16, endpoint=False):
+            d = np.linspace(0.0, 6.0, 601)
+            _, _, tt, tb, *_ = hm_at(m, C[0, 0] + d * np.cos(a), C[0, 1] + d * np.sin(a))
+            end = d[np.flatnonzero(tt - tb > 0)[-1]]
+            assert abs(end - 3.3) < 0.3, (a, end)               # with whole cells: up to half a cell and more either way
+        _, _, tt, tb, *_ = hm_at(m, C[1:, 0], C[1:, 1])
+        assert (tt - tb)[0] > 0.5                                # the small crown's middle
+
+
+def test_a_shadows_far_edge_is_where_the_roofs_edge_throws_it():
+    """A tower 20 m tall with the sun 40 degrees up in the south: its shadow ends 20 / tan(40) = 23.8 m north of
+    its north wall. The march's steps are 1.2 m apart there; an interval that may hold the roof's edge is read at
+    more points, so the end is found to a fifth of that and does not come and go with the distance."""
+    import math
+    hm = HeightMap(0, 0, 0.5, (240, 200), 200)
+    hm.terrain[:] = 250
+    hm.b_top[60:80, 90:110] = 20
+    hm.whole_cells()
+    far = 40.0 + 20.0 / math.tan(math.radians(40))             # the north wall is at n = 40
+    n = np.linspace(far - 3.0, far + 3.0, 241)
+    for e in (47.0, 50.0, 53.0):
+        s = shadow_ref(hm, np.full(n.shape, e), n, np.full(n.shape, 250.0), 180, 40)
+        end = n[np.flatnonzero(s > 0)[-1]]
+        # the ray's height carries the march's bias (0.3 m), which shortens the shadow by 0.3 / tan(40) = 0.36 m
+        assert abs(end - (far - 0.36)) < 0.3, (e, end, far)
+        assert (np.diff(s) <= 0).all()                           # one edge: shadow, then light
+
+
 def test_a_wall_is_not_shadowed_by_its_own_cells():
     hm = HeightMap(0.0, 0.0, 0.5, (60, 60), 240.0)
     hm.terrain[:] = 250.0
     hm.b_top[20:40, 20:40] = 10.0                          # a block from 10 to 20 m east and north
     hm.b_id[20:40, 20:40] = 0
+    hm.whole_cells()
     n = np.linspace(11.0, 19.0, 33)
     wall = np.column_stack([np.full(33, 20.0), n])         # its east wall, lit by a sun in the south-east
     out = np.tile([1.0, 0.0, 0.0], (33, 1))
@@ -517,6 +604,7 @@ def test_a_roof_by_higher_ground_casts_no_shadow_over_itself():
     e = np.linspace(4.0, 16.0, 241)
     n = np.full(e.shape, 10.0)
     hm.terrain, hm.b_top = terrain, np.where(np.isfinite(top), top - terrain, 0)
+    hm.whole_cells()
     T, b = hm_at(hm, e, n)[:2]
     assert (T + b).max() > 30.0                              # stored on its own ground: 10 m over the roof by the wall
     hm.terrain = level_at_walls(terrain, top)

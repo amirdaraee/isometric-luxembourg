@@ -20,6 +20,8 @@ export async function settle(page, { vehicles = true, shadows = true, tunnels = 
   if (shadows) await page.waitForFunction(() => window.__v2.shadowsReady, null, { timeout: 120000 });
   if (vehicles) await page.waitForFunction(() => window.__v2.vehicles, null, { timeout: 120000 });
   if (tunnels) await page.waitForFunction(() => window.__v2.tunnelsReady, null, { timeout: 120000 });   // tunnel view's tubes
+  // the models (vehicles are drawn as theirs) and the day's events, in a release that has them
+  await page.waitForFunction(() => (!window.__v2.idx.models || window.__v2.models) && window.__v2.eventsReady, null, { timeout: 120000 });
   await page.waitForFunction(() => window.__v2.missing() === 0, null, { timeout: 120000 });
   await page.waitForTimeout(400);
 }

@@ -577,8 +577,9 @@ def check_trees(ctx):
     if T is not None and len(h):
         cj = np.clip(np.floor((t["e"] - float(T["e0"])) / float(T["step"])).astype(int), 0, T["cls"].shape[1] - 1)
         ci = np.clip(np.floor((t["n"] - float(T["n0"])) / float(T["step"])).astype(int), 0, T["cls"].shape[0] - 1)
-        on_face = T["cls"][ci, cj] == 2
-        r.at_most("TE13", "trees whose trunk stands on a cliff cell (the face of a wall or a cliff)", int(on_face.sum()), 0,
+        from v2.data.scene.trees import face_zone
+        on_face = face_zone(T["cls"], T["slope"], float(T["step"]), params()["terrain"]["steep_deg"])[ci, cj]
+        r.at_most("TE13", "trees whose trunk stands on what is drawn as a rock face, or on a cell that touches it", int(on_face.sum()), 0,
                   [str(u) for u in t["uuid"][on_face][:5]])
         r.info("TE13b", "trees whose trunk was put on the nearest ground off a face",
                int(t["moved_off_a_face"].sum()) if "moved_off_a_face" in t.files else 0)

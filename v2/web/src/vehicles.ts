@@ -23,6 +23,22 @@ export function busyAt(hr: number): number {
   return hr < 5 ? 0.12 : hr < 6.5 ? 0.35 : hr < 9.5 ? 1 : hr < 16 ? 0.75 : hr < 19 ? 1 : hr < 22 ? 0.5 : 0.25;
 }
 
+/** A model of the release (models.json, v2/layers/models.py): where its vertices are in the mesh, the size the
+ * simulation moves it by, and the colours an instance may have (none: one livery). */
+export interface ModelInfo { kind: string; first: number; count: number; size: [number, number, number]; colours: number[][] }
+
+/** The models of the vehicles the simulation knows, checked against its own sizes: a model of another length
+ * would be drawn through the vehicle in front of it. Returns what is wrong (nothing: []). */
+export function modelFaults(models: ModelInfo[]): string[] {
+  const out: string[] = [];
+  for (const [kind, sz] of Object.entries(SIZES)) {
+    const m = models.find((x) => x.kind === kind);
+    if (!m) out.push(`no model of a ${kind}`);
+    else if (m.size.some((v, i) => Math.abs(v - sz[i]) > 1e-6)) out.push(`the model of a ${kind} is ${m.size} and the simulation's is ${sz}`);
+  }
+  return out;
+}
+
 export interface Sample {
   id: number; kind: string; x: number; y: number; z: number; h: number; L: number; W: number; H: number;
   edge: number; tunnel: boolean; bridge: boolean;
@@ -60,6 +76,11 @@ export class Vehicles {
   samples: Sample[] = [];
   /** Tunnel view: per vehicle, 1 when it is in a tunnel past its portal (needs `tunnels`). */
   deep = new Uint8Array(4096);
+  /** Per vehicle, its model and its own colour (r g b, scale 1), once the release's models are known. */
+  model = new Uint8Array(4096);
+  tint = new Float32Array(4 * 4096);
+  private models: ModelInfo[] = [];
+  private modelOf = new Map<string, number>();
   tunnels: TunnelIndex | null = null;
 
   /** The area's outline in local metres (E, N relative to the camera origin): vehicles are drawn inside it. */
@@ -83,6 +104,12 @@ export class Vehicles {
     this.area = { x0, y0, x1, y1 };
     this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900 });
     this.shapes = prepareShapes(transit, false);
+  }
+
+  /** The release's models: from now on every vehicle says which is its own, and in which of its colours. */
+  setModels(models: ModelInfo[]) {
+    this.models = models;
+    this.modelOf = new Map(models.map((m, i) => [m.kind, i]));
   }
 
   /** Height of a point (sim units) on a road: its nearest point on the road's line, then the edge's profile. */
@@ -134,20 +161,26 @@ export class Vehicles {
     const tun = this.tunnels;
     // along: how far along its edge (sim units) the vehicle is, asked only for an edge that is a tube
     const put = (id: number, kind: string, x: number, y: number, z: number, hScreen: number, edge: number, tunnel: boolean, bridge: boolean,
-      along: () => number) => {
+      along: () => number, variant = 0) => {
       const sz = SIZES[kind] ?? SIZES.car;
       if (n >= this.inst.length / 4) return;
       const le = x * U, ln = -y * U, h = -hScreen;
       if (this.ring && !inside(this.ring, le, ln)) return;
       this.inst[n * 4] = le; this.inst[n * 4 + 1] = ln; this.inst[n * 4 + 2] = z; this.inst[n * 4 + 3] = h;
       this.size[n * 4] = sz[0]; this.size[n * 4 + 1] = sz[1]; this.size[n * 4 + 2] = sz[2]; this.size[n * 4 + 3] = COLOUR[kind] ?? 0;
+      const mi = this.modelOf.get(kind) ?? this.modelOf.get("car") ?? 0;
+      const cols = this.models[mi]?.colours;
+      const col = cols && cols.length ? cols[variant % cols.length] : null;
+      this.model[n] = mi;
+      this.tint[n * 4] = col ? col[0] / 255 : 1; this.tint[n * 4 + 1] = col ? col[1] / 255 : 1; this.tint[n * 4 + 2] = col ? col[2] / 255 : 1;
+      this.tint[n * 4 + 3] = 1;
       const deep = !!tun && tun.has(edge) && tun.inside(edge, along() * U, sz[0] / 2);
       this.deep[n] = deep ? 1 : 0;
       if (keepSamples) this.samples.push({ id, kind, x: le, y: ln, z, h, L: sz[0], W: sz[1], H: sz[2], edge, tunnel, bridge, deep });
       n++;
     };
     for (const c of this.traffic.cars()) {
-      put(c.id, c.type, c.x, c.y, this.carZ(c), c.headingScreenRad, c.rid, c.tunnel, c.bridge, () => this.roadS(c.rid, c.x, c.y));
+      put(c.id, c.type, c.x, c.y, this.carZ(c), c.headingScreenRad, c.rid, c.tunnel, c.bridge, () => this.roadS(c.rid, c.x, c.y), c.variant);
     }
     const box: [number, number, number, number] = [this.area.x0 - 2000, this.area.y0 - 2000, this.area.x1 + 2000, this.area.y1 + 2000];
     for (const s of transitSections(this.transit, this.shapes, secOfDay, dayMask, box)) {

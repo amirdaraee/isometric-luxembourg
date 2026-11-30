@@ -293,10 +293,15 @@ def release(ctx):
                         ("layer_night", ["night.json", "windows.bin", "lamps.bin"]),
                         ("layer_vehicles", ["vehicles.json", "transit.json"]),
                         ("layer_labels", ["labels.json"]),
+                        ("layer_models", ["models.json", "models.bin"]),
+                        ("layer_events", ["events.json"]),
                         ("layer_tunnels", ["tunnels.json"])):
         for f in files:
             os.symlink(ctx.dep(name) / f, ctx.out / f)
     idx["tunnels"] = json.loads((ctx.dep("layer_tunnels") / "meta.json").read_text())
+    # the vehicles' and the events' models (layers 12 and 13), and the events' list
+    idx["models"] = {"file": "models.json", "mesh": "models.bin"}
+    idx["events"] = {"file": "events.json"}
     # the landmark cutaways: a small layer of its own above layer 5 (its tiles under cutaways/<landmark>/), shown
     # only while the viewer's cutaway toggle is on
     os.symlink(ctx.dep("layer_cutaways") / "tiles", ctx.out / "cutaways")

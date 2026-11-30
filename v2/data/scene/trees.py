@@ -128,18 +128,31 @@ def off_walls(e, n, blockers, clear_m):
     return e, n, moved, keep
 
 
-def off_faces(e, n, h, r_meas, mnt, cls, e0, n0, step, p):
-    """Trunks off the faces of walls and cliffs (params trees.off_faces): for each tree whose point lies on a cliff
-    cell (terrain class 2) the nearest cell that is not one, within reach: above the point if there is one that
-    leaves the tree at least the least height, else below it (at most the greatest height). The crown's top keeps
-    its height above the sea. Returns (keep, e, n, h, moved): trees with no such ground are not kept."""
+def face_zone(cls, slope, step, steep_deg):
+    """Where no trunk may stand, on the terrain's grid: what is drawn as a rock face (cliffs.rock_zone: the cliff
+    cells, the steep cells beside them and the small gaps between them) and the cells that touch it (the drawn
+    face's border is smoothed over cliffs.ZONE["edge_m"]). The owner, 30 Nov 2026, of trees on a cliff over the
+    railway: "there are trees in places they should not be for example cliffs". Until then only the cliff cells
+    themselves counted, and 1,126 of the test area's 12,400 trees stood on drawn rock."""
+    from scipy import ndimage
+    from v2.layers import cliffs
+    zone = cliffs.rock_zone(cls, slope, step, steep_deg)
+    return ndimage.binary_dilation(zone, iterations=max(int(round(cliffs.ZONE["edge_m"] / step)), 1))
+
+
+def off_faces(e, n, h, r_meas, mnt, face, e0, n0, step, p):
+    """Trunks off the faces of walls and cliffs (params trees.off_faces): for each tree whose point lies in `face`
+    (face_zone) the nearest cell off it, within reach, that is not lower than the point and leaves the tree at
+    least the least height. The crown's top keeps its height above the sea. A tree is never put at the foot of a
+    face: its trunk would stand up the whole face. Returns (keep, e, n, h, moved): trees with no such ground are
+    not kept."""
     f = p["off_faces"]
     e, n, h = np.asarray(e, float).copy(), np.asarray(n, float).copy(), np.asarray(h, float).copy()
-    H, W = cls.shape
+    H, W = face.shape
     jj = np.clip(np.floor((e - e0) / step).astype(int), 0, W - 1)
     ii = np.clip(np.floor((n - n0) / step).astype(int), 0, H - 1)
     keep, moved = np.ones(len(e), bool), np.zeros(len(e), bool)
-    for k in np.flatnonzero(cls[ii, jj] == 2):
+    for k in np.flatnonzero(face[ii, jj]):
         reach = float(np.clip(r_meas[k] + f["margin_m"], f["min_reach_m"], f["max_reach_m"]))
         R = int(np.ceil(reach / step))
         i0, i1, j0, j1 = max(ii[k] - R, 0), min(ii[k] + R + 1, H), max(jj[k] - R, 0), min(jj[k] + R + 1, W)
@@ -148,11 +161,8 @@ def off_faces(e, n, h, r_meas, mnt, cls, e0, n0, step, p):
         d = np.hypot(ce[None, :] - e[k], cn[:, None] - n[k])
         z = mnt[i0:i1, j0:j1].astype(float)
         z0 = float(mnt[ii[k], jj[k]])
-        ok = (cls[i0:i1, j0:j1] != 2) & np.isfinite(z) & (d <= reach)
         hn = h[k] + z0 - z                                   # the tree's height above each candidate foot
-        up = ok & (z >= z0) & (hn >= p["min_height_m"])
-        down = ok & (z < z0) & (hn <= p["max_height_m"])
-        cand = up if up.any() else down
+        cand = ~face[i0:i1, j0:j1] & np.isfinite(z) & (d <= reach) & (z >= z0) & (hn >= p["min_height_m"])
         if not np.isfinite(z0) or not cand.any():
             keep[k] = False
             continue
@@ -193,7 +203,8 @@ def build(ctx):
     # trunks off the faces of walls and cliffs (the survey's point is the crown's top); a tree whose new foot would
     # be in a building or in water is left out
     tz = np.load(ctx.dep("scene_terrain") / "terrain.npz")
-    keep, E, N, Hm, moved = off_faces(e[idx], n[idx], T["h"][idx], T["cmean"][idx] / 2, tz["mnt"], tz["cls"],
+    face = face_zone(tz["cls"], tz["slope"], float(tz["step"]), ctx.params["terrain"]["steep_deg"])
+    keep, E, N, Hm, moved = off_faces(e[idx], n[idx], T["h"][idx], T["cmean"][idx] / 2, tz["mnt"], face,
                                       float(tz["e0"]), float(tz["n0"]), float(tz["step"]), p)
     for geoms in (fps, water):
         if geoms and moved.any():
@@ -207,7 +218,7 @@ def build(ctx):
     if off_wall.any():                                            # nor on the face of a wall or a cliff
         cj = np.clip(np.floor((E - float(tz["e0"])) / float(tz["step"])).astype(int), 0, tz["cls"].shape[1] - 1)
         ci = np.clip(np.floor((N - float(tz["n0"])) / float(tz["step"])).astype(int), 0, tz["cls"].shape[0] - 1)
-        keep &= ~(off_wall & (tz["cls"][ci, cj] == 2))
+        keep &= ~(off_wall & face[ci, cj])
     dropped["against_a_wall"] = int((~keep).sum())
     idx, E, N, Hm, moved, off_wall = idx[keep], E[keep], N[keep], Hm[keep], moved[keep], off_wall[keep]
     r_meas = (T["cmean"][idx] / 2).astype(np.float64)

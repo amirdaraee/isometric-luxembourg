@@ -18,6 +18,8 @@
 //   ?cutaway               the landmark cutaways on (landmark-cutaways.md): each landmark cut open in place;
 //                          ?cutaway=cathedral,palace only those
 //   ?review                review notes (notes.ts): right-click or Alt-click a place to write a note on it
+//   ?event=winterlights    that event's objects, whatever the date (layer 13; default: the events of the date);
+//                          ?off=events for none
 //
 // The address follows the view: once the view rests, x, y and z (and hour, when it was set) are written back to it.
 
@@ -55,6 +57,7 @@ export const params = {
   cutaway: q.get("cutaway"),          // null: off; "": every landmark; "a,b": those
   ui: !q.has("noui"),
   review: q.has("review"),
+  event: q.get("event") || null,
 };
 
 /** "Now", unless ?date= is given: then that day at ?hour= (else noon), Luxembourg time. */

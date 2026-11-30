@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { RULES, day, easter, nextStart, ruleOn, weekday, ymd } from "./calendar.ts";
+
+const span = (rule: string, y: number) => RULES[rule](y).map((d) => { const t = ymd(d); return `${t.y}-${String(t.m).padStart(2, "0")}-${String(t.d).padStart(2, "0")}`; });
+
+test("the rules give the dates of the research notes", () => {
+  assert.deepEqual(ymd(easter(2026)), { y: 2026, m: 4, d: 5 });
+  assert.deepEqual(ymd(easter(2027)), { y: 2027, m: 3, d: 28 });
+  assert.equal(weekday(day(2026, 11, 30)), 1);                                       // a Monday
+  assert.deepEqual(span("winterlights", 2026), ["2026-11-20", "2027-01-03"]);        // confirmed by the city
+  assert.deepEqual(span("winterlights", 2027), ["2027-11-19", "2028-01-02"]);
+  assert.deepEqual(span("emaischen", 2026), ["2026-04-06", "2026-04-06"]);           // Easter Monday
+  assert.deepEqual(span("octave", 2026), ["2026-04-25", "2026-05-10"]);              // a Saturday to a Sunday
+  assert.deepEqual(span("musicStages", 2026), ["2026-06-12", "2026-06-14"]);
+  assert.deepEqual(span("bluesJazz", 2026), ["2026-07-18", "2026-07-18"]);           // the third Saturday of July
+  assert.deepEqual(span("halloween", 2026), ["2026-10-24", "2026-10-31"]);           // the abbey's weekend, to the 31st
+});
+
+test("an event over New Year is on in January, and a day outside every rule has none", () => {
+  assert.ok(ruleOn("winterlights", day(2026, 11, 30)) && ruleOn("winterlights", day(2027, 1, 2)));
+  assert.ok(!ruleOn("winterlights", day(2027, 1, 4)) && !ruleOn("winterlights", day(2026, 11, 19)));
+  assert.ok(Object.keys(RULES).every((r) => !ruleOn(r, day(2026, 8, 12))));
+  assert.ok(!ruleOn("no such rule", day(2026, 8, 12)));
+});
+
+test("the picker goes to an event's next first day, or stays in it", () => {
+  assert.deepEqual(ymd(nextStart("octave", day(2026, 11, 30))!), { y: 2027, m: 4, d: 17 });
+  assert.deepEqual(ymd(nextStart("winterlights", day(2026, 11, 30))!), { y: 2026, m: 11, d: 30 });
+  assert.deepEqual(ymd(nextStart("winterlights", day(2027, 1, 10))!), { y: 2027, m: 11, d: 19 });
+});

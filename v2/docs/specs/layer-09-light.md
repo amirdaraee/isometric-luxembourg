@@ -25,6 +25,20 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
    a shadow is a line and not steps of half a metre. The march starts 0.5 m off the surface along its normal's
    level part (`march.normal_m`), so a sunlit wall is not shadowed by its own cells (that drew dotted lines down
    walls). The viewer's shader (`hmAt`, `marchTo`) and the reference (`light.py` `hm_at`, `shadow_ref`) do the same.
+   **Smooth edges** (owner, 30 Nov 2026: "shadows are not smooth", of a roof's shadow with teeth along it and a
+   comb at its corner). Two causes, two rules:
+   - *Cover.* A cell was all building or none, so a wall askew to the grid was stored as steps and read as a
+     wavy line. The map now stores the share of each cell that a building or a structure covers
+     (`heightmap.cover_steps`, counted on 4 x 4 points a cell), and a building or a structure is where the four
+     cells around the point are more than half covered, their covers by their weights. A wall's edge is then
+     read where the wall is, to about 6 cm. A tree's crown has a rim instead: the cells just past the crown hold
+     its top and bottom carried on outwards, the bottom over the top, so the crown ends where the two meet and
+     not at a cell's border.
+   - *The march.* Its steps grow with the distance (5.5% a step), and a ray could pass through the top of a wall
+     or the edge of a crown between two of them: the shadow's far edge came and went with the distance to what
+     cast it. An interval between two steps is now read at `march.refine` points when the column at either end
+     holds something between the ray's two heights there. The first interval, from the surface itself, is not:
+     the surface's own cells are in it.
    A building's top is stored above its own cell's ground. Where the ground steps up at a wall (higher outside
    than under the building), the ground read near the wall is part of the way up the step, and the top added to
    it stands over the roof: false shadows along the eaves (28 Nov 2026, in a build whose ground had pits under

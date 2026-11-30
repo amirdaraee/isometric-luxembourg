@@ -77,7 +77,7 @@ def graph() -> Graph:
                   "the openings of landmarks as they are"),
         Stage("scene_trees", trees.build, deps=("fetch_trees", "scene_buildings", "scene_water", "scene_terrain",
                                                 "fetch_osm_ground", "fetch_osm_transport", "fetch_city_trees"),
-              params=_p("trees"), code=GEO + ("v2.data.scene.tree_species",),
+              params=_p("trees", "terrain"), code=GEO + ("v2.data.scene.tree_species", "v2.layers.cliffs"),
               raw=lambda area: [REPO / "v2/config/tree_species.json"],
               doc="LiDAR trees, each given a species by rule, thinned over buildings, never to a pole"),
         Stage("scene_groundcover", groundcover.build, deps=("scene_buildings", "scene_trees"), params=_p("groundcover"),
@@ -193,8 +193,9 @@ def _art_raw(area):
 def phase1(g0_checks) -> list:
     """Phase 1 (PLAN_V2 section 10): the code layers on the test area, the viewer's data and the gate G1 checks."""
     from v2.layers import stages as L
-    from v2.checks import layer_checks as lc, g1_checks as gc, light_checks as hc, line_checks as lic
+    from v2.checks import layer_checks as lc, g1_checks as gc, light_checks as hc, line_checks as lic, event_checks as ec
     from v2.build import report1
+    from v2.layers import events, models
     base = ("scene", "fetch_osm_ground", "fetch_osm_transport")
     lay = dict(code=LAYER_CODE, raw=_layer_raw, params=_detail)
     art = dict(lay, params=_art, raw=_art_raw)
@@ -211,6 +212,12 @@ def phase1(g0_checks) -> list:
         Stage("layer_labels", L.layer_labels, deps=base, doc="layer 15: labels and pins", **art),
         Stage("layer_far", L.layer_far, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS), code=LAYER_CODE, params=_detail,
               doc="the merged set: the colour layers merged by depth, at every zoom"),
+        Stage("layer_models", models.build, deps=(), raw=lambda area: [_layer_raw(area)[0]],         # their paints: palette.json
+              doc="layers 12 and 13: the vehicles and the events' objects as models"),
+        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light"),
+              code=GEO + ("v2.layers.models", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
+              raw=lambda area: [events.SOURCE],
+              doc="layer 13: the events of the area and where their objects can stand"),
     ]
     layers = tuple(s.name for s in S)
     S.append(Stage("release", L.release, deps=("scene",) + layers + ("layer_tunnels", "layer_cutaways"), code=LAYER_CODE, raw=_layer_raw,
@@ -230,6 +237,10 @@ def phase1(g0_checks) -> list:
         Stage("check_heightmap", hc.check_heightmap, deps=("release",) + base, kind="check", params=_detail, raw=_layer_raw,
               code=LAYER_CODE + ("v2.checks.framework", "v2.checks.light_checks"),
               doc="the shadow height map: nothing in it stands over, hangs under or is taller than the map can hold"),
+        Stage("check_events", ec.check_events, deps=("layer_events", "layer_models", "scene_buildings", "scene_trees", "scene_water",
+                                                      "scene_terrain", "layer_light"), kind="check",
+              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models"), raw=lambda area: [events.SOURCE],
+              doc="layers 12 and 13: the models are sound, every event's objects stand where an object may"),
         Stage("check_seams", gc.check_seams, deps=("release",) + base, **chk, doc="no edge or tone step at tile borders"),
         Stage("check_vehicles", gc.check_vehicles, deps=("release",) + base,
               **{**chk, "raw": lambda area: chk["raw"](area) + web(area) + [REPO / "v2/web/scripts/audit.ts"]},

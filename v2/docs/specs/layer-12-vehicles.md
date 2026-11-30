@@ -7,8 +7,19 @@ with v1's HMM matching, now on the unwarped graph).
 **Inputs.** The transport graph (edges with profiles, lanes, oneway, access), the matched transit
 (`transit.json`: shapes as runs over graph edges, trips per day type), layer 8 depth.
 
-**Output.** Sprites drawn by the viewer per frame, each at its edge's profile height, depth-tested per pixel against
+**Output.** Models drawn by the viewer per frame, each at its edge's profile height, depth-tested per pixel against
 layer 8.
+
+**Models** (owner, 30 Nov 2026, of v2's plain boxes: "add the car, bus, train, trams to the test area (the good
+ones)"). A vehicle is v1's model (`pipeline/build_sprites.py` on the main branch: body, glass band, roof, wheels,
+lamps, a handful of boxes), kept as a mesh (`v2/layers/models.py`, stage `layer_models`: `models.bin`, ten floats
+a vertex, and `models.json`) and not drawn into sprites: v1 painted a shadow and a shading into each of 32
+headings; here a face carries its paint, its normal and its part's class, and the light pass lights it as it
+lights a house. One mesh serves every colour of a car, a van or a bus (a tinted part's paint is the instance's
+colour times the vertex's). A model is stretched along its length to the size the simulation moves it by
+(`vehicles.ts` SIZES); the viewer reports a release whose models differ. Head and tail lamps, blue lamps and the
+lit windows of trams and trains shine by their own paint once the sun is under 6 degrees (parts of class head,
+tail, blue, lit_glass). A vehicle casts no shadow: the shadow height map is the map's, without what moves.
 
 **Rules.**
 1. Vehicles move only on graph edges; position (e, n, z) comes from the edge's polyline and profile, never from the

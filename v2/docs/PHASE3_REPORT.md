@@ -4611,3 +4611,202 @@ Unit tests: 242 Python at either detail, 39 of the viewer.
 ### 47.7 Open questions
 
 44, 46, 65, 66, 67 and 69 stand. No new question.
+
+## 48. Trees off the cliffs, smooth shadows, the vehicles' models, events (30 November, $0)
+
+The owner, on the fast map: "I really like the trees and effect that they have in isometric map"; "where is the
+feedback tool?"; "there are trees in places they should not be for example cliffs" (a picture: trunks standing up
+a rock face over the railway); "shadows are not smooth" (a picture: a roof's shadow with teeth along its edge and
+a comb at its corner); "add the car, bus, train, trams to the test area (the good ones)"; "add events (christmas
+market and other things that is applicable to test are)"; and, while the events were being made, "look at the
+picture of the same day on that location fo refrences".
+
+### 48.1 Trees
+
+A rule of 25 November already took trunks off the faces of cliffs, but a face was the cliff cells alone (60
+degrees and a drop of 2.5 m), and a tree with no ground above it within reach was put at the face's foot, its
+trunk then standing up the whole face. What is drawn as rock is wider than the cliff cells: the steep cells beside
+them and the small gaps between them too (`cliffs.rock_zone`). 1,126 of the test area's 12,400 trees stood on
+drawn rock.
+
+- A face is now what is drawn as rock, and the cells that touch it (`trees.face_zone`).
+- A tree on a face goes to the nearest ground off it that is not lower, within its crown's reach; with none, it is
+  left out. None goes to a face's foot.
+- Check TE13 asks the same of the scene.
+
+Trees: 12,400 before, 11,943 now. 456 are left out on faces, 1,238 stand on the nearest ground above
+(484 before). Their look is not touched.
+
+### 48.2 Shadows
+
+The teeth and the comb had two causes, and a third thing looks like them and is not one.
+
+- **Whole cells.** The shadow height map (0.5 m cells) held a cell as all building or none. Read between the
+  cells' centres, a wall askew to the grid came out as a wavy line a quarter of a cell either way, which the
+  shadow threw on the ground as teeth half a metre long. The map now stores how much of each cell a building or a
+  structure covers (counted on 4 x 4 points a cell, kept in 15 steps, four bits each in a byte that was free), and
+  the edge is where the four cells around a point are half covered. A wall's line is read to 6 cm (unit test).
+- **Crowns.** A tree's crown has no cover; its cells just past the rim now hold its top and bottom carried on
+  outwards, the bottom over the top, so the crown ends where the two meet. My first way of carrying them on grew
+  without end, and a crown one cell wide lost its middle: a hole in a young tree's shadow, seen in the first
+  pictures and gone in the next build.
+- **The march.** Its steps grow by 5.5% a step, and a ray could pass through the top of a wall between two of
+  them: the far edge of a shadow came and went with the distance to what cast it. An interval between two steps is
+  now read at 12 points when the column at either end holds something between the ray's two heights there.
+  Measured on 5.18 million pixels at three views, against 16 points with the edges closed in on: one step leaves
+  7,400 to 13,900 pixels on the wrong side, 6 points 900 to 1,500, 12 points 400 to 650. Closing in on where a
+  building begins (tried, in the viewer only) gained 100 to 300 pixels at 6 points and was taken out.
+- **Its cost.** I wrote here first that a frame marched whole cost the same. It does not: the gate's first run
+  read 49 ms for it on the laptop's screen against 29 in section 47. Timed by turns on a quiet machine (the first
+  timings were taken while the laptop indexed its disk and were worth nothing): 35 ms with no interval read, 51
+  with them, and of the 16 ms about half was not the reading at all but asking, at every step of every ray,
+  whether the column of the step before could be in the way, with that column carried along. Of that column only
+  a crown's or a deck's underside can be (its ground and its building were under the ray there, and the ray
+  rises), so the march now carries that one height: 41 ms in the gate, and the same shadows to the pixel at five
+  views. So a frame marched whole costs 12 ms more than before this step, for the finer far edges. It is marched
+  whole when the hour moves and once after a zoom rests; since section 47 every other frame keeps its shadows.
+- **Not a cause: the art's own pixels.** A shadow is taken for each pixel of the art (12.5 cm in a draft, 6.25 cm
+  in the fine build), so at three or four times life size its edge is a staircase of the art's pixels, as every
+  edge in the picture is. That stays.
+
+The viewer's shader and the reference (`light.py`) do the same, step for step, as before.
+
+### 48.3 Vehicles
+
+v2 drew every vehicle as one box. The good ones are v1's: a body, a glass band, a roof, wheels and lamps, a
+handful of boxes each, which v1 drew into sprites at 32 headings with a painted shadow. They are now kept as what
+they are, meshes (`v2/layers/models.py`, stage `layer_models`), and the viewer draws them into the same buffers
+as the tiles: a face has its paint, its normal and its part's class, and the hour's light does the rest. No
+shadow and no shading is painted into them.
+
+- Twelve kinds: car (eight colours), van (three), bus (two liveries), police, ambulance, fire engine, the tram's
+  end and middle sections, the train's driving car, coach and locomotive, and a cabin for the funicular (new, not
+  v1's). One mesh serves every colour of a kind.
+- Each is stretched along its length to the size the simulation moves it by; a unit test holds the two lists of
+  sizes to each other, and the viewer reports a release whose models differ.
+- Lamps and the lit windows of trams and trains shine once the sun is under 6 degrees.
+- A model gets an ink outline against whatever is behind it. A car is lower than the depth the map's silhouettes
+  ask for and had none.
+- **Buses.** Of 142 road vehicles in the test area at 13:00, none was a bus: v1's simulation makes one vehicle in
+  twenty on a main road a bus. It is one in ten now.
+- **Across the lane for a frame.** Where a street is drawn as two roads that meet on a bend, the lanes' ends lie
+  side by side a few centimetres apart, and the simulation's move from one to the other is a chord that points
+  along the road, back along it or across it. A vehicle whose centre was on that chord took its direction: 317 of
+  the 597,646 vehicle samples of a simulated day were turned by more than 0.2 radians for that frame, 307 of them
+  by more than one. It was there before this step (the same move is in v1's simulation; not measured there). A
+  vehicle on such a move now turns from the one lane's direction to the other's (unit test: a car faces the way
+  it drives over a joint).
+
+Not done: buses on their own lines and timetable (they come from the road simulation, as in v1; trams and trains
+run to the timetable); the funicular has no timetable in the data and does not run; a vehicle casts no shadow.
+
+### 48.4 Events
+
+Layer 13 as its spec had it (objects on the ground, never patches of the map), made by code.
+
+- **Which.** Of v1's 24 researched events, those with a place in the test area and something that stands: the
+  Christmas market and the Octave fair on Place Guillaume II, the Eimaischen on the Marche-aux-Poissons, the Fete
+  de la Musique's stages, the Blues'n Jazz Rallye's stage on the abbey's forecourt, the abbey's Halloween weekend.
+  Place d'Armes and Place de la Constitution lie across the test area's western edge.
+- **From pictures.** Photographs of each event at its place were looked at before its objects were drawn, and
+  v1's own pictures of them: the Christmas market's dark wooden chalets with fir garlands and warm lights and its
+  tall fir; the Octave fair's painted stalls under striped awnings, its white marquee and its roundabout; the
+  white market tents of the Eimaischen; the black roofed stages with their lit screens.
+- **Objects.** Nine models: chalet, market tent, fair stall (five colours), marquee, fir, roundabout, gate, stage,
+  pumpkin. Lamps are parts of a class the viewer lights at dusk.
+- **Where.** Layouts are written by hand from the squares' plans (`v2/data/events/events.json`): rows, rings,
+  single objects. The build leaves out what cannot stand: in a building, on anything else the map draws standing
+  (read from the shadow height map), on a trunk, in water, on a slope, in another object. A single object may be
+  put on the nearest ground that holds it.
+- **When.** By v1's rules (Easter, Advent, a weekday of a month), on the map's day; or picked in the panel, which
+  takes the event's season and hour. On 30 November the live map shows the Christmas market by itself: Winterlights
+  runs from 20 November 2026 to 3 January 2027.
+
+Found on the way, in the pictures:
+
+- A row of chalets ran through the car park's lift on Place Guillaume II: the buildings' outlines do not hold
+  everything that stands. Hence the height map's cells.
+- The lamps were 12 cm and did not show at dusk. They are 24 cm.
+- A stage seen from 30 degrees up was a black box: its roof hid its screen. The deck is shallower and the roof
+  higher, and a stage's front is turned to the south-east, towards the map's eye.
+- Every fair stall was yellow: the rule that picked a colour always picked the first.
+
+Not done: what moves or flares (National Day's fireworks and torches, the marathon's runners, New Year's
+sparkles); lights strung across lanes and in trees; a crowd (the brief: no people); the objects cast no shadow.
+
+### 48.5 The review tool
+
+It was there and could not be found: review notes are behind `?review` in the address. The panel now has a link
+that opens the view with it; a right-click or Alt-click on a place then takes a note.
+
+### 48.6 Results
+
+Both builds pass the whole gate, 66 of 66 stages: the draft as release `87936ea7c42c`, the fine build as
+`7e1dd6402860`. The frames are of a laptop's screen (1440 x 900 at two device pixels a pixel, 5.18 million
+pixels), the Grund at 13:00, as in section 47; "before" is that section's fine build.
+
+| | Before | Draft | Fine | Check |
+|---|---|---|---|---|
+| Trees; left out on faces; put on the ground above | 12,400; 0; 484 | 11,943; 456; 1,238 | the same | TE13b |
+| Trunks on drawn rock or on a cell that touches it | 1,126 | 0 | 0 | TE13 |
+| Height map cells with a building or structure and no cover | | 0 | 0 | L9.11 |
+| Cells partly covered by a building, by a structure; of a crown's rim | | 91,809; 16,980; 348,111 | the same | L9.11a |
+| Shadows against the reference at 10:00, 13:00, 16:00 (limit 0.97) | 0.9928, 0.9982, 0.9894 | 0.9922, 0.9984, 0.9885 | 0.9928, 0.9985, 0.9899 | V3 |
+| Kept shadows against marched, at rest, after a drag, after a zoom | 0 pixels | 0 | 0 | C7 |
+| A frame at rest, GPU counted (limit 16.7 ms) | 6.4 ms | 6.2 | 6.9 | C8 |
+| A frame of a drag; of a zoom | 4.4; 8.3 ms | 4.7; 8.2 | 5.0; 7.8 | C8b |
+| A frame with every pixel marched | 29.2 ms | 41.7 | 40.9 | C8b |
+| Panning, all layers on, vehicles moving (limit 60 fps) | 119.9 fps | 119.7 | 120.1 | C2b |
+| First view: tile files, megabytes, seconds | 96, 17.3, 0.24 | 31, 7.5, 0.11 | 96, 17.3, 0.23 | C10 |
+| Models, vertices | | 21; 18,036 | the same | M4 |
+| Pixels of a model's glass or lamps in the first view (a box has none) | | 77 | 82 | C11 |
+| Events whose objects are not in the frame when picked | | 0 of 6 | 0 of 6 | C12 |
+| Pixels of an event left with the events switched off | | 0 | 0 | C13 |
+| Events on a day of none (12 August) | | 0 | 0 | C14 |
+| Vehicles in a tunnel outside its tube, a simulated day (5,728 samples) | 0 | 0 | 0 | X3d |
+| Colours written into layer code | 0 | 0 | 0 | P-1 |
+
+Objects standing, by event: Christmas market 51, Octave fair 30, Eimaischen 25, Fete de la Musique 3, Blues'n
+Jazz Rallye 3, Halloween 15. Left out because they could not stand: 34, of them 22 of the Eimaischen's tents on
+something the map draws standing on the Marche-aux-Poissons (L13.2d lists them by reason).
+
+| | Draft (detail 1) | Fine (detail 2) |
+|---|---|---|
+| Drawing the layers, test area | 16 min | 44 min |
+| The gate's checks | 62 min | 91 min |
+| A release | 778 MB, 9,214 files | 2.2 GB, 29,881 files |
+
+Unit tests: 254 in Python at both details, 47 in the viewer.
+
+### 48.7 Looked over before showing
+
+- **Each event at its place**, by day and at dusk, whole and cropped at three times: the Christmas market (rows
+  of chalets round the square, the fir, lights at dusk), the Octave fair (stalls in five colours, marquee,
+  roundabout), the Eimaischen's tents, the three stages, the pumpkins at the abbey. What was wrong in the first
+  pictures is listed in 48.4.
+- **Each kind of vehicle** found in the running map and cropped: cars in their colours, a van, a police car, a
+  bus, a tram's end and middle sections, a train's driving car, coach and locomotive. The first pictures had no
+  outline round a car and no bus anywhere (48.3).
+- **The cliff of the owner's picture**, before and after: the trunks that stood up the face over the railway are
+  gone, and trees stand along its top.
+- **Shadows**, the mask before and after at three views and the roof of the owner's picture at four times: the
+  teeth along the edge and the comb at the corner are gone; what is left are steps of the art's own pixels. A
+  young tree's shadow had a hole in the first build (48.2).
+- **The fine build**, after its gate: the Christmas market on Place Guillaume II on 30 November's own date at
+  night, on 5 December at dusk and at 13:00 at four times life size, and the gate's picture of a train on the
+  Pulvermuhl viaduct. From 1 December the trees take the winter tone of the seasons layer, which is near black at
+  night beside the market's lights. That is not of this step: bare winter trees are a step of their own (the
+  owner's choice B).
+- **The gate's first run on the draft failed three checks**, each for a cause of its own:
+  - P-1, colours written into layer code: the models' paints were. They are in `palette.json` now, 42 under
+    `vehicles` and 27 under `events`; the models came out byte for byte the same.
+  - X3d, a vehicle in a tunnel outside its tube's outline: one bus, in the René Konen tunnel, at one sample of the
+    day, standing across its lane (48.3, "Across the lane for a frame"). A 12 m bus turned across a tube
+    shows outside it; the check had passed until buses became twice as many.
+  - C12, an event's objects in the frame when it is picked: the check looked at the middle of an event's objects,
+    and the Blues'n Jazz Rallye's three stages stand in three places with nothing between them. It looks at the
+    object nearest the middle now.
+
+### 48.8 Open questions
+
+44, 46, 65, 66, 67 and 69 stand. No new question.

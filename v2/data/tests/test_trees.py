@@ -48,25 +48,36 @@ def test_every_tree_is_drawn_at_the_same_share_of_its_measured_height():
     assert _r([20.0], [1.4], [0])[0] > _r(drawn_height([20.0], P), [1.4], [0])[0]
 
 
-def test_a_trunk_on_a_face_is_put_on_the_nearest_ground_that_can_hold_it():
+def test_a_trunk_on_a_face_is_put_on_the_ground_above_it_or_left_out():
     from v2.data.scene.trees import off_faces
     # a terrace 10 m above a lawn, with a face 2 m wide between them (cells of 0.5 m; east is up the columns)
-    mnt = np.zeros((40, 40)); cls = np.zeros((40, 40), np.uint8)
+    mnt = np.zeros((40, 40)); face = np.zeros((40, 40), bool)
     mnt[:, 20:24] = np.linspace(2.0, 8.0, 4)[None, :]; mnt[:, 24:] = 10.0
-    cls[:, 20:24] = 2
+    face[:, 20:24] = True
     e = np.array([5.0, 10.6, 11.4, 10.1]); n = np.full(4, 10.0)
     h = np.array([12.0, 14.0, 9.0, 3.0]); r = np.array([2.0, 2.0, 2.0, 0.2])
-    keep, e2, n2, h2, moved = off_faces(e, n, h, r, mnt, cls, 0.0, 0.0, 0.5, P)
-    assert keep.tolist() == [True, True, True, True] and moved.tolist() == [False, True, True, True]
+    keep, e2, n2, h2, moved = off_faces(e, n, h, r, mnt, face, 0.0, 0.0, 0.5, P)
+    assert keep.tolist() == [True, True, True, False] and moved.tolist() == [False, True, True, False]
     assert e2[0] == 5.0 and h2[0] == 12.0                                   # a tree on the lawn is left alone
     # a tree over the face goes up to the terrace when it stays a tree there: its top keeps its height above the sea
     assert e2[1] >= 12.0 and np.isclose(h2[1], 14.0 + mnt[20, 21] - 10.0)
     assert e2[2] >= 12.0 and np.isclose(h2[2], 9.0 + mnt[20, 22] - 10.0)
-    # one too low to stand on the terrace stands at the foot of the face, taller by the drop
-    assert e2[3] < 10.0 and np.isclose(h2[3], 3.0 + mnt[20, 20] - 0.0)
+    # one too low to stand on the terrace is left out: at the foot its trunk would stand up the face (keep[3])
     # no ground in reach: the tree is left out
-    cls[:] = 2
-    assert not off_faces(e, n, h, r, mnt, cls, 0.0, 0.0, 0.5, P)[0].any()
+    face[:] = True
+    assert not off_faces(e, n, h, r, mnt, face, 0.0, 0.0, 0.5, P)[0].any()
+
+
+def test_the_zone_no_trunk_stands_in_is_the_drawn_rock_and_the_cells_that_touch_it():
+    from v2.data.scene.trees import face_zone
+    from v2.layers import cliffs
+    cls = np.zeros((40, 40), np.uint8); slope = np.zeros((40, 40))
+    cls[:, 20:24] = 2; slope[:, 18:26] = 40.0                               # cliff cells with steep ground beside
+    cls[:, 18:20] = 1; cls[:, 24:26] = 1
+    zone = face_zone(cls, slope, 0.5, 35.0)
+    rock = cliffs.rock_zone(cls, slope, 0.5, 35.0)
+    assert rock[:, 18:26].all() and not rock[:, :18].any()                  # the steep cells beside a cliff are rock
+    assert zone[rock].all() and zone[:, 17].all() and zone[:, 26].all() and not zone[:, :17].any()
 
 
 def test_a_crown_over_a_building_is_thinned_but_never_to_a_pole():
