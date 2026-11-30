@@ -4420,12 +4420,12 @@ Neumünster Abbey: K5c, the cutaway's roof one centimetre behind the buildings l
 |---|---|---|
 | Art pixel | 12.5 cm | 6.25 cm |
 | Drawing the layers, test area | 13 min | 38 min |
-| The gate's checks | to follow | 84 min |
+| The gate's checks | 55 min | 84 min |
 | Files in a release | 8,311 | 26,406 |
 | A release on disk | 609 MB | 1.6 GB |
-| Gate G3 | to follow | 63 of 63 |
-| Panning, all layers on (C2b, limit 60 fps) | to follow | 91.6 fps |
-| Panning in tunnel view (X8b, limit 60 fps) | to follow | 115.7 fps |
+| Gate G3 | 63 of 63 | 63 of 63 |
+| Panning, all layers on (C2b, limit 60 fps) | 91.2 fps | 91.6 fps |
+| Panning in tunnel view (X8b, limit 60 fps) | 112.9 fps | 115.7 fps |
 
 Unit tests: 238 Python at either detail, 38 of the viewer.
 
