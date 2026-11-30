@@ -98,9 +98,12 @@ A wall that stands on a lower roof (a tower's side above a nave) keeps ACT's one
 - `index.json`: per landmark the building ids it replaces, its planes, tiles and pixel counts.
 Nothing is drawn outside the whole landmark's own silhouette.
 
-**Paint inputs** (`paint/<name>.*`): the unlit render of the cut model alone on paper, 1024 × 1024 px at 0.125 m per
-pixel (one image pixel per map pixel), the opening mask, the whole model's outline, the geometry behind every pixel,
-and a JSON with the frame.
+**Paint inputs** (`paint/<name>.*`): the unlit render of the cut model alone on paper, one image pixel per art pixel
+(camera.md "Art pixels"; the JSON's "mpp" says which: 1024 × 1024 px at 0.125 m in a draft), the opening mask, the
+whole model's outline, the geometry behind every pixel, and a JSON with the frame. A painting keeps the pixel size it
+was painted at (its record's "mpp"; none = a map pixel): into finer tiles it is enlarged, each opening pixel taking the
+nearest painted one within `PAINT_EDGE_PX`, and up to `PAINT_STRAY_SHARE` of the opening may be left in the
+placeholder's colour (a painting made at map pixels does not hold every sliver the finer drawing shows).
 
 **Previews** (`v2/docs/img/test_cutaway_<name>_placeholder.jpg`): the whole building beside the cut one.
 

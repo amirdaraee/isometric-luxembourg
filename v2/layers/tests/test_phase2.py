@@ -393,7 +393,7 @@ def test_church_window_kinds_tracery_rose_and_belfry_are_drawn_in_stone_glass_an
     face = A.walls_rgb(np.full(n, 1), np.zeros(n, np.int64), P, np.zeros(n), np.zeros(n), cls_out=cl)
     P[:, 0] = 20 + 3.66
     line = A.walls_rgb(np.full(n, 1), np.zeros(n, np.int64), P, np.zeros(n), np.zeros(n))
-    P[:, 0] = 20 + 5.2
+    P[:, 0] = 20 + 5.0                                                                     # plain wall, off any drawn line
     wall = A.walls_rgb(np.full(n, 1), np.zeros(n, np.int64), P, np.zeros(n), np.zeros(n))
     # the buttress: the wall's own stone a little lighter, between two dark upright lines, bottom to top
     assert (cl[np.abs(v - 2.25) > 0.3] == CLASS["building"]).all()

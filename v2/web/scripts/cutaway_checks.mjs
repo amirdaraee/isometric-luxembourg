@@ -90,8 +90,9 @@ for (const [name, L] of Object.entries(J.landmarks)) {
     r.labels_hidden = await page.evaluate(async (pts) => {
       const v = window.__v2;
       const t0 = performance.now();
-      while (pts.some((p) => v.depthAt(p[0], p[1], 0) === null) && performance.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50));
-      return pts.map((p) => (v.depthAt(p[0], p[1], 0) === null ? -1 : v.labelHidden(p[0], p[1], p[2], 0) ? 1 : 0));
+      const z = v.comp.level(v.view);                 // the zoom on screen: the one the labels are tested against
+      while (pts.some((p) => v.depthAt(p[0], p[1], z) === null) && performance.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 50));
+      return pts.map((p) => (v.depthAt(p[0], p[1], z) === null ? -1 : v.labelHidden(p[0], p[1], p[2], z) ? 1 : 0));
     }, L.labels);
     // with layer 5 off the cutaway is off too
     await set({ off: ["labels", "vehicles", "buildings"], debug: "layer" });

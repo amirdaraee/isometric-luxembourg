@@ -24,9 +24,25 @@ import shapely
 
 from v2.checks.framework import Report
 from v2.config import V2
-from v2.layers.common import (BUILDING_CLASSES, CLASS, COLOUR_LAYERS, TILE, Scene, Tile, VIEW, lum, pal, project, read_tile,
-                              unproject)
+from v2.layers.common import (BUILDING_CLASSES, CLASS, COLOUR_LAYERS, LINE, TILE, Scene, Tile, VIEW, lum, pal, project,
+                              project_local, read_tile, unproject)
 from v2.layers.render import GROUND_CLASSES, Renderer
+
+
+def project_map(e, n, z):
+    """As project, in map pixels (camera.py): the viewer's pixels at ?z=1, and those of the tiles at zoom MAP_Z. The
+    checks that look at the viewer work in these."""
+    px, py, d = project(e, n, z)
+    return px / LINE, py / LINE, d
+
+
+def project_local_map(le, ln, z):
+    px, py, d = project_local(le, ln, z)
+    return px / LINE, py / LINE, d
+
+
+def unproject_map(px, py, depth):
+    return unproject(np.asarray(px, float) * LINE, np.asarray(py, float) * LINE, depth)
 
 
 def release_tiles(rel: Path, layer: str, z: int = 0):
@@ -48,19 +64,22 @@ def pixel_of(px, py):
 
 
 class TileCache:
-    def __init__(self, rel, layer, maxn=48):
-        self.rel, self.layer, self.c, self.maxn = rel, layer, {}, maxn
+    """A layer's tiles at zoom z, read as they are needed. z = MAP_Z: one pixel per map pixel, what the viewer shows
+    at ?z=1 (lookup then takes map pixels)."""
+
+    def __init__(self, rel, layer, maxn=48, z=0):
+        self.rel, self.layer, self.c, self.maxn, self.z = rel, layer, {}, maxn, z
 
     def get(self, tx, ty):
         k = (tx, ty)
         if k not in self.c:
             if len(self.c) >= self.maxn:
                 self.c.pop(next(iter(self.c)))
-            self.c[k] = load(self.rel, self.layer, f"{tx}_{ty}")
+            self.c[k] = load(self.rel, self.layer, f"{tx}_{ty}", self.z)
         return self.c[k]
 
     def lookup(self, px, py, what):
-        """Values of `what` at zoom-0 pixels (arrays); None where the layer has no tile."""
+        """Values of `what` at the cache's zoom's pixels (arrays); None where the layer has no tile."""
         tx, ty, r, c = pixel_of(np.asarray(px, float), np.asarray(py, float))
         out = [None] * len(tx)
         for k in set(zip(tx.tolist(), ty.tolist())):

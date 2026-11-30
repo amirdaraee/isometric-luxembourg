@@ -7,6 +7,8 @@
  "right_en": [0.7071067811865476, 0.7071067811865476, 0.0],
  "forward_en": [-0.7071067811865476, 0.7071067811865476, 0.0],
  "mpp": 0.125,
+ "detail": 2,
+ "detail_about": "art pixels per map pixel along each axis: 1 the quick draft (0.125 m per art pixel), 2 the fine build (0.0625 m). V2_DETAIL overrides it. Places (the scene, the viewer's address, notes) stay in map pixels",
  "tile_px": 512,
  "v1": {"mpp": 0.25, "sx0": 10373.3037109375, "sy1": 2774.111328125, "frame_px": 2048, "cols": 13, "rows": 7,
         "source": "data/work/mosaic.json"},

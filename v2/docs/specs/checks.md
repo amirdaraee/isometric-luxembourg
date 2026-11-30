@@ -142,17 +142,25 @@ synthetic valley, facades, camera and sun, ledger, check framework, the streamin
 
 ## G1 checks (built in phase 1, run on the test area)
 
+**Pixels in these checks** (camera.md "Art pixels"). A check of the tiles themselves (lines, seams, layers,
+independence, vehicles in the art) reads zoom 0 and measures in art pixels. A check of what the viewer shows at
+`?z=1` (the viewer's layers and shadows, the tunnel view, the cutaway view) reads the zoom with one pixel per map
+pixel (`MAP_Z`) and measures in map pixels (`layer_checks.project_map`, `unproject_map`), and so do the shadow
+detector and the vehicle detector, which then see the same pixel scale at either detail. Both gates pass at either
+detail; a fine build's gate is the one that counts for a release.
+
 Stages of the build graph (`python -m v2.build test g1`), each a gate; thresholds in `params.json` "g1".
 
 | Stage | Checks | Brief |
 |---|---|---|
 | `check_layers` (`v2/checks/layer_checks.py`) | L1.1, L1.2, L2.1, L2.2, L3.1, L4.1, L4.3, L4.6, L4.7, L8.1-L8.3, P-1 | 7 |
 | `check_independence` (`g1_checks.py`) | C1a every layer re-rendered without each other layer's own inputs is identical; C1b/C1c the tiles are the renderer's | 4 |
-| `check_shadows` | L5.1/L9.2 shadow detector (median luminance of a material in the 3D shadow of the photo's sun vs lit next to it, inside surfaces: not within 2 px of a change of object, class, depth or, off the ground layer, direction; on a building whose walls are of two colours by design, a church that is a part of it or a part left in bare stone, with the lit pixels of the nearer colour), L9.0, L9.1 (08, 13, 19 h), L2.3 | 5 |
+| `check_shadows` | L5.1/L9.2 shadow detector (median luminance of a material in the 3D shadow of the photo's sun vs lit next to it, inside surfaces: not within 2 px of a change of object, class, depth or, off the ground layer, direction; on a building whose walls are of two colours by design, a church that is a part of it or a part left in bare stone, and on a railway (ballast and sleepers), with the lit pixels of the nearer colour; tones are read at one pixel per map pixel, zoom `MAP_Z`), L9.0, L9.1 (08, 13, 19 h), L2.3 | 5 |
+| `check_heightmap` (`light_checks.py`) | L9.7-L9.9 the shadow height map against the faces it is drawn from: no building or structure stands over the highest corner of the faces over its cell by more than the map's unit and 1 cm, no structure's underside hangs under the lowest; L9.10 no height at the most the map can store | 5 |
 | `check_seams` | v1's seam rule per colour layer at the tiles' scale; L8.4 depth across borders against the tiles' middle lines | seams |
 | `check_vehicles` | L4.2, L12.4 on drawn road/track over a simulated day; L12.1a none drawn in a tunnel past its portal; C4 probes at every portal, bridge and way under a deck vs the exact geometry; L12.2 heights between frames; L12.3 | 7, 8 |
 | `check_no_cars` (`owl_detect.py`) | OWLv2 (v1's detector, local cache, offline) on every colour layer tile: 0 vehicles >= 0.1. The water layer is also asked for boats, and is looked at over the ground layer: a gap a bank cuts in it is the land's shape, and alone on black it read as a boat (26 Nov 2026) | 9 |
-| `check_viewer` (`v2/web/scripts/viewer_checks.mjs`) | V1 layer off leaves no pixel; V2 no shadow of a layer that is off; V3 viewer shadows = Python reference at 10, 13, 16 h and they move; V4 no light by day; V5 seasons only on their masks; V6 labels never overlap; V7 look pass idempotent; C2 speed; C5 a large window's first view loses no file (every tile and the shadow map loaded); C6 review notes stand on their place and are kept, the address follows the view | 4, 5, speed |
+| `check_viewer` (`v2/web/scripts/viewer_checks.mjs`) | V1 layer off leaves no pixel; V2 no shadow of a layer that is off; V3 viewer shadows = Python reference at 10, 13, 16 h and they move; V4 no light by day; V5 seasons only on their masks; V6 labels never overlap; V7 look pass idempotent; C2 speed; C5 a large window's first view loses no file (every tile and the shadow map loaded); C6 review notes stand on their place and are kept, the address follows the view; on a laptop's screen: C7 kept shadows are the march's own, C8 a frame within a sixtieth of a second, C9 the merged set draws the layers' own frame, C10 the first view's files and megabytes | 4, 5, speed |
 
 Exceptions: none were needed for G1 (`v2/data/exceptions.json` is unchanged).
 

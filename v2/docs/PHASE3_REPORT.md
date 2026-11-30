@@ -4304,3 +4304,310 @@ What is not right yet, seen in that look:
 
 44, 46, 65, 66, 67 and 69 stand. No new question.
 
+
+## 46. Twice the detail: the art's pixel is a setting (29 November, $0)
+
+The owner: "resolution of the map is a bit low, can't we do anything about it?" Asked once, with the measured
+costs: "Twice the detail".
+
+### 46.1 The cause
+
+The art was drawn at one pixel per map pixel, 12.5 cm. A Retina screen shows a map pixel on four device pixels,
+so the viewer enlarged every tile twice and a window's glazing bars, a shutter's slats and a roof's tiling were
+one pixel wide or lost. The pixel size was written into the drawing: line widths, tile aprons, the checks'
+distances and the viewer's zoom levels all took "a pixel" to be a map pixel.
+
+### 46.2 What was built
+
+One setting: `camera.json` "detail", the number of art pixels across a map pixel (1 the draft, 2 the fine build
+and the default; `V2_DETAIL` sets it for one build). Specs: camera.md "Art pixels", conventions.md, tiles-hosting.md.
+
+- **Map pixels and art pixels.** A map pixel stays the unit of places: the scene's positions, the viewer's
+  address, labels, notes and a release's extent. A link shows the same place at either detail. An art pixel
+  (`camera.art_camera()`, `common.cam()`) is the unit of drawing: every layer tile and what the tile checks
+  measure.
+- **The same drawing, sharper.** A width meant in metres was already in metres. A line "one pixel wide" is one map
+  pixel wide, `common.LINE` art pixels; the tiles' aprons are `2 * LINE`. So the fine build has the draft's line
+  weights and is not a thinner-lined drawing.
+- **Tiles.** Zoom 0 is the art's full resolution at either detail; the zoom with one pixel per map pixel is
+  `common.MAP_Z` (0 in a draft, 1 in a fine build). A release's index keeps the map camera and says its detail;
+  the far view starts one level later. The viewer's `levelScale(idx, z) = 2^z / detail` is the only place it
+  knows about the detail; a release without the field is a draft.
+- **Checks.** Checks that look at the screen, the shadow detector and the vehicle detector work at zoom `MAP_Z`
+  in map pixels, so their thresholds mean what they meant. Checks on tiles work at zoom 0 in art pixels
+  (checks.md "Pixels in these checks").
+- **Landmark cutaways.** The painted interior's inputs are written at the art's detail and a painting says its
+  own pixel size; an older painting is enlarged to the art's (`PAINT_EDGE_PX`, `PAINT_STRAY_SHARE`).
+- **Draft and fine builds keep their own folders**: the detail is part of every layer stage's key.
+
+### 46.3 What the fine build's first gate found
+
+56 of 62 stages passed. Four checks failed, each traced to its cause:
+
+| Check | What it showed | Cause | Fix |
+|---|---|---|---|
+| L5.1/L9.2 shadow detector, 1 of 229 materials | a railway 31% darker in the shadow than beside it | ballast and sleepers are two tones; 52 shadowed pixels lay on one, 1,900 lit ones on the other | a railway is compared with the lit pixels of the nearer colour, as a two-coloured wall is |
+| K5v labels in a cutaway, 35, 16 and 13 points | labels the check expected hidden were shown | the check script asked the viewer about zoom 0, not the zoom on screen | it asks about the zoom on screen |
+| K5b cathedral, 1 pixel | a section pixel with no material behind it | the check's 26 probes in the 1 cm around the point missed material 1 mm away under a steep roof | probes from just behind the face as well, inside the same ball |
+| K6b palace, 1 pixel | a pixel of the roof showing the courtyard behind | a real defect, below | `raster.EDGE_PX` |
+
+**Pinholes.** A wall is raised from the footprint and the roof over it is the model's own polygon: the two faces'
+common edge is not the same numbers in both, a few thousandths of a pixel apart, and a pixel centre between the
+two was on neither face. A detector for single pixels far behind the surface on both sides of them finds 327 in
+the test area's buildings, 101 of them gaps of this kind, in the draft too at twice the size; the fine build put
+one in a place a check looks at. The rasteriser now closes such a gap (conventions.md "Faces' edges",
+`raster.EDGE_PX`). The rule took three forms to get right: 46.4.
+
+### 46.4 A fix that made two defects, and what the gate could not see
+
+The first form of that rule let every face reach 0.01 px past its edges whatever its shape. The full gate then
+passed, 62 of 62. Looking over the pictures for the before/after page showed a dotted streak of shadow across a
+roof behind the cathedral that the old build did not have.
+
+- **The cause.** The shadow height map is drawn in plan, where a wall is a line as tall as the building. Outside
+  a face its depth is its plane's, and 0.01 px outside a face with no width is anywhere in its height range and
+  beyond: 1,698 cells along walls stood more than 3 m over their roofs, 294 of them at the map's ceiling of
+  76.5 m.
+- **The rule, corrected.** Where a face is thinner than a pixel across an edge, the margin is that share of its
+  thickness, so the depth a face writes is never more than 0.01 of its own range outside it (unit test: a wall
+  in plan beside a roof, and 200 random thin faces).
+- **Why every check passed.** L9.0 asks that the released height map is the one the same code draws again. No
+  check held the map to the buildings.
+- **`check_heightmap`, new in the gate** (`v2/checks/light_checks.py`, L9.7 to L9.10): no cell of a building or
+  a structure stands more than the map's unit and 1 cm over the highest corner of the faces over it, no
+  structure's underside hangs as much under the lowest, and no height sits at the most the map can store. On
+  the faulty map it finds 868 cells, the worst 75.9 m over its faces; on the corrected one none.
+- **The Red Bridge.** The new check's underside rule failed on the map as it had always been: 6,911 cells. The
+  bridge's deck is 75.2 m over the Alzette and a structure's height was stored in 255 units of 0.25 m, 63.75 m at
+  most. Top and underside were both stored there, a deck with no thickness: at 13:00 on 24 June, 449 of 10,400
+  points of the valley floor around the bridge had no shadow from it. The unit of each kind of height now
+  follows the tallest thing of that kind in the area, in steps of 0.05 m (`light.HeightMap.fit_units`; the test
+  area's structures: 0.3 m), and the map's `light.json` says which. The viewer already read the units from
+  there. Older than this step; found by the check written for my own mistake.
+
+**The second defect.** The gate on the layers rebuilt with the corrected rule failed on one pixel of 576,532 at
+Neumünster Abbey: K5c, the cutaway's roof one centimetre behind the buildings layer's.
+
+- **The cause.** Past its edge a face's plane carries on. A roof's far slope, hidden behind the ridge, ends at
+  the ridge like the near one; 0.01 px past the ridge its plane is in front of the roof beyond, and it took the
+  pixel. 2,223 roof pixels in the test area were drawn as a slope turned away from the camera, 28 without any
+  margin: single pixels, each lit as a face turned the other way.
+- **The rule in its third form: the margin closes gaps and changes nothing else.** A gap is a pixel centre inside
+  no face with faces within 0.01 px on opposing sides of it; an outline, faces on one side only, is not grown.
+  The gap's pixel goes to the face in front where the faces are, at the centre's mirror image inside them, and
+  only if the pixel is empty or held by something clearly behind. A face thinner than a pixel is one side of a
+  gap but takes the pixel only within that share of the margin (the height map's walls, above). Unit tests: a
+  hidden slope past a ridge, an outline, a gap beside a hidden face, a gap beside a hair-thin face, a gap in
+  front of a far building.
+- **Measured.** On 64 tiles round the abbey, 6.5 million building pixels, the layer differs from one drawn with
+  no margin at all in 10 pixels, each a gap closed in front of something 0.7 to 22 m behind; relief and transport
+  not at all; structures in 3. In the whole test area 25 roof pixels are drawn as a slope turned away (28 with
+  no margin), and the detector's count is 226 (327 with no margin, 233 with the second form).
+- **What stays open: the 226.** None is a gap under 0.02 px. 137 lie in slits the model itself has, between
+  0.02 and 1.6 px wide (1 mm to 10 cm on the ground, half of them over 4 cm): a roof ending short of the next
+  face. 79 have the surface's faces on one side only within a pixel, a notch one pixel wide. 10 were not
+  placed. Each shows what is behind it in one pixel. Closing them is a repair of the model, not of the
+  drawing, and is not done here.
+- **K5c itself.** Both depths are stored in whole centimetres and the check asked for "more than 1.0 cm": of two
+  pixels one step apart, one counted and one did not, as the two sums rounded. It now allows for the rounding
+  (a thousandth of a millimetre); the limit is unchanged.
+- **No new check.** K5c found it. A count of roof pixels turned away cannot be a gate at zero (28 are the
+  model's own), so the rule is held by its unit tests.
+
+### 46.5 Results
+
+| | Draft (detail 1) | Fine (detail 2) |
+|---|---|---|
+| Art pixel | 12.5 cm | 6.25 cm |
+| Drawing the layers, test area | 13 min | 38 min |
+| The gate's checks | 55 min | 84 min |
+| Files in a release | 8,311 | 26,406 |
+| A release on disk | 609 MB | 1.6 GB |
+| Gate G3 | 63 of 63 | 63 of 63 |
+| Panning, all layers on (C2b, limit 60 fps) | 91.2 fps | 91.6 fps |
+| Panning in tunnel view (X8b, limit 60 fps) | 112.9 fps | 115.7 fps |
+
+Unit tests: 238 Python at either detail, 38 of the viewer.
+
+On the first fine gate the tunnel view's panning measured 12.4 fps against 113 to 118 before, with the cost of a
+frame unchanged at 0.5 ms. The owner's own browser tab was showing the map at the time. With nothing else on the
+GPU it measures as in the table.
+
+![Before and after at 13:00, three of the six places looked over, enlarged three times](img/test_fine_detail.jpg)
+
+### 46.6 Looked over before showing
+
+Six places at a Retina screen's density, 13:00 on 24 June, each cropped and enlarged three times, old release
+against new: behind the cathedral, the Grand Ducal Palace, Neumünster Abbey, a house by the Alzette in the
+Grund, a long roof south of the valley and a row of houses east of the Alzette. Windows have glazing bars and
+shutters have slats where they were smudges, roofs show their tiling, tree crowns keep the same outlines. Every
+layer is drawn at the fine size: the change of colour between neighbouring pixels inside a 2 x 2 block, over
+that between blocks, is 0.87 to 1.08 in all six colour layers (0 would be a draft enlarged). The streak of 46.4
+was found in this pass, and is gone in the builds after it. The Red Bridge's shadow lies across the valley floor
+at Pfaffenthal. The pictures here are from the fourth and final build; against the third's they differ in
+shadow edges by a pixel, in where the vehicles are, and in specks that are gone.
+
+Still to be seen:
+
+- **Shadow edges are as coarse as before.** The shadow height map has one height every 0.5 m. Against the finer
+  art the steps of a shadow's edge stand out more, and inside tree crowns they show as small teeth.
+- **The cathedral's painted interior** is its old painting enlarged: softer than the art around it, and one stray
+  pixel keeps the placeholder's colour.
+
+### 46.7 Not done
+
+- A finer shadow height map, or smoothing of shadow edges in the viewer.
+- A new painting of the cathedral's interior at the fine size (a paid run).
+- The whole city. The laptop's disk has 12 GB free; a rough estimate for the whole city is 15 GB as a draft and
+  60 GB fine. Old builds of the test area hold about 50 GB and are deleted only with the owner's word.
+- A building taller than 76.5 m gets a coarser unit by the same rule as the bridge; none stands in the test area,
+  so that side of the rule has run in a unit test only.
+- `?z=0` in the viewer's address is a magnification of nothing and the page does not load; the viewer does not
+  refuse it. As before this step.
+
+### 46.8 Open questions
+
+44, 46, 65, 66, 67 and 69 stand. No new question.
+
+## 47. A fast map: shadows are kept, one tile set in place of seven (30 November, $0)
+
+The owner, on the fine map: "better, now the performance of the map is really bad and it's resource intensive,
+the rio map loads in an instant but this one take long time to load".
+
+### 47.1 What was measured
+
+The view the owner was given, on a laptop's screen: 1440 x 900 at two device pixels a pixel, one map pixel to two
+of the screen's, so 2880 x 1800 pixels of the fine build pixel for pixel. On the build machine (Apple M2 Pro),
+from the local server:
+
+- **A frame cost 29 to 44 ms** with the GPU's work counted, so the map ran at about 26 frames a second with
+  nothing moving but the vehicles. 24 ms of it was the cast shadows: 110 steps through the height map for each of
+  5.2 million pixels, every frame, for shadows that had not moved. The gate's own speed check (C2b, 91 fps) did
+  not see it: it runs on 1600 x 1000 pixels, a third as many.
+- **The first view asked for 642 files and 66 MB**: seven layers a tile, three files a layer, and every coarser
+  zoom of every tile as a stand-in while it loaded. The tiles' textures took 484 MB on the GPU; the viewer kept up
+  to 900 tiles whatever their size, 2 GB after some panning.
+- The labels were placed again at every frame, and on the live clock the sun was moved every frame.
+
+A fine build shows four times the tiles of a draft on the same screen, so twice the detail (section 46) made the
+load four times heavier. The frame's cost was the same before it.
+
+### 47.2 What was built
+
+One rule: what does not change with the frame is not made again with it.
+
+- **Shadows are kept** (compositor.md 8). A shadow pass holds, for every pixel of the map, the step of the march
+  at which the thing casting a shadow on it was met, with the pixel's depth and normal. A pixel that shows the
+  same surface as in the last frame keeps its value; only new pixels are marched. A drag moves the view by whole
+  pixels, so its kept values are the march's own. While the scale changes the values are taken from the nearest
+  pixel, and the whole frame is marched once when the view has rested for 0.15 s. Vehicles are marched in the
+  light pass, as before.
+- **The merged set at every zoom** (tiles-hosting.md). The far zooms already drew one tile set merged from the
+  seven layers; it is now made at every zoom and drawn whenever every layer is on and no cutaway is. A layer
+  switched off, a cutaway and the layer checks still draw the layers themselves, which stay in the release. Near
+  zooms are lossless, because the layers they stand in for are.
+- **Coarse first.** A view asks for its own tiles and one stand-in three zooms coarser, which is loaded first.
+- **The tile cache** is bounded by megabytes of texture (384 MB), not by a count of tiles.
+- The labels are placed when what they depend on changes; on the live clock the sun is placed every ten seconds;
+  a frame that only the vehicles ask for is drawn at most sixty times a second.
+
+### 47.3 What making the two frames the same found
+
+Check C9 compares the frame drawn from the merged set with the frame drawn from the layers, in the frame itself
+and in its depth, normals, layers and classes, shadows and colours. The far zooms had never been compared this
+way. It found, and the merge now follows the viewer's own rules for each:
+
+- **Classes over 15 were cut down to 15** (the class byte held layer x 16 + class; layer 5 has classes up to 23).
+  29,203 pixels of the test view. The byte is now layer x 32 + class, and the merge refuses a class that does not
+  fit.
+- **Normals came back a step off in 526 pixels**: they were decoded and encoded again. They are now written as
+  the layer's tile holds them.
+- **The relief**: the viewer draws a wall face of the relief as a surface where it is not behind the ground,
+  multiplies any other relief pixel onto the ground under it, and onto the paper where there is no ground. The
+  merge treated only class 3 as a wall and dropped relief with no ground under it. 510 pixels of the view of the
+  palace.
+- **One pixel in 5.2 million** kept a wrong shadow after the switch from one set to the other: a coarse stand-in
+  tile had given it the same depth with another normal, and the march starts off the surface along the normal.
+  A kept value is now tied to the depth and the normal.
+
+### 47.4 Results
+
+A laptop's screen (1440 x 900 at two device pixels a pixel, 5.18 million pixels), the Grund at 13:00, the fine
+build, on the build machine from the local server. "Before" is release `a7f672c7cab1` with the viewer of section
+46, measured by hand; "now" is the gate's own checks on release `55a5f5d98a09`.
+
+| | Before | Now | Check |
+|---|---|---|---|
+| Tile files for the first view | 633 | 96 | C10, limit 130 |
+| Their megabytes | 49 | 17.3 | C10b, limit 24 |
+| First whole view | 1.4 s | 0.24 s | C10c |
+| Requests for the page's data in all | 642, 66 MB | 105, 35 MB | by hand |
+| Tile textures on the GPU | 484 MB | 61 MB, 88 MB after panning | C8b |
+| A frame at rest, GPU counted | 29 to 44 ms | 6.4 ms | C8, limit 16.7 |
+| A frame of a drag | the same | 4.4 ms | C8 |
+| A frame of a zoom | the same | 8.3 ms | C8b |
+| A frame with every pixel marched | | 29.2 ms | C8b |
+| Kept shadows against marched, at rest, after a drag, after a zoom | | 0 pixels | C7 |
+| The same while a zoom moves | | 904 of 5.18 million | C7b |
+| The merged set's frame against the layers' | | 0 pixels | C9 |
+| Panning, all layers on, 1600 x 1000 (limit 60 fps) | 91.6 fps | 119.9 fps | C2b |
+| Panning in tunnel view (limit 60 fps) | 115.7 fps | 119.9 fps | X8b |
+
+The frame rates of the last two rows are the screen's own limit of 120.
+
+| | Draft (detail 1) | Fine (detail 2) |
+|---|---|---|
+| Drawing the layers, test area | 15 min (the merge is 1.5 of them) | 43 min (the merge is 5 of them) |
+| The gate's checks | 58 min | 86 min |
+| The merged set | 186 MB, 1,006 files | 564 MB, 3,586 files |
+| Files in a release | 9,211 | 29,886 |
+| A release on disk | 781 MB | 2.2 GB |
+| Gate G3 | 63 of 63 | 63 of 63 |
+| C8, a frame at rest and of a drag | 5.1 and 4.2 ms | 6.4 and 4.4 ms |
+| C10, files and megabytes of the first view | 31 and 7.5 | 96 and 17.3 |
+
+Unit tests: 242 Python at either detail, 39 of the viewer.
+
+### 47.5 Looked over before showing
+
+- **The frame is the same by count, not by eye**: C9 holds the merged set's frame to the layers' own in six
+  buffers at the Grund, and C7 holds kept shadows to marched ones. Both are zero in the gate. By hand the same
+  comparison was zero at four views.
+- **Against the pictures of section 46** (taken before this step, 1400 x 900): 39, 6 and 4 pixels of 1.26 million
+  differ at the Grund, the cathedral and the palace, each a single pixel at a shadow's edge fallen on the other
+  side. Two pictures taken now agree with each other exactly. Traced: they are the pixels where the shadow pass's
+  march and the light pass's own give different answers (39 of 1.26 million there, 112 of 5.18 million on the
+  laptop's screen), with the same source, the same inputs and every pixel marched. With the shadow pass switched
+  off the picture is the old one to the pixel. The march is compiled twice, once in each program, and its
+  coordinates are metres from the map's origin in 32-bit numbers, a step of about 0.3 mm at 5 km: a ray that
+  passes that close to the top of a wall or a crown falls on one side in one program and on the other in the
+  other. Neither is the truer; both are inside what the shadow check allows against the reference (V3).
+  C7 does not see it: it compares kept values with marched ones inside the shadow pass.
+- **The map itself** on the new release, at four zooms from the whole area down to twice life size at the Grund,
+  each looked over whole and cropped: no seam between tiles, no tile missing, no patch of coarser stand-in left
+  behind, shadows whole and in place after loading, labels where they were.
+- **The whole of the viewer's checks** ran clean on it: no error in the console, a layer switched off, night, the
+  seasons, labels and notes all as before.
+- **A frame at rest read 13.4 ms on the draft's first gate** against 6.3 on the fine's, with the shadows kept in
+  every frame. The 21 frames timed were the first after the load, while the page still took in what arrived
+  last; by hand the same frames are 4 to 6 ms with single frames up to 13. The check now lets 21 frames pass
+  before it times 21. Changing the script did not make its stage run again: `check_viewer` and `check_vehicles`
+  were keyed on the viewer's sources and not on the scripts they run (`viewer_checks.mjs`, `shot.mjs`,
+  `audit.ts`). They are now, as the tunnel and cutaway checks already were.
+- **Drift.** A long move by parts of a pixel before the view rests leaves 306 to 16,095 of 5.18 million shadow
+  pixels a step off until it rests; at rest they are marched again and are exact. No refresh on a timer was
+  added.
+
+### 47.6 Not done
+
+- **The shadow height map is one file for the whole area**, 14.5 MB for the test area, loaded after the first
+  view. For the whole city it has to be cut into tiles.
+- **A tile's depth and normals are 0.33 MB**, two thirds of what a view loads (11.4 of 17.3 MB). A map of plain pictures loads
+  about a third of what this one does for the same screen; that is the price of light computed in the browser. A
+  closer coding of the depth is possible and was not tried.
+- With vehicles moving the whole frame is drawn again, sixty times a second, at about 5 ms each on this screen.
+- A phone was not measured.
+
+### 47.7 Open questions
+
+44, 46, 65, 66, 67 and 69 stand. No new question.

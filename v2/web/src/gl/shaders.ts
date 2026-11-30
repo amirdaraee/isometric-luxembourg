@@ -84,6 +84,7 @@ uniform sampler2D uK;
 uniform float uDmin;
 uniform float uLayer;
 uniform float uHasK;
+uniform float uKStep;
 void main() {
   vec2 uv = uSub.xy + vUV * uSub.zw;
   ivec2 p = clamp(ivec2(floor(uv * 512.0)), ivec2(0), ivec2(511));
@@ -93,10 +94,10 @@ void main() {
   gl_FragDepth = frag01(dcm);
   float k = uHasK > 0.5 ? texelFetch(uK, p, 0).r : 0.0;
   float layer = uLayer;
-  if (uLayer < 0.5) {                       // the far-zoom set: k = layer * 16 + class
+  if (uLayer < 0.5) {                       // the merged set: k = layer * uKStep + class
     float kv = floor(k * 255.0 + 0.5);
-    layer = floor(kv / 16.0);
-    k = mod(kv, 16.0) / 255.0;
+    layer = floor(kv / uKStep);
+    k = mod(kv, uKStep) / 255.0;
   }
   oAlbedo = vec4(texture(uC, uv).rgb, layer / 255.0);
   oNormal = vec4(g.b, g.a, k, 0.0);
@@ -185,20 +186,12 @@ export const FULL_VS = `#version 300 es
 in vec2 aCorner;
 void main() { gl_Position = vec4(aCorner * 2.0 - 1.0, 0.0, 1.0); }`;
 
-/** Layer 9 (light: sun shading, cast shadows from the height map, sky grade) and layer 11 (seasons, snow). */
-export const LIGHT_FS = `#version 300 es
-precision highp float;
-precision highp int;
-uniform sampler2D uAlbedo;
-uniform sampler2D uNormal;
-uniform highp sampler2D uDepth;
+/** The cast shadows' march through the shadow height map (layer 9), and the place of a frame's pixel in the world.
+ * The shadow pass and the light pass both use it: the same march as v2/layers/light.py shadow_ref, step for step. */
+export const MARCH_GLSL = `
 uniform sampler2D uHmA;
 uniform sampler2D uHmB;
 uniform highp sampler2D uHmTop;   // the height map's coarse tops (heightmap.ts): nothing in a block reaches r; g: it has a tree or a structure
-${CAM_GLSL}
-${VIEW_GLSL}
-${OCT_GLSL}
-uniform vec2 uOrigin;          // camera origin (E, N)
 uniform vec4 uHm;              // e0, n0 (local, relative to the camera origin), step, zbase
 uniform ivec2 uHmSize;
 uniform vec3 uHmUnits;         // building, tree, structure units (m)
@@ -206,32 +199,18 @@ uniform vec4 uMarch;           // t0, growth, steps, bias
 uniform float uNormalOff;      // the march starts this far (m) off the surface, along its normal's level part
 uniform float uHmTopCells;     // cells along a block of uHmTop
 uniform float uZTop;
-uniform vec4 uSun;             // sun vector (E, N, up), elevation (deg)
 uniform vec4 uSources;         // terrain, buildings, trees, structures cast shadows (1/0)
-uniform vec4 uLightK;          // wrap, ambient, direct
-uniform vec3 uSunTint;
-uniform vec3 uAmbTint;
-uniform vec3 uShade;           // the sky's light where the sun does not reach, as a share of the ambient: ground, roofs, trees
-uniform vec3 uWallShade;       // the same on an upright face of a building or a structure (light off the ground reaches it)
-uniform vec4 uToon;            // the sun's light in steps: lit above .y, half lit (.z) above .x, else none; .w the least on a roof or a tree
-uniform float uPale;           // how fast a colour brighter than the screen's white turns pale
-uniform vec4 uMoon;            // the night's moon: vector (E, N, up), strength (0 with the sun up)
-uniform vec4 uMoonTint;        // colour, and how much of the moon's light its cast shadows take away
-uniform vec4 uFill;            // the low sun's light coming back from the sky opposite it: vector, strength (0 by day)
-uniform vec3 uFillTint;
-uniform vec4 uSoft;            // long shadows fade with the distance to what casts them: strength (0 by day), from m,
-                               // to m; w: how much the night takes out of the colours
-uniform float uLightOn;
-uniform vec3 uSeasonTree;
-uniform vec3 uSeasonGreen;
-uniform float uSeasonSat;
-uniform float uWinter;
-uniform float uSnow;
-uniform float uSnowCos;
-uniform vec3 uPaper;
-uniform vec3 uTrunk;
-uniform int uDebug;            // 0 normal, 1 albedo, 2 layer, 3 shadow, 4 depth, 5 normal
-out vec4 oColor;
+
+// The point a frame's pixel shows, from its depth (0 to 1): local E, N (relative to the camera origin), z.
+vec3 worldAt(vec2 frag, float d01) {
+  float dm = (uDepthRange.x + d01 * (uDepthRange.y - uDepthRange.x)) / 100.0;
+  vec2 m = fragToMap(frag);
+  float u = uFrame.x + m.x * uMpp;
+  float sy = uFrame.y - m.y * uMpp;
+  float f = sy * S30 + dm * C30;
+  float z = sy * C30 - dm * S30;
+  return vec3((u - f) * R2, (u + f) * R2, z);
+}
 
 // The shadow height map at q, read between its cells' centres (v2/layers/light.py hm_at): the terrain bilinear; a
 // building, a tree or a structure where more than half of the four cells around q have one (their weights), at
@@ -296,6 +275,111 @@ float marchTo(vec3 P, vec3 L, vec3 n) {
   return -1.0;
 }
 
+`;
+
+/** The shadow pass: for every pixel of the map (the vehicles are not in it yet), whether the light in effect (the
+ * sun, or the moon at night) arrives, and if not, at which step of the march the thing casting the shadow was met
+ * (the distance to it is uMarch.x * uMarch.y ^ step); beside it the pixel's depth and normal, which say what surface
+ * the value is for. A shadow belongs to a place and a light, not to a frame: a pixel that showed the same surface in
+ * the last frame keeps its value, and only the others are marched (compositor.md "Shadows are kept").
+ *  uKeep 1: the view moved by whole pixels (uShift). A pixel keeps the value of the pixel it was, if the depth and
+ *           the normal there are the same: it is the same point, so the value is the march's own. (The normal too:
+ *           the march starts off the surface along it, and a coarse tile standing in for a tile that is loading can
+ *           give the same depth with another normal.)
+ *  uKeep 2: the view changed scale or moved by part of a pixel; the last frame is read at the nearest pixel and kept
+ *           where its depth is within uTol. That is near, not exact: the compositor marches the whole frame again
+ *           once the view rests. */
+export const SHADOW_FS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uNormal;
+uniform highp sampler2D uDepth;
+uniform highp sampler2D uPrevDepth;   // the last frame's result: its depths
+uniform sampler2D uPrevCast;          // and its values
+${CAM_GLSL}
+${VIEW_GLSL}
+${OCT_GLSL}
+${MARCH_GLSL}
+uniform vec4 uLight;           // towards the light that casts (E, N, up); w: 1 when there is one
+uniform int uKeep;             // 0: march every pixel; 1, 2: as above
+uniform ivec2 uShift;          // uKeep 1: this frame's pixel was at this pixel + uShift in the last
+uniform vec3 uPrevView;        // uKeep 2: the last frame's view (centre, scale)
+uniform float uTol;            // uKeep 2: depths (0 to 1) this near are the same surface
+layout(location = 0) out vec4 oDepth;   // r: the pixel's depth
+layout(location = 1) out vec4 oCast;    // r: 0 lit, or (the march's step + 1) / 255; g, b: the pixel's normal as the G-buffer holds it
+void main() {
+  ivec2 fc = ivec2(gl_FragCoord.xy);
+  float d01 = texelFetch(uDepth, fc, 0).r;
+  vec2 no = texelFetch(uNormal, fc, 0).rg;
+  oDepth = vec4(d01, 0.0, 0.0, 1.0);
+  if (d01 >= 1.0 || uLight.w < 0.5) { oCast = vec4(0.0, no, 1.0); return; }
+  if (uKeep > 0) {
+    ivec2 q = fc + uShift;
+    if (uKeep == 2) {
+      vec2 s = (fragToMap(gl_FragCoord.xy) - uPrevView.xy) * uPrevView.z + uSize * 0.5;
+      q = ivec2(floor(vec2(s.x, uSize.y - s.y)));
+    }
+    if (q.x >= 0 && q.y >= 0 && q.x < int(uSize.x) && q.y < int(uSize.y)) {
+      float wasD = texelFetch(uPrevDepth, q, 0).r;
+      vec4 was = texelFetch(uPrevCast, q, 0);
+      bool same = uKeep == 1 ? wasD == d01 && all(lessThan(abs(was.gb - no), vec2(0.002))) : abs(wasD - d01) <= uTol;
+      if (same) { oDepth.r = wasD; oCast = was; return; }
+    }
+  }
+  float t = marchTo(worldAt(gl_FragCoord.xy, d01), uLight.xyz, octDecode(no));
+  oCast = vec4(t < 0.0 ? 0.0 : (floor(log(t / uMarch.x) / log(uMarch.y) + 0.5) + 1.0) / 255.0, no, 1.0);
+}`;
+
+/** Layer 9 (light: sun shading, cast shadows from the height map, sky grade) and layer 11 (seasons, snow). */
+export const LIGHT_FS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uAlbedo;
+uniform sampler2D uNormal;
+uniform highp sampler2D uDepth;
+${CAM_GLSL}
+${VIEW_GLSL}
+${OCT_GLSL}
+${MARCH_GLSL}
+uniform sampler2D uShadow;     // the shadow pass's result (SHADOW_FS oCast)
+uniform int uShadowOf;         // the light it holds: 1 the sun, 2 the moon, 0 none (every pixel is marched here)
+uniform vec4 uSun;             // sun vector (E, N, up), elevation (deg)
+uniform vec4 uLightK;          // wrap, ambient, direct
+uniform vec3 uSunTint;
+uniform vec3 uAmbTint;
+uniform vec3 uShade;           // the sky's light where the sun does not reach, as a share of the ambient: ground, roofs, trees
+uniform vec3 uWallShade;       // the same on an upright face of a building or a structure (light off the ground reaches it)
+uniform vec4 uToon;            // the sun's light in steps: lit above .y, half lit (.z) above .x, else none; .w the least on a roof or a tree
+uniform float uPale;           // how fast a colour brighter than the screen's white turns pale
+uniform vec4 uMoon;            // the night's moon: vector (E, N, up), strength (0 with the sun up)
+uniform vec4 uMoonTint;        // colour, and how much of the moon's light its cast shadows take away
+uniform vec4 uFill;            // the low sun's light coming back from the sky opposite it: vector, strength (0 by day)
+uniform vec3 uFillTint;
+uniform vec4 uSoft;            // long shadows fade with the distance to what casts them: strength (0 by day), from m,
+                               // to m; w: how much the night takes out of the colours
+uniform float uLightOn;
+uniform vec3 uSeasonTree;
+uniform vec3 uSeasonGreen;
+uniform float uSeasonSat;
+uniform float uWinter;
+uniform float uSnow;
+uniform float uSnowCos;
+uniform vec3 uPaper;
+uniform vec3 uTrunk;
+uniform int uDebug;            // 0 normal, 1 albedo, 2 layer, 3 shadow, 4 depth, 5 normal
+out vec4 oColor;
+
+// How far the thing is that casts a shadow here from a light (which: 1 the sun, 2 the moon) at direction L, or -1:
+// the shadow pass's value where it holds that light. A vehicle's pixel (layer 8) is not in it (what is kept is the
+// map's, without what moves), so it is marched here.
+float castFar(vec3 P, vec3 L, vec3 n, int layer, int which) {
+  if (uShadowOf == which && layer != 8) {
+    float step = floor(texelFetch(uShadow, ivec2(gl_FragCoord.xy), 0).r * 255.0 + 0.5);
+    return step < 0.5 ? -1.0 : uMarch.x * pow(uMarch.y, step - 1.0);
+  }
+  return marchTo(P, L, n);
+}
+
 bool covered(vec3 P) {          // something above this point (a crown, a deck, a roof): no snow under it
   ivec2 c = ivec2(floor((P.xy - uHm.xy) / uHm.z));
   if (c.x < 0 || c.y < 0 || c.x >= uHmSize.x || c.y >= uHmSize.y) return false;
@@ -319,12 +403,7 @@ void main() {
   int k = int(floor(nk.b * 255.0 + 0.5));
   vec3 n = octDecode(nk.rg);
   float dm = (uDepthRange.x + d01 * (uDepthRange.y - uDepthRange.x)) / 100.0;
-  vec2 m = fragToMap(gl_FragCoord.xy);
-  float u = uFrame.x + m.x * uMpp;
-  float sy = uFrame.y - m.y * uMpp;
-  float f = sy * S30 + dm * C30;
-  float z = sy * C30 - dm * S30;
-  vec3 P = vec3((u - f) * R2, (u + f) * R2, z);           // local E, N (relative to the camera origin), z
+  vec3 P = worldAt(gl_FragCoord.xy, d01);
   vec3 c = alb.rgb;
   if (uDebug == 1) { oColor = vec4(c, 1.0); return; }
   if (uDebug == 2) { oColor = vec4(float(layer) / 8.0, float(k) / 16.0, 0.0, 1.0); return; }
@@ -345,7 +424,7 @@ void main() {
   float far = -1.0;      // how far away the thing casting it is (m along the ground)
   if (uLightOn > 0.5 || uDebug == 3) {
     if (uSun.w <= 0.0) sh = 1.0;
-    else { far = marchTo(P, uSun.xyz, n); sh = far >= 0.0 ? 1.0 : 0.0; }
+    else { far = castFar(P, uSun.xyz, n, layer, 1); sh = far >= 0.0 ? 1.0 : 0.0; }
   }
   if (uDebug == 3) { oColor = vec4(vec3(1.0 - sh), 1.0); return; }
   if (uLightOn < 0.5) { oColor = vec4(c, 1.0); return; }
@@ -366,7 +445,7 @@ void main() {
     light += uFillTint * (uFill.w * clamp((dot(n, uFill.xyz) + uLightK.x) / (1.0 + uLightK.x), 0.0, 1.0));
   if (uMoon.w > 0.0) {                       // night: moonlight from one side, so roofs, walls and ground differ
     float Lm = clamp((dot(n, uMoon.xyz) + uLightK.x) / (1.0 + uLightK.x), 0.0, 1.0);
-    float shm = marchTo(P, uMoon.xyz, n) >= 0.0 ? uMoonTint.a : 0.0;
+    float shm = castFar(P, uMoon.xyz, n, layer, 2) >= 0.0 ? uMoonTint.a : 0.0;
     light += uMoonTint.rgb * (uMoon.w * Lm * (1.0 - shm));
     c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uSoft.w);
   }

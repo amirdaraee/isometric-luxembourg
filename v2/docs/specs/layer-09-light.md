@@ -32,6 +32,12 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
    building, so in the map's cells under a building that touch a cell without one, the ground is stored as high
    as the highest ground among those, never over the building's top (`light.level_at_walls`). The map's ground
    is read by the shadow march only.
+   A building's, a tree's and a structure's heights are stored in units of `light.json` "heightmap" (0.3, 0.25 and
+   0.25 m), at most 254 of them. Where an area holds something taller, that kind's unit is as much coarser as it
+   needs, in steps of 0.05 m (`light.HeightMap.fit_units`), and the map's own `light.json` "encoding" says which:
+   the viewer and the checks read the units from there. (29 Nov 2026: the Red Bridge's deck is 75.2 m over the
+   Alzette and was stored at 63.75 m, top and underside alike: a deck with no thickness, and 449 of 10,400 points
+   of the valley floor around it had no shadow from it at 13:00. The test area's structures now have 0.3 m.)
    The viewer keeps, for blocks of 4 x 4 cells, a height nothing in the block reaches and whether the block has a
    tree or a structure (`heightmap.ts`); it reads the cells only where a ray is below that height, and their
    second texture only where the block has one: the same shadows with far fewer reads (C2b).
@@ -83,3 +89,10 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
 - L9.6 (gate, V8 of the viewer check) What the sun lights to the screen's white keeps its hue: of the coloured
   pixels at the top at 13:00 (at least 1,000 in the reference view), at most 0.1% are more than 6° of hue from the
   surface's own colour.
+- L9.7, L9.8, L9.9 (gate, `check_heightmap`) The shadow height map against the faces it is drawn from: no cell of a
+  building (L9.7) or a structure (L9.8) stands more than the map's unit and 1 cm over the highest corner of the
+  faces over it, and no structure's underside (L9.9) hangs as much under the lowest. A face is over a cell when
+  its bounding box in plan, grown by a cell, holds the cell's centre. (L9.0 only asks that the released map is
+  the one the same code draws again: on 29 Nov 2026 a margin at the faces' edges put 1,698 cells along walls more
+  than 3 m over their roofs, streaks of shadow across the roofs, and every check passed.)
+- L9.10 (gate, `check_heightmap`) No height in the map sits at the most it can store (255 units).

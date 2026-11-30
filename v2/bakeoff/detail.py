@@ -420,7 +420,7 @@ def photo_shadow(g: dict, meta: dict, rel: Path | None = None) -> np.ndarray:
     shape = (li["height"], li["width"], 4)
     hm = HeightMap.decode(unpack_bin((rel / "shadow_a.bin").read_bytes(), shape, np.uint8),
                           unpack_bin((rel / "shadow_b.bin").read_bytes(), shape, np.uint8),
-                          li["e0"], li["n0"], li["step"], li["zbase"])
+                          li["e0"], li["n0"], li["step"], li["zbase"], li["encoding"])
     az, el, _sv = sun_vector(_when(params()["g1"]["shadow_photo_sun"]))
     n = g["which"].shape[0]; step = meta["size"] / n
     PX, PY = np.meshgrid(meta["x0"] + (np.arange(n) + 0.5) * step, meta["y0"] + (np.arange(n) + 0.5) * step)

@@ -28,9 +28,9 @@ import shapely
 from scipy import ndimage
 
 from v2.checks.framework import Report
-from v2.checks.layer_checks import TileCache, load, release_tiles
+from v2.checks.layer_checks import TileCache, load, project_map, release_tiles, unproject_map
 from v2.config import REPO
-from v2.layers.common import (CLASS, COLOUR_LAYERS, TILE, Scene, Tile, VIEW, lum, project, unproject)
+from v2.layers.common import (CLASS, COLOUR_LAYERS, MAP_Z, TILE, Scene, Tile, VIEW, cam, lum, project, unproject)
 from v2.layers.light import LIGHT, HeightMap, build_heightmap, shadow_ref, sun_vector
 from v2.layers.render import Renderer
 
@@ -143,7 +143,8 @@ def check_shadows(ctx):
     rep.add("L9.0", "the released shadow height map is the scene's", np.array_equal(A, A2) and np.array_equal(B, B2))
     # ------------------------------------------------------------ the shadow detector (photo sun), layers 1 and 3-7
     az, el, sv = sun_vector(_when(P["shadow_photo_sun"]))
-    names = sorted(release_tiles(rel, "buffers"))[::3]
+    # tones are measured at one pixel per map pixel (zoom MAP_Z): the distances below are map pixels at any detail
+    names = sorted(release_tiles(rel, "buffers", MAP_Z))[::3]
     stats = {}
     for name in names:
         tx, ty = (int(v) for v in name.split("_"))
@@ -151,13 +152,13 @@ def check_shadows(ctx):
         py = ty * TILE + np.arange(TILE) + 0.5
         PX, PY = np.meshgrid(px, py)
         for L in ("ground", "water", "transport", "buildings", "structures", "trees"):
-            t = load(rel, L, name)
+            t = load(rel, L, name, MAP_Z)
             if t is None:
                 continue
             ok = np.isfinite(t["depth"])
             if ok.sum() < 100:
                 continue
-            e, n, z = unproject(PX[ok], PY[ok], t["depth"][ok])
+            e, n, z = unproject_map(PX[ok], PY[ok], t["depth"][ok])
             nrm = t["normal"][ok]
             cast = shadow_ref(hm, e, n, z, az, el, normal=nrm)
             away = (nrm @ sv) < 0
@@ -211,9 +212,13 @@ def check_shadows(ctx):
             continue
         # the median: the material's own colour (its ink lines, markings and grain are a minority of its pixels)
         r = float(np.median(a)) / max(float(np.median(b)), 1e-9)
-        if L == "buildings" and k % 512 == CLASS["building"] * 2 and k // 512 in two:
-            # walls of two colours by design: the lit pixels next to a shadow on one may be the other's. Compared
-            # with the lit pixels of the nearer colour (the two split at the middle of their two means)
+        if (L == "buildings" and k % 512 == CLASS["building"] * 2 and k // 512 in two) or \
+                (L == "transport" and k % 512 == CLASS["rail"] * 2):
+            # two colours by design (a wall of two colours; a railway's ballast and its sleepers, about half of it
+            # each): the lit pixels next to a shadow on one may be the other's, and the median of a few pixels falls
+            # on either (29 Nov 2026: 52 shadowed pixels of one railway had their median on the ballast, the 1,900
+            # lit ones beside them on the sleepers, 31% apart). Compared with the lit pixels of the nearer colour
+            # (the two split at the middle of their two means)
             lo, hi = float(b.min()), float(b.max())
             for _ in range(20):
                 t = (lo + hi) / 2
@@ -513,10 +518,11 @@ def box_tris(x, y, z, h, L, W, H):
     return V, T
 
 
-def box_pixels(V, T):
-    """Zoom-0 pixels covered by a box and the box's depth there: (px ints, py ints, depth)."""
+def box_pixels(V, T, proj=project):
+    """Zoom-0 pixels covered by a box and the box's depth there: (px ints, py ints, depth). proj=project_map: the
+    map pixels it covers (the viewer's at ?z=1)."""
     from v2.layers.raster import raster_tris
-    px, py, d = project(V[:, 0], V[:, 1], V[:, 2])
+    px, py, d = proj(V[:, 0], V[:, 1], V[:, 2])
     x0, y0 = int(math.floor(px.min())) - 1, int(math.floor(py.min())) - 1
     W, H = int(math.ceil(px.max())) - x0 + 2, int(math.ceil(py.max())) - y0 + 2
     zb = np.full((H, W), np.inf)
@@ -763,14 +769,14 @@ def check_no_cars(ctx):
     rep = Report("no_cars")
     jobs = []
     for L in COLOUR_LAYERS:
-        for name in sorted(release_tiles(rel, L)):
-            job = {"layer": L, "path": str(rel / L / "0" / f"{name}.c.webp"), "tile": name}
-            bed = rel / "ground" / "0" / f"{name}.c.webp"
+        for name in sorted(release_tiles(rel, L, MAP_Z)):       # one pixel per map pixel: the scale the detector is set for
+            job = {"layer": L, "path": str(rel / L / str(MAP_Z) / f"{name}.c.webp"), "tile": name}
+            bed = rel / "ground" / str(MAP_Z) / f"{name}.c.webp"
             if L == "water" and bed.exists():
                 job["under"] = str(bed)          # the water is looked at in its bed (owl_detect.py)
             jobs.append(job)
     spec = {"jobs": jobs, "queries": P["detector_queries"], "queries_water": P["detector_queries_water"],
-            "threshold": P["detector_score"], "box_m": P["detector_box_m"], "mpp": 0.125, "out": str(ctx.out / "owl.json")}
+            "threshold": P["detector_score"], "box_m": P["detector_box_m"], "mpp": cam()["map_mpp"], "out": str(ctx.out / "owl.json")}
     (ctx.out / "owl_jobs.json").write_text(json.dumps(spec))
     script = REPO / "v2" / "checks" / "owl_detect.py"
     cmd = ["uv", "run", "--offline", "--no-project", "--with", "torch", "--with", "transformers", "--with", "pillow",
@@ -852,7 +858,7 @@ def check_viewer(ctx):
             for L in COLOUR_LAYERS:
                 if L == "buildings":
                     continue
-                tc = TileCache(rel, L, maxn=64)
+                tc = TileCache(rel, L, maxn=64, z=MAP_Z)
                 d = np.array([np.inf if v is None else v for v in tc.lookup(PX.ravel(), PY.ravel(), "depth")]).reshape(PX.shape)
                 if L == "relief":
                     k = np.array([0 if v is None else v for v in tc.lookup(PX.ravel(), PY.ravel(), "k")]).reshape(PX.shape)
@@ -864,11 +870,11 @@ def check_viewer(ctx):
             okd = np.isfinite(dep)
             nrm = nrm_all[okd]
         else:
-            bt = TileCache(rel, "buffers", maxn=64)
+            bt = TileCache(rel, "buffers", maxn=64, z=MAP_Z)
             dep = np.array([np.inf if v is None else v for v in bt.lookup(PX.ravel(), PY.ravel(), "depth")]).reshape(PX.shape)
             okd = np.isfinite(dep)
             nrm = np.array([up if v is None else v for v in bt.lookup(PX[okd], PY[okd], "normal")], float)
-        e, n, z = unproject(PX[okd], PY[okd], dep[okd])
+        e, n, z = unproject_map(PX[okd], PY[okd], dep[okd])       # the viewer's mask is in map pixels (?z=1)
         src = ("terrain", "trees", "structures") if "nobuildings" in name else ("terrain", "buildings", "trees", "structures")
         # the surfaces' normals, as the viewer has them, are for the march's start off the surface
         ref = np.zeros(PX.shape, bool)
@@ -915,6 +921,26 @@ def check_viewer(ctx):
                 L["view_tiles_missing"] + L["tiles_waiting"] + (0 if L["shadows"] else 1) + (1 if L["timed_out"] or L["error"] else 0), 0)
     rep.info("C5c", "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",
              {"requests": L["requests"], "tiles": L["tiles"], "first_view_s": L["first_view_s"]})
+    # C7 to C10: a laptop's screen. The owner found the fine map slow and heavy (30 Nov 2026): every pixel's shadow was
+    # marched again every frame, and a view loaded seven layers a tile
+    T = V["laptop"]
+    K, F, M, N1 = T["kept"], T["frame_ms"], T["merged"], T["first"]
+    rep.at_most("C7", f"kept shadows against marching every pixel ({T['viewport']}): pixels that differ at rest, after a drag "
+                "in whole pixels, and after a zoom once it has rested", K["rest"] + K["drag"] + K["zoom_rested"], 0)
+    rep.info("C7b", "the same while a zoom is moving (near values, made exact at rest): pixels that differ, of",
+             [K["zoom_moving"], T["pixels"]])
+    rep.at_most("C8", "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
+                round(max(F["rest"], F["drag"]), 1), P["speed_frame_ms"])
+    rep.info("C8b", "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' "
+             "textures held (MB)", [round(F[k], 1) for k in ("rest", "drag", "zoom", "rest_marched")] + [round(T["tiles_mb"])])
+    rep.at_most("C9", "the merged set's frame against the layers' own: pixels that differ in the frame, its depth, normals, "
+                "layers and classes, shadows and colours", sum(M.values()), 0)
+    if sum(M.values()):
+        rep.info("C9-which", "by what differs", M)
+    rep.at_most("C10", "that screen's first view: tile files asked for", N1["files"], P["first_view_files"])
+    rep.at_most("C10b", "the same: their megabytes", round(N1["mb"], 1), P["first_view_mb"])
+    rep.info("C10c", "the same: the sets asked for, seconds to the first whole view (this machine)",
+             {"sets": N1["layers"], "first_view_s": round(N1["first_view_s"], 3)})
     # C6: the owner asked how to say where on the map something is wrong: ?review takes a note on a place, and the
     # address follows the view so that any view can be opened again
     N = V["notes"]

@@ -4,12 +4,17 @@
 import type { CutawaysIndex } from "./cutaways.ts";
 import { limiter, retry } from "./loadq.ts";
 
-export interface LayerIndex { levels: number; tiles: Record<string, Record<string, number>>; files: string[]; from_zoom?: number }
+/** from_zoom, k_step: the merged set's (far): the zoom it is made from, and its class byte = layer x k_step + class
+ *  (releases before it covered every zoom: 16, the classes over 15 cut down). */
+export interface LayerIndex { levels: number; tiles: Record<string, Record<string, number>>; files: string[]; from_zoom?: number; k_step?: number }
 export interface ReleaseIndex {
   area: string;
   camera: { origin_en: [number, number]; elevation_deg: number; mpp: number; frame: { sx0: number; sy1: number };
     v1_offset_px: [number, number] };
   tile_px: number;
+  /** Art pixels per map pixel along each axis (1 the draft, 2 the fine build; releases before it: 1). Every place
+   *  in the viewer (the view, labels, the address) is in map pixels; only the tiles are finer. */
+  detail?: number;
   levels: number;
   layers: Record<string, LayerIndex>;
   depth_cm: [number, number];
@@ -25,6 +30,12 @@ export interface ReleaseIndex {
   /** Landmark cutaways: their tiles under cutaways/<name>/ (releases built before them have none). */
   cutaways?: CutawaysIndex;
 }
+/** Map pixels per pixel of a tile at zoom z: 2^z over the release's detail (zoom 0 of a fine build is half a map
+ *  pixel per tile pixel). A tile at zoom z covers 512 times this. */
+export function levelScale(idx: { detail?: number }, z: number): number {
+  return 2 ** z / (idx.detail ?? 1);
+}
+
 export interface LightConfig {
   march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
@@ -50,10 +61,11 @@ export const BASE = (typeof location !== "undefined" && new URLSearchParams(loca
 
 // Every file of the release is loaded through one queue (loadq.ts): at most LOADS at a time, a request the network
 // fails made again. `wanted` (tiles) is asked when the load's turn comes: false drops it (rejected with Stale).
+// `rank`: of the loads waiting, the highest runs first (a tile's is its zoom, so the coarse come first).
 const LOADS = 32;
 const load = limiter(LOADS);
-function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => boolean): Promise<T> {
-  return load(async () => read(await retry(() => fetch(BASE + name))), wanted);
+function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => boolean, rank = 0): Promise<T> {
+  return load(async () => read(await retry(() => fetch(BASE + name))), wanted, rank);
 }
 
 export function fetchJSON<T>(name: string): Promise<T> {
@@ -87,11 +99,11 @@ export async function inflate(buf: ArrayBuffer): Promise<Uint8Array> {
 }
 
 /** A data tile: rows x (cols * bpp) bytes. Null if the release has no such file. */
-export function fetchBin(name: string, rows: number, bpp: number, wanted?: () => boolean): Promise<Uint8Array | null> {
-  return get(name, async (r) => (r.ok ? undelta(await inflate(await r.arrayBuffer()), rows, bpp) : null), wanted);
+export function fetchBin(name: string, rows: number, bpp: number, wanted?: () => boolean, rank = 0): Promise<Uint8Array | null> {
+  return get(name, async (r) => (r.ok ? undelta(await inflate(await r.arrayBuffer()), rows, bpp) : null), wanted, rank);
 }
 
-export function fetchImage(name: string, wanted?: () => boolean): Promise<ImageBitmap | null> {
+export function fetchImage(name: string, wanted?: () => boolean, rank = 0): Promise<ImageBitmap | null> {
   return get(name, async (r) => (r.ok ? createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }) : null),
-    wanted);
+    wanted, rank);
 }

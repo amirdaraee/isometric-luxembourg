@@ -13,7 +13,7 @@ vehicles, snow and hover. **Made by:** code (a renderer of the scene).
 - `id`: 24-bit object id (building index, edge id, tree index, place) + 8-bit class.
 At far zooms, buffers are down-sampled by the nearest surface (min depth), never averaged.
 
-**Rules.** One render, one camera (camera.md), the same 0.125 m pixel grid as the colour layers; every colour
+**Rules.** One render, one camera (camera.md), the same art pixel grid as the colour layers; every colour
 layer's own depth must equal this buffer where that layer is the nearest surface.
 
 **Checks.**

@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from v2.layers.common import R2, grain, pal
+from v2.layers.common import R2, cam, grain, pal
 
-PX = 0.125            # metres per map pixel across the screen; a horizontal surface is sampled every 0.25 m away from it
+PX = cam()["mpp"]      # metres per art pixel across the screen; a horizontal surface is sampled every 2 PX away from it
 
 
 def ihash(*a):

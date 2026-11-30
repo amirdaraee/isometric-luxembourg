@@ -159,7 +159,14 @@ def _art(area):
     """The art method (PLAN_V2 section 7) is part of every stage that draws or reads layers 5-7, so each bake-off
     option builds into its own folders (V2_ART=b python -m v2.build test release)."""
     from v2.config.art import art_method
-    return {"art": art_method()}
+    return {"art": art_method(), **_detail(area)}
+
+
+def _detail(area):
+    """The art's detail (camera.py: art pixels per map pixel) is part of every stage that draws or reads tiles, so
+    the draft and the fine build keep their own folders (V2_DETAIL=1 python -m v2.build test g3)."""
+    from v2.config.camera import detail
+    return {"detail": detail()}
 
 
 def _layer_raw(area):
@@ -186,10 +193,10 @@ def _art_raw(area):
 def phase1(g0_checks) -> list:
     """Phase 1 (PLAN_V2 section 10): the code layers on the test area, the viewer's data and the gate G1 checks."""
     from v2.layers import stages as L
-    from v2.checks import layer_checks as lc, g1_checks as gc, line_checks as lic
+    from v2.checks import layer_checks as lc, g1_checks as gc, light_checks as hc, line_checks as lic
     from v2.build import report1
     base = ("scene", "fetch_osm_ground", "fetch_osm_transport")
-    lay = dict(code=LAYER_CODE, raw=_layer_raw)
+    lay = dict(code=LAYER_CODE, raw=_layer_raw, params=_detail)
     art = dict(lay, params=_art, raw=_art_raw)
     S = [Stage(f"layer_{n}", L.colour_layer(n), deps=base, doc=f"layer {i + 1}: {n}" + (" (by the art method)" if i >= 4 else ""),
                **(art if i >= 4 else lay))
@@ -202,11 +209,12 @@ def phase1(g0_checks) -> list:
               raw=lambda area: _layer_raw(area) + [raw_dir() / params()["transit"]["gtfs_dir"]],
               doc="layer 12: roads and profiles for the simulation; trams and trains on the graph"),
         Stage("layer_labels", L.layer_labels, deps=base, doc="layer 15: labels and pins", **art),
-        Stage("layer_far", L.layer_far, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS), code=LAYER_CODE,
-              doc="far zoom: the colour layers merged by depth, from zoom 2 out"),
+        Stage("layer_far", L.layer_far, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS), code=LAYER_CODE, params=_detail,
+              doc="the merged set: the colour layers merged by depth, at every zoom"),
     ]
     layers = tuple(s.name for s in S)
     S.append(Stage("release", L.release, deps=("scene",) + layers + ("layer_tunnels", "layer_cutaways"), code=LAYER_CODE, raw=_layer_raw,
+                   params=_detail,
                    doc="the viewer's folder: every layer behind one index.json"))
     web = lambda area: sorted(p for p in (REPO / "v2/web/src").rglob("*.ts")) + [REPO / "v2/web/index.html"]  # noqa: E731
     chk = dict(kind="check", params=_with(_art, "checks", "g1"), code=LAYER_CODE + ("v2.checks.framework", "v2.checks.layer_checks",
@@ -219,14 +227,20 @@ def phase1(g0_checks) -> list:
               doc="brief 4: every layer re-rendered without each other layer's inputs is identical"),
         Stage("check_shadows", gc.check_shadows, deps=("release",) + base, **chk,
               doc="brief 5: no baked shadows in the colour layers; cast shadows follow the sun"),
+        Stage("check_heightmap", hc.check_heightmap, deps=("release",) + base, kind="check", params=_detail, raw=_layer_raw,
+              code=LAYER_CODE + ("v2.checks.framework", "v2.checks.light_checks"),
+              doc="the shadow height map: nothing in it stands over, hangs under or is taller than the map can hold"),
         Stage("check_seams", gc.check_seams, deps=("release",) + base, **chk, doc="no edge or tone step at tile borders"),
-        Stage("check_vehicles", gc.check_vehicles, deps=("release",) + base, **{**chk, "raw": lambda area: chk["raw"](area) + web(area)},
+        Stage("check_vehicles", gc.check_vehicles, deps=("release",) + base,
+              **{**chk, "raw": lambda area: chk["raw"](area) + web(area) + [REPO / "v2/web/scripts/audit.ts"]},
               doc="briefs 7 and 8: vehicles on drawn road; hidden in tunnels, under decks and trees; smooth heights"),
         Stage("check_lines", lic.check_lines, deps=("release", "scene"), **chk,
               doc="brief 6: the line score of layer 5, building edges and window rows within 1 px of the 3D model's"),
         Stage("check_no_cars", gc.check_no_cars, deps=("release",), **chk,
               doc="brief 9: the vehicle detector finds no car in any colour layer"),
-        Stage("check_viewer", gc.check_viewer, deps=("release",) + base, **{**chk, "raw": lambda area: chk["raw"](area) + web(area)},
+        Stage("check_viewer", gc.check_viewer, deps=("release",) + base,
+              **{**chk, "raw": lambda area: chk["raw"](area) + web(area) + [REPO / "v2/web/scripts/viewer_checks.mjs",
+                                                                              REPO / "v2/web/scripts/shot.mjs"]},
               doc="the viewer: layers off leave no trace, shadows move with ?hour, speed"),
     ]
     g1c = tuple(s.name for s in S if s.kind == "check")

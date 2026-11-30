@@ -74,7 +74,9 @@ means it depends on the bake-off (section 7).
 | 14 | Final look: one palette grade and ink pass over the composite | Code, in the viewer | Everything below | Makes code and AI layers read as one drawing |
 | 15 | Labels, pins, search, hover | Code (v1 viewer, kept and improved) | Places, landmarks, id buffer | Decluttered like Tehran's |
 
-**Resolution:** 0.125 m per map pixel (v1: 0.25), so a window is several pixels wide. The whole commune at this
+**Resolution:** 0.125 m per map pixel (v1: 0.25), so a window is several pixels wide. Since 29 November 2026 the
+art is drawn at twice that (0.0625 m per art pixel; a draft build stays at 0.125 m), so a Retina screen has a drawn
+pixel for each of its own at normal zoom (v2/docs/specs/camera.md "Art pixels"). The whole commune at this
 resolution is large, so tiles are served from Cloudflare R2 rather than GitHub Pages (v1 already supports a tile
 URL). Far zoom levels merge layers into one image to stay fast.
 

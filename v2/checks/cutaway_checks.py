@@ -47,7 +47,7 @@ from shapely.geometry import Polygon
 
 from v2.checks.framework import Report
 from v2.config import REPO
-from v2.layers.common import CLASS, TILE, Scene, lum, project, read_tile, unproject
+from v2.layers.common import CLASS, TILE, Scene, cam, lum, project, read_tile, unproject
 from v2.layers.raster import raster_tris
 
 EPS_M = 0.01                                                     # K5's 1 cm
@@ -155,13 +155,22 @@ class Model:
 
     def near(self, surf, nrm, r=EPS_M, only=None):
         """What lies within r of each drawn point (n, 3): the model at the point, at 26 points r from it (along the
-        axes and their diagonals) and at r and r / 10 either way along its drawn normal. Dict of (n,) bools: "kept"
-        (kept material), "free" (anything else), "solid" (inside the whole building), "outside" (outside it),
-        "hollow", "gone", "slice" (in the slice's space)."""
+        axes and their diagonals), at r and r / 10 either way along its drawn normal, and at the same 26 directions
+        from the point moved r / 10 either way along that normal (0.9 r from there: within r of the drawn point). Dict
+        of (n,) bools: "kept" (kept material), "free" (anything else), "solid" (inside the whole building), "outside"
+        (outside it), "hollow", "gone", "slice" (in the slice's space).
+
+        The moved points: a drawn point on a face of the slice is on it to the depth's last digit, on either side;
+        the material begins behind the face, and under a roof steeper than 45 degrees none of the 26 directions from
+        the point itself goes behind the face and stays over the roof's underside (29 Nov 2026: one section pixel of
+        the cathedral, 1 mm inside the roof's underside, had the roof's material 1 mm from it and at none of them)."""
         out = {k: np.zeros(len(surf), bool) for k in ("kept", "free", "solid", "outside", "hollow", "gone", "slice")}
         g = np.array([[i, j, k] for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)], float)
         g = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1.0) * r
-        for d in list(g) + [nrm * r, -nrm * r, nrm * r / 10, -nrm * r / 10]:
+        probes = list(g) + [nrm * r, -nrm * r, nrm * r / 10, -nrm * r / 10]
+        if only != "slice":
+            probes += [b + d * 0.9 for b in (nrm * r / 10, -nrm * r / 10) for d in g if d.any()]
+        for d in probes:
             q = surf + d
             out["slice"] |= self.removed(q[:, 0], q[:, 1], q[:, 2])
             if only == "slice":
@@ -428,7 +437,7 @@ def detector_jobs(cut_folder: Path, index: dict, out: Path) -> list:
 def run_detector(jobs, out: Path, tag, queries, threshold, box_m) -> dict:
     """The OWLv2 detector as check_no_cars runs it (its own environment, the local model cache, offline)."""
     spec = {"jobs": jobs, "queries": queries, "queries_water": [], "threshold": threshold, "box_m": box_m,
-            "mpp": 0.125, "out": str(out / f"owl_{tag}.json")}
+            "mpp": cam()["mpp"], "out": str(out / f"owl_{tag}.json")}
     (out / f"owl_jobs_{tag}.json").write_text(json.dumps(spec))
     cmd = ["uv", "run", "--offline", "--no-project", "--with", "torch", "--with", "transformers", "--with", "pillow",
            "--with", "numpy", "python", "-I", str(REPO / "v2" / "checks" / "owl_detect.py"), str(out / f"owl_jobs_{tag}.json")]
@@ -570,7 +579,8 @@ def check_cutaways(ctx):
         rep.at_most(f"K5b-{name}", f"{lm['name']}: cut and inside pixels not on the model's surface within 1 cm (kept "
                     f"material and free space both within 1 cm of the drawn point; of {int(opening.sum())})",
                     int(off.sum()), 0,
-                    [{"px": [float(px['px'][i]), float(px['py'][i])], "k": names[int(k[i])]} for i in np.flatnonzero(off)[:8]])
+                    [{"px": [float(px['px'][i]), float(px['py'][i])], "k": names[int(k[i])],
+                      "near": [kk for kk in sorted(near) if bool(near[kk][i])]} for i in np.flatnonzero(off)[:8]])
         rep.info(f"K5b-thin-{name}", f"{lm['name']}: of those on it, inside-wall pixels on a wall with no thickness (a "
                  "wall standing on a lower roof)", int(thin.sum()))
         own = k == K["outside"]
@@ -580,7 +590,9 @@ def check_cutaways(ctx):
         # layer 5's surface there is in the slice (or on its face): the cut shows what was behind it
         s5 = np.column_stack(unproject(px["px"], px["py"], np.where(np.isfinite(d5), d5, 0.0)))
         shown_gone = M.near(s5, nrm, only="slice")["slice"]
-        differs = same & (dz > P["cutaway_depth_cm"] / 100) & ~shown_gone
+        # both depths are stored in whole centimetres: one step apart is 1.0 cm, a hair over or under it as the two
+        # sums round (29 Nov 2026: of two pixels one step apart, one counted and one did not)
+        differs = same & (dz > P["cutaway_depth_cm"] / 100 + 1e-6) & ~shown_gone
         rep.at_most(f"K5c-{name}", f"{lm['name']}: kept outside pixels whose depth differs from layer 5's by more than "
                     f"{P['cutaway_depth_cm']} cm where layer 5 shows the same surface (of {int((same & ~shown_gone).sum())} compared)",
                     int(differs.sum()), 0)
@@ -603,7 +615,10 @@ def check_cutaways(ctx):
         replaced = np.isin(obj5, built["replaces_index"]) & np.isfinite(d5)
         stray = ~replaced & ~(d5 <= px["depth"] + P["cutaway_depth_cm"] / 100)
         rep.at_most(f"K6b-{name}", f"{lm['name']}: cutaway pixels where layer 5 shows neither a replaced building nor "
-                    f"another building at or in front of them (of {len(k)})", int(stray.sum()), 0)
+                    f"another building at or in front of them (of {len(k)})", int(stray.sum()), 0,
+                    [{"px": [float(px['px'][i]), float(px['py'][i])], "k": names[int(k[i])], "depth": round(float(px['depth'][i]), 3),
+                      "layer5": [None if not np.isfinite(d5[i]) else round(float(d5[i]), 3), int(obj5[i]), int(id5[i]) & 255]}
+                     for i in np.flatnonzero(stray)[:8]])
         # ---------------------------------------------------------------- facts
         dg, _ = layer_at(g_dir, gi, px["px"], px["py"])
         covered = opening & (dg < px["depth"])
@@ -623,7 +638,7 @@ def check_cutaways(ctx):
     else:
         for tag, queries, thr, box_m in passes:
             (ctx.out / f"owl_jobs_{tag}.json").write_text(json.dumps(
-                {"jobs": jobs, "queries": queries, "queries_water": [], "threshold": thr, "box_m": box_m, "mpp": 0.125,
+                {"jobs": jobs, "queries": queries, "queries_water": [], "threshold": thr, "box_m": box_m, "mpp": cam()["mpp"],
                  "out": str(ctx.out / f"owl_{tag}.json")}))
         rep.info("K4", f"the detector was not run (cutaway_detector_run is false); {len(jobs)} images are listed for "
                  "it, for vehicles and for people", [f"owl_jobs_{t[0]}.json" for t in passes])

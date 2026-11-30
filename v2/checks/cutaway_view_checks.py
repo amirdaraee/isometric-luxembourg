@@ -36,8 +36,10 @@ import numpy as np
 from scipy import ndimage
 
 from v2.checks.framework import Report
-from v2.checks.g1_checks import WEB, box_pixels, box_tris, viewer_server
-from v2.layers.common import TILE, read_tile
+from v2.checks.g1_checks import WEB, box_tris, viewer_server
+from v2.checks import g1_checks
+from v2.checks.layer_checks import project_map
+from v2.layers.common import LINE, MAP_Z, TILE, read_tile
 
 VIEW_W, VIEW_H = 1600, 1200
 DATE = "2026-06-21"
@@ -54,7 +56,8 @@ def frame(folder: Path, name: str, W=VIEW_W, H=VIEW_H):
 
 
 class Window:
-    """A window of the release's zoom-0 tiles: map pixels x0.. x0 + W, y0.. y0 + H."""
+    """A window of the release's tiles at zoom MAP_Z (one pixel per map pixel, what the viewer shows at ?z=1): map
+    pixels x0.. x0 + W, y0.. y0 + H."""
 
     def __init__(self, rel: Path, idx: dict, x0: int, y0: int, W=VIEW_W, H=VIEW_H):
         self.rel, self.idx, self.x0, self.y0, self.W, self.H = rel, idx, x0, y0, W, H
@@ -68,7 +71,7 @@ class Window:
                 name = f"{tx}_{ty}"
                 if name not in tiles:
                     continue
-                t = read_tile(folder / "0", name, tiles[name])
+                t = read_tile(folder / str(MAP_Z), name, tiles[name], z=MAP_Z)
                 a0, b0 = max(self.x0, tx * TILE), max(self.y0, ty * TILE)
                 a1, b1 = min(self.x0 + self.W, (tx + 1) * TILE), min(self.y0 + self.H, (ty + 1) * TILE)
                 src = (slice(b0 - ty * TILE, b1 - ty * TILE), slice(a0 - tx * TILE, a1 - tx * TILE))
@@ -82,8 +85,8 @@ class Window:
         """What the viewer shows with the cutaways `cut` on: per pixel the depth, the layer and class of the nearest
         surface, layer 5's colour, and whether it comes from a cutaway's tiles."""
         L = self.idx["layers"]
-        g = self.layer(self.rel / "ground", L["ground"]["tiles"]["0"])
-        r = self.layer(self.rel / "relief", L["relief"]["tiles"]["0"])
+        g = self.layer(self.rel / "ground", L["ground"]["tiles"][str(MAP_Z)])
+        r = self.layer(self.rel / "relief", L["relief"]["tiles"][str(MAP_Z)])
         wall = np.isfinite(r["depth"]) & (r["k"] == 3) & (~np.isfinite(g["depth"]) | (r["depth"] <= g["depth"]))
         depth = np.where(wall, r["depth"], np.where(np.isfinite(g["depth"]), g["depth"], r["depth"]))
         layer = np.where(np.isfinite(depth), np.where(wall | ~np.isfinite(g["depth"]), 2, 1), 0).astype(np.uint8)
@@ -102,13 +105,13 @@ class Window:
             if lid == 5:
                 rgb[m] = t["rgb"][m]
         for name in ("water", "transport", "buildings", "structures", "trees"):
-            t = self.layer(self.rel / name, L[name]["tiles"]["0"])
+            t = self.layer(self.rel / name, L[name]["tiles"][str(MAP_Z)])
             if name == "buildings" and replaced:
                 t["depth"] = np.where(np.isin(t["ids"] >> 8, replaced), np.inf, t["depth"])
             put(t, LAYER_ID[name])
             if name == "buildings":
                 for n in cut:
-                    put(self.layer(self.rel / "cutaways" / n, self.idx["cutaways"]["landmarks"][n]["tiles"]["0"]), 5, True)
+                    put(self.layer(self.rel / "cutaways" / n, self.idx["cutaways"]["landmarks"][n]["tiles"][str(MAP_Z)]), 5, True)
         return {"depth": depth, "layer": layer, "k": k, "rgb": rgb, "from_cut": from_cut}
 
 
@@ -142,7 +145,7 @@ def check_cutaways_view(ctx):
     jobs["whole"] = [(ex0 + ex1) // 2, (ey0 + ey1) // 2, round(min(VIEW_W / (ex1 - ex0), VIEW_H / (ey1 - ey0)) * 0.95, 4)]
     work = {}
     for name, lm in cuts.items():
-        bx0, by0, bx1, by1 = lm["bbox_px"]
+        bx0, by0, bx1, by1 = (v // LINE for v in lm["bbox_px"])            # the landmark's extent, in map pixels
         cx, cy = (bx0 + bx1) // 2, (by0 + by1) // 2
         win = Window(rel, idx, cx - VIEW_W // 2, cy - VIEW_H // 2)
         exp = win.expected([name])
@@ -190,7 +193,7 @@ def check_cutaways_view(ctx):
         f_k = np.round(F[..., 1] / 255 * 16).astype(np.uint8)
         drawn_in = (f_layer == 5) & np.isin(f_k, opening_k)
         mask = exp["from_cut"] & np.isin(exp["k"], opening_k)
-        tile_mask = np.isin(win.layer(rel / "cutaways" / name, lm["tiles"]["0"])["k"], opening_k)
+        tile_mask = np.isin(win.layer(rel / "cutaways" / name, lm["tiles"][str(MAP_Z)])["k"], opening_k)
         rep.at_most(f"K2v-{name}", f"{nm}: interior pixels drawn by the viewer outside the tiles' opening mask (of "
                     f"{int(drawn_in.sum())} drawn; the mask holds {int(tile_mask.sum())} px in the view)",
                     int((drawn_in & ~tile_mask).sum()), 0)
@@ -215,7 +218,7 @@ def check_cutaways_view(ctx):
         hidden_by_cut = 0
         for e, n, z, h in probes:
             Vb, Tb = box_tris(e, n, z, h, *CAR)
-            bx, by, bd = box_pixels(Vb, Tb)
+            bx, by, bd = g1_checks.box_pixels(Vb, Tb, project_map)
             c_, r_ = bx - win.x0, by - win.y0
             ok = (c_ >= 0) & (c_ < VIEW_W) & (r_ >= 0) & (r_ < VIEW_H)
             c_, r_, bd = c_[ok], r_[ok], bd[ok]

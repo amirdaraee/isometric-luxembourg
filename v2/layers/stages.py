@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from v2.layers.common import COLOUR_LAYERS, Scene, TILE, pack_bin, write_tile
+from v2.layers.common import COLOUR_LAYERS, LINE, MAP_Z, Scene, TILE, pack_bin, write_tile
 from v2.layers.tiles import layer_writer, levels_for, pyramid, run_tiles, write_index
 
 # lossless colour: relief and water (masks-like), and layers 5-7: their drawn detail (windows, tiles, leaves) loses
@@ -118,7 +118,7 @@ def layer_buffers(ctx):
 
 # ------------------------------------------------------------------------------------------------ layer 9
 def layer_light(ctx):
-    from v2.layers.light import LIGHT, build_heightmap
+    from v2.layers.light import build_heightmap
     from v2.layers.render import Renderer
     sc = Scene(ctx.dep("scene"))
     g, t = _osm(ctx)
@@ -129,7 +129,7 @@ def layer_light(ctx):
     (ctx.out / "shadow_b.bin").write_bytes(pack_bin(B))
     np.save(ctx.out / "building_id.npy", hm.b_id.astype(np.int32))
     meta = {"e0": hm.e0, "n0": hm.n0, "step": hm.step, "width": hm.shape[1], "height": hm.shape[0], "zbase": hm.zbase,
-            "files": ["shadow_a.bin", "shadow_b.bin"], "encoding": LIGHT["heightmap"]}
+            "files": ["shadow_a.bin", "shadow_b.bin"], "encoding": hm.encoding()}
     ctx.write_json("light.json", meta, indent=1)
     return {"shape": list(hm.shape), "bytes": (ctx.out / "shadow_a.bin").stat().st_size + (ctx.out / "shadow_b.bin").stat().st_size}
 
@@ -169,56 +169,90 @@ def layer_labels(ctx):
 
 
 # ------------------------------------------------------------------------------------------------ release
-FAR_FROM_ZOOM = 2
+# The merged set is made at every zoom. It was the far zooms' only (from 4 map pixels per tile pixel out, hence its
+# name) until 30 Nov 2026: a near view then loaded seven layers a tile, 642 files and 66 MB for one laptop screen.
+FAR_FROM_ZOOM = 0
+# Its colour is lossless nearer than that: there it stands in for layers that are lossless themselves (LOSSLESS) or
+# nearly (q96), and the frame has to be theirs (C9). From 4 map pixels per tile pixel out it is lossy q90, as it has
+# been since gate G1: those few tiles are what a view loads first.
+FAR_LOSSY_FROM_ZOOM = 2 + MAP_Z
+# Its class byte: layer x FAR_K + the layer's class. It was 16 with the classes over 15 cut down to 15, which the far
+# zooms never showed; layer 5 has classes up to 23, and a near frame's classes have to be the layers' own (C9).
+FAR_K = 32
+
+
+def _merged_tile(job):
+    """One tile of the merged set, from the layers' tiles at the same zoom (src: their folders, dmins: their depth
+    minima, None where a layer has no such tile): per pixel what the viewer's G-pass leaves when it draws the layers
+    themselves (v2/web/src/gl/shaders.ts GROUND_FS, LAYER_FS), so the two frames are the same (C9). Returns the
+    tile's depth minimum, or None where no layer has anything."""
+    from v2.layers.common import pal, read_tile, write_tile
+    src, dmins, out, z, name = job
+    depth = np.full((TILE, TILE), np.inf)
+    rgb = np.zeros((TILE, TILE, 3))
+    oct_ = np.zeros((TILE, TILE, 2), np.uint8)
+    k = np.zeros((TILE, TILE), np.uint8)
+    for li, L in enumerate(COLOUR_LAYERS):
+        dm = dmins[L]
+        if dm is None:
+            continue
+        t = read_tile(Path(src[L]) / str(z), name, dm, z=z)
+        d = t["depth"]
+        if L == "relief":
+            # The ground pass draws layers 1 and 2 together. A wall face of the relief (class 3 and over) is a surface
+            # of its own where it is not behind the ground. Elsewhere the relief shades what is under it, a multiply:
+            # the ground, or the paper where there is no ground, and only there is it the surface. Its class is not
+            # kept (the pass writes 0).
+            has, ground, rk = np.isfinite(d), np.isfinite(depth), t["k"]
+            wall = has & (rk >= 3) & (~ground | (d <= depth))
+            bare = has & ~wall & ~ground
+            rgb[bare] = pal("ink", "paper")
+            shade = has & ~wall & (rk >= 1)
+            rgb[shade] = np.round(rgb[shade] * t["rgb"][shade] / 255.0)
+            rgb[wall] = t["rgb"][wall]
+            m = wall | bare
+            depth[m] = d[m]
+            oct_[m] = t["oct"][m]
+            k[m] = (li + 1) * FAR_K
+            continue
+        m = d <= depth
+        depth[m] = d[m]
+        rgb[m] = t["rgb"][m]
+        oct_[m] = t["oct"][m]
+        kk = t["k"][m] if "k" in t else 0
+        if np.max(kk, initial=0) >= FAR_K:
+            raise ValueError(f"{L} {z}/{name}: class {int(np.max(kk))} does not fit beside the layer in a byte")
+        k[m] = (li + 1) * FAR_K + kk
+    if not np.isfinite(depth).any():
+        return None
+    return write_tile(Path(out) / str(z), name, rgb=np.round(rgb).astype(np.uint8), depth=depth, oct=oct_, k=k, z=z,
+                      q=90 if z >= FAR_LOSSY_FROM_ZOOM else 101)
 
 
 def layer_far(ctx):
-    """Far zoom (tiles-hosting.md "Far zoom", PLAN_V2 section 5): from zoom 2 out, the colour layers merged into one
-    tile set by depth (the nearest surface per pixel, ties to the later layer, the relief multiplied onto the ground
-    under it), so a far view loads one set of tiles instead of seven. k = layer * 16 + the layer's class. Near zooms
-    stay per layer; the viewer uses this set only while every colour layer is on."""
-    from v2.layers.common import read_tile, write_tile
-    src = {L: ctx.dep(f"layer_{L}") / "tiles" for L in COLOUR_LAYERS}
-    idx = {L: json.loads((src[L] / "index.json").read_text())["tiles"] for L in COLOUR_LAYERS}
+    """The merged set (tiles-hosting.md "The merged set", PLAN_V2 section 5): the colour layers merged into one tile set
+    by depth (the nearest surface per pixel, ties to the later layer, the relief multiplied onto the ground under
+    it: _merged_tile), so a view loads one set of tiles instead of seven. k = layer * FAR_K + the layer's class. The viewer draws
+    this set while every colour layer is on and no cutaway is, and the layers themselves otherwise; the frame is
+    the same either way (check C9)."""
+    from concurrent.futures import ProcessPoolExecutor
+    src = {L: str(ctx.dep(f"layer_{L}") / "tiles") for L in COLOUR_LAYERS}
+    idx = {L: json.loads((Path(src[L]) / "index.json").read_text())["tiles"] for L in COLOUR_LAYERS}
     out = ctx.out / "tiles"
-    res = {}
+    jobs = []
     for z in sorted(int(k) for k in idx["ground"]):
         if z < FAR_FROM_ZOOM:
             continue
-        names = sorted(set().union(*(set(idx[L].get(str(z), {})) for L in COLOUR_LAYERS)))
-        res[z] = {}
-        for name in names:
-            depth = np.full((TILE, TILE), np.inf)
-            rgb = np.zeros((TILE, TILE, 3))
-            oct_ = np.zeros((TILE, TILE, 2), np.uint8)
-            k = np.zeros((TILE, TILE), np.uint8)
-            g = None
-            for li, L in enumerate(COLOUR_LAYERS):
-                dm = idx[L].get(str(z), {}).get(name)
-                if dm is None:
-                    continue
-                t = read_tile(src[L] / str(z), name, dm, z=z)
-                d = t["depth"]
-                if L == "ground":
-                    g = t
-                if L == "relief":
-                    # shading: a multiply on the ground where the ground is the surface; walls: surfaces
-                    mul = (t["k"] != 3) & np.isfinite(d) & (li > 0)
-                    if g is not None:
-                        on = mul & (depth == g["depth"]) & np.isfinite(depth)
-                        rgb[on] = rgb[on] * t["rgb"][on] / 255.0
-                    d = np.where(t["k"] == 3, d, np.inf)
-                m = d <= depth
-                depth[m] = d[m]
-                rgb[m] = t["rgb"][m]
-                oct_[m] = t["oct"][m]
-                k[m] = (li + 1) * 16 + np.minimum(t["k"][m] if "k" in t else 0, 15)
-            if not np.isfinite(depth).any():
-                continue
-            from v2.layers.common import oct_decode
-            res[z][name] = write_tile(out / str(z), name, rgb=np.round(rgb).astype(np.uint8), depth=depth,
-                                      normal=oct_decode(oct_), k=k, z=z)
-    d = {"layer": "far", "tile_px": TILE, "levels": max(res), "from_zoom": FAR_FROM_ZOOM,
+        for name in sorted(set().union(*(set(idx[L].get(str(z), {})) for L in COLOUR_LAYERS))):
+            jobs.append((src, {L: idx[L].get(str(z), {}).get(name) for L in COLOUR_LAYERS}, str(out), z, name))
+    with ProcessPoolExecutor(max_workers=max(1, getattr(ctx, "workers", 1))) as ex:
+        dmins = list(ex.map(_merged_tile, jobs, chunksize=8))
+    res = {}
+    for (_, _, _, z, name), dm in zip(jobs, dmins):
+        res.setdefault(z, {})
+        if dm is not None:
+            res[z][name] = dm
+    d = {"layer": "far", "tile_px": TILE, "levels": max(res), "from_zoom": FAR_FROM_ZOOM, "k_step": FAR_K,
          "tiles": {str(z): v for z, v in res.items()}, "files": ["c.webp", "g.bin", "k.bin"]}
     (out / "index.json").write_text(json.dumps(d, separators=(",", ":")))
     return {"from_zoom": FAR_FROM_ZOOM, "tiles": {z: len(v) for z, v in res.items()}}
@@ -232,7 +266,9 @@ def release(ctx):
     from v2.config.camera import camera
     sc = Scene(ctx.dep("scene"))
     idx = {"area": sc.area, "camera": {k: camera()[k] for k in ("origin_en", "elevation_deg", "mpp", "frame", "v1_offset_px")},
-           "tile_px": TILE, "layers": {}, "depth_cm": [None, None]}
+           "tile_px": TILE, "detail": LINE, "layers": {}, "depth_cm": [None, None]}
+    # the camera above is the map's (0.125 m per map pixel): the viewer's places are in map pixels; a tile at zoom z
+    # has `detail` pixels per map pixel at zoom 0 (camera.py "Map pixels and art pixels")
     from v2.layers.common import depth_ref
     lo, hi = 10 ** 12, -10 ** 12
     for name in RELEASE_LAYERS:
@@ -240,8 +276,9 @@ def release(ctx):
         os.symlink(src, ctx.out / name)
         li = json.loads((src / "index.json").read_text())
         idx["layers"][name] = {"levels": li["levels"], "tiles": li["tiles"], "files": li["files"]}
-        if "from_zoom" in li:
-            idx["layers"][name]["from_zoom"] = li["from_zoom"]
+        for key in ("from_zoom", "k_step"):
+            if key in li:
+                idx["layers"][name][key] = li[key]
         for z, v in li["tiles"].items():
             for n, dm in v.items():
                 r = depth_ref(n, int(z)) * 100
@@ -251,7 +288,7 @@ def release(ctx):
     idx["far_from_zoom"] = FAR_FROM_ZOOM
     tx = [int(n.split("_")[0]) for n in idx["layers"]["buffers"]["tiles"]["0"]]
     ty = [int(n.split("_")[1]) for n in idx["layers"]["buffers"]["tiles"]["0"]]
-    idx["extent_px"] = [min(tx) * TILE, min(ty) * TILE, (max(tx) + 1) * TILE, (max(ty) + 1) * TILE]
+    idx["extent_px"] = [v * TILE // LINE for v in (min(tx), min(ty), max(tx) + 1, max(ty) + 1)]       # map pixels
     for name, files in (("layer_light", ["light.json", "shadow_a.bin", "shadow_b.bin"]),
                         ("layer_night", ["night.json", "windows.bin", "lamps.bin"]),
                         ("layer_vehicles", ["vehicles.json", "transit.json"]),
