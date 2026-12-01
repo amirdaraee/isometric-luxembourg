@@ -88,19 +88,26 @@ def night_data(R):
                 code = kind + (4 if shops[w["building"]] else 0)
                 rows.append([ex - oe, ny_ - on, z0 + v0, ux * (u1 - u0), uy * (u1 - u0), v1 - v0, bi, code])
     win = np.array(rows + church, np.float32).reshape(-1, 8)
-    lamps = []
-    g = json.loads(R.ground_osm_path.read_text()) if R.ground_osm_path else {"elements": []}
+    return win, np.zeros((0, 5), np.float32)
+
+
+def lamp_data(R, lamp_params):
+    """The street lamps (v2/layers/lamps.py): where the map has one, and along the lit streets where it has none.
+    (n, 5) float32: local E, N, z of the ground at the foot, the way the arm points, the kind; and counts."""
+    oe, on = cam_origin()
     from v2.data.geo import lonlat_to_en
-    pts = [(el["lon"], el["lat"]) for el in g["elements"] if el["type"] == "node" and el.get("tags", {}).get("highway") == "street_lamp"]
-    if pts:
-        e, n = lonlat_to_en(np.array([p[0] for p in pts]), np.array([p[1] for p in pts]))
-        inside = shapely.contains_xy(sc.polygon, e, n)
-        e, n = e[inside], n[inside]
-        z = R.hf.sample(e, n) + LIGHT["night"]["lamp_height_m"]
-        lamps = np.column_stack([e - oe, n - on, z]).astype(np.float32)
-    else:
-        lamps = np.zeros((0, 3), np.float32)
-    return win, np.asarray(lamps, np.float32)
+    from v2.data.scene.access import way_tags
+    from v2.layers.lamps import place_all
+    g = json.loads(R.ground_osm_path.read_text()) if R.ground_osm_path else {"elements": []}
+    t = json.loads(R.transport_osm_path.read_text()) if R.transport_osm_path else {"elements": []}
+    nodes = [el for el in g["elements"] if el["type"] == "node" and el.get("tags", {}).get("highway") == "street_lamp"]
+    mapped = []
+    if nodes:
+        e, n = lonlat_to_en(np.array([el["lon"] for el in nodes]), np.array([el["lat"] for el in nodes]))
+        mapped = [(float(a), float(b), el.get("tags", {})) for a, b, el in zip(e, n, nodes)]
+    L, count = place_all(R, lamp_params, way_tags(t["elements"]), mapped)
+    lamps = np.column_stack([L[:, 0] - oe, L[:, 1] - on, L[:, 2], L[:, 3], L[:, 4]]).astype(np.float32) if len(L) else np.zeros((0, 5), np.float32)
+    return lamps, count
 
 
 # ------------------------------------------------------------------------------------------------ vehicles

@@ -195,6 +195,7 @@ def phase1(g0_checks) -> list:
     """Phase 1 (PLAN_V2 section 10): the code layers on the test area, the viewer's data and the gate G1 checks."""
     from v2.layers import stages as L
     from v2.checks import layer_checks as lc, g1_checks as gc, light_checks as hc, line_checks as lic, event_checks as ec
+    from v2.checks import lamp_checks as lpc
     from v2.build import report1
     from v2.layers import events, models
     base = ("scene", "fetch_osm_ground", "fetch_osm_transport")
@@ -206,7 +207,8 @@ def phase1(g0_checks) -> list:
     S += [
         Stage("layer_buffers", L.layer_buffers, deps=base, doc="layer 8: depth, normal, height, ids of the nearest surface", **art),
         Stage("layer_light", L.layer_light, deps=base, doc="layer 9: the shadow height map", **art),
-        Stage("layer_night", L.layer_night, deps=base, doc="layer 10: windows, doors, shop fronts, street lamps", **art),
+        Stage("layer_night", L.layer_night, deps=base, doc="layer 10: windows, doors, shop fronts, street lamps",
+              **{**art, "params": _with(_art, "lamps"), "code": art["code"] + ("v2.layers.lamps", "v2.data.scene.access")}),
         Stage("layer_vehicles", L.layer_vehicles, deps=("scene", "fetch_osm_transport"), params=_p("transit"),
               code=LAYER_CODE + ("v2.data.scene.access",),
               raw=lambda area: _layer_raw(area) + [raw_dir() / params()["transit"]["gtfs_dir"]],
@@ -243,6 +245,9 @@ def phase1(g0_checks) -> list:
                                                       "scene_terrain", "layer_light"), kind="check",
               code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models"), raw=lambda area: [events.SOURCE],
               doc="layers 12 and 13: the models are sound, every event's objects stand where an object may"),
+        Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "fetch_osm_transport"), kind="check", params=_p("lamps"),
+              code=GEO + ("v2.checks.framework", "v2.layers.lamps", "v2.data.scene.access", "v2.layers.common"),
+              doc="layer 10: every street lamp stands where one can, and the lit streets have them"),
         Stage("check_seams", gc.check_seams, deps=("release",) + base, **chk, doc="no edge or tone step at tile borders"),
         Stage("check_vehicles", gc.check_vehicles, deps=("release",) + base,
               **{**chk, "raw": lambda area: chk["raw"](area) + web(area) + [REPO / "v2/web/scripts/audit.ts"]},

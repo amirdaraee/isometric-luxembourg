@@ -136,15 +136,19 @@ def layer_light(ctx):
 
 # ------------------------------------------------------------------------------------------------ layers 10, 12, 15
 def layer_night(ctx):
-    from v2.layers.data import night_data
+    from v2.layers.data import lamp_data, night_data
     from v2.layers.render import Renderer
     sc = Scene(ctx.dep("scene"))
     g, t = _osm(ctx)
-    win, lamps = night_data(Renderer(sc, g, t))
+    R = Renderer(sc, g, t)
+    win, _ = night_data(R)
+    lamps, count = lamp_data(R, ctx.params["lamps"])
     (ctx.out / "windows.bin").write_bytes(win.tobytes())
     (ctx.out / "lamps.bin").write_bytes(lamps.tobytes())
-    ctx.write_json("night.json", {"windows": len(win), "lamps": len(lamps), "window_floats": 8, "lamp_floats": 3})
-    return {"windows": int(len(win)), "lamps": int(len(lamps))}
+    # a lamp: local E, N, z of the ground at its foot, the way its arm points, its kind (lamps.py POST, TALL, WALL)
+    ctx.write_json("night.json", {"windows": len(win), "lamps": len(lamps), "window_floats": 8, "lamp_floats": 5,
+                                  "lamp_kinds": ["lamp_post", "lamp_tall", "lamp_wall"], "lamps_by": count})
+    return {"windows": int(len(win)), "lamps": int(len(lamps)), "lamps_by": count}
 
 
 def layer_vehicles(ctx):

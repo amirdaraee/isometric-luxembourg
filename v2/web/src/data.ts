@@ -22,7 +22,9 @@ export interface ReleaseIndex {
   extent_px: [number, number, number, number];
   light: { e0: number; n0: number; step: number; width: number; height: number; zbase: number;
     encoding: { building_unit_m: number; tree_unit_m: number; structure_unit_m: number; cover_steps?: number } };
-  night: { windows: number; lamps: number };
+  /** lamp_floats: the numbers a lamp in lamps.bin (5: E, N, ground z, heading, kind; before: 3, a point of light);
+   * lamp_kinds: the kinds' models. */
+  night: { windows: number; lamps: number; lamp_floats?: number; lamp_kinds?: string[] };
   config: LightConfig;
   palette: Record<string, Record<string, { rgb: [number, number, number] }>>;
   polygon_en: [number, number][];

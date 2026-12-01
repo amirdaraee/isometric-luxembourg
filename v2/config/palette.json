@@ -280,5 +280,11 @@
   "stall_blue":    {"rgb": [58, 120, 186],  "src": "v2 phase 3 (the events' objects, from photographs of each event at its place; owner 30 Nov 2026)"},
   "stall_green":   {"rgb": [70, 150, 96],   "src": "v2 phase 3 (the events' objects, from photographs of each event at its place; owner 30 Nov 2026)"},
   "stall_orange":  {"rgb": [226, 122, 46],  "src": "v2 phase 3 (the events' objects, from photographs of each event at its place; owner 30 Nov 2026)"}
+ },
+ "furniture": {
+  "note": "Street furniture drawn as models (v2/layers/models.py): the street lamps of layer 10. v2's own.",
+  "lamp_pole":     {"rgb": [62, 66, 74],    "src": "v2 phase 3 (street lamps: dark painted steel)"},
+  "lamp_cap":      {"rgb": [44, 47, 54],    "src": "v2 phase 3 (street lamps: the lantern's roof and frame)"},
+  "lamp_glass":    {"rgb": [255, 232, 176], "src": "v2 phase 3 (street lamps: the lantern's glass, lit at dusk)"}
  }
 }

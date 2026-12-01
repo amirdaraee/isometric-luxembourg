@@ -4,6 +4,10 @@
 /** The lights of light.json (night.lights). */
 export interface LightsConfig {
   lamp_reach_m: number; lamp_rgb: number[]; lamp: number;
+  /** The street lamps by kind, in the order of the release's night.lamp_kinds: where the lantern is on the model
+   * (m up its post, m out along its arm), how far its light reaches and how strong it is; and whether it casts a
+   * shadow, as a post this thick (m; 0: none). */
+  lamp_kinds?: { head_m: number; arm_m: number; reach_m: number; light: number; post_m: number }[];
   head_reach_m: number; head_cone_deg: number; head_height_m: number; head_rgb: number[]; head: number;
   tail_reach_m: number; tail_rgb: number[]; tail: number;
   blue_reach_m: number; blue_rgb: number[]; blue: number;
@@ -15,6 +19,32 @@ export interface LightsConfig {
 }
 
 export const LIGHT_FLOATS = 12;
+
+/**
+ * The street lamps of a release as the viewer uses them. `data`: `floats` numbers a lamp. Five: local E, N, z of
+ * the ground at its foot, the way its arm points, its kind (v2/layers/lamps.py); three (releases before the lamps
+ * were things): E, N and the height of a point of light. Returns per lamp its lantern (x, y, z: where its light
+ * and its glow are), its reach and strength, and for a lamp that is a thing its instance (E, N, z, heading) and
+ * its kind.
+ */
+export function streetLamps(data: Float32Array, floats: number, L: LightsConfig | undefined) {
+  const n = Math.floor(data.length / floats);
+  const head = new Float32Array(n * 3), reach = new Float32Array(n), light = new Float32Array(n);
+  const inst = new Float32Array(n * 4), kind = new Int8Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const x = data[i * floats], y = data[i * floats + 1], z = data[i * floats + 2];
+    const K = floats >= 5 ? L?.lamp_kinds?.[data[i * floats + 4]] : undefined;
+    if (floats >= 5) {
+      const h = data[i * floats + 3], arm = K?.arm_m ?? 0;
+      head.set([x + Math.cos(h) * arm, y + Math.sin(h) * arm, z + (K?.head_m ?? 5)], i * 3);
+      inst.set([x, y, z, h], i * 4);
+      kind[i] = data[i * floats + 4];
+    } else head.set([x, y, z], i * 3);
+    reach[i] = K?.reach_m ?? L?.lamp_reach_m ?? 14;
+    light[i] = K?.light ?? L?.lamp ?? 1;
+  }
+  return { n, head, reach, light, inst, kind };
+}
 /** A vehicle's lamps (Vehicles.lamps). */
 export const HEAD = 1, TAIL = 2, BLUE = 4;
 

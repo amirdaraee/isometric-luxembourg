@@ -513,6 +513,43 @@ def objects():
             "stage": (stage(), []), "pumpkin": (pumpkin(), [])}
 
 
+# ---- street furniture (layer 10) ---------------------------------------------------------------------------------
+# A street lamp is a thing that stands in the street, not a point of light in the air (the owner, 1 Dec 2026:
+# "street lights are not good"). Three kinds, as the city has them: a lantern on a post in a street or on a path,
+# a tall mast with an arm over a big street, a lantern on a bracket on a house's wall. Its +x side is its street's.
+# The glass is of class "glow": the viewer lights it once the sun is low.
+
+LAMP_POLE, LAMP_CAP, LAMP_GLASS = _c("furniture", "lamp_pole"), _c("furniture", "lamp_cap"), _c("furniture", "lamp_glass")
+
+
+def lamp_post():
+    return [box(0, 0, 0.0, 0.34, 0.34, 0.5, LAMP_POLE),                    # foot
+            box(0, 0, 0.5, 0.16, 0.16, 3.5, LAMP_POLE),                    # post
+            box(0, 0, 4.0, 0.5, 0.5, 0.1, LAMP_CAP),                       # the lantern's floor
+            box(0, 0, 4.1, 0.42, 0.42, 0.5, LAMP_GLASS, part=GLOW),        # lantern
+            hexa(-0.34, 0.34, -0.34, 0.34, 4.6, 4.86, LAMP_CAP, front=0.2, back=0.2, side=0.2)]    # its roof
+
+
+def lamp_tall():
+    return [box(0, 0, 0.0, 0.4, 0.4, 0.6, LAMP_POLE),
+            box(0, 0, 0.6, 0.2, 0.2, 7.9, LAMP_POLE),                      # mast
+            box(0.7, 0, 8.3, 1.6, 0.14, 0.14, LAMP_POLE),                  # arm over the street
+            box(1.3, 0, 8.12, 0.9, 0.36, 0.18, LAMP_CAP),                  # head
+            box(1.3, 0, 8.04, 0.7, 0.26, 0.08, LAMP_GLASS, part=GLOW)]     # its glass, underneath
+
+
+def lamp_wall():
+    return [box(0.25, 0, 3.55, 0.5, 0.08, 0.08, LAMP_POLE),                # bracket out of the wall
+            box(0.5, 0, 3.0, 0.4, 0.4, 0.08, LAMP_CAP),
+            box(0.5, 0, 3.08, 0.34, 0.34, 0.42, LAMP_GLASS, part=GLOW),
+            hexa(0.5 - 0.28, 0.5 + 0.28, -0.28, 0.28, 3.5, 3.7, LAMP_CAP, front=0.16, back=0.16, side=0.16)]
+
+
+def furniture():
+    """kind -> (parts, colours). In the order of v2/layers/lamps.py's kinds: POST, TALL, WALL."""
+    return {"lamp_post": (lamp_post(), []), "lamp_tall": (lamp_tall(), []), "lamp_wall": (lamp_wall(), [])}
+
+
 # ---- meshes ------------------------------------------------------------------------------------------------------
 
 PART_CLASS = {901: "head", 902: "tail", 903: "lit_glass", 913: "glass", 920: "glass", 915: "blue", 940: "glow"}
@@ -560,7 +597,7 @@ def build_all():
     """Every model: (the mesh of all, their list). A vehicle is stretched to the simulation's length; an object's
     size is its own box."""
     out, info, first = [], [], 0
-    for kind, (parts, colours) in {**vehicles(), **objects()}.items():
+    for kind, (parts, colours) in {**vehicles(), **objects(), **furniture()}.items():
         M = mesh(parts, SIZES[kind][0] if kind in SIZES else None)
         lo, hi = extent(M)
         size = list(SIZES[kind]) if kind in SIZES else [round(float(v), 3) for v in hi - lo]

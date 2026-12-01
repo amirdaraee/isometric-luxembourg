@@ -24,7 +24,7 @@ import type { LightConfig, ReleaseIndex } from "../data.ts";
 import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { retryWaitMs, Stale } from "../loadq.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
-import { duskFactor, vehicleLights } from "../lights.ts";
+import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
 import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
@@ -107,6 +107,9 @@ export class Compositor {
    * boxes that cast them (eight floats each); the models' sizes and kinds (a fir casts a cone's shadow). */
   private dyn: { fb: WebGLFramebuffer; tex: WebGLTexture } | null = null;
   private castBuf: WebGLBuffer | null = null; private castData = new Float32Array(8 * 1024);
+  /** The street lamps (lights.ts), and as things: their models' instances. */
+  private lamps: (ReturnType<typeof streetLamps> & { kinds: string[] }) | null = null;
+  private lampThings: { buf: WebGLBuffer; runs: ModelRun[]; key: string } | null = null;
   private modelSize: number[][] = []; private modelKind: string[] = [];
   /** The lamps that light what is round them: the street lamps (kept), then this frame's vehicles' (LIGHTS_VS). */
   private lightBuf: WebGLBuffer | null = null; private lightData = new Float32Array(12 * 1024); private lampPts: Float32Array | null = null;
@@ -457,13 +460,40 @@ export class Compositor {
     this.winCount = data.length / 8;
   }
 
-  setLamps(data: Float32Array) {
+  /** The street lamps (lights.ts streetLamps): `floats` numbers a lamp, in the kinds of the release's
+   * night.lamp_kinds (the names of their models). */
+  setLamps(data: Float32Array, floats = 3, kinds: string[] = []) {
     const gl = this.gl;
+    const S = streetLamps(data, floats, this.cfg.night.lights);
+    this.lamps = { ...S, kinds };
     this.lampBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lampBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    this.lampCount = data.length / 3;
-    this.lampPts = data;
+    gl.bufferData(gl.ARRAY_BUFFER, S.head, gl.STATIC_DRAW);
+    this.lampCount = S.n;
+    this.lampPts = S.head;
+    this.lampModels();
+  }
+
+  /** The lamps as things: their models' instances, in runs of one model (once both the lamps and the models are
+   * there). */
+  private lampModels() {
+    const gl = this.gl, S = this.lamps;
+    if (this.lampThings) { gl.deleteBuffer(this.lampThings.buf); this.lampThings = null; }
+    if (!S || !this.modelKind.length) return;
+    const runs: ModelRun[] = [], out = new Float32Array(S.n * 8);
+    let n = 0;
+    S.kinds.forEach((name, k) => {
+      const m = this.modelKind.indexOf(name);
+      if (m < 0) return;
+      const first = n;
+      for (let i = 0; i < S.n; i++) if (S.kind[i] === k) { out.set(S.inst.subarray(i * 4, i * 4 + 4), n * 8); out.set([1, 1, 1, 1], n * 8 + 4); n++; }
+      if (n > first) runs.push([m, first, n - first]);
+    });
+    if (!n) return;
+    const buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, n * 8), gl.STATIC_DRAW);
+    this.lampThings = { buf, runs, key: `lamps ${n}` };
   }
 
   /**
@@ -476,7 +506,7 @@ export class Compositor {
     const objs = this.objects && !st.off.has("events") && !st.xray ? this.objects : null;
     let need = (veh ? veh.count : 0) * 8;
     if (objs) for (const r of objs.runs) need += r[2] * 8;
-    if (!need) return false;
+    if (!need && !(this.lamps && this.lampThings)) return false;
     if (this.castData.length < need) this.castData = new Float32Array(need);
     const out = this.castData;
     let n = 0;
@@ -486,13 +516,24 @@ export class Compositor {
       out.set(veh.size.subarray(i * 4, i * 4 + 3), n * 8 + 4);
       out[n * 8 + 7] = 0; n++;
     }
+    // a lamp's post casts a thin shadow
+    const S = this.lamps, K = cfg.night.lights?.lamp_kinds;
+    if (S && K && this.lampThings && !st.off.has("lamps")) {
+      if (this.castData.length < need + S.n * 8) { const big = new Float32Array(need + S.n * 8); big.set(this.castData.subarray(0, n * 8)); this.castData = big; }
+      for (let i = 0; i < S.n; i++) {
+        const k = K[S.kind[i]];
+        if (!k || !k.post_m) continue;
+        this.castData.set([S.inst[i * 4], S.inst[i * 4 + 1], S.inst[i * 4 + 2], 0, k.post_m, k.post_m, k.head_m, 0], n * 8);
+        n++;
+      }
+    }
     if (objs) for (const [m, first, count] of objs.runs) {
       const size = this.modelSize[m];
       if (!size) continue;
       for (let i = first; i < first + count; i++) {
         const k = objs.inst[i * 8 + 7] > 0 ? objs.inst[i * 8 + 7] : 1;
-        out.set(objs.inst.subarray(i * 8, i * 8 + 4), n * 8);
-        out.set([size[0] * k, size[1] * k, size[2] * k, C.cones.includes(this.modelKind[m]) ? 1 : 0], n * 8 + 4);
+        this.castData.set(objs.inst.subarray(i * 8, i * 8 + 4), n * 8);
+        this.castData.set([size[0] * k, size[1] * k, size[2] * k, C.cones.includes(this.modelKind[m]) ? 1 : 0], n * 8 + 4);
         n++;
       }
     }
@@ -512,7 +553,7 @@ export class Compositor {
     this.bindQuad(p);
     this.castBuf ??= gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.castBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, n * 8), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, this.castData.subarray(0, n * 8), gl.DYNAMIC_DRAW);
     const at = ["aA", "aB"].map((name) => gl.getAttribLocation(p.p, name));
     at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(a, 1); });
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
@@ -525,6 +566,7 @@ export class Compositor {
    * street lamps in view, each shining all round; a vehicle's headlamps as one cone ahead of its front, its tail
    * lamps as a small red glow behind it, a blue lamp flashing twice a second on a vehicle on a call.
    */
+  private offLamps = false;
   private lights(view: View, veh: VehicleInstances | null, sec: number): number {
     const N = this.cfg.night, L = N.lights;
     if (!L) return 0;
@@ -543,8 +585,12 @@ export class Compositor {
       const hw = this.W / 2 / view.scale + r, hh = this.H / 2 / view.scale + r;
       return Math.abs(mx - view.cx) < hw && Math.abs(my - view.cy) < hh;
     };
-    const P = this.lampPts;
-    if (P) for (let i = 0; i < P.length; i += 3) if (inView(P[i], P[i + 1], P[i + 2], L.lamp_reach_m)) put(P[i], P[i + 1], P[i + 2], L.lamp_reach_m, 0, 0, 0, -2, L.lamp_rgb, L.lamp);
+    const S = this.lamps;
+    if (S && !this.offLamps) for (let i = 0; i < S.n; i++) {
+      const x = S.head[i * 3], y = S.head[i * 3 + 1], z = S.head[i * 3 + 2];
+      // the light is just under the lantern, so that the lantern's own floor does not turn it away
+      if (inView(x, y, z, S.reach[i])) put(x, y, z - 0.3, S.reach[i], 0, 0, 0, -2, L.lamp_rgb, S.light[i]);
+    }
     if (veh) n = vehicleLights(L, veh, sec, out, n, inView);
     return n;
   }
@@ -733,6 +779,7 @@ export class Compositor {
   /** The models' mesh: ten floats a vertex, and each model's first vertex and count. */
   setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = []) {
     this.modelSize = sizes; this.modelKind = kinds;
+    queueMicrotask(() => this.lampModels());              // (after the mesh below is set)
     const gl = this.gl;
     const buf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -799,7 +846,7 @@ export class Compositor {
     const dir = of === 1 ? st.sun : g.moonDir;
     // what a kept value depends on besides the surface it is on
     const key = JSON.stringify([of, dir, this.sources(st), this.zTop, this.cfg.march,
-      this.objects && !st.off.has("events") ? this.objects.key : ""]);
+      this.objects && !st.off.has("events") ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : ""]);
     const now = performance.now();
     let keep = 0, sx = 0, sy = 0;
     if (this.keepShadows && sh.view && sh.key === key) {
@@ -988,6 +1035,9 @@ export class Compositor {
     // the events' objects (layer 13): part of the map, so drawn before its shadows are taken
     if (this.objects && this.mesh && !st.off.has("events") && !st.xray)
       this.drawModels(view, this.objects.buf, this.objects.runs, 9, 0);
+    // the street lamps: things that stand in the street (layer 10), part of the map as an event's objects are
+    if (this.lampThings && this.mesh && !st.off.has("lamps") && !st.xray)
+      this.drawModels(view, this.lampThings.buf, this.lampThings.runs, 9, 0);
     // ------------------------------------------------------------ 2. shadows, of the map without the vehicles
     const shadowOf = this.shadowPass(view, st);
     // vehicles (layer 12) as their models, depth-tested per pixel
@@ -1170,6 +1220,7 @@ export class Compositor {
     // ------------------------------------------------------------ 3b. the lamps' light on what is round them
     const dusk = cfg.night.lights ? duskFactor(cfg.night.lights, st.el) : 0;
     if (dusk > 0 && !st.off.has("night") && !st.off.has("light") && !st.off.has("lamplight") && st.debug === 0) {
+      this.offLamps = st.off.has("lamps");
       const n = this.lights(view, veh && !st.off.has("vehicles") ? veh : null, st.hour * 3600 + performance.now() / 1000);
       if (n) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fb);

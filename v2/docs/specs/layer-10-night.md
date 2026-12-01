@@ -12,8 +12,24 @@ height and colour; the viewer draws them with glow.
 **Rules.**
 1. A window is lit with a probability by building use and hour (homes evening, offices day), seeded per window so
    it is stable; some windows always dark.
-2. Lamps at their OSM position and the terrain/deck height + 5 m; glow is depth-tested (a lamp behind a building
-   is hidden).
+2. **Lamps** (owner, 1 Dec 2026: "street lights are not good"; before: a glow in the air 5 m over each of the 108
+   lamps OSM has in the test area, no post, and nothing lit by it).
+   - *Where* (`v2/layers/lamps.py`, params `lamps`). A lamp stands where the map has one, and along every lit
+     street and path where it has none: one every 20 to 34 m by the way's kind, on alternate sides (both, from 9 m
+     of width), 0.8 m beyond the carriageway; on the wall where a house stands at the kerb; at the deck's edge on a
+     bridge. Lit: tagged lit=yes or the like; without the tag, a street of a kind that is lit in a town. Never in
+     a tunnel, in a house, in water, on a carriageway, at a drop, or within 0.55 of its spacing of another. In the
+     test area: 108 of the map and 860 by the rule.
+   - *What.* A lamp is a thing (`models.py` furniture; `lamps.bin`: E, N, the ground at its foot, the way its arm
+     points, its kind): a lantern on a post, a mast with an arm over a big street, a lantern on a bracket on a
+     wall. It is drawn with the map by day and night and its post casts a thin shadow.
+   - *Its light.* From the sun at 5 degrees down to -1 the lantern's glass glows and the lamp lights what is round
+     it (`LIGHTS_VS`, `light.json` night.lights): the road, the walls, the trees, each in its own colour, as far
+     as 9, 13 or 20 m by kind, falling off in soft steps. It casts no shadow. The soft glow round the lantern is
+     depth-tested (a lamp behind a building is hidden).
+   - Checks LP1 to LP5 (`check_lamps`): none outside the area, no post in a building, none in water (a bridge's
+     stand on its deck), and at least 90% of the lit streets' length has a lamp within 1.5 spacings. C16
+     (`check_viewer`): at 23:00 at least 200 pixels are brighter with the lamps' light than without, none darker.
 3. Nothing is lit by day.
 4. The night's own light (owner, 10 Nov 2026; `light.json` "grade" and "night"), all in the viewer's light pass:
    - the sky light is a deep blue (`night_tint` × `night_level`: about 0.20, 0.25, 0.43 of an evenly lit colour), so

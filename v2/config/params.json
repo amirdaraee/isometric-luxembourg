@@ -351,6 +351,15 @@
   "first_view_mb": 24,
   "speed_pan_fps_phone": 30
  },
+ "lamps": {
+  "about": "Where street lamps stand (v2/layers/lamps.py; the owner, 1 Dec 2026: 'street lights are not good'). OSM has 108 in the test area; a lamp stands where it is mapped and, where none is, along every lit street and path: one every spacing_m of the way's kind, on alternate sides (both from both_sides_width_m), kerb_m beyond the carriageway (path_kerb_m beside a path, deck_inset_m inside a bridge deck's edge). Lit: tagged lit=yes or the like; untagged, the kinds in lit_by_default. Not within min_gap of its spacing of another lamp, not where the ground at the kerb is more than max_drop_m off the street's. tall: the kinds with a mast and an arm (a lamp of the map within 14 m of one is tall too). wall_lamps: a house at the kerb gets a lantern on its wall.",
+  "spacing_m": {"default": 30.0, "primary": 34.0, "secondary": 34.0, "tertiary": 32.0, "primary_link": 34.0, "residential": 28.0, "living_street": 26.0,
+                "unclassified": 30.0, "pedestrian": 24.0, "footway": 28.0, "path": 32.0, "cycleway": 32.0, "steps": 20.0, "service": 30.0},
+  "tall": ["primary", "secondary", "tertiary", "primary_link", "secondary_link", "tertiary_link"],
+  "lit_by_default": ["primary", "secondary", "tertiary", "primary_link", "secondary_link", "tertiary_link", "residential", "living_street",
+                     "unclassified", "pedestrian"],
+  "both_sides_width_m": 9.0, "kerb_m": 0.8, "path_kerb_m": 0.4, "deck_inset_m": 0.4, "min_gap": 0.55, "max_drop_m": 1.5, "wall_lamps": true
+ },
  "tunnels": {
   "about": "The tunnel tubes of the tunnel view (v2/layers/tunnels.py). sample_m: spacing of the casemate galleries' samples (the graph's edges keep their own). An indoor or passage edge is underground, and drawn, when at least underground_share of its samples lie a clearance or more under the ground. portal_face_m: how far out of a tunnel's end layer 4 draws its portal (geometry.portal_mesh); a tube ends there. junction: where tubes join at a node, a wall is left out as far as it runs inside another of them (looked for every step_m, up to max_m along the wall, against the other tube's first `segments` segments, slack_m inside its edge).",
   "sample_m": 2.0,

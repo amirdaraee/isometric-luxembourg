@@ -121,7 +121,7 @@ async function main() {
   const loadNight = async () => {
     const [w, l] = await Promise.all([fetchBytes("windows.bin"), fetchBytes("lamps.bin")]);
     comp.setWindows(new Float32Array(w));
-    comp.setLamps(new Float32Array(l));
+    comp.setLamps(new Float32Array(l), idx.night.lamp_floats ?? 3, idx.night.lamp_kinds ?? []);
     dirty = true;
   };
   // ------------------------------------------------------------------ models (vehicles, events' objects)
