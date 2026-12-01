@@ -448,6 +448,8 @@ ${VIEW_GLSL}
 ${OCT_GLSL}
 ${MARCH_GLSL}
 uniform sampler2D uShadow;     // the shadow pass's result (SHADOW_FS oCast)
+uniform sampler2D uDyn;        // the shadows of the vehicles and of an event's objects (CAST_FS): > 0.5 in one
+uniform float uDynOn;
 uniform int uShadowOf;         // the light it holds: 1 the sun, 2 the moon, 0 none (every pixel is marched here)
 uniform vec4 uSun;             // sun vector (E, N, up), elevation (deg)
 uniform vec4 uLightK;          // wrap, ambient, direct
@@ -535,6 +537,8 @@ void main() {
   }
   if (uDebug == 3) { oColor = vec4(vec3(1.0 - sh), 1.0); return; }
   if (uLightOn < 0.5) { oColor = vec4(c, 1.0); return; }
+  // the shadow of a vehicle or of an event's object: with the map's own, one shadow (and near what casts it)
+  if (uDynOn > 0.5 && uSun.w > 0.0 && texelFetch(uDyn, fc, 0).r > 0.5) { sh = 1.0; far = far < 0.0 ? 1.0 : min(far, 1.0); }
   // a low sun's long shadows are soft: the further the thing that casts one, the more light it lets round (none of
   // this by day: uSoft.x is 0 above the golden hour)
   if (far >= 0.0) sh = 1.0 - uSoft.x * smoothstep(uSoft.y, uSoft.z, far);
@@ -742,6 +746,75 @@ void main() {
   if (r > 1.0) discard;
   float a = exp(-r * r * 4.0) * 0.55 * (1.0 - r) + smoothstep(0.1, 0.0, r) * 0.6;
   oColor = vec4(uWarm * a * uNight, 1.0);
+}`;
+
+/**
+ * The shadows of what the shadow height map does not hold: the vehicles, which move, and an event's objects,
+ * which come and go with the day (the owner, 1 Dec 2026: "shadows should cast on everything"). Each is its box
+ * (a fir: a cone in its box). A rectangle of the screen is drawn over all that its shadow can reach; a pixel in
+ * it is in the shadow when the way from the surface it shows to the sun passes through the box. So the shadow
+ * lies on whatever is there: the road, a slope, a wall, the next vehicle. The result is a mask the light pass
+ * takes with the map's own shadow (one shadow, never two on top of each other).
+ */
+export const CAST_VS = `#version 300 es
+in vec2 aCorner;
+in vec4 aA;              // the box: local E, N of its middle, z of its foot, heading
+in vec4 aB;              // its length, width and height (m); its shape (0 a box, 1 a cone on its foot)
+${CAM_GLSL}
+${VIEW_GLSL}
+uniform vec3 uSunV;      // towards the sun
+uniform float uReach;    // the longest shadow drawn (m along the ground)
+flat out vec4 vA;
+flat out vec4 vB;
+void main() {
+  float c = cos(aA.w), s = sin(aA.w);
+  // how far along the sun's ray the top's shadow is thrown, on ground up to 2 m lower than the foot
+  float k = min((aB.z + 2.0) / max(uSunV.z, 1e-3), uReach / max(length(uSunV.xy), 1e-3));
+  vec2 lo = vec2(1e9), hi = vec2(-1e9);
+  for (int i = 0; i < 8; i++) {
+    vec2 l = vec2((i & 1) == 0 ? -0.5 : 0.5, (i & 2) == 0 ? -0.5 : 0.5) * aB.xy;
+    vec3 p = vec3(aA.x + l.x * c - l.y * s, aA.y + l.x * s + l.y * c, aA.z + ((i & 4) == 0 ? 0.0 : aB.z));
+    vec2 m = projectLocal(p).xy;
+    lo = min(lo, m); hi = max(hi, m);
+    if ((i & 4) != 0) { m = projectLocal(p - uSunV * k).xy; lo = min(lo, m); hi = max(hi, m); }
+  }
+  gl_Position = vec4(mapToClip(mix(lo, hi, aCorner)), 0.0, 1.0);
+  vA = aA; vB = aB;
+}`;
+
+export const CAST_FS = `#version 300 es
+precision highp float;
+flat in vec4 vA;
+flat in vec4 vB;
+uniform highp sampler2D uDepth;
+uniform vec3 uSunV;
+${CAM_GLSL}
+${VIEW_GLSL}
+${WORLD_GLSL}
+out vec4 oColor;
+void main() {
+  float d01 = texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r;
+  if (d01 >= 1.0) discard;
+  vec3 o = worldAt(gl_FragCoord.xy, d01) - vec3(vA.xy, vA.z + vB.z * 0.5);
+  float c = cos(vA.w), s = sin(vA.w);
+  vec3 ro = vec3(o.x * c + o.y * s, -o.x * s + o.y * c, o.z);
+  vec3 rd = vec3(uSunV.x * c + uSunV.y * s, -uSunV.x * s + uSunV.y * c, uSunV.z);
+  rd = mix(rd, vec3(1e-5), lessThan(abs(rd), vec3(1e-5)));
+  vec3 h = vB.xyz * 0.5;
+  vec3 t1 = (-h - ro) / rd, t2 = (h - ro) / rd;
+  float tn = max(max(min(t1.x, t2.x), min(t1.y, t2.y)), min(t1.z, t2.z));
+  float tf = min(min(max(t1.x, t2.x), max(t1.y, t2.y)), max(t1.z, t2.z));
+  // (a point in the box or on it is the thing itself: what it shows of itself is lit by how it is turned)
+  if (tf < tn || tn < 0.12) discard;
+  if (vB.w > 0.5) {
+    bool hit = false;
+    for (int i = 0; i < 8; i++) {
+      vec3 q = ro + rd * mix(tn, tf, (float(i) + 0.5) / 8.0);
+      if (length(q.xy) < h.x * (h.z - q.z) / (2.0 * h.z)) hit = true;
+    }
+    if (!hit) discard;
+  }
+  oColor = vec4(1.0);
 }`;
 
 /**

@@ -223,6 +223,28 @@ const pixels = () => page.evaluate(() => {
     // by the date alone: a day of the first event's rule
     await go(`${q}&date=2026-12-05&debug=layer`, { vehicles: false });
     res.models.by_date = { on: await page.evaluate(() => window.__v2.events ?? []), pixels: pick(await pixels(), (r, g, b) => b === 255) };
+    // C15: an event's objects cast shadows (and a shadow only takes light away): the frame with them against the
+    // frame with ?off=cast, at 10:00, the sun to one side
+    const lum = (a, k) => a[k] * 0.2126 + a[k + 1] * 0.7152 + a[k + 2] * 0.0722;
+    const versus = (a, b) => { let darker = 0, brighter = 0; for (let k = 0; k < a.length; k += 4) { const d = lum(a, k) - lum(b, k); if (d < -2) darker++; else if (d > 2) brighter++; } return { darker, brighter }; };
+    const qc = `nosim&hour=10&x=${at[0].toFixed(0)}&y=${at[1].toFixed(0)}&z=1&date=${DATE}&event=${ids[0]}`;
+    await go(qc, { vehicles: false });
+    const cast = await pixels();
+    await go(`${qc}&off=cast`, { vehicles: false });
+    res.models.cast = versus(cast, await pixels());
+  }
+  // C16: at night the lamps light what is round them (and a lamp only gives light): a view with street lamps, with
+  // them against ?off=lamplight; and a vehicle's lamps, which every vehicle has
+  {
+    const lum = (a, k) => a[k] * 0.2126 + a[k + 1] * 0.7152 + a[k + 2] * 0.0722;
+    const versus = (a, b) => { let darker = 0, brighter = 0; for (let k = 0; k < a.length; k += 4) { const d = lum(a, k) - lum(b, k); if (d < -2) darker++; else if (d > 2) brighter++; } return { darker, brighter }; };
+    const qn = `nosim&hour=23&date=${DATE}&x=${cx}&y=${cy}&z=0.6`;
+    await go(qn, { vehicles: false });
+    const lit = await pixels();
+    await go(`${qn}&off=lamplight`, { vehicles: false });
+    res.models.lamplight = versus(lit, await pixels());
+    await go(`hour=23&date=${DATE}&simtime=600`, { vehicles: true });
+    res.models.vehicle_lamps = await page.evaluate(() => { const v = window.__v2.vehicles; let n = 0; for (let i = 0; i < v.count; i++) if (v.lamps[i]) n++; return { vehicles: v.count, with_lamps: n }; });
   }
 }
 // ---------------------------------------------------------------- review notes and the address (C6)

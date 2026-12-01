@@ -26,7 +26,7 @@ import { retryWaitMs, Stale } from "../loadq.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { duskFactor, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
-import { CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
+import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
@@ -102,7 +102,12 @@ export class Compositor {
   W = 1; H = 1;
   private quad: WebGLBuffer;
   private progLayer: Prog; private progGround: Prog; private progVeh: Prog; private progLight: Prog;
-  private progWin: Prog; private progLamp: Prog; private progLook: Prog; private progLights: Prog;
+  private progWin: Prog; private progLamp: Prog; private progLook: Prog; private progLights: Prog; private progCast: Prog;
+  /** The shadows of the vehicles and of an event's objects this frame (CAST_FS): a mask the size of the frame; the
+   * boxes that cast them (eight floats each); the models' sizes and kinds (a fir casts a cone's shadow). */
+  private dyn: { fb: WebGLFramebuffer; tex: WebGLTexture } | null = null;
+  private castBuf: WebGLBuffer | null = null; private castData = new Float32Array(8 * 1024);
+  private modelSize: number[][] = []; private modelKind: string[] = [];
   /** The lamps that light what is round them: the street lamps (kept), then this frame's vehicles' (LIGHTS_VS). */
   private lightBuf: WebGLBuffer | null = null; private lightData = new Float32Array(12 * 1024); private lampPts: Float32Array | null = null;
   private progModel: Prog;
@@ -111,7 +116,7 @@ export class Compositor {
   private modelInst: WebGLBuffer;
   private modelScratch = new Float32Array(8 * 4096);
   // an event's objects (layer 13): they stand still, so their instances are uploaded once
-  private objects: { buf: WebGLBuffer; runs: ModelRun[]; key: string } | null = null;
+  private objects: { buf: WebGLBuffer; runs: ModelRun[]; key: string; inst: Float32Array } | null = null;
   private gbuf!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
   private litbuf!: { fb: WebGLFramebuffer; fbDepth: WebGLFramebuffer; color: WebGLTexture };
   // the kept shadows: two targets (one is read while the other is written), which holds the last frame's, the view
@@ -165,6 +170,7 @@ export class Compositor {
     this.progWin = new Prog(gl, compile(gl, WIN_VS, WIN_FS));
     this.progLamp = new Prog(gl, compile(gl, LAMP_VS, LAMP_FS));
     this.progLights = new Prog(gl, compile(gl, LIGHTS_VS, LIGHTS_FS));
+    this.progCast = new Prog(gl, compile(gl, CAST_VS, CAST_FS));
     this.progLook = new Prog(gl, compile(gl, FULL_VS, LOOK_FS));
     this.cube = this.makeCube();
     this.vehBuf = gl.createBuffer()!;
@@ -232,6 +238,11 @@ export class Compositor {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
     this.litbuf = { fb: lfb, fbDepth: dfb, color };
+    if (this.dyn) { gl.deleteTexture(this.dyn.tex); gl.deleteFramebuffer(this.dyn.fb); }
+    const dtex = tex(gl.R8, gl.RED, gl.UNSIGNED_BYTE), yfb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, yfb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, dtex, 0);
+    this.dyn = { fb: yfb, tex: dtex };
     if (this.progShadow) {
       // per pixel 8 bytes, twice: the depth as a float (it says which surface a value is for), the value and the normal
       const sd = [0, 1].map(() => tex(gl.R32F, gl.RED, gl.FLOAT)), sc = [0, 1].map(() => tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE));
@@ -456,6 +467,60 @@ export class Compositor {
   }
 
   /**
+   * The mask of the shadows the vehicles and the events' objects cast this frame (CAST_FS), into this.dyn; false
+   * when there is none to draw (the sun down, the light off, nothing there).
+   */
+  private castPass(view: View, st: LightState, veh: VehicleInstances | null): boolean {
+    const gl = this.gl, cfg = this.cfg, C = cfg.march.cast;
+    if (!C || !this.dyn || st.el <= C.min_el_deg || st.off.has("light") || st.off.has("shadows") || st.off.has("cast")) return false;
+    const objs = this.objects && !st.off.has("events") && !st.xray ? this.objects : null;
+    let need = (veh ? veh.count : 0) * 8;
+    if (objs) for (const r of objs.runs) need += r[2] * 8;
+    if (!need) return false;
+    if (this.castData.length < need) this.castData = new Float32Array(need);
+    const out = this.castData;
+    let n = 0;
+    if (veh) for (let i = 0; i < veh.count; i++) {
+      if (veh.deep?.[i]) continue;
+      out.set(veh.inst.subarray(i * 4, i * 4 + 4), n * 8);
+      out.set(veh.size.subarray(i * 4, i * 4 + 3), n * 8 + 4);
+      out[n * 8 + 7] = 0; n++;
+    }
+    if (objs) for (const [m, first, count] of objs.runs) {
+      const size = this.modelSize[m];
+      if (!size) continue;
+      for (let i = first; i < first + count; i++) {
+        const k = objs.inst[i * 8 + 7] > 0 ? objs.inst[i * 8 + 7] : 1;
+        out.set(objs.inst.subarray(i * 8, i * 8 + 4), n * 8);
+        out.set([size[0] * k, size[1] * k, size[2] * k, C.cones.includes(this.modelKind[m]) ? 1 : 0], n * 8 + 4);
+        n++;
+      }
+    }
+    if (!n) return false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.dyn.fb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const p = this.progCast;
+    gl.useProgram(p.p);
+    this.setView(p, view); this.setCam(p);
+    p.f("uSunV", st.sun[0], st.sun[1], st.sun[2]);
+    p.f("uReach", C.reach_m);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.gbuf.depth); p.i("uDepth", 0);
+    this.bindQuad(p);
+    this.castBuf ??= gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.castBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, n * 8), gl.DYNAMIC_DRAW);
+    const at = ["aA", "aB"].map((name) => gl.getAttribLocation(p.p, name));
+    at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(a, 1); });
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+    return true;
+  }
+
+  /**
    * The lamps of this frame as LIGHTS_VS takes them (twelve floats each), into lightData; returns how many. The
    * street lamps in view, each shining all round; a vehicle's headlamps as one cone ahead of its front, its tail
    * lamps as a small red glow behind it, a blue lamp flashing twice a second on a vehicle on a call.
@@ -666,7 +731,8 @@ export class Compositor {
   }
 
   /** The models' mesh: ten floats a vertex, and each model's first vertex and count. */
-  setModels(vertices: Float32Array, first: number[], count: number[]) {
+  setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = []) {
+    this.modelSize = sizes; this.modelKind = kinds;
     const gl = this.gl;
     const buf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -684,7 +750,7 @@ export class Compositor {
     const buf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, inst, gl.STATIC_DRAW);
-    this.objects = { buf, runs, key };
+    this.objects = { buf, runs, key, inst };
   }
 
   /** Models into the G-buffer (MODEL_VS): `inst` holds eight floats an instance, `runs` says which are of which
@@ -972,6 +1038,8 @@ export class Compositor {
       for (const a of [aInst, aSize]) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
       gl.disableVertexAttribArray(aNrm);
     }
+    // ------------------------------------------------------------ 2a. the shadows of what moves and of the day's objects
+    const dynOn = st.debug === 0 && this.castPass(view, st, veh && !st.off.has("vehicles") ? veh : null);
     // ------------------------------------------------------------ 2. light
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fb);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
@@ -989,6 +1057,8 @@ export class Compositor {
         gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); p.i(n, i);
       });
       this.setMarch(p, 4, st);
+      gl.activeTexture(gl.TEXTURE0 + 12); gl.bindTexture(gl.TEXTURE_2D, this.dyn ? this.dyn.tex : null); p.i("uDyn", 12);
+      p.f("uDynOn", dynOn ? 1 : 0);
       p.i("uShadowOf", shadowOf);
       p.f("uSun", st.sun[0], st.sun[1], st.sun[2], st.el);
       const lightOn = !st.off.has("light");
@@ -1099,7 +1169,7 @@ export class Compositor {
     }
     // ------------------------------------------------------------ 3b. the lamps' light on what is round them
     const dusk = cfg.night.lights ? duskFactor(cfg.night.lights, st.el) : 0;
-    if (dusk > 0 && !st.off.has("night") && !st.off.has("light") && st.debug === 0) {
+    if (dusk > 0 && !st.off.has("night") && !st.off.has("light") && !st.off.has("lamplight") && st.debug === 0) {
       const n = this.lights(view, veh && !st.off.has("vehicles") ? veh : null, st.hour * 3600 + performance.now() / 1000);
       if (n) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fb);

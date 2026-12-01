@@ -131,7 +131,7 @@ async function main() {
     const [info, bytes] = await Promise.all([fetchJSON<{ models: ModelInfo[] }>(idx.models.file), fetchBytes(idx.models.mesh)]);
     for (const f of modelFaults(info.models)) console.error(`models: ${f}`);
     models = info.models;
-    comp.setModels(new Float32Array(bytes), models.map((m) => m.first), models.map((m) => m.count));
+    comp.setModels(new Float32Array(bytes), models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind));
     if (veh) { veh.setModels(models); veh.update(luxSeconds(now()), luxDayMask(now())); }
     hooks.models = models;
     showEvents();

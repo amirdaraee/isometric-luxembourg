@@ -43,7 +43,10 @@ export function levelScale(idx: { detail?: number }, z: number): number {
 }
 
 export interface LightConfig {
-  march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number; refine?: number };
+  march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number; refine?: number;
+    /** The shadows of the vehicles and of an event's objects (CAST_FS): the longest drawn (m along the ground), the
+     * sun's elevation under which none is drawn, and the models that cast a cone's shadow. */
+    cast?: { reach_m: number; min_el_deg: number; cones: string[] } };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
     toon: { bands: number[]; mid: number; floor: number; pale: number } };
   grade: { golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;

@@ -110,3 +110,10 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
   the one the same code draws again: on 29 Nov 2026 a margin at the faces' edges put 1,698 cells along walls more
   than 3 m over their roofs, streaks of shadow across the roofs, and every check passed.)
 - L9.10 (gate, `check_heightmap`) No height in the map sits at the most it can store (255 units).
+- C15 (gate, `check_viewer`) What the height map does not hold casts a shadow too: the vehicles, which move, and
+  an event's objects, which come and go (the owner, 1 Dec 2026: "shadows should cast on everything"). Each casts
+  its box's shadow (a fir a cone's), at most 40 m long, on whatever lies behind it from the sun: a pixel is in it
+  when the way from the surface it shows to the sun passes through the box (`CAST_FS`; settings `light.json`
+  march.cast). The light pass takes it with the map's own shadow: one shadow. With an event's objects in the
+  frame at 10:00, at least 200 pixels are darker than with `?off=cast`, and none is brighter. (Vehicles and
+  objects took the map's shadows before: a vehicle's pixels are marched, an object's are in the shadow pass.)

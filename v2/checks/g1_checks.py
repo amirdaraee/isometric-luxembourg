@@ -975,6 +975,17 @@ def check_viewer(ctx):
                         "an event is objects, never a change to the map)", M["off_differs"], 0)
             rep.at_least("C13c", "the same frame with the event on (pixels it changes)", M["event_changes"], 1)
             rep.at_most("C14", "events on a day of none (12 August)", len(M.get("on_a_plain_day", [])), 0, M.get("on_a_plain_day", []))
+        # C15, C16: shadows on and from everything, and lamps that light (the owner, 1 Dec 2026)
+        if "cast" in M:
+            rep.at_least("C15", "an event's objects cast shadows: pixels darker with them than with ?off=cast (10:00)",
+                         M["cast"]["darker"], 200)
+            rep.at_most("C15b", "the same: pixels brighter (a shadow only takes light away)", M["cast"]["brighter"], 0)
+        if "lamplight" in M:
+            rep.at_least("C16", "street lamps light what is round them: pixels brighter with them than with ?off=lamplight (23:00)",
+                         M["lamplight"]["brighter"], 200)
+            rep.at_most("C16b", "the same: pixels darker (a lamp only gives light)", M["lamplight"]["darker"], 0)
+            rep.at_least("C16c", f"vehicles with lamps at night (of {M['vehicle_lamps']['vehicles']})",
+                         M["vehicle_lamps"]["with_lamps"], max(1, int(0.9 * M["vehicle_lamps"]["vehicles"])))
             rep.at_least("C14b", "an event's objects in the frame on a day of its rule, by the date alone (5 December: pixels)",
                          M["by_date"]["pixels"], 1)
     # C6: the owner asked how to say where on the map something is wrong: ?review takes a note on a place, and the
