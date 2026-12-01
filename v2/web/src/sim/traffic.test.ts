@@ -1,0 +1,120 @@
+// The traffic on streets as the v2 graph gives them: cut into short pieces, crossed by rails, drawn closer together
+// than their lanes are wide. No vehicle drives into another (the owner, 1 Dec 2026: "I saw cars going into each
+// other").
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Traffic, joinRoads, type RoadLine } from "./traffic.ts";
+import { collisions, type Box } from "../vehicles.ts";
+
+const U = 0.25;
+/** A straight road from (x0, y0) to (x1, y1) metres (y north), in n pieces of equal length, ids from id0. */
+function pieces(id0: number, x0: number, y0: number, x1: number, y1: number, n: number, more: Partial<RoadLine> = {}): RoadLine[] {
+  const out: RoadLine[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n, b = (i + 1) / n;
+    out.push({ id: id0 + i, k: "secondary", o: false, w: 7, ...more,
+      p: [(x0 + (x1 - x0) * a) / U, -(y0 + (y1 - y0) * a) / U, (x0 + (x1 - x0) * b) / U, -(y0 + (y1 - y0) * b) / U] });
+  }
+  return out;
+}
+const view = { x0: -200 / U, y0: -800 / U, x1: 1200 / U, y1: 800 / U };
+const boxes = (t: Traffic): (Box & { type: string })[] => t.cars().map((c) => ({ id: c.id, x: c.x * U, y: -c.y * U, z: 0,
+  h: -c.headingScreenRad, L: c.length * U, W: c.width * U, type: c.type }));
+/** Runs the traffic for `sec` seconds; returns the seconds any two vehicles overlapped, summed, and what `each` saw. */
+function run(t: Traffic, sec: number, each: (b: (Box & { type: string })[], at: number) => void = () => {}): number {
+  let over = 0;
+  for (let k = 0; k < sec * 10; k++) {
+    t.step(0.1, view, 1);
+    if (k % 5) continue;
+    const b = boxes(t);
+    over += collisions(b).length * 0.5;
+    each(b, k / 10);
+  }
+  return over;
+}
+
+test("pieces of one street that meet end to end are one line, and each place keeps its piece", () => {
+  const r = pieces(10, 0, 0, 30, 0, 3);
+  const [one, ...rest] = joinRoads(r);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(one.parts, [10, 0, 11, 1, 12, 2]);
+  assert.deepEqual(one.p.map((v) => v + 0), [0, 0, 40, 0, 80, 0, 120, 0]);
+  // another width, or a third street at the joint: not one line
+  assert.equal(joinRoads([r[0], { ...r[1], w: 5 }, r[2]]).length, 3);
+  const side = pieces(20, 10, 0, 10, 50, 1);
+  assert.equal(joinRoads([...r, ...side]).length, 3, "the joint a side street ends at stays");
+});
+
+test("on a street cut into pieces of a metre and a half no car drives into the car ahead", () => {
+  // 300 m in 200 pieces, to a crossroads with lights where the cars queue
+  const roads = [...pieces(0, 0, 0, 300, 0, 200, { k: "primary" }), ...pieces(1000, 300, 0, 600, 0, 1, { k: "primary" }),
+    ...pieces(2000, 300, -300, 300, 0, 1, { k: "primary" }), ...pieces(3000, 300, 0, 300, 300, 1, { k: "primary" })];
+  const t = new Traffic(roads, { seed: 5, mpp: U, emergency: false, buses: false });
+  assert.ok(t.size.signals >= 1, "the crossroads has lights");
+  let stopped = 0;
+  const over = run(t, 600, () => { stopped = Math.max(stopped, t.cars().filter((c) => c.braking).length); });
+  assert.ok(t.stats.spawned > 20 && stopped >= 3, `cars came (${t.stats.spawned}) and queued (${stopped})`);
+  assert.equal(over, 0, "seconds of overlap");
+  // every car names the piece it is on
+  for (const c of t.cars()) if (c.rid < 1000 && c.rid0 < 0) assert.ok(Math.abs(c.rid * 1.5 + 0.75 - c.x * U) < 1.6, `car at ${c.x * U} m on piece ${c.rid}`);
+});
+
+test("cars wait for a tram at a level crossing and do not stand on the rails", () => {
+  const roads = [...pieces(0, 0, 0, 400, 0, 1, { o: true, w: 3.5 }), ...pieces(1, 400, 0, 600, 0, 1, { o: true, w: 3.5 }),
+    ...pieces(2, 400, -200, 400, 0, 1), ...pieces(3, 400, 0, 400, 200, 1)];
+  const t = new Traffic(roads, { seed: 2, mpp: U, emergency: false });
+  t.setCrossings([{ x: 200 / U, y: 0, tx: 0, ty: 1 }]);
+  const onRails = (b: Box) => Math.abs(b.x - 200) < b.L / 2 + 1.3;
+  let crossed = 0, stood = 0, during = 0, waited = 0;
+  const over = run(t, 900, (b, at) => {
+    const shut = at % 60 >= 30;                       // a tram every minute, the crossing shut for half of it
+    t.railClosed[0] = shut ? 1 : 0;
+    const n = b.filter(onRails).length;
+    if (!shut) crossed += n;
+    else if (at % 60 >= 36) during += n;              // six seconds for the car on the rails to drive off
+    if (shut && at % 60 >= 40) waited = Math.max(waited, t.cars().filter((c) => c.braking && c.x * U < 198).length);
+    stood += t.cars().filter((c) => c.braking && Math.abs(c.x * U - 200) < 2).length;
+  });
+  assert.ok(crossed > 20, `cars cross when it is open (${crossed})`);
+  assert.equal(during, 0, "cars on the rails while a tram is there");
+  assert.ok(waited >= 2, `cars wait before the rails (${waited})`);
+  assert.equal(stood, 0, "cars standing on the rails");
+  assert.equal(over, 0, "seconds of overlap");
+});
+
+test("lanes keep a vehicle's width from rails beside them and from another street's lanes beside them", () => {
+  // two one-way carriageways drawn 2 m apart, and a rail 1.5 m north of the northern one
+  const roads = [...pieces(0, 0, 1, 400, 1, 1, { o: true, w: 3.25 }), ...pieces(1, 400, -1, 0, -1, 1, { o: true, w: 3.25 })];
+  const rail = [0, -2.5 / U, 400 / U, -2.5 / U];
+  const t = new Traffic(roads, { seed: 1, mpp: U, rails: [rail] });
+  const lines = t.laneLines({ x0: -10, y0: -100, x1: 2000, y1: 100 });
+  assert.equal(lines.length, 2);
+  const yAt = (p: number[]) => { let k = 0; for (let i = 0; i < p.length; i += 2) if (Math.abs(p[i] * U - 200) < Math.abs(p[k] * U - 200)) k = i; return -p[k + 1] * U; };
+  const [n, s] = lines.map(yAt).sort((a, b) => b - a);
+  assert.ok(2.5 - n >= 2.85, `the northern lane is ${(2.5 - n).toFixed(2)} m from the rail`);
+  assert.ok(n - s >= 2.85, `the lanes are ${(n - s).toFixed(2)} m apart`);
+});
+
+test("three lanes that come together from two streets go on lane for lane, without a car in another", () => {
+  // two lanes and, at 6 degrees to them, one lane, into a street of three
+  const roads = [...pieces(0, 0, 0, 300, 0, 1, { k: "primary", o: true, l: 2, w: 6.5 }),
+    ...pieces(1, 0, -36, 300, -4.9, 1, { k: "primary", o: true, l: 1, w: 3.25 }),
+    ...pieces(2, 300, 0, 300.1, 0, 1, { k: "primary", o: true, l: 2, w: 6.5 }),
+    ...pieces(3, 300, -4.9, 300.1, 0, 1, { k: "primary", o: true, l: 1, w: 3.25 }),
+    ...pieces(4, 300.1, 0, 700, 0, 1, { k: "primary", o: true, l: 3, w: 9.75 })];
+  const t = new Traffic(roads, { seed: 4, mpp: U, emergency: false });
+  const over = run(t, 900);
+  assert.ok(t.stats.left > 100, `cars drive through (${t.stats.left})`);
+  assert.equal(t.stats.deadlocks, 0, "cars removed as stuck");
+  assert.equal(over, 0, "seconds of overlap");
+});
+
+test("a two-way street too narrow for two cars to pass is driven one way", () => {
+  const roads = [...pieces(0, 0, 0, 300, 0, 1, { k: "residential", w: 3.5 }), ...pieces(1, 300, 0, 600, 0, 1, { k: "residential", w: 6 })];
+  const t = new Traffic(roads, { seed: 7, mpp: U, emergency: false });
+  let wrong = 0, seen = 0;
+  const over = run(t, 600, (b) => { for (const c of b) if (c.x < 290) { seen++; if (Math.cos(c.h) < 0) wrong++; } });
+  assert.ok(seen > 50, `cars on the narrow street (${seen})`);
+  assert.equal(wrong, 0, "cars against the way it is drawn");
+  assert.equal(over, 0, "seconds of overlap");
+});

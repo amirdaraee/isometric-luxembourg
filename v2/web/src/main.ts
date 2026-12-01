@@ -329,8 +329,8 @@ async function main() {
     lastT = t;
     if (veh && !params.nosim && !off.has("vehicles")) {
       if (hourOverride === null && t - sunAt >= SUN_MS) { sunAt = t; updateSun(); }
-      veh.step(dt, st.hour);
       const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (t - t0) / 1000) % 86400;
+      veh.step(dt, st.hour, sec, luxDayMask(now()));
       veh.update(sec, luxDayMask(now()));
       simDirty = true;
     }

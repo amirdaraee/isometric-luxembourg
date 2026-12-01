@@ -260,7 +260,10 @@
   "side_m": 2.0,
   "max_cand": 8,
   "gap_samples": 5,
-  "running_side": {"tram": "right", "train": "left"},
+  "running_side": {"tram": "right", "train": "right"},
+  "wrong_way_cost": 3.0,
+  "twin_min_m": 1.5,
+  "twin_m": 8.0,
   "covered_within_m": 15.0
  },
  "checks": {

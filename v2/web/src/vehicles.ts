@@ -4,7 +4,7 @@
 // the compositor (rule 2). No DOM here, so the headless audit (scripts/audit.ts) runs it in Node.
 
 import { Traffic, type RoadLine } from "./sim/traffic.ts";
-import { prepareShapes, transitSections, type Shape, type TransitData } from "./sim/transit.ts";
+import { prepareShapes, transitSections, wayAt, type Shape, type TransitData } from "./sim/transit.ts";
 import type { TunnelIndex } from "./tunnels.ts";
 
 export interface EdgeProfile { m: string; st: string; s: number[]; z: number[]; id: string }
@@ -43,6 +43,38 @@ export interface Sample {
   id: number; kind: string; x: number; y: number; z: number; h: number; L: number; W: number; H: number;
   edge: number; tunnel: boolean; bridge: boolean;
   deep: boolean;            // in a tunnel past its portal (tunnel view draws it in the tube)
+}
+
+/** A vehicle's box in the plan: its middle (m), heading (rad), length and width (m), height of its ground (m). */
+export interface Box { id: number; x: number; y: number; z: number; h: number; L: number; W: number }
+
+/**
+ * The pairs of boxes that overlap in the plan on the same level (their grounds within 2.5 m: a bridge over a road
+ * is not a collision), each box taken `skin` metres smaller all round, so that touching is not overlapping.
+ * `same(a, b)`: the two belong together (sections of one tram) and are not compared.
+ */
+export function collisions<T extends Box>(boxes: T[], skin = 0.15, same: (a: T, b: T) => boolean = () => false): [T, T][] {
+  const corners = (s: Box) => {
+    const c = Math.cos(s.h), n = Math.sin(s.h), l = s.L / 2 - skin, w = s.W / 2 - skin;
+    return [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, b]) => [s.x + a * c - b * n, s.y + a * n + b * c]);
+  };
+  const apart = (A: number[][], B: number[][]) => {
+    for (const P of [A, B]) for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4, nx = P[j][1] - P[i][1], ny = P[i][0] - P[j][0];
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const p of A) { const d = p[0] * nx + p[1] * ny; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+      for (const p of B) { const d = p[0] * nx + p[1] * ny; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+      if (a1 <= b0 || b1 <= a0) return true;
+    }
+    return false;
+  };
+  const cs = boxes.map(corners), out: [T, T][] = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j], reach = (a.L + b.L) / 2 + 2;
+    if (Math.abs(a.x - b.x) > reach || Math.abs(a.y - b.y) > reach || Math.abs(a.z - b.z) > 2.5 || same(a, b)) continue;
+    if (!apart(cs[i], cs[j])) out.push([a, b]);
+  }
+  return out;
 }
 
 /** Point in polygon (ray casting); ring as [x, y][]. */
@@ -102,8 +134,114 @@ export class Vehicles {
       x0 = Math.min(x0, r.p[i]); x1 = Math.max(x1, r.p[i]); y0 = Math.min(y0, r.p[i + 1]); y1 = Math.max(y1, r.p[i + 1]);
     }
     this.area = { x0, y0, x1, y1 };
-    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900 });
     this.shapes = prepareShapes(transit, false);
+    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: this.streetRails() });
+    this.crossings = this.findCrossings();
+    this.traffic.setCrossings(this.crossings);
+  }
+
+  /** The stretches of the trams' and trains' ways that lie within 8 m of a road and at its height (sim units):
+   * rails in or beside a street. Each stretch once, however many runs pass over it. */
+  private streetRails(): number[][] {
+    const U = this.data.unit_m, near = 8 / U, cell = 200, grid = new Map<number, number[]>(), pts: number[] = [];
+    const key = (cx: number, cy: number) => (cx + 50000) * 100000 + (cy + 50000);
+    for (const r of this.data.roads) for (let i = 0; i < r.p.length; i += 2) {
+      const kk = key(Math.floor(r.p[i] / cell), Math.floor(r.p[i + 1] / cell));
+      (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push(pts.length / 3);
+      pts.push(r.p[i], r.p[i + 1], r.id);
+    }
+    const seen = new Set<string>(), out: number[][] = [];
+    for (const sh of this.shapes) {
+      let run: number[] = [];
+      const q = sh.q;
+      for (let i = 0; i + 3 < q.length; i += 2) {
+        const mx = (q[i] + q[i + 2]) / 2, my = (q[i + 1] + q[i + 3]) / 2;
+        const tag = `${Math.round(mx / 8)},${Math.round(my / 8)},${Math.round(Math.atan2(q[i + 3] - q[i + 1], q[i + 2] - q[i]) * 4)}`;
+        let ok = !seen.has(tag);
+        if (ok) {
+          // a road at this height within reach: its nearest vertex first, then the road's own line
+          ok = false;
+          const w = wayAt(sh, (sh.cum[i / 2] + sh.cum[i / 2 + 1]) / 2), z = w ? this.edgeZ(w.id, w.s) : 0;
+          const cx = Math.floor(mx / cell), cy = Math.floor(my / cell), tried = new Set<number>();
+          for (let a = -1; a <= 1 && !ok; a++) for (let b = -1; b <= 1 && !ok; b++) for (const k of grid.get(key(cx + a, cy + b)) ?? []) {
+            const rid = pts[k * 3 + 2];
+            if (tried.has(rid) || Math.hypot(pts[k * 3] - mx, pts[k * 3 + 1] - my) > 4 * cell) continue;
+            tried.add(rid);
+            const r = this.roadById.get(rid)!, s0 = this.roadS(rid, mx, my);
+            let j = 0;
+            while (j < r.cum.length - 2 && r.cum[j + 1] < s0) j++;
+            const L = r.cum[j + 1] - r.cum[j] || 1, f = Math.min(1, Math.max(0, (s0 - r.cum[j]) / L));
+            const px = r.p[2 * j] + (r.p[2 * j + 2] - r.p[2 * j]) * f, py = r.p[2 * j + 1] + (r.p[2 * j + 3] - r.p[2 * j + 1]) * f;
+            if (Math.hypot(px - mx, py - my) < near + (r.w ?? 6) / 2 / U && Math.abs(this.roadZ(rid, mx, my) - z) < 1.5) { ok = true; break; }
+          }
+          seen.add(tag);
+        }
+        if (ok) { if (!run.length) run.push(q[i], q[i + 1]); run.push(q[i + 2], q[i + 3]); }
+        else if (run.length) { out.push(run); run = []; }
+      }
+      if (run.length) out.push(run);
+    }
+    return out;
+  }
+
+  /** Where rails cross a road at the road's own height (sim units), with the rails' direction: level crossings. */
+  crossings: { x: number; y: number; tx: number; ty: number }[] = [];
+
+  private findCrossings(): { x: number; y: number; tx: number; ty: number }[] {
+    const cell = 200, grid = new Map<number, number[]>(), segs: number[] = [];      // road segments: x0 y0 x1 y1 rid
+    const key = (cx: number, cy: number) => (cx + 50000) * 100000 + (cy + 50000);
+    for (const r of this.data.roads) for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const k = segs.length / 5;
+      segs.push(r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], r.id);
+      for (let cx = Math.floor(Math.min(r.p[i], r.p[i + 2]) / cell); cx <= Math.floor(Math.max(r.p[i], r.p[i + 2]) / cell); cx++)
+        for (let cy = Math.floor(Math.min(r.p[i + 1], r.p[i + 3]) / cell); cy <= Math.floor(Math.max(r.p[i + 1], r.p[i + 3]) / cell); cy++) {
+          const kk = key(cx, cy);
+          (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push(k);
+        }
+    }
+    const out: { x: number; y: number; tx: number; ty: number }[] = [];
+    for (const sh of this.shapes) {
+      const q = sh.q;
+      for (let i = 0; i + 3 < q.length; i += 2) {
+        const ax = q[i], ay = q[i + 1], bx = q[i + 2], by = q[i + 3];
+        const seen = new Set<number>();
+        for (let cx = Math.floor(Math.min(ax, bx) / cell); cx <= Math.floor(Math.max(ax, bx) / cell); cx++)
+          for (let cy = Math.floor(Math.min(ay, by) / cell); cy <= Math.floor(Math.max(ay, by) / cell); cy++)
+            for (const k of grid.get(key(cx, cy)) ?? []) {
+              if (seen.has(k)) continue;
+              seen.add(k);
+              const px = segs[k * 5], py = segs[k * 5 + 1], dx = segs[k * 5 + 2] - px, dy = segs[k * 5 + 3] - py;
+              const den = dx * (by - ay) - dy * (bx - ax);
+              if (Math.abs(den) < 1e-9) continue;
+              const f = ((ax - px) * (by - ay) - (ay - py) * (bx - ax)) / den, g = ((ax - px) * dy - (ay - py) * dx) / den;
+              if (f < 0 || f > 1 || g < 0 || g > 1) continue;
+              const x = px + dx * f, y = py + dy * f;
+              if (out.some((o) => Math.hypot(o.x - x, o.y - y) < 4)) continue;                 // the same rails, another run
+              const w = wayAt(sh, sh.cum[i / 2] + g * (sh.cum[i / 2 + 1] - sh.cum[i / 2]));
+              if (!w || Math.abs(this.edgeZ(w.id, w.s) - this.roadZ(segs[k * 5 + 4], x, y)) > 1.5) continue;   // a bridge over it, a tunnel under it
+              out.push({ x, y, tx: bx - ax, ty: by - ay });
+            }
+      }
+    }
+    return out;
+  }
+
+  /** The crossings a tram is on at `sec`, or reaches within seven seconds: the cars keep off them. */
+  private closeCrossings(sec: number, mask: number) {
+    const shut = this.traffic.railClosed, X = this.crossings;
+    shut.fill(0);
+    if (!X.length) return;
+    const box: [number, number, number, number] = [this.area.x0 - 2000, this.area.y0 - 2000, this.area.x1 + 2000, this.area.y1 + 2000];
+    for (const ahead of [0, 2.3, 4.6, 7]) {
+      for (const s of transitSections(this.transit, this.shapes, (sec + ahead) % 86400, mask, box)) {
+        const L = (SIZES[s.type] ?? SIZES.tram_mid)[0] / this.data.unit_m / 2 + 12, W = 12;       // 3 m beyond it either way
+        const c = Math.cos(s.h), n = Math.sin(s.h);
+        for (let i = 0; i < X.length; i++) {
+          const dx = X[i].x - s.x, dy = X[i].y - s.y;
+          if (Math.abs(dx * c + dy * n) < L && Math.abs(dy * c - dx * n) < W) shut[i] = 1;
+        }
+      }
+    }
   }
 
   /** The release's models: from now on every vehicle says which is its own, and in which of its colours. */
@@ -149,7 +287,9 @@ export class Vehicles {
     return e ? interp(e.s, e.z, s) : 0;
   }
 
-  step(dt: number, hour: number) {
+  /** One step of the traffic. With the clock (seconds of the day, the day's type) the trams close their crossings. */
+  step(dt: number, hour: number, secOfDay?: number, dayMask = 1) {
+    if (secOfDay !== undefined) this.closeCrossings(secOfDay, dayMask);
     this.traffic.step(dt, this.area, busyAt(hour));
   }
 

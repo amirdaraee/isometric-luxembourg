@@ -5,9 +5,17 @@ The matching is v1's hidden Markov model (pipeline/build_transit.py, reviewed an
 geometry of the v2 graph (rail, tram and funicular edges, joined at their shared OSM nodes):
   - a point every sample_m along each GTFS shape that touches the area, with candidate positions on the graph
     within cand_m;
-  - a Viterbi pass: emission cost = distance from the GTFS point moved side_m towards the running side (trams
-    right, CFL trains left), transition cost = |distance along the graph - straight distance| / beta_m;
+  - a Viterbi pass: emission cost = distance from the GTFS point moved side_m towards the running side, plus
+    wrong_way_cost for a position on the wrong one of two tracks; transition cost = |distance along the graph -
+    straight distance| / beta_m;
   - the matched path is a sequence of graph edges.
+A track has a direction where the data gives it one: the tag railway:preferred_direction (most of the CFL's
+tracks), or, for a tram track, the way it is drawn when another tram track runs beside it drawn the other way (a
+double track: each is drawn the way it is driven). A position on a track against its direction is no candidate: a
+trip is matched where its own track is in the graph and nowhere else. A track without a direction is the wrong one
+when a parallel track lies within twin_m on its running side (trams and trains both run on the right here: of 42
+tagged tracks in the test area 41 are the right-hand one of their pair). Without this both directions took the
+same track, whichever lay a metre nearer the timetable's coarse line, and passed through each other.
 A shape is "covered" at a sample when the matched path passes within covered_within_m of it. transit.json holds, per
 shape inside the area, its kind, lines, trips per day type, the matched edge runs and its coverage.
 """
@@ -33,8 +41,11 @@ RAIL_MODES = {"rail", "tram", "funicular"}
 class Network:
     """Rail edges as a graph of their sample points (edges meet at shared OSM nodes), with a segment index."""
 
-    def __init__(self, edges):
+    def __init__(self, edges, pref=None, twin_m=8.0):
         self.edges = edges
+        # per edge: +1 driven the way it is drawn, -1 against it, 0 either way (no tag, or "both")
+        self.pref = [{"forward": 1, "backward": -1}.get((pref or {}).get(ed.get("way")), 0) for ed in edges]
+        self._pairs(twin_m)
         key, self.node = {}, {}
         for wi, ed in enumerate(edges):
             pts = ed["_en"]
@@ -71,6 +82,39 @@ class Network:
                 for cy in range(int(math.floor(min(p[1], q[1]) / self.cell)), int(math.floor(max(p[1], q[1]) / self.cell)) + 1):
                     self.grid[(cx, cy)].append(s)
 
+    def _pairs(self, twin_m):
+        """A tram track beside another drawn the other way is one direction's track: driven as drawn."""
+        trams = [wi for wi, ed in enumerate(self.edges) if ed.get("mode") == "tram" and len(ed["_en"]) >= 2]
+        for wi in trams:
+            if self.pref[wi]:
+                continue
+            en = self.edges[wi]["_en"]
+            mid = (en[:-1] + en[1:]) / 2
+            d = en[1:] - en[:-1]
+            d = d / np.maximum(np.hypot(*d.T), 1e-9)[:, None]
+            hit = 0
+            for m, u in zip(mid, d):
+                for wj in trams:
+                    if wj == wi or self.edges[wj].get("way") == self.edges[wi].get("way"):
+                        continue
+                    fn = self.edges[wj]["_en"]
+                    k = int(np.argmin(np.hypot(*(fn - m).T)))
+                    beside = False
+                    for j in (k, k + 1):                       # the stretches either side of its nearest point
+                        if not 1 <= j < len(fn):
+                            continue
+                        a, b = fn[j - 1], fn[j]
+                        v = b - a
+                        L2 = float(v @ v) or 1e-9
+                        t = min(max(float((m - a) @ v) / L2, 0.0), 1.0)
+                        if np.hypot(*(a + v * t - m)) < twin_m and float(v @ u) / math.sqrt(L2) < -0.9:
+                            beside = True
+                    if beside:
+                        hit += 1
+                        break
+            if hit * 2 >= len(mid):
+                self.pref[wi] = 1
+
     def near(self, x, y, r):
         c = self.cell
         found = set()
@@ -102,6 +146,32 @@ def resample(en, step):
     return pts, dirs
 
 
+def wrong_way(net, cs, p, d, to_side, P):
+    """Per candidate position (net.near) of a point p passed in direction d: 2 when it lies on a track against the
+    track's direction, 1 when on the wrong one of two tracks without a direction, else 0. to_side: the unit vector
+    from p towards the running side."""
+    along, lat = [], []
+    for s, _, _, pt in cs:
+        u = net.sb[s] - net.sa[s]
+        u = u / (float(np.hypot(*u)) or 1.0)
+        along.append(float(u @ d))
+        lat.append(float((pt - p) @ to_side))
+    out = []
+    for i, (s, _, _, _) in enumerate(cs):
+        wi = net.seg[s][0]
+        pref = net.pref[wi]
+        if abs(along[i]) < 0.7:                       # across the direction of travel: a crossover, a junction
+            out.append(0)
+        elif pref:
+            out.append(2 if pref * along[i] < 0 else 0)
+        else:
+            way = net.edges[wi].get("way")
+            twin = any(net.seg[cs[j][0]][0] != wi and net.edges[net.seg[cs[j][0]][0]].get("way") != way and abs(along[j]) > 0.9
+                       and P["twin_min_m"] < lat[j] - lat[i] < P["twin_m"] for j in range(len(cs)))
+            out.append(1 if twin else 0)
+    return out
+
+
 def match(net, en, kind, P):
     """Viterbi over the samples of a GTFS polyline. Returns (sample indices matched, path [(edge idx, metres)])."""
     pts, dirs = resample(en, P["sample_m"])
@@ -111,8 +181,18 @@ def match(net, en, kind, P):
         right = np.array([d[1], -d[0]])
         target = p + right * P["side_m"] * side
         cs = net.near(p[0], p[1], P["cand_m"])
-        scored = sorted(((float(np.sum((c[3] - target) ** 2)) / (2 * P["sigma_m"] ** 2), c) for c in cs), key=lambda z: z[0])
-        cands.append(scored[:P["max_cand"]])
+        wrong = wrong_way(net, cs, p, d, right * side, P)
+        scored = sorted(((float(np.sum((c[3] - target) ** 2)) / (2 * P["sigma_m"] ** 2) + w * P["wrong_way_cost"], c)
+                         for c, w in zip(cs, wrong) if w < 2), key=lambda z: z[0])
+        # the best position on each edge, then the best edges: the nearest stretches of one track must not crowd
+        # the other track out of the list (it may be the only one that leads on)
+        seen, best = set(), []
+        for sc in scored:
+            wi = net.seg[sc[1][0]][0]
+            if wi not in seen:
+                seen.add(wi)
+                best.append(sc)
+        cands.append(best[:P["max_cand"]])
     keep = [i for i, c in enumerate(cands) if c]
     pieces, cur = [], []
     for i in keep:
@@ -242,7 +322,9 @@ def build(ctx):
     edges = [e for e in g["edges"] if e["mode"] in RAIL_MODES]
     for e in edges:
         e["_en"] = np.array(e["en"], float)
-    net = Network(edges)
+    osm = json.loads((ctx.dep("fetch_osm_transport") / "transport.json").read_text())["elements"]
+    pref = {el["id"]: el.get("tags", {}).get("railway:preferred_direction") for el in osm if el["type"] == "way"}
+    net = Network(edges, pref, P["twin_m"])
     area = area_polygon(ctx.area)
     gdir = raw_dir() / P["gtfs_dir"]
     routes = {r["route_id"]: r for r in rows(gdir / "routes.txt") if r["route_type"] in ("0", "2", "7")}

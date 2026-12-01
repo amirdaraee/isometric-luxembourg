@@ -24,7 +24,7 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, shape
 
-from v2.config import CONFIG, raw_dir
+from v2.config import CONFIG, params, raw_dir
 from v2.config.camera import camera
 from v2.layers.common import LINE, R2, project
 from v2.layers.light import LIGHT
@@ -112,6 +112,7 @@ def plan_xy(e, n):
 def vehicles_data(sc):
     g = sc.graph
     edges, roads = [], []
+    lane_w = params()["transport"]["lane_width_m"]
     for i, e in enumerate(g["edges"]):
         en = np.array(e["en"], float)
         edges.append({"m": e["mode"], "st": e["structure"], "s": [round(v / UNIT, 2) for v in e["s"]],
@@ -121,7 +122,11 @@ def vehicles_data(sc):
         x, y = plan_xy(en[:, 0], en[:, 1])
         r = {"id": i, "k": e.get("cls", ""), "o": str(e.get("oneway")) == "True",
              "b": e["structure"] == "bridge", "t": e["structure"] == "tunnel",
-             "l": e.get("layer"), "w": float(e["width"]),
+             # the simulation reads l as the lanes tagged on the street (v1's lines.json); it was given the layer.
+             # The graph's lane count is the tag's where the width is that many lanes (transport.width_lanes),
+             # else a default for the kind of street, which says nothing of a one-way street
+             "l": int(e["lanes"]) if e.get("lanes") and abs(float(e["width"]) - e["lanes"] * lane_w) < 0.01 else None,
+             "w": float(e["width"]),
              "p": [round(float(v), 2) for xy in zip(x, y) for v in xy]}
         if e.get("name"):
             r["n"] = e["name"]

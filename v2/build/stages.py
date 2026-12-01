@@ -96,7 +96,7 @@ def graph() -> Graph:
         Stage("scene_structures", structures.build, deps=("scene_transport", "scene_terrain", "fetch_osm_transport"),
               raw=lambda area: [REPO / "v2/data/structures/viaducts.json", REPO / "v2/data/structures/bridges.json"], code=GEO,
               doc="the modelled viaducts (piers, arches, deck) and the other bridges' supports as data"),
-        Stage("scene_transit", transit.build, deps=("scene_transport",), params=_p("transit"),
+        Stage("scene_transit", transit.build, deps=("scene_transport", "fetch_osm_transport"), params=_p("transit"),
               raw=lambda area: [raw_dir() / params()["transit"]["gtfs_dir"]], code=GEO,
               doc="GTFS trams and trains matched onto the rail graph"),
         Stage("scene", scene.build, deps=("scene_terrain", "scene_water", "scene_buildings", "scene_facades", "scene_trees",
