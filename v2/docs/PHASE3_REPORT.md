@@ -4810,3 +4810,216 @@ Unit tests: 254 in Python at both details, 47 in the viewer.
 ### 48.8 Open questions
 
 44, 46, 65, 66, 67 and 69 stand. No new question.
+
+## 49. Timetables, lights, shadows from everything, moving water, bare trees, events that flare, construction sites (1 December, $0)
+
+The owner, on the map of section 48, in eleven points: "do the actuall timetables of trams, buses, and trains";
+"shadows should cast on everything"; "do all the not done"; "trees in winter and end of automn does not have
+leaves"; "when trees goes into ground can be better"; "cars and other vehicle have lights"; "strees lights are not
+good"; "I saw cars going into each other"; "construction sites and work, can we add that?"; "water effect and
+current?"; and four new notes on the map. Each point is one rule in the code, not a fix at the place it was seen.
+Everything was done on the laptop.
+
+### 49.1 No vehicle drives into another (point 8)
+
+Measured first: in a simulated rush hour the drawn vehicles' boxes overlapped for 339 s, 1.67 s per vehicle-hour.
+The causes were in the lanes, not in the following: a street's lane count was read from the wrong field; lanes of
+two streets side by side, and lanes beside tram rails, lay on top of each other; joins of a street's pieces
+offset its lanes sideways; a vehicle planned one junction ahead only; trams and cars did not know of each other.
+
+- A street's pieces are joined into one before its lanes are laid; lanes come from the map's tag.
+- One rule, `spread`, keeps every lane 2.9 m from rails and from other streets' lanes running beside it, moving a
+  whole direction together and easing the shift in over 8 m of way for each metre.
+- A vehicle plans its way 60 m ahead and never enters a junction or a crossing it cannot leave; level crossings
+  close for trams.
+- A street narrower than 4.2 m is driven one way.
+- A lane that leaves the drawn area is a way out (cars turned back at the area's edge and stood in each other).
+
+A whole simulated weekday now: 392 s of overlap in 3,104 vehicle-hours, 0.126 s per vehicle-hour (gate L12.5:
+at most 0.25). Vehicles taken off because they were stuck: 144 in the area in the day, 6.0 an hour (L12.8: at
+most 10). How the last causes were found is in 49.10. Still to see: a bus turning in a junction 4 m wide sweeps the corner.
+
+### 49.2 The real timetables (points 1 and 3)
+
+Trains and trams already ran by the timetable. Now the buses do, and the funicular runs.
+
+- Buses: 200 ways of about 80 lines through the area, 3,550 weekday trips, matched to the streets a bus may
+  drive. A bus is a vehicle of the traffic: it keeps its distance, waits at a stop until its time, and is put on
+  the street when its trip enters the area. Of 5,272 put on the streets in a simulated weekday, 1 was missed, none
+  left a stop early, half were within 0.1 s of their time and nine in ten within 23.6 s (gates L12.6, L12.7).
+- Trains and trams keep to their own track: both directions had been drawn on one track where the map has two.
+  41 of the 42 tagged tracks are driven on the right.
+- The funicular: the operator publishes no timetable, since it runs on demand. Its cabins run 63 s and wait 140 s,
+  as the operator states; the second line runs at assumed peak hours (assumption, in `params.json`).
+- 9 bus lines have a break inside the area, mostly line 19 through pedestrian streets where the map gives a bus
+  no way.
+
+### 49.3 Lights (points 6 and 7)
+
+- Vehicles: headlamps, tail lamps and the blue lamps of police, ambulance and fire engine are lit from dusk and
+  light the road before and behind them.
+- Street lamps were points of light in the air. They are now things that stand in the street: 968 in the test
+  area, 108 where the map has one and 860 by rule (along the streets, by their class, never in a carriageway, a
+  building or water): 680 lanterns on posts, 221 tall masts with an arm over the street, 67 lanterns on brackets on
+  walls. Each lights the ground round it from dusk. Checks LP1 to LP5.
+- A lamp's light casts no shadow.
+
+### 49.4 Shadows on and from everything (points 2 and 3)
+
+Vehicles, an event's objects, the lamps and the construction sites' objects cast shadows on the ground and on
+each other, and the shadows of buildings and trees fall on them (a second pass in the viewer; check C15).
+
+### 49.5 Moving water (point 10)
+
+The river flows the way the map's river lines run, faster in the middle than at the banks, with white water
+under the 4 weirs. The flow is a field of 49,094 water cells of 1 m made at build time; the viewer moves the
+water's pattern along it. No wave is drawn into the tiles. Check C17.
+
+### 49.6 Trees (points 4 and 5)
+
+- From 15 November to 31 March deciduous trees are bare: trunk, boughs and twigs, drawn by the same code (a
+  second tile set). Conifers keep their needles. Checks TB1 to TB3.
+- Every trunk now has a foot that widens into the ground and a patch of earth round it.
+- In the leafless months no crown casts a shadow; boughs do not yet cast theirs.
+
+### 49.7 Events that flare and move, and the Knuedler's Christmas (point 3, note 12)
+
+- Place Guillaume II in the Christmas season is not a market of chalets. By the city's page for 2026 it is the
+  children's site: a ride of flying reindeer, a giant slide, trampolines, the advent-calendar house, and from 19
+  December a village of chalets. It is drawn as that.
+- Lights hang in the trees round the square (488) from dusk.
+- National Day's eve, 22 June: the torchlight procession walks Côte d'Eich and Rue du Fossé to Place Guillaume II
+  and Place Clairefontaine from 21:30 (torches only: the map has no people); fireworks at 23:00 for 17 minutes
+  towards the Pont Adolphe.
+- The Schueberfouer's last evening: fireworks at 22:00 from the Red Bridge.
+- Not drawn, by what is known: New Year (the city holds no display and bans private fireworks); the marathon's
+  runners (people).
+- Place d'Armes (50 m outside the test area) and Place de la Constitution (236 m outside) are not laid out. What
+  stands there is recorded, and the big wheel and the pyramid are made as models.
+
+### 49.8 The notes on the map (point 11)
+
+| Note | What it was | The rule now |
+|---|---|---|
+| 10 "this is floating bridge?" | A footway at the Bock that the map tags as a bridge, lying on the ground, drawn as a deck over the grass, a trunk through it | A bridge whose ground has nothing to span and whose deck the surface model does not show is a way on the ground (1 of the area's 70 bridges). No trunk stands on a way: 604 trunks were put beside the way they stood on, 132 left out for want of room |
+| 11 Montée de Clausen "not good" | The road sank 5 m into a 45 m gap and climbed out: a span the map does not tag, cut out of the terrain model | A ground road over such a gap, where the surface model shows the road across it, is driven at the surface (1 in the area) |
+| 12 the Christmas market | See 49.7 | |
+| 13 "building on the road" | The gate tower over the Rue du Rham stood on the street as a block | A way through a building has a gateway in the walls it crosses: 42 gateways on 23 buildings |
+
+### 49.9 Construction sites (point 9)
+
+The map knows 3 sites in the test area (59 in the commune). It says where they are and sometimes what is built,
+not what stands there, so each is drawn by one simple rule: a fence along its outline, and inside it, by its
+size, a cabin, an excavator, a heap of earth and pallets; a tower crane where a building is being built on 800
+m² or more. Checks L13.5, L13.5a. Road works are not in the data.
+
+### 49.10 What the full gate found, and the rules that came of it
+
+The whole gate was run four times on the draft build before it passed. What it found, each a cause and not a
+detail:
+
+- **A street over a tunnel was "beside" it.** The rule that keeps lanes 2.9 m apart did not know heights: the
+  Boulevard Jean Ulveling, over the Tunnel René Konen, was driven 2 m off its carriageway (2,356 of the 3,318 car
+  samples off the drawn road). Beside now means on the same level, and a lane moves over no further than its own
+  carriageway's edge. The tunnel under it had been jammed all day by the same fault; it flows now.
+- **Making way for a siren, through the next lane.** With the jam gone the overlap showed where it really was: in
+  a simulated morning 272 of 385 seconds on the Pont Viaduc, where a car in the middle lane of three pulled over
+  "to the kerb" through the cars on its right. A vehicle now moves over only into room that is free; a corridor
+  is made only where every vehicle beside it can leave the siren its width; a siren pulls out onto the oncoming
+  lane only when that lane is clear beside its whole length. The Pont Viaduc's four lanes (three and a bus lane
+  the other way) share its width evenly; they had lain 2.2 m, 3.2 m and 2.2 m apart. The same morning after: 63
+  seconds.
+- **A vehicle lies along its way.** The funicular's cabin, 14 m long and drawn level, went through the roof of
+  its tunnel. Every vehicle now rises along its heading as its road or track does, its uprights upright. A bus on
+  a ramp of one in ten had stood 0.6 m into the road at one end.
+- **The tunnel view and the landmark views knew nothing of the lamps.** Lamps and an event's objects are now
+  faded with the city in the tunnel view. The landmark views are compared with the tiles, and are taken without
+  the things that stand on them.
+- **Events of lights only.** The viewer's check assumed every event has objects. Fireworks and the torchlight
+  procession are tested by their lights at their hour (check C12c).
+- **The season check knew nothing of bare trees.** "A season changes only the trees and the green ground" was
+  tested as one frame against another. A bare tree casts no crown shadow, so winter changed 16,419 pixels outside
+  the masks, 12,295 of them shadows. The rule is now tested in three parts: the map without its trees in every
+  season (0 pixels outside the green ground); summer against autumn with the trees in leaf (0); and winter, where
+  beside the bare trees the frame is the frame without trees (check V5b).
+- **Lamps counted as an event's objects, and the events switch hid the construction sites.** The list of what
+  stands on the map is now made in one place: the day's events' objects unless events are off, the sites' unless
+  works are off. The check counts an event's objects with the lamps and the sites off.
+
+The funicular's cabin is sized to its way's section, 2.5 m by 3.0 m, which is the default for a way the map gives
+no width or height: an assumption.
+
+### 49.11 The gate
+
+The fine build and the whole gate, on the laptop: 71 of 71 stages, 260 checks passed, none failed (184 minutes).
+The draft build passed the same gate first. Tests: 273 in Python, 62 in the viewer.
+
+| Check | Result | Limit |
+|---|---|---|
+| L12.5 seconds two drawn vehicles overlap, per vehicle-hour (a simulated weekday) | 0.126 | at most 0.25 |
+| L12.8 stuck vehicles taken off the streets, per hour | 6.0 | at most 10 |
+| L4.2 car samples on drawn road | 0.9993 | at least 0.995 |
+| L12.4 tram and train samples on drawn track | 1.0 | at least 0.995 |
+| L12.6 timetable buses with no room to be put on the streets (of 5,272) | 0.0002 | at most 0.01 |
+| L12.7a buses that left a stop early (of 6,119 departures) | 0 | 0 |
+| L12.7b seconds late leaving a stop, nine buses in ten | 23.6 | at most 60 |
+| L12.1a, X3a to X3d vehicles in tunnels: drawn past a portal, lost, or outside their tube | 0 | 0 |
+| LP1 to LP3 lamps outside the area, in a building, in water | 0 | 0 |
+| LP5 lit streets' length with a lamp within 1.5 spacings | 0.9993 | at least 0.9 |
+| TB1 crown pixels of broadleaved trees in the leafless tiles | 0 | 0 |
+| V5, V5b pixels a season changes outside the trees and the green ground | 0 | 0 |
+| C13 an event's objects left with events off | 0 | 0 |
+| C15 pixels an event's objects shade (10:00) | 8,220 | at least 200 |
+| C16 pixels the street lamps light (23:00); vehicles with lamps at night | 120,174; 46 of 46 | at least 200; 41 |
+| C17 pixels of water that move in 1.5 s at a weir; with the flow off | 13,889; 0 | at least 200; 0 |
+| L13.5, L13.5a site objects that cannot stand where they are; sites with no fence | 0 | 0 |
+| C2b panning, frames per second | 119.4 | at least 60 |
+| C8 a frame at rest or of a drag (ms) | 8.6 | at most 16.7 |
+
+The release is 2.9 GB on disk at the fine detail (2.2 GB in section 48): the leafless trees add 157 MB as their
+own layer and 552 MB as a second merged set.
+
+### 49.12 Known limits
+
+- A bus turning in a junction 4 m wide sweeps the corner.
+- A siren that has pulled out to overtake can still meet a vehicle standing beyond the stretch it looked along.
+- A lane beside a rail on a street too narrow for both stays on the street: a vehicle there can be nearer a tram
+  than its width.
+- The funicular's hours and peak hours are assumed. Its lowest 32 m, which the map tags as a tunnel, are solved
+  much too steep (the track dives to the valley floor under the station): seen only in the tunnel view.
+- In the leafless months no crown casts a shadow, and boughs do not cast theirs. A lamp's light casts no shadow.
+  A vehicle's shadow is that of a level box.
+- The `buffers` layer has summer crowns in winter.
+- Place d'Armes and Place de la Constitution lie outside the test area: recorded, not laid out.
+- Construction: only the sites the map knows. Road works are not in the data. A fence seen end-on on a slope
+  reads as a dark ladder.
+- The release grows by the leafless tree tiles.
+
+### 49.13 Looked over before showing
+
+Pictures of the fine build, whole and cropped:
+
+- **Night** in the Grund: windows, a lamp in the park, the lamps' pools of light on the Knuedler.
+- **Winter**, 15 January at 13:00: bare trees at one and four times; trunks brown with their outline, birches
+  pale, each foot in a patch of earth.
+- **Place Guillaume II** on 5 December at 13:00 and at dusk: the ride, the slide, the advent house, lights in the
+  trees.
+- **The notes**: the footway at the Bock lies on the ground (10); the Montée de Clausen crosses its gap on a wall
+  (11); the gate tower of the Rue du Rham has its two arches and the street runs through (13).
+- **The two larger construction sites**: fence, cabin, excavator, earth, pallets. Where a fence runs straight up
+  a slope towards the eye it reads as a dark ladder (49.12).
+- **The funicular** on its slope: the cabin lies along the track.
+
+Seen and left, because it is not of this step and is a matter of the light's look: **winter midday**. From late
+November to late January the sun stays under 19 degrees, the height at which flat ground passes from the
+cartoon light's "half lit" to "lit" (`light.json`, bands 0.15 and 0.5 with wrap 0.35). All day the ground sits
+on that line: paving comes out blotched, and shadows near black. It was so before this work; it shows more now
+that winter is a season one looks at.
+
+### 49.14 Open questions
+
+44, 46, 65, 66, 67 and 69 stand. New:
+
+70. Widen the test area to take in Place d'Armes and Place de la Constitution (a new download of height data)?
+71. Construction beyond the sites the map knows: the city's list of road works (a new download)?
+72. Winter midday light (49.13): give the ground a light that does not sit on a band's edge under a low sun?
