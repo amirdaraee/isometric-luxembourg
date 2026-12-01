@@ -506,11 +506,120 @@ def pumpkin():
 STALL_COLOURS = [list(_c("events", "stall_" + n)) for n in ("yellow", "red", "blue", "green", "orange")]
 
 
+# ---- Winterkids (the Knuedler in the Christmas season) and the other squares' big things ---------------------------
+# The owner, 1 Dec 2026, of the chalets and the fir first drawn there: "this is not like the actuall christmas
+# market in this place". The city's page for the season (vdl.lu, "Winterkids", 20 Nov 2026 to 3 Jan 2027) names
+# what stands on Place Guillaume II: a ride of flying reindeer, a giant slide ridden on a tube, trampolines, and a
+# chalet whose front is an advent calendar. How they are arranged it does not say.
+
+RIDE_BLUE, RIDE_WHITE = _c("events", "ride_blue"), _c("events", "ride_white")
+ADVENT_RED, ADVENT_GREEN, NET = _c("events", "advent_red"), _c("events", "advent_green"), _c("events", "net")
+
+
+def wedge(x0, x1, y0, y1, z0, za, zb, colour, part=None):
+    """A box whose top slopes from height za at x0 to zb at x1."""
+    b = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)]
+    t = [(x0, y0, za), (x1, y0, zb), (x1, y1, zb), (x0, y1, za)]
+    return np.array(b + t, float), colour, part
+
+
+def slide():
+    """The giant slide: a wooden tower with stairs at one end, a white run of three lanes down from it between blue
+    rails, lamps along the rails. It is ridden towards +x."""
+    p = [box(-11.0, 0, 0.0, 3.0, 5.4, 8.2, WOOD),
+         hexa(-12.8, -9.2, -3.0, 3.0, 8.2, 9.6, WOOD_DARK, front=1.8, back=1.8),
+         wedge(-9.5, 10.0, -2.6, 2.6, 0.0, 7.6, 0.7, RIDE_WHITE),
+         box(12.0, 0, 0.0, 4.0, 5.2, 0.7, RIDE_WHITE)]
+    for y in (-2.7, 2.7):
+        p.append(wedge(-9.5, 10.0, y - 0.12, y + 0.12, 0.0, 8.3, 1.4, RIDE_BLUE))
+    for y in (-0.87, 0.87):
+        p.append(wedge(-9.5, 10.0, y - 0.05, y + 0.05, 0.0, 7.72, 0.82, RIDE_BLUE))
+    p += bulbs([(x, s * 2.7, 8.45 - (x + 9.5) * (6.9 / 19.5)) for x in np.arange(-9.0, 10.0, 1.6) for s in (-1, 1)])
+    return p
+
+
+def reindeer_ride():
+    """The ride of flying reindeer: a round floor, a mast, a striped canopy, and six sleighs each behind its
+    reindeer, some up and some down."""
+    p = frustum(0, 0, 0.0, 0.35, 5.0, 5.0, ADVENT_RED, n=12)
+    p += frustum(0, 0, 0.35, 6.2, 0.5, 0.4, CREAM, n=8)
+    p += frustum(0, 0, 5.6, 7.2, 5.2, 0.3, None, n=12, stripes=(ADVENT_RED, CREAM))
+    p.append(box(0, 0, 7.2, 0.4, 0.4, 0.6, GOLD, part=GLOW))
+    for i in range(6):
+        a, up = i * np.pi / 3, 1.0 + (1.6 if i % 2 else 0.5)
+        c, s = np.cos(a), np.sin(a)
+        p.append(box(3.6 * c, 3.6 * s, up, 1.3, 1.3, 0.7, ADVENT_RED))                     # the sleigh
+        p.append(box(3.6 * c - 1.3 * s, 3.6 * s + 1.3 * c, up + 0.15, 0.7, 0.7, 0.85, WOOD))   # its reindeer, ahead of it
+        p.append(box(3.6 * c - 1.8 * s, 3.6 * s + 1.8 * c, up + 0.9, 0.35, 0.35, 0.4, WOOD_DARK))
+        p.append(box(3.6 * c, 3.6 * s, up + 0.7, 0.07, 0.07, 5.6 - up - 0.7, GOLD))        # the arm it hangs from
+    p += bulbs([(5.3 * np.cos(a), 5.3 * np.sin(a), 5.65) for a in np.arange(0, 2 * np.pi, np.pi / 12)])
+    return p
+
+
+def trampolines():
+    """Four trampolines side by side, each between two masts with a beam over it (the ropes hang from it)."""
+    p = []
+    for i in range(4):
+        y = (i - 1.5) * 3.4
+        p += [box(0, y, 0.45, 2.8, 2.8, 0.12, NET), box(0, y, 0.0, 3.0, 3.0, 0.45, RIDE_BLUE),
+              box(-1.6, y, 0.0, 0.12, 0.12, 6.0, RIDE_WHITE), box(1.6, y, 0.0, 0.12, 0.12, 6.0, RIDE_WHITE),
+              box(0, y, 5.9, 3.3, 0.12, 0.12, RIDE_WHITE)]
+    return p
+
+
+def advent_house():
+    """The advent-calendar house: a tall chalet whose front is 24 doors in four rows, red, green and gold, lit from
+    behind; a counter at its foot."""
+    D, W, Ht = 6.0, 8.4, 6.6
+    p = [box(0, 0, 0.0, D, W, Ht, WOOD_DARK),
+         hexa(-D / 2 - 0.5, D / 2 + 0.5, -W / 2 - 0.4, W / 2 + 0.4, Ht, Ht + 2.4, WOOD, side=W / 2 + 0.4),
+         box(D / 2 + 0.01, 0, 0.9, 0.04, W - 1.6, 1.1, _c("events", "counter_chalet"), part=903),
+         box(D / 2 + 0.25, 0, 0.82, 0.5, W - 1.2, 0.08, WOOD_PALE)]
+    cols = (ADVENT_RED, ADVENT_GREEN, GOLD)
+    for r in range(4):
+        for c in range(6):
+            p.append(box(D / 2 + 0.03, (c - 2.5) * 1.25, 2.3 + r * 1.05, 0.06, 0.85, 0.8, cols[(r * 6 + c * 5 + r) % 3], part=GLOW))
+    p += bulbs([(D / 2 + 0.55, y, Ht - 0.05) for y in np.arange(-W / 2, W / 2 + 0.01, 0.7)])
+    return p
+
+
+def big_wheel():
+    """A big wheel of 32 m (Place de la Constitution's): two legs, a rim of 24 pieces with a cabin under every
+    second, a hub, lamps round the rim. It turns in the plane across its front (x is its front)."""
+    R, cz = 15.0, 17.0
+    p = [box(0, s * 6.0, 0.0, 1.0, 1.0, cz, RIDE_WHITE) for s in (-1, 1)]
+    p += [box(0, 0, 0.0, 6.0, 14.0, 0.6, RIDE_WHITE), box(0, 0, cz - 0.5, 1.4, 1.4, 1.0, ADVENT_RED)]
+    for i in range(24):
+        a = i * np.pi / 12
+        y, z = R * np.cos(a), cz + R * np.sin(a)
+        p.append(box(0, y, z - 0.25, 0.5, 2.6 if abs(np.sin(a)) > 0.7 else 1.2, 0.5 if abs(np.sin(a)) > 0.7 else 2.6, RIDE_WHITE))
+        if i % 2 == 0:
+            p.append(box(0, y, z - 2.0, 1.6, 1.4, 1.5, ADVENT_RED if i % 4 else GOLD))
+    p += [box(0, 0, cz - 0.2, 0.3, 2 * R, 0.4, RIDE_WHITE), box(0, 0, cz - R, 0.3, 0.4, 2 * R, RIDE_WHITE)]     # two spokes' lines
+    p += bulbs([(0.4, R * np.cos(a), cz + R * np.sin(a)) for a in np.arange(0, 2 * np.pi, np.pi / 24)], size=0.4)
+    return p
+
+
+def pyramid():
+    """A Christmas pyramid: three round storeys of wood, each smaller than the one under it, lamps at their rims,
+    and its sails on top."""
+    p = []
+    for z0, z1, r in ((0.0, 3.2, 4.2), (3.2, 6.2, 3.2), (6.2, 8.8, 2.2)):
+        p += frustum(0, 0, z0, z0 + 0.3, r + 0.4, r + 0.4, WOOD_DARK, n=8)
+        p += frustum(0, 0, z0 + 0.3, z1, r * 0.55, r * 0.55, WOOD, n=8)
+        p += [box((r - 0.2) * np.cos(a), (r - 0.2) * np.sin(a), z0 + 0.3, 0.2, 0.2, z1 - z0 - 0.3, WOOD_PALE) for a in np.arange(0, 2 * np.pi, np.pi / 4)]
+        p += bulbs([((r + 0.3) * np.cos(a), (r + 0.3) * np.sin(a), z0 + 0.4) for a in np.arange(0, 2 * np.pi, np.pi / 8)])
+    p += [box(0, 0, 8.8, 0.3, 0.3, 1.6, WOOD_DARK), box(0, 0, 10.3, 9.0, 0.9, 0.1, WOOD_PALE), box(0, 0, 10.32, 0.9, 9.0, 0.1, WOOD_PALE)]
+    return p
+
+
 def objects():
     """kind -> (parts, the colours an instance may have)."""
     return {"chalet": (chalet(), []), "market_tent": (market_tent(), []), "fair_stall": (fair_stall(), STALL_COLOURS),
             "marquee": (marquee(), []), "fir": (fir(), []), "roundabout": (roundabout(), []), "arch": (arch(), []),
-            "stage": (stage(), []), "pumpkin": (pumpkin(), [])}
+            "stage": (stage(), []), "pumpkin": (pumpkin(), []),
+            "slide": (slide(), []), "reindeer_ride": (reindeer_ride(), []), "trampolines": (trampolines(), []),
+            "advent_house": (advent_house(), []), "big_wheel": (big_wheel(), []), "pyramid": (pyramid(), [])}
 
 
 # ---- street furniture (layer 10) ---------------------------------------------------------------------------------

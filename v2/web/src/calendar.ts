@@ -45,6 +45,15 @@ export const RULES: Record<string, Rule> = {
     const j1 = day(y, 7, 1), sat = j1 + ((6 - weekday(j1) + 7) % 7) + 14;
     return [sat, sat];
   },
+  // the Winterkids' village: from 19 December to the end of Winterlights
+  winterkidsVillage: (y) => [day(y, 12, 19), RULES.winterlights(y)[1]],
+  // National Day's eve: 22 June (the torchlight procession, the fireworks)
+  nationalEve: (y) => [day(y, 6, 22), day(y, 6, 22)],
+  // the Schueberfouer's last evening: the fair opens on the Friday between 20 and 26 August and runs twenty days
+  schueberfouerClose: (y) => {
+    const a20 = day(y, 8, 20), open = a20 + ((5 - weekday(a20) + 7) % 7);
+    return [open + 19, open + 19];
+  },
   // Halloween: from the Saturday of the week before to 31 October
   halloween: (y) => {
     const o31 = day(y, 10, 31);

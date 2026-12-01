@@ -225,7 +225,7 @@ def phase1(g0_checks) -> list:
               code=LAYER_CODE, params=_detail, doc="the merged set of the leafless months: with the bare trees"),
         Stage("layer_models", models.build, deps=(), raw=lambda area: [_layer_raw(area)[0]],         # their paints: palette.json
               doc="layers 12 and 13: the vehicles and the events' objects as models"),
-        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light"),
+        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport"),
               code=GEO + ("v2.layers.models", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
               raw=lambda area: [events.SOURCE],
               doc="layer 13: the events of the area and where their objects can stand"),

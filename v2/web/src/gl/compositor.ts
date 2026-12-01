@@ -26,7 +26,7 @@ import { retryWaitMs, Stale } from "../loadq.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
-import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
+import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, SPARK_FS, SPARK_VS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
@@ -109,6 +109,9 @@ export class Compositor {
    * boxes that cast them (eight floats each); the models' sizes and kinds (a fir casts a cone's shadow). */
   private dyn: { fb: WebGLFramebuffer; tex: WebGLTexture } | null = null;
   private castBuf: WebGLBuffer | null = null; private castData = new Float32Array(8 * 1024);
+  /** The events' points of light this frame (events.ts eventSparks: eight floats each). */
+  private progSpark!: Prog; private sparkBuf: WebGLBuffer | null = null; private sparks: { data: Float32Array; n: number } | null = null;
+  setSparks(data: Float32Array | null, n = 0) { this.sparks = data && n ? { data, n } : null; }
   /** The street lamps (lights.ts), and as things: their models' instances. */
   private lamps: (ReturnType<typeof streetLamps> & { kinds: string[] }) | null = null;
   private lampThings: { buf: WebGLBuffer; runs: ModelRun[]; key: string } | null = null;
@@ -176,6 +179,7 @@ export class Compositor {
     this.progLamp = new Prog(gl, compile(gl, LAMP_VS, LAMP_FS));
     this.progLights = new Prog(gl, compile(gl, LIGHTS_VS, LIGHTS_FS));
     this.progCast = new Prog(gl, compile(gl, CAST_VS, CAST_FS));
+    this.progSpark = new Prog(gl, compile(gl, SPARK_VS, SPARK_FS));
     this.progLook = new Prog(gl, compile(gl, FULL_VS, LOOK_FS));
     this.cube = this.makeCube();
     this.vehBuf = gl.createBuffer()!;
@@ -1283,6 +1287,27 @@ export class Compositor {
         for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
         gl.disable(gl.BLEND);
       }
+    }
+    // ------------------------------------------------------------ 3c. an event's points of light
+    if (this.sparks && !st.off.has("night") && !st.off.has("light") && !st.off.has("events") && st.debug === 0) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fbDepth);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      const p = this.progSpark;
+      gl.useProgram(p.p);
+      this.setView(p, view); this.setCam(p);
+      p.f("uEps", cfg.night.depth_eps_m);
+      p.f("uNight", dusk);
+      this.bindQuad(p);
+      this.sparkBuf ??= gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.sparkBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, this.sparks.data.subarray(0, this.sparks.n * 8), gl.DYNAMIC_DRAW);
+      const at = ["aA", "aB"].map((name) => gl.getAttribLocation(p.p, name));
+      at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(a, 1); });
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.sparks.n);
+      for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     }
     // ------------------------------------------------------------ 4. look, to the canvas
     // (tunnel view on: faded, into the tunnel pass's target; a city debug frame is shown as it is)

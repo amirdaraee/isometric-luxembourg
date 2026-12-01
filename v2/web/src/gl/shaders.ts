@@ -939,6 +939,42 @@ void main() {
   oColor = vec4(alb * vC.rgb * (vC.a * a * facing * uNight), 1.0);
 }`;
 
+/** An event's points of light (events.ts eventSparks): lights in trees, torches, a firework's sparks. A small
+ * round glow where each is, as big on the screen as its size on the ground (two pixels at the least), laid over
+ * the frame and hidden behind whatever is nearer. */
+export const SPARK_VS = `#version 300 es
+in vec2 aCorner;
+in vec4 aA;              // local E, N, z; size (m)
+in vec4 aB;              // r g b, strength
+${CAM_GLSL}
+${VIEW_GLSL}
+uniform float uEps;
+out vec2 vUV;
+flat out vec4 vB;
+void main() {
+  vec3 m = projectLocal(aA.xyz);
+  float r = max(aA.w / uMpp * uView.z, 2.0);
+  gl_Position = vec4(mapToClip(m.xy) + (aCorner * 2.0 - 1.0) * r / uSize * 2.0, depth01(m.z - uEps) * 2.0 - 1.0, 1.0);
+  vUV = aCorner * 2.0 - 1.0;
+  vB = aB;
+}`;
+
+export const SPARK_FS = `#version 300 es
+precision highp float;
+in vec2 vUV;
+flat in vec4 vB;
+uniform float uNight;
+out vec4 oColor;
+void main() {
+  float r = length(vUV);
+  if (r > 1.0) discard;
+  float a = smoothstep(1.0, 0.25, r) * 0.6 + smoothstep(0.45, 0.0, r) * 0.7;
+  // a strength over 2 is a flame's or a firework's (less 2): it shows by day too, at 0.45; a lamp's only from dusk
+  float k = vB.a > 1.5 ? (vB.a - 2.0) * max(uNight, 0.45) : vB.a * uNight;
+  // laid over the frame, not added to it: a spark over the paper beyond the map (a firework's, in the sky) shows too
+  oColor = vec4(vB.rgb, min(a * k, 1.0));
+}`;
+
 // ------------------------------------------------------------------------------------------------ look (layer 14)
 /** Grade (a projection: channels clamped, saturation capped, so applying it twice changes nothing) and ink where the
  * geometry breaks (depth steps, creases), never from colour. */

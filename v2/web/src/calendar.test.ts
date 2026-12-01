@@ -36,3 +36,11 @@ test("the broadleaved trees are leafless from mid November to the end of March",
   for (const [m, day, bare] of [[11, 14, false], [11, 15, true], [12, 1, true], [1, 20, true], [3, 31, true], [4, 1, false], [6, 24, false], [10, 31, false]] as const)
     assert.equal(bareOf(d(m, day)), bare, `${day}.${m}.`);
 });
+
+test("National Day's eve, the Winterkids' village and the Schueberfouer's last evening", () => {
+  const on = (rule: string, y: number, m: number, d: number) => ruleOn(rule, day(y, m, d));
+  assert.ok(on("nationalEve", 2026, 6, 22) && !on("nationalEve", 2026, 6, 23) && !on("nationalEve", 2026, 6, 21));
+  assert.ok(!on("winterkidsVillage", 2026, 12, 18) && on("winterkidsVillage", 2026, 12, 19) && on("winterkidsVillage", 2027, 1, 3) && !on("winterkidsVillage", 2027, 1, 4));
+  // v1's research: 2026 the fair runs from Friday 21 August to Wednesday 9 September, 2025 from 22 August to 10 September
+  assert.ok(on("schueberfouerClose", 2026, 9, 9) && !on("schueberfouerClose", 2026, 9, 8) && on("schueberfouerClose", 2025, 9, 10));
+});

@@ -139,6 +139,67 @@ def place(objs, boxes, blockers, trunks, water, area, keep_out, ground, stands=N
     return kept, why
 
 
+# ---- what flares and moves (drawn by the viewer as points of light) ------------------------------------------------
+
+def tree_lights(T, places, spec):
+    """Lights in the trees within spec.within_m of an event's places: for each such tree of spec.least_height_m or
+    more, points up its trunk and through its crown, as [e, n, z]. Where each hangs is a hash of the tree's place
+    in the survey, so it is the same in every build."""
+    from v2.layers import detail
+    out = []
+    e, n, base, h, r = (T[k].astype(float) for k in ("e", "n", "base_z", "height", "crown_r"))
+    for pl in places:
+        near = np.flatnonzero((np.hypot(e - pl["at"][0], n - pl["at"][1]) < spec["within_m"]) & (h >= spec["least_height_m"]))
+        for i in near:
+            k = int(np.clip(h[i] * 2.2, 10, 40))
+            u = detail.ihash(np.full(k * 3, int(i), np.int64), np.arange(k * 3)).reshape(k, 3)
+            for j in range(k):
+                up = 0.12 + 0.8 * (j + u[j, 0]) / k                       # from the foot of the trunk to near the top
+                out_r = 0.3 if up < 0.35 else r[i] * 0.75 * np.sqrt(u[j, 1]) * np.sin(np.pi * min((up - 0.3) / 0.7, 1.0)) + 0.3
+                a = 2 * np.pi * (u[j, 2] if up >= 0.35 else j * 0.31)
+                out.append([round(float(e[i] + out_r * np.cos(a)), 2), round(float(n[i] + out_r * np.sin(a)), 2), round(float(base[i] + up * h[i]), 2)])
+    return out
+
+
+def torch_route(graph, area, spec, ground):
+    """A procession's way: along the named streets, from their far end to the end nearest the first of the places
+    it goes on to, then to those places. [e, n, z] every two metres or so."""
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.csgraph import dijkstra
+    edges = [e for e in graph["edges"] if e.get("name") in spec["streets"] and e["mode"] in ("road", "path", "steps")
+             and area.intersects(shapely.LineString(e["en"]))]
+    then = [np.array(p, float) for p in spec["then"]]
+    pts = []
+    if edges:
+        ids = sorted({n for e in edges for n in (e["a"], e["b"])})
+        ix = {n: i for i, n in enumerate(ids)}
+        at = {}
+        for e in edges:
+            at[e["a"]], at[e["b"]] = np.array(e["en"][0]), np.array(e["en"][-1])
+        rows = [ix[e["a"]] for e in edges] + [ix[e["b"]] for e in edges]
+        cols = [ix[e["b"]] for e in edges] + [ix[e["a"]] for e in edges]
+        w = [e["length"] for e in edges] * 2
+        G = csr_matrix((w, (rows, cols)), shape=(len(ids), len(ids)))
+        end = min(ids, key=lambda n: float(np.hypot(*(at[n] - then[0]))))
+        D, pred = dijkstra(G, indices=ix[end], return_predecessors=True)
+        far = int(np.argmax(np.where(np.isfinite(D), D, -1)))
+        chain = [far]
+        while chain[-1] != ix[end] and pred[chain[-1]] >= 0:
+            chain.append(int(pred[chain[-1]]))
+        by = {(ix[e["a"]], ix[e["b"]]): e for e in edges}
+        for u, v in zip(chain[:-1], chain[1:]):
+            e = by.get((u, v))
+            en = np.array(e["en"]) if e is not None else np.array(by[(v, u)]["en"])[::-1]
+            pts += en.tolist() if not pts else en[1:].tolist()
+    pts += [p.tolist() for p in then]
+    P = np.array(pts, float)
+    cum = np.r_[0.0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    s = np.arange(0.0, cum[-1], 2.0)
+    x, y = np.interp(s, cum, P[:, 0]), np.interp(s, cum, P[:, 1])
+    z = np.asarray(ground(x, y), float) + 1.9                        # a torch is carried at head height
+    return [[round(float(a), 2), round(float(b), 2), round(float(c), 2)] for a, b, c in zip(x, y, z)]
+
+
 def height_map(folder):
     """The released shadow height map of a layer_light folder."""
     from v2.layers.common import unpack_bin
@@ -166,6 +227,7 @@ def build(ctx):
     boxes = {m["kind"]: m["box"] for m in info}
     colours = {m["kind"]: len(m["colours"]) for m in info}
     out, left = [], {}
+    rgb = lambda name: [int(v) for v in models._c("events", name)]      # noqa: E731
     for ev in spec["events"]:
         rows, places = [], []
         for pl in ev["places"]:
@@ -177,8 +239,23 @@ def build(ctx):
             for i, (kind, e, n, z, face, scale) in enumerate(kept):
                 col = (len(rows) * 2 + len(rows) // 3) % colours[kind] if colours[kind] else -1     # no two neighbours alike
                 rows.append([index[kind], round(e, 2), round(n, 2), round(z, 2), round(math.radians(face), 4), col, scale])
-        if rows:
+        more = {}
+        if ev.get("tree_lights") and ev["places"]:
+            more["sparks"] = {"at": tree_lights(T, ev["places"], ev["tree_lights"]), "rgb": rgb(ev["tree_lights"]["colour"])}
+        if ev.get("torches"):
+            t = ev["torches"]
+            graph = json.loads((ctx.dep("scene_transport") / "graph.json").read_text())
+            more["torches"] = {"route": torch_route(graph, area, t, terrain.sample), "rgb": rgb(t["colour"]),
+                               **{k: t[k] for k in ("from_hour", "minutes", "every_m", "speed_m_s")}}
+        if ev.get("fireworks"):
+            f = ev["fireworks"]
+            z = float(terrain.sample(np.array([f["at"][0]]), np.array([f["at"][1]]))[0]) if area.buffer(100).contains(shapely.Point(f["at"])) else None
+            more["fireworks"] = {"e": f["at"][0], "n": f["at"][1], "z": round((z if z is not None and np.isfinite(z) else float(np.nanmedian(terrain.sample(*np.array(area.exterior.coords).T)))) + f["above_m"], 1),
+                                 "rgb": [rgb(c) for c in f["colours"]], **{k: f[k] for k in ("from_hour", "minutes", "burst_m")}}
+        if rows or more:
             out.append({"id": ev["id"], "name": ev["name"], "rule": ev["rule"], "season": ev.get("season"), "hour": ev.get("hour"),
-                        "note": ev.get("note", ""), "places": places, "objects": rows})
+                        "note": ev.get("note", ""), "places": places, "objects": rows, **more})
     (ctx.out / "events.json").write_text(json.dumps({"events": out}, ensure_ascii=False))
-    return {"events": {e["id"]: len(e["objects"]) for e in out}, "left_out": left}
+    return {"events": {e["id"]: len(e["objects"]) for e in out}, "left_out": left,
+            "lights": {e["id"]: {k: (len(e[k]["at"]) if k == "sparks" else len(e[k].get("route", [])) or 1) for k in ("sparks", "torches", "fireworks") if k in e}
+                       for e in out if any(k in e for k in ("sparks", "torches", "fireworks"))}}

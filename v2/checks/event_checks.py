@@ -11,6 +11,7 @@ import json
 import math
 
 import numpy as np
+import shapely
 from shapely.ops import unary_union
 
 from v2.checks.framework import Report
@@ -44,8 +45,23 @@ def check_events(ctx):
     # the events
     spec = json.loads(events.SOURCE.read_text())
     have = {e["id"]: e for e in J["events"]}
-    missing = [e["id"] for e in spec["events"] if not have.get(e["id"], {}).get("objects")]
-    rep.at_most("L13.2a", "events of the list with no object standing", len(missing), 0, missing)
+    lights = ("sparks", "torches", "fireworks")
+    missing = [e["id"] for e in spec["events"] if not have.get(e["id"], {}).get("objects") and not any(k in have.get(e["id"], {}) for k in lights)]
+    rep.at_most("L13.2a", "events of the list with no object standing and nothing that flares or moves", len(missing), 0, missing)
+    # what flares and moves: lights in trees hang in the area and over the ground; a procession has a way to go
+    area0 = area_polygon(ctx.area)
+    off = []
+    for e in J["events"]:
+        if "sparks" in e:
+            P = np.array(e["sparks"]["at"], float)
+            if not len(P) or not shapely.contains_xy(area0, P[:, 0], P[:, 1]).all():
+                off.append([e["id"], "lights in trees outside the area, or none"])
+        if "torches" in e and len(e["torches"]["route"]) * 2.0 < 100.0:
+            off.append([e["id"], "the procession's way is under 100 m"])
+    rep.at_most("L13.3", "events whose lights in trees are not in the area, or whose procession has no way to go", len(off), 0, off)
+    rep.info("L13.3b", "lights in trees, the procession's way (m), fireworks, by event",
+             {e["id"]: {"tree lights": len(e.get("sparks", {}).get("at", [])), "way_m": len(e.get("torches", {}).get("route", [])) * 2,
+                        "fireworks": "fireworks" in e} for e in J["events"] if any(k in e for k in lights)})
     area = area_polygon(ctx.area)
     fps = list(footprints(load(ctx.dep("scene_buildings"))))
     T = np.load(ctx.dep("scene_trees") / "trees.npz")

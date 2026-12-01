@@ -280,7 +280,19 @@
   "stall_red":     {"rgb": [206, 60, 52],   "src": "v2 phase 3 (the events' objects, from photographs of each event at its place; owner 30 Nov 2026)"},
   "stall_blue":    {"rgb": [58, 120, 186],  "src": "v2 phase 3 (the events' objects, from photographs of each event at its place; owner 30 Nov 2026)"},
   "stall_green":   {"rgb": [70, 150, 96],   "src": "v2 phase 3 (the events' objects, from photographs of each event at its place; owner 30 Nov 2026)"},
-  "stall_orange":  {"rgb": [226, 122, 46],  "src": "v2 phase 3 (the events' objects, from photographs of each event at its place; owner 30 Nov 2026)"}
+  "stall_orange":  {"rgb": [226, 122, 46],  "src": "v2 phase 3 (the events' objects, from photographs of each event at its place; owner 30 Nov 2026)"},
+  "ride_blue":     {"rgb": [66, 122, 196],  "src": "v2 phase 3 (Winterkids on the Knuedler: the slide's rails, the trampolines' frames)"},
+  "ride_white":    {"rgb": [240, 242, 240], "src": "v2 phase 3 (Winterkids: the slide's run, a big wheel's steel)"},
+  "advent_red":    {"rgb": [178, 44, 42],   "src": "v2 phase 3 (Winterkids: the advent-calendar house's doors, the reindeer ride's sleighs)"},
+  "advent_green":  {"rgb": [42, 108, 68],   "src": "v2 phase 3 (Winterkids: the advent-calendar house's doors)"},
+  "net":           {"rgb": [52, 56, 62],    "src": "v2 phase 3 (Winterkids: a trampoline's bed)"},
+  "tree_light":    {"rgb": [255, 214, 140], "src": "v2 phase 3 (fairy lights in the trees round a Christmas market)"},
+  "torch":         {"rgb": [255, 150, 60],  "src": "v2 phase 3 (the torches of National Day's eve)"},
+  "firework_gold": {"rgb": [255, 208, 110], "src": "v2 phase 3 (fireworks)"},
+  "firework_red":  {"rgb": [255, 86, 80],   "src": "v2 phase 3 (fireworks)"},
+  "firework_green": {"rgb": [120, 240, 130], "src": "v2 phase 3 (fireworks)"},
+  "firework_blue": {"rgb": [120, 170, 255], "src": "v2 phase 3 (fireworks)"},
+  "firework_white": {"rgb": [255, 250, 240], "src": "v2 phase 3 (fireworks)"}
  },
  "furniture": {
   "note": "Street furniture drawn as models (v2/layers/models.py): the street lamps of layer 10. v2's own.",

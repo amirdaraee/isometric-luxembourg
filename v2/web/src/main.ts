@@ -13,7 +13,7 @@ import { luxDayMask, luxSeconds } from "./sim/transit.ts";
 import { TunnelIndex, type TunnelsData } from "./tunnels.ts";
 import { Vehicles, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
 import { day, type Day } from "./calendar.ts";
-import { eventsOn, instances, type EventInfo } from "./events.ts";
+import { eventSparks, eventsMove, eventsOn, instances, SPARK_FLOATS, type EventInfo } from "./events.ts";
 
 const t0 = performance.now();
 const canvas = document.getElementById("map") as HTMLCanvasElement;
@@ -149,6 +149,8 @@ async function main() {
   let events: EventInfo[] = [];
   let pickedEvent: string | null = params.event;
   let eventsShown = "?";                       // the day and the pick the objects on the map are for
+  let eventsNow: EventInfo[] = [];             // the events on, for their points of light (events.ts eventSparks)
+  const sparkData = new Float32Array(SPARK_FLOATS * 2048);
   const luxDay = (t: Date): Day => {
     const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number);
     return day(y, m, d);
@@ -160,6 +162,7 @@ async function main() {
     if (key === eventsShown) return;
     eventsShown = key;
     const on = eventsOn(events, d, pickedEvent);
+    eventsNow = on;
     const o = instances(on, models, idx.camera.origin_en);
     comp.setObjects(o.inst, o.runs, o.key);
     hooks.events = on.map((e) => e.id);
@@ -342,6 +345,12 @@ async function main() {
       veh.update(sec, luxDayMask(now()));
       simDirty = true;
     }
+    // an event's points of light: lights in trees, torches, fireworks (those that move ask for frame after frame)
+    if (eventsNow.length && !off.has("events")) {
+      const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (params.nosim ? 0 : (t - t0) / 1000)) % 86400;
+      comp.setSparks(sparkData, eventSparks(eventsNow, sec, idx.camera.origin_en, sparkData));
+      if (!params.nosim && eventsMove(eventsNow, sec)) simDirty = true;
+    } else comp.setSparks(null);
     // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
     if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
     if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {

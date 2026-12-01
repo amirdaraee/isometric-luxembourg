@@ -36,6 +36,29 @@ lie across the test area's western edge; their markets come with the whole city.
 **Not drawn yet.** What moves or flares: National Day's fireworks and torchlight procession, the marathon's
 runners, New Year's sparkles (v1 had them as effects over the map). Light strung across lanes and in trees.
 
+**What flares and moves, and the Knuedler's Christmas (the owner, 1 Dec 2026: "do all the not done"; of the first
+Christmas market: "this is not like the actuall christmas market in this place").**
+- *Winterkids.* The city's page for the season (vdl.lu, 20 Nov 2026 to 3 Jan 2027) names what stands on Place
+  Guillaume II: a ride of flying reindeer, a giant slide ridden on a tube, trampolines, and the advent-calendar
+  house; from 19 December a village of chalets. Those are the models now (`slide`, `reindeer_ride`, `trampolines`,
+  `advent_house`), in place of the rows of chalets round a fir that were drawn from photographs of other years.
+  The page does not say how they are arranged, nor how many chalets the village has: both are the map's.
+- *The other squares.* Place d'Armes, Place de la Constitution and the Kinnekswiss lie outside the test area. What
+  stands there by the same pages is recorded with the event (`elsewhere`), and the big wheel and the pyramid are
+  made as models; a layout is written when the area holds the square.
+- *Points of light* (`events.py`, `events.ts` eventSparks, `SPARK_VS`). An event may have lights in the trees
+  within 60 m of its places (Winterlights: 488 on the Knuedler's trees), from dusk; a procession's torches, one
+  every 1.3 m, walking the named streets from their far end and on to the given places (National Day's eve, 22
+  June from 21:30: Côte d'Eich, Rue du Fossé, Place Guillaume II, Place Clairefontaine; no marchers, by the
+  brief); and fireworks: a shell every 1.7 s that climbs 2.2 s and bursts into 56 sparks (22 June at 23:00 for 17
+  minutes from the Pont Adolphe, whose place beyond the area is approximate; the Schueberfouer's last evening at
+  22:00 from the Red Bridge). Every spark's place is a hash of its number and the second: the same sky at the same
+  time. They are laid over the frame and hidden behind what is nearer.
+- *Not drawn, by what is known.* New Year: the city has no display and bans private fireworks (v1's research).
+  The marathon's runners: people.
+- Checks: L13.2a (an event has objects or lights), L13.3 (tree lights in the area, a procession has 100 m of way);
+  unit tests `events.test.ts`, `calendar.test.ts`.
+
 **Checks.**
 - L13.1 (gate) The tiles are the same with an event on or off: an event is objects only (rule 1).
 - L13.2 (gate) Every placed object is inside the area, off the buildings, the trunks and the water, and on level
