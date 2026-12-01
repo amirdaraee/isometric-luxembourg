@@ -399,7 +399,7 @@ def portal_mesh(scene, edge_ok=lambda e: True, ceiling=None):
             M.add(*arch_face(np.array([p[0], p[1], zz]), np.array([out[0], out[1], 0.0]), left, w, h, 0.3), CLASS["portal"], i, "ink.line")
     # a gateway (facades.gateways): the same dark arch, on the wall a way runs through
     index = {e["id"]: i for i, e in enumerate(g["edges"])}
-    for wl in (scene.facades or {}).get("walls", []):
+    for wl in (getattr(scene, "facades", None) or {}).get("walls", []):
         for gate in wl.get("gates", []):
             i = index.get(gate["edge"])
             nx, ny = wl["normal"]
