@@ -49,7 +49,7 @@
    "passed": true,
    "lines": [
     "PASS F30 windows the ground mostly covers, doors and shop fronts hanging or opening onto a drop: 0 (<= 0)",
-    "info F30b openings left out for the ground (windows, doors, shop fronts): {'windows': 5848, 'doors': 43, 'shopfronts': 89}",
+    "info F30b openings left out for the ground (windows, doors, shop fronts): {'windows': 5827, 'doors': 43, 'shopfronts': 89}",
     "PASS F1 walls with a window outside the wall outline: 0 (<= 0)",
     "PASS F2 walls with windows closer than the minimum gap: 0 (<= 0)",
     "PASS F3 walls whose window rows are not on their floor lines (straight rows): 0 (<= 0)",
@@ -58,14 +58,16 @@
     "PASS F26 dormer fronts that are not on their building's roof, are outside the rule's sizes, or do not have exactly one window and nothing else: 0 (<= 0)",
     "info F27 dormer windows, and the buildings that have them: [2617, 481]",
     "PASS F6 share of buildings >= 5 m tall and >= 40 m2 with at least one window: 0.995 (>= 0.9)",
-    "PASS F8 buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b): 0 (<= 0)",
+    "PASS F8 buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b; a gateway is a way in): 0 (<= 0)",
+    "PASS F37 gateways that reach out of their wall, or that an opening of the wall touches: 0 (<= 0)",
+    "info F37b gateways; buildings with one: [42, 23]",
     "PASS F9 doors or shop fronts on a party (shared) wall: 0 (<= 0)",
     "PASS F10 shop fronts reaching above the ground floor: 0 (<= 0)",
     "PASS F11 doors or shop fronts outside their wall outline: 0 (<= 0)",
     "PASS F12 doors or shop fronts not standing on the bottom of their wall (the ground): 0 (<= 0)",
     "PASS F13 windows overlapping a door or a shop front: 0 (<= 0)",
-    "PASS F14 share of OSM entrances at a building placed as doors: 0.9359 (>= 0.9)",
-    "info F15 doors and shop fronts by source: {'door rule': 1066, 'shopfront rule': 476, 'shopfront osm': 258, 'door osm': 73}",
+    "PASS F14 share of OSM entrances at a building placed as doors: 0.9333 (>= 0.9)",
+    "info F15 doors and shop fronts by source: {'door rule': 1064, 'shopfront rule': 469, 'shopfront osm': 252, 'door osm': 70}",
     "PASS F16 church walls with a window that is not the church rule's (its kind's width for its height and wall): 0 (<= 0)",
     "PASS F17 church walls with a window lower than its kind's least height, or reaching into the eave: 0 (<= 0)",
     "PASS F18 church walls with a shop front: 0 (<= 0)",
@@ -78,7 +80,7 @@
     "info F25 places of worship: how the entrance front was told, portal, rose; windows by kind; tower walls; buttresses; exceptions (tagged as a place of worship, not drawn as one): [{'Notre-Dame Cathedral': ['the OSM main entrance', True, True, {'traceried': 37, 'lancet': 44, 'rose': 1, 'belfry': 10}, 7, 0], 'Sainte-Cun\u00e9gonde': ['the tower end', True, True, {'lancet': 28, 'traceried': 5, 'oculus': 2, 'belfry': 8}, 4, 0], 'Saint-Mathieu': ['the tower end', True, True, {'traceried': 7, 'lancet': 9, 'oculus': 5, 'rose': 1, 'belfry': 8}, 4, 4], 'Saint-Alphonse': ['the end onto a street', True, True, {'lancet': 50, 'traceried': 2, 'rose': 1, 'oculus': 2}, 0, 17], 'osm:way/162041608': ['opposite the apse', True, False, {'traceried': 6, 'oculus': 1, 'lancet': 1}, 0, 5], '\u00c9glise de Saint-Michel': ['the tower end', True, False, {'lancet': 24, 'traceried': 4, 'belfry': 5}, 4, 4], 'Al Kapell': ['the end onto a street', True, True, {'lancet': 12, 'rose': 1, 'traceried': 2}, 0, 0], 'Saint-Jean-Baptiste': ['the OSM main entrance', True, True, {'lancet': 20, 'rose': 1, 'belfry': 4}, 4, 1], 'Trinit\u00e9': ['the OSM main entrance', True, True, {'traceried': 12, 'rose': 1, 'lancet': 2}, 0, 12]}, [['relation/11371126', 'Back to a house']]]",
     "PASS F28 landmark descriptions that are on no wall or on two, openings outside their wall or over another, described walls that still carry the rule's: 0 (<= 0)",
     "info F29 landmarks as they are: per building its walls set, openings by kind, how they were measured, blank walls, walls turned round: {'ACT_e92ec91a-b2d2-445e-9305-4dd27f787994': ['Notre-Dame Cathedral', 21, {'traceried': 16, 'lancet': 32, 'belfry': 4}, {'capture': 15, 'mirror': 1, 'photo': 5}, 1, ['west tower, east face over the nave roof']], 'ACT_4df67993-baf9-45db-890c-acb665692493': ['Saint-Michel', 4, {'lancet': 12, 'belfry': 1}, {'capture': 3, 'photo': 1}, 1, []], 'ACT_221c9194-94ad-47d9-807a-60553478a3d2': ['Neum\u00fcnster Abbey and its church, Saint-Jean du Grund', 2, {'belfry': 2, 'lancet': 2}, {'photo': 2}, 0, []], 'ACT_f168f482-4608-419d-923a-fd8840718ef8': ['Sainte-Cun\u00e9gonde', 7, {'lancet': 18, 'belfry': 4}, {'capture': 2, 'photo': 5}, 0, []]}",
-    "info F7 walls, with windows, party walls, windows: [25618, 8498, 4421, 34023]"
+    "info F7 walls, with windows, party walls, windows: [25618, 8497, 4421, 33972]"
    ]
   },
   "check_trees": {
@@ -90,27 +92,29 @@
     "info TE3b crowns held at 0.5 of their shaped radius that lie over a building by more than the share: 0",
     "PASS TE3c crowns narrower than 0.5 of their shaped radius (a pole): 0 (<= 0)",
     "PASS TE3d trunks nearer than 1.5 m to a building's outline: 0 (<= 0)",
-    "PASS TE4 measured heights within 2.0-50.0 m: [2.0300145149230957, 44.52000045776367]",
+    "PASS TE4 measured heights within 2.0-50.0 m: [2.059995174407959, 44.52000045776367]",
     "PASS TE9 trees not drawn at 0.7 of their measured height (within 1 cm): 0 (<= 0)",
-    "info TE5 trees: 12400",
-    "PASS TE13 trees whose trunk stands on a cliff cell (the face of a wall or a cliff): 0 (<= 0)",
-    "info TE13b trees whose trunk was put on the nearest ground off a face: 484",
+    "info TE5 trees: 11811",
+    "PASS TE13 trees whose trunk stands on what is drawn as a rock face, or on a cell that touches it: 0 (<= 0)",
+    "info TE13b trees whose trunk was put on the nearest ground off a face: 1180",
+    "PASS TE14 trees whose trunk stands on a carriageway, a track, a path or a stair: 0 (<= 0)",
+    "info TE14b trees whose trunk was put beside the way it stood on: 604",
     "PASS TE6 crowns wider than their species' and age's shape (or the survey's width, if that is wider), m: 0.0 (<= 0.01)",
     "PASS TE7 no crown wider than before thinning (thinning only narrows): None",
     "PASS TE10 trees whose species is not of their type's kind (a conifer drawn as a broadleaf, a red-leaved tree as a green one, or the other way): 0 (<= 0)",
-    "info TE11 trees by what set their species (register, osm, named: known; the others: by rule), and the share known: {'register': 734, 'osm': 4, 'named': 66, 'type': 666, 'water': 632, 'street': 734, 'wood': 7088, 'park': 2476, 'known_share': 0.0648}",
-    "info TE12 trees by species: {'maple': 2951, 'maple_column': 81, 'lime': 1195, 'oak': 1535, 'oak_column': 25, 'ash': 1943, 'plane': 284, 'hornbeam': 964, 'hornbeam_column': 104, 'chestnut': 314, 'elm': 219, 'cherry': 186, 'cherry_plum_red': 19, 'beech': 667, 'copper_beech': 76, 'birch': 482, 'robinia': 571, 'poplar': 34, 'willow': 28, 'ginkgo': 105, 'pine': 321, 'spruce': 186, 'yew': 110}",
-    "info TE8 drawn height over crown width, median (all trees; trees drawn 8 m or more): [1.38, 1.36]"
+    "info TE11 trees by what set their species (register, osm, named: known; the others: by rule), and the share known: {'register': 716, 'osm': 5, 'named': 59, 'type': 651, 'water': 610, 'street': 703, 'wood': 6711, 'park': 2356, 'known_share': 0.066}",
+    "info TE12 trees by species: {'maple': 2788, 'maple_column': 77, 'lime': 1142, 'oak': 1459, 'oak_column': 21, 'ash': 1876, 'plane': 277, 'hornbeam': 905, 'hornbeam_column': 103, 'chestnut': 313, 'elm': 194, 'cherry': 171, 'cherry_plum_red': 19, 'beech': 623, 'copper_beech': 76, 'birch': 461, 'robinia': 546, 'poplar': 28, 'willow': 28, 'ginkgo': 102, 'pine': 318, 'spruce': 183, 'yew': 101}",
+    "info TE8 drawn height over crown width, median (all trees; trees drawn 8 m or more): [1.38, 1.37]"
    ]
   },
   "check_groundcover": {
    "passed": true,
    "lines": [
     "PASS GC1 share of the area's cells the orthophoto covers: 1.0 (>= 0.99)",
-    "PASS GC2 share of OSM's squares, car parks and rail ground (outside buildings, 210890 cells) the photo calls vegetated: 0.053 (<= 0.15)",
-    "PASS GC3 share of OSM's gardens (124522 cells) the photo calls vegetated: 0.8005 (>= 0.7)",
-    "info GC4 share vegetated by OSM class (cells): {'buildsite': (0.8576, 2507), 'railground': (0.0597, 107468), 'parking': (0.0654, 70911), 'square': (0.004, 32511), 'grass': (0.3976, 932354), 'cemetery': (0.9562, 12700), 'garden': (0.8005, 124522), 'meadow': (0.5418, 54684), 'scrub': (0.7813, 102441), 'wood': (0.8907, 1513106), 'pitch': (0.2342, 90023), 'water': (0.5557, 219411)}",
-    "info GC5 land OSM does not class, outside buildings: cells, and the share the photo calls vegetated: [1956452, 0.2565]"
+    "PASS GC2 share of OSM's squares, car parks and rail ground (outside buildings, 210890 cells) the photo calls vegetated: 0.0622 (<= 0.15)",
+    "PASS GC3 share of OSM's gardens (124522 cells) the photo calls vegetated: 0.8063 (>= 0.7)",
+    "info GC4 share vegetated by OSM class (cells): {'buildsite': (0.8576, 2507), 'railground': (0.0727, 107468), 'parking': (0.0725, 70911), 'square': (0.0049, 32511), 'grass': (0.404, 932354), 'cemetery': (0.9691, 12700), 'garden': (0.8063, 124522), 'meadow': (0.5551, 54684), 'scrub': (0.8124, 102441), 'wood': (0.8988, 1513106), 'pitch': (0.2374, 90023), 'water': (0.5581, 219411)}",
+    "info GC5 land OSM does not class, outside buildings: cells, and the share the photo calls vegetated: [1956452, 0.2669]"
    ]
   },
   "check_roofs": {
@@ -136,12 +140,12 @@
     "PASS P7 vehicle tunnels (inside the area) not a clearance + cover below their cover beyond the portal zone: 0 (<= 0)",
     "PASS P8 vehicle tunnels (inside the area, past the portal mouth) rising more than 1 m above their cover: 0 (<= 0)",
     "PASS P9 portals of vehicle tunnels (>= 80 m, ends inside the area) not found within 40 m of the tunnel end: 0 (<= 0)",
-    "info P10 paths/steps with a jump or relaxed grade (not gated: stairs and lifts are often mapped as paths): [50, 59]",
+    "info P10 paths/steps with a jump or relaxed grade (not gated: stairs and lifts are often mapped as paths): [49, 58]",
     "info P11 median |deck - LiDAR surface| over bridge edges (m): 0.01",
     "info P12 portals found / total: [99, 103]",
     "info P13 bridge edges excepted from P5/P6 (v2/data/exceptions.json): []",
-    "info P14 approach edges found on a structure past the OSM bridge tag (edges, m): [11, 82.8]",
-    "info P15 share of deck samples not observed (under buildings, crowns or higher bridges): 0.118"
+    "info P14 approach edges found on a structure past the OSM bridge tag (edges, m): [12, 129.8]",
+    "info P15 share of deck samples not observed (under buildings, crowns or higher bridges): 0.114"
    ]
   },
   "check_transport_graph": {
@@ -171,7 +175,7 @@
     "PASS V9 stretches of a bridge standing more than 1.5 m clear of the ground for 4.0 m or more with no arch under them: 0 (<= 0)",
     "PASS V10 arches that rise less than 0.5 m or more than half their span, and piers whose foot is over the ground (> 0.5 m) or over the deck's underside: 0 (<= 0)",
     "PASS V11 frames (the Red Bridge) in the area not modelled, without four slanted legs standing on the ground, or off the documented length by > 15%: 0 (<= 0)",
-    "info V12 bridges with a row of arches; arches; piers; piers standing on a road, track or path under their bridge: [47, 105, 64, 2]",
+    "info V12 bridges with a row of arches; arches; piers; piers standing on a road, track or path under their bridge: [46, 105, 64, 2]",
     "info V13 frames: length, feet apart, leg tops apart, height (m; documented length and height): [['red_bridge', 357.0, 235.3, 188.2, 67.1, 355, 74]]"
    ]
   },
@@ -181,7 +185,12 @@
     "PASS TT1 share of GTFS tram and train track in the area matched onto the rail graph: 1.0 (>= 0.99)",
     "PASS TT2 share of GTFS samples within 17 m of their matched rail path: 1.0 (>= 0.9)",
     "PASS TT3 shapes in the area with no matched run: 0 (<= 0)",
-    "info TT4 shapes by kind: {'tram': 6, 'train': 29, 'funicular': 0}"
+    "info TT4 shapes by kind: {'tram': 6, 'train': 29, 'bus': 200, 'funicular': 0}",
+    "PASS TT5 stretches of track in the area matched in both directions (trams and trains through each other): 0 (<= 0)",
+    "info TT5a tracks tagged for both directions (OSM railway:preferred_direction=both), driven both ways: ['w123672826_1038']",
+    "PASS TT6 tram and train runs cut inside the area (a train would jump): 0 (<= 0)",
+    "PASS TT7 share of the GTFS bus lines' way in the area matched onto roads a bus may drive: 0.9996 (>= 0.97)",
+    "info TT8 bus ways in one piece, in more: [121, 79]"
    ]
   },
   "check_places": {
@@ -198,7 +207,7 @@
    "lines": [
     "PASS N1 stages or stage functions named like a fix on finished art: 0 (<= 0)",
     "PASS N2 v2 modules named like a fix on finished art: 0 (<= 0)",
-    "info N3 stages in the build graph: 64"
+    "info N3 stages in the build graph: 73"
    ]
   },
   "check_ledger": {
@@ -213,7 +222,7 @@
  "scene": {
   "area_km2": 1.566,
   "parts": 11,
-  "bytes": 91833402,
+  "bytes": 91986856,
   "counts": {
    "terrain": {
     "step_m": 0.5,
@@ -240,11 +249,11 @@
    },
    "facades": {
     "walls": 25618,
-    "with_windows": 8498,
+    "with_windows": 8497,
     "party_walls": 4421,
     "dormer_windows": 2617,
     "buildings_with_dormer_windows": 481,
-    "windows": 34023,
+    "windows": 33972,
     "windows_before_doors": 40473,
     "floors_max": 11,
     "street_facing_walls": 3170,
@@ -268,16 +277,19 @@
     "house_windows_replaced": 1011,
     "shopfronts_removed_from_churches": 10,
     "landmark_walls": 34,
-    "landmark_openings": 91
+    "landmark_openings": 91,
+    "gateways": 42,
+    "openings_left_out_for_a_gateway": 90
    },
    "trees": {
-    "trees": 12400,
-    "moved_off_a_face": 484,
-    "moved_off_a_wall": 140,
-    "crowns_thinned": 8,
+    "trees": 11811,
+    "moved_off_a_face": 1180,
+    "moved_off_a_wall": 108,
+    "moved_off_a_way": 604,
+    "crowns_thinned": 6,
     "crowns_held_at_least_width": 0,
-    "crowns_widened": 11931,
-    "height_over_width_median": 1.3770814099549975
+    "crowns_widened": 11321,
+    "height_over_width_median": 1.3790386398971177
    },
    "places": {
     "places": 338,
@@ -287,29 +299,34 @@
     "nodes": 2580,
     "edges": 3157,
     "portals": 103,
-    "grade_relaxed": 59,
-    "approach_on_structure_m": 82.8
+    "grade_relaxed": 58,
+    "approach_on_structure_m": 129.8
    },
    "structures": {
     "bridge_outlines": 24,
-    "bridges_with_supports": 47,
+    "bridges_with_supports": 46,
     "bridge_arches": 105,
     "bridge_piers": 64,
     "piers_on_a_way": 2
    },
    "transit": {
-    "shapes": 35,
+    "shapes": 235,
     "samples_in_area": 2455,
     "covered": 2455,
     "share": 1.0,
-    "rail_edges": 103
+    "bus_samples_in_area": 10545,
+    "bus_covered": 10541,
+    "bus_share": 0.9996,
+    "ways_matched": 115,
+    "rail_edges": 103,
+    "bus_roads": 654
    },
    "groundcover": {
     "cells": 8776778,
     "step_m": 0.5,
     "photo_share": 1.0,
-    "readable_share": 0.6754,
-    "vegetated_share": 0.4385
+    "readable_share": 0.6828,
+    "vegetated_share": 0.4447
    },
    "roofs": {
     "buildings": 1135,
@@ -319,64 +336,70 @@
   }
  },
  "on_disk_bytes_all_versions": {
-  "bakeoff": 3409810858,
-  "check_buildings": 146369,
-  "check_cutaways": 31342007,
-  "check_cutaways_view": 3509779652,
-  "check_facades": 691332,
-  "check_groundcover": 99189,
-  "check_independence": 326049,
-  "check_layers": 622507,
-  "check_ledger": 22864,
-  "check_lines": 433717,
-  "check_no_cars": 11071056,
-  "check_no_patching": 1134411,
-  "check_places": 108052,
-  "check_roofs": 64165,
-  "check_scope": 169072,
-  "check_seams": 644465,
-  "check_shadows": 437319,
-  "check_structures": 226756,
-  "check_terrain": 171893,
-  "check_transit": 121714,
-  "check_transport_graph": 197546,
-  "check_transport_profiles": 290014,
-  "check_trees": 224878,
-  "check_tunnel_view": 841942318,
-  "check_vehicles": 2124118579,
-  "check_viewer": 441305416,
+  "bakeoff": 3371885370,
+  "check_buildings": 16991,
+  "check_cutaways": 5629035,
+  "check_cutaways_view": 570947046,
+  "check_events": 54521,
+  "check_facades": 81666,
+  "check_groundcover": 19161,
+  "check_heightmap": 28316,
+  "check_independence": 31002,
+  "check_lamps": 12094,
+  "check_layers": 57789,
+  "check_ledger": 1718,
+  "check_lines": 52019,
+  "check_no_cars": 1063557,
+  "check_no_patching": 104505,
+  "check_places": 12323,
+  "check_roofs": 16267,
+  "check_scope": 14155,
+  "check_seams": 59805,
+  "check_shadows": 38085,
+  "check_structures": 28063,
+  "check_terrain": 30375,
+  "check_transit": 35040,
+  "check_transport_graph": 18863,
+  "check_transport_profiles": 26435,
+  "check_trees": 36529,
+  "check_tunnel_view": 132799464,
+  "check_vehicles": 260001678,
+  "check_viewer": 88289849,
   "fetch_lidar": 91354541,
-  "g0": 324929,
-  "g1": 1218456171,
-  "g3": 3683847,
-  "layer_buffers": 8925522733,
-  "layer_buildings": 2053377100,
-  "layer_cutaways": 165774420,
-  "layer_far": 727842056,
-  "layer_ground": 7182319664,
-  "layer_labels": 4405474,
-  "layer_light": 3196378525,
-  "layer_night": 38620752,
-  "layer_relief": 6899058474,
-  "layer_structures": 178083115,
-  "layer_transport": 1725081955,
-  "layer_trees": 5294334968,
-  "layer_tunnels": 3965163,
-  "layer_vehicles": 121846466,
-  "layer_water": 77256396,
-  "previews": 74475764,
-  "release": 1032861437,
-  "scene": 691403,
-  "scene_buildings": 217943102,
-  "scene_facades": 486558854,
-  "scene_groundcover": 4016136,
-  "scene_places": 1975728,
-  "scene_roofs": 3253961,
-  "scene_structures": 4016925,
-  "scene_terrain": 1314896904,
-  "scene_transit": 898852,
-  "scene_transport": 133412519,
-  "scene_trees": 21564987,
-  "scene_water": 114943
+  "g0": 117,
+  "g1": 185857948,
+  "g3": 846316,
+  "layer_buffers": 1709270489,
+  "layer_buildings": 321149436,
+  "layer_cutaways": 39138991,
+  "layer_events": 159613,
+  "layer_far": 2126458353,
+  "layer_flow": 52785,
+  "layer_ground": 1432436434,
+  "layer_labels": 533468,
+  "layer_light": 449487046,
+  "layer_models": 5487114,
+  "layer_night": 5279159,
+  "layer_relief": 1310326241,
+  "layer_structures": 26069373,
+  "layer_transport": 319388173,
+  "layer_trees": 1122841376,
+  "layer_tunnels": 317357,
+  "layer_vehicles": 41583317,
+  "layer_water": 10514304,
+  "previews": 5985340,
+  "release": 188533543,
+  "scene": 132024,
+  "scene_buildings": 9906670,
+  "scene_facades": 36366654,
+  "scene_groundcover": 595713,
+  "scene_places": 79111,
+  "scene_roofs": 566066,
+  "scene_structures": 464389,
+  "scene_terrain": 64963912,
+  "scene_transit": 2427625,
+  "scene_transport": 10625357,
+  "scene_trees": 2857662,
+  "scene_water": 57530
  }
 }

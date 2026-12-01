@@ -265,9 +265,24 @@ def check_facades(ctx):
             continue
         sw = [w for w in ws if w.get("street")]
         # a door left out because it had no ground before it (facades.on_ground) is not a missing door
-        if sw and not any(w["doors"] or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
+        # nor is one in whose place a gateway stands (facades.gateway): the way in is the gate
+        if sw and not any(w["doors"] or w.get("gates") or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
             missing.append(bid)
-    r.at_most("F8", "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b)", len(missing), 0, missing)
+    r.at_most("F8", "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b; a gateway is a way in)", len(missing), 0, missing)
+    # F37: a gateway (facades.gateway) lies within its wall, and no opening of the wall touches it
+    gw = p["gateway"]
+    bad_gate, n_gate = [], 0
+    for w in walls:
+        for g in w.get("gates", []):
+            n_gate += 1
+            lo, hi, top = g["u"] - g["width"] / 2, g["u"] + g["width"] / 2, g["foot"] + g["height"]
+            inside = lo >= gw["margin_m"] - 1e-3 and hi <= w["length"] - gw["margin_m"] + 1e-3 and top <= w["height"] - gw["under_eave_m"] + 1e-3
+            touch = any(float(o[2]) > lo and float(o[0]) < hi and float(o[1]) < top
+                        for kind in ("windows", "doors", "shopfronts") for o in w.get(kind, []))
+            if not inside or touch:
+                bad_gate.append([w["building"], w["wall"], g["edge"]])
+    r.at_most("F37", "gateways that reach out of their wall, or that an opening of the wall touches", len(bad_gate), 0, bad_gate[:5])
+    r.info("F37b", "gateways; buildings with one", [n_gate, len({w["building"] for w in walls if w.get("gates")})])
     on_party = [w["wall"] for w in walls if w["party"] and (w.get("doors") or w.get("shopfronts"))]
     r.at_most("F9", "doors or shop fronts on a party (shared) wall", len(on_party), 0, on_party)
     high, outside, floating, clash = [], [], [], []
@@ -583,6 +598,17 @@ def check_trees(ctx):
                   [str(u) for u in t["uuid"][on_face][:5]])
         r.info("TE13b", "trees whose trunk was put on the nearest ground off a face",
                int(t["moved_off_a_face"].sum()) if "moved_off_a_face" in t.files else 0)
+    # TE14: no trunk on a way (trees.way_clear)
+    if "scene_transport" in ctx.deps and T is not None and len(h):
+        from v2.data.scene.grid import Grid
+        from v2.data.scene.trees import on_ways
+        ways = json.loads((ctx.dep("scene_transport") / "graph.json").read_text())["edges"]
+        top = Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt").sample(t["e"], t["n"]) + hm
+        on = on_ways(t["e"], t["n"], np.where(np.isfinite(top), top, np.inf), ways, 0.0, p["way_clear"]["under_deck_m"])[0]
+        r.at_most("TE14", "trees whose trunk stands on a carriageway, a track, a path or a stair", int(on.sum()), 0,
+                  [str(u) for u in t["uuid"][on][:5]])
+        r.info("TE14b", "trees whose trunk was put beside the way it stood on",
+               int(t["moved_off_a_way"].sum()) if "moved_off_a_way" in t.files else 0)
     # TE6-TE8: the drawn crown follows the tree's shape by species and age (layer-07 rule 1): never wider than that
     # shape allows, never narrower than surveyed unless thinned for a building; heights are the survey's
     from v2.data.scene.trees import shape_radius

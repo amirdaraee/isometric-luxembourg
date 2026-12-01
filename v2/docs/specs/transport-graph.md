@@ -34,6 +34,20 @@ number of bins, so the cap is exact.
    bridge tag: from an abutment, while the surface model continues the deck's level (within 1 m at the abutment, then
    smoothly within the grade cap), stands > 1 m over the terrain and nothing covers it, the approach road follows the
    surface model.
+   **A span OSM does not tag** (`transport.untagged_span`; the owner, 1 Dec 2026, of the Montée de Clausen below
+   the Bock: "not good"). ACT cuts every bridge out of the terrain model, tagged in OSM or not: the road there
+   followed the terrain 5 m down into a 45 m gap and up again. A stretch of a ground road or track, 8 m or more,
+   where the surface model stands > 1 m over the terrain, nothing covers it, the surface runs on within the grade
+   cap from sample to sample, and the terrain one sample before and after is at the surface's level: the road is
+   the surface model there (`span_m` on the edge). Layer 4 then draws it as it draws a raised approach. One in the
+   test area.
+   **A bridge OSM tags where there is none** (`transport.bridge_on_ground`; the owner, 1 Dec 2026, of a footway
+   at the Bock: "this is floating bridge?"). A bridge (its edges that share nodes, as one line) is a way on the
+   ground when the straight line between the ground at its two ends stands nowhere more than 1 m over the ground
+   under it and is no steeper than a way of its kind may be, the surface model stands nowhere more than 1 m over
+   the terrain where it sees the way (half its samples at the least), and nothing passes under it (no water, no
+   other way in the open). Its edges become `ground` and keep `tagged_bridge`. One of the test area's 70 bridges;
+   the footbridges the surface model does not see, over a ditch or off a face, stay bridges by the first two tests.
 1. **Pass 1, free ends.** Ground-level edges against the terrain, bridges against the deck observation (kept ≥ 0.3 m
    over the ground). Ground samples within 6 m of an abutment or a portal carry no weight (ACT cuts bridges out of
    the terrain and the cut and the OSM node rarely agree; above a portal the terrain is the cliff); there the

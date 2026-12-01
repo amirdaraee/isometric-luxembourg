@@ -128,6 +128,73 @@ def off_walls(e, n, blockers, clear_m):
     return e, n, moved, keep
 
 
+WAY_MODES = ("road", "rail", "tram", "funicular", "path", "steps")
+
+
+def on_ways(e, n, top, edges, clear_m, under_deck_m=1.0):
+    """Which trunks stand on a way: nearer to the line of a way in the open (ground, bridge or passage) than half
+    its width + clear_m. A tree whose top (`top`, m) stays under_deck_m or more under a bridge's deck stands under
+    the bridge, not on it. Returns (on, way, d, half): per tree whether it does, and for those that do the index
+    into `ways` (returned last) of the way they stand deepest in, their distance from its line and its half width
+    + clear_m."""
+    from shapely.geometry import LineString
+    ways = [ed for ed in edges if ed["structure"] in ("ground", "bridge", "passage") and ed["mode"] in WAY_MODES and len(ed["en"]) >= 2]
+    on = np.zeros(len(e), bool)
+    way = np.full(len(e), -1, np.int64)
+    dist = np.zeros(len(e))
+    reach = np.zeros(len(e))
+    if not len(e) or not ways:
+        return on, way, dist, reach, ways
+    lines = np.empty(len(ways), object)
+    lines[:] = [LineString(ed["en"]) for ed in ways]
+    half = np.array([float(ed["width"]) / 2 + clear_m for ed in ways])
+    pts = shapely.points(np.asarray(e, float), np.asarray(n, float))
+    ti, li = STRtree(lines).query(pts, predicate="dwithin", distance=float(half.max()))
+    d = shapely.distance(pts[ti], lines[li])
+    hit = d < half[li] - 1e-6
+    for k in np.flatnonzero(hit):
+        ed = ways[li[k]]
+        if ed["structure"] == "bridge":
+            deck = float(np.interp(lines[li[k]].project(pts[ti[k]]), np.asarray(ed["s"], float), np.asarray(ed["z"], float)))
+            if top[ti[k]] < deck - under_deck_m:
+                hit[k] = False
+    depth = np.full(len(e), -np.inf)
+    for k in np.flatnonzero(hit):
+        t = ti[k]
+        if half[li[k]] - d[k] > depth[t]:
+            depth[t] = half[li[k]] - d[k]
+            on[t], way[t], dist[t], reach[t] = True, li[k], d[k], half[li[k]]
+    return on, way, dist, reach, ways
+
+
+def off_ways(e, n, top, edges, p):
+    """Trunks off the ways (params trees.way_clear): a tree whose trunk would stand on a carriageway, a track, a
+    path or a stair (the survey's point is the crown's top, and a street tree's crown hangs over the street) is put
+    straight out from the way's line to clear_m beyond its edge, on the side it is on; if it would then stand on
+    another way, it is left out. Returns (e, n, moved, keep)."""
+    from shapely.geometry import LineString
+    e, n = np.asarray(e, float).copy(), np.asarray(n, float).copy()
+    moved, keep = np.zeros(len(e), bool), np.ones(len(e), bool)
+    on, way, dist, reach, ways = on_ways(e, n, top, edges, p["clear_m"], p["under_deck_m"])
+    for t in np.flatnonzero(on):
+        ln = LineString(ways[way[t]]["en"])
+        s = ln.project(shapely.points(e[t], n[t]))
+        q = ln.interpolate(s)
+        v = np.array([e[t] - q.x, n[t] - q.y])
+        if np.hypot(*v) < 1e-6:                                   # on the line itself: to its left
+            a, b = ln.interpolate(max(s - 0.5, 0.0)), ln.interpolate(min(s + 0.5, ln.length))
+            v = np.array([-(b.y - a.y), b.x - a.x])
+        v = v / (np.hypot(*v) or 1.0) * reach[t]
+        e[t], n[t] = q.x + v[0], q.y + v[1]
+        moved[t] = True
+    m = np.flatnonzero(moved)
+    if len(m):
+        still = on_ways(e[m], n[m], np.asarray(top, float)[m], edges, p["clear_m"] - 0.01, p["under_deck_m"])[0]
+        keep[m[still]] = False
+        moved[m[still]] = False
+    return e, n, moved, keep
+
+
 def face_zone(cls, slope, step, steep_deg):
     """Where no trunk may stand, on the terrain's grid: what is drawn as a rock face (cliffs.rock_zone: the cliff
     cells, the steep cells beside them and the small gaps between them) and the cells that touch it (the drawn
@@ -221,6 +288,24 @@ def build(ctx):
         keep &= ~(off_wall & face[ci, cj])
     dropped["against_a_wall"] = int((~keep).sum())
     idx, E, N, Hm, moved, off_wall = idx[keep], E[keep], N[keep], Hm[keep], moved[keep], off_wall[keep]
+    # trunks off the ways; a tree whose new place is on another way, against a building, in water or on a face is
+    # left out
+    import json
+    ways = json.loads((ctx.dep("scene_transport") / "graph.json").read_text())["edges"]
+    top = Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt").sample(E, N) + Hm
+    E, N, off_way, keep = off_ways(E, N, np.where(np.isfinite(top), top, np.inf), ways, p["way_clear"])
+    if off_way.any():
+        if fps:
+            (ti, _), d = STRtree(list(fps)).query_nearest(shapely.points(E, N), max_distance=p["wall_clear"]["clear_m"],
+                                                          return_distance=True, all_matches=False)
+            keep[ti[(d < p["wall_clear"]["clear_m"] - 1e-3) & off_way[ti]]] = False
+        if water:
+            keep &= ~(off_way & np.asarray(shapely.contains_xy(unary_union(water), E, N)))
+        cj = np.clip(np.floor((E - float(tz["e0"])) / float(tz["step"])).astype(int), 0, tz["cls"].shape[1] - 1)
+        ci = np.clip(np.floor((N - float(tz["n0"])) / float(tz["step"])).astype(int), 0, tz["cls"].shape[0] - 1)
+        keep &= ~(off_way & face[ci, cj])
+    dropped["on_a_way"] = int((~keep).sum())
+    idx, E, N, Hm, moved, off_wall, off_way = idx[keep], E[keep], N[keep], Hm[keep], moved[keep], off_wall[keep], off_way[keep]
     r_meas = (T["cmean"][idx] / 2).astype(np.float64)
     names = [str(s) for s in T["type_names"]]
     r_survey = r_meas * p["crown_scale"]
@@ -254,9 +339,9 @@ def build(ctx):
                         crown_r_measured=r_meas.astype(np.float32),
                         type=typ, type_survey=T["type"][idx], uuid=T["uuid"][idx], type_names=T["type_names"],
                         species=sp.astype(np.int8), species_names=np.array(sp_names), species_rule=rule.astype(np.int8),
-                        species_rules=np.array(tree_species.RULES), moved_off_a_face=moved)
+                        species_rules=np.array(tree_species.RULES), moved_off_a_face=moved, moved_off_a_way=off_way)
     hw = drawn_height(Hm, p) / np.maximum(2 * r, 1e-3)
-    return {"trees": int(len(idx)), "dropped": dropped, "moved_off_a_face": int(moved.sum()), "moved_off_a_wall": int(off_wall.sum()), "crowns_thinned": thinned, "crowns_held_at_least_width": int(held.sum()), "crowns_widened": widened,
+    return {"trees": int(len(idx)), "dropped": dropped, "moved_off_a_face": int(moved.sum()), "moved_off_a_wall": int(off_wall.sum()), "moved_off_a_way": int(off_way.sum()), "crowns_thinned": thinned, "crowns_held_at_least_width": int(held.sum()), "crowns_widened": widened,
             "height_over_width_median": float(np.median(hw)) if len(idx) else 0,
             "by_type": {names[t]: int((typ == t).sum()) for t in range(len(names))},
             "register": {"trees": register["trees"], "with_a_drawn_species": register["drawn"],

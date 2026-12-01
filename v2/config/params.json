@@ -44,6 +44,10 @@
   }
  },
  "facades": {
+  "gateway": {
+   "about": "A way through a building has a gateway in each wall it crosses (owner, 1 Dec 2026, of the gate tower over the Rue du Rham: \"building on the road\"). OSM's passages (tunnel=building_passage, covered=yes) of roads and paths min_width_m wide or more, at least min_inside_m (or half their length) inside the building; the way's line is run on reach_m past its ends to meet the wall. The gate is as wide as the way, margin_m from the wall's ends at the least, as high as the way's clearance, under_eave_m under the wall's top at the most, min_height_m high at the least; openings within clear_m of it are left out. Drawn as a tunnel's mouth is (geometry.portal_mesh).",
+   "min_width_m": 1.5, "reach_m": 1.5, "min_inside_m": 2.0, "margin_m": 0.4, "under_eave_m": 1.0, "min_height_m": 2.0, "clear_m": 0.3
+  },
   "on_ground": {
    "about": "Openings stand on ground (owner, 28 Nov 2026, of a door opening onto a cliff and windows half under rock). A window is left out where the ground near_m outside its wall covers more than buried_share of its height. A door or shop front has ground where that ground is no more than hang_m under its foot (else it hangs) and the ground front_m before it no more than drop_m under it (else it opens onto a drop); one the ground partly covers has. The house rule places none without ground: the windows it would have replaced stay, and the door goes to the next bay or wall that has ground (a first build left the door out after the windows had made way for it: blank walls). Doors of places of worship and landmarks stay as described.",
    "near_m": 0.6, "buried_share": 0.5, "hang_m": 1.0, "front_m": 2.0, "drop_m": 1.5
@@ -199,6 +203,10 @@
    "about": "A trunk does not stand against a building's wall (owner, 27 Nov 2026: \"tree in the building\", a 12 m birch 0.4 m from a low building's wall, its crown over the roof). A tree nearer than clear_m to a building's outline is put straight out from the wall, clear_m from it; where that place is nearer than clear_m to any building, or in water, the tree is left out. Before: 81 trees of the test area stood within 1 m of a wall, 18 within 0.25 m.",
    "clear_m": 1.5
   },
+  "way_clear": {
+   "about": "A trunk does not stand on a way (owner, 1 Dec 2026: a trunk through a footbridge at the Bock; 167 of the test area's 11,943 trunks stood on a carriageway or a track, 404 on a path or a stair). The survey's point is the crown's top, and a street tree's crown hangs over the street. Such a tree is put straight out from the way's line to clear_m beyond its edge; where that place is on another way, against a building, in water or on a face, the tree is left out. A tree whose top stays under_deck_m or more under a bridge's deck stands under the bridge and stays.",
+   "clear_m": 0.4, "under_deck_m": 1.0
+  },
   "off_faces": {
    "about": "A trunk cannot stand on the face of a wall or a cliff (owner, 25 Nov 2026: trees where they should not be). The survey's point is the crown's top, which can hang over a face. Such a tree's trunk is put on the nearest ground that is not a face and not lower than the point, within its measured crown's radius plus margin_m (min_reach_m at least, max_reach_m at most): a tree leans out over a drop from its top. The crown's top stays at its measured height above the sea, so the tree's own height is its top above its new foot; a tree with no such ground in reach, or too low to be a tree there, is left out. A face is what is drawn as rock (the cliff cells, the steep cells beside them, the small gaps between them) and the cells that touch it; and no tree is put at a face's foot (owner, 30 Nov 2026, of trees on a cliff over the railway whose trunks stood up the rock: 'there are trees in places they should not be for example cliffs'. Until then a face was the cliff cells only, and a tree with no ground above went to the foot).",
    "margin_m": 1.0, "min_reach_m": 1.5, "max_reach_m": 4.0
@@ -243,6 +251,14 @@
   "approach_structure_min_m": 1.0,
   "crown_block_margin_m": 0.5,
   "approach_deck_tol_m": 1.0,
+  "untagged_span": {
+   "about": "A span OSM does not tag (owner, 1 Dec 2026, of the Montée de Clausen below the Bock: \"not good\"; the road dipped 5 m into a 45 m gap of the ground model and rose again). A stretch of a ground road or track, min_m long or more, where the surface model stands approach_structure_min_m clear of the ground model, nothing covers it, the surface runs on within the grade cap from sample to sample, and the ground one sample before and after is within the cap + end_tol_m of the surface: the road is the surface model there.",
+   "min_m": 8.0, "end_tol_m": 1.0
+  },
+  "bridge_on_ground": {
+   "about": "OSM's bridge tag where the models show no span (owner, 1 Dec 2026, of a footway at the Bock: \"this is floating bridge?\"). A bridge (its edges that share nodes, as one line) is a way on the ground when the straight line between the ground at its two ends stands nowhere more than max_clear_m over the ground under it and is no steeper than a way of its kind may be, the surface model stands nowhere more than max_clear_m over the ground model where it sees the way (min_seen_share of its samples at the least), and nothing passes under it (no water, no other way in the open). Of the test area's 70 bridges, one: the footway of the note.",
+   "max_clear_m": 1.0, "min_seen_share": 0.5
+  },
   "deck_lateral_m": 0.35,
   "deck_outlier_m": 2.0,
   "node_search_m": 3.0,

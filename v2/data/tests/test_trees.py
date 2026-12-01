@@ -109,3 +109,27 @@ def test_a_trunk_against_a_wall_is_put_clear_of_it_or_left_out():
     assert np.allclose([E[0], N[0]], [5.0, -1.5])                         # straight out from the wall
     assert np.allclose([E[1], N[1], E[3], N[3]], [5.0, -30.0, 5.0, -1.5])
     assert off_walls(e, n, [], 1.5)[3].all()
+
+
+def test_no_trunk_on_a_way():
+    """A trunk on a carriageway is put beside it; one that would land on another way is left out; a tree under a
+    high bridge stays where it is, one reaching the deck is put beside it."""
+    from v2.config import params
+    from v2.data.scene.trees import off_ways, on_ways
+    p = params()["trees"]["way_clear"]
+    road = {"structure": "ground", "mode": "road", "width": 6.0, "en": [[0, 0], [100, 0]], "s": [0, 100], "z": [300, 300]}
+    path = {"structure": "ground", "mode": "path", "width": 2.0, "en": [[0, 4.2], [50, 4.2]], "s": [0, 50], "z": [300, 300]}
+    deck = {"structure": "bridge", "mode": "road", "width": 6.0, "en": [[0, 50], [100, 50]], "s": [0, 100], "z": [330, 330]}
+    tun = {"structure": "tunnel", "mode": "road", "width": 6.0, "en": [[0, 80], [100, 80]], "s": [0, 100], "z": [280, 280]}
+    e = np.array([10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0])
+    n = np.array([-1.0, 9.0, 2.5, 50.5, 49.0, 80.0, 0.0])
+    top = np.array([310.0, 310.0, 310.0, 315.0, 335.0, 310.0, 310.0])
+    E, N, moved, keep = off_ways(e, n, top, [road, path, deck, tun], p)
+    assert moved[0] and abs(N[0] - (-3.0 - p["clear_m"])) < 1e-6 and E[0] == 10.0        # straight out, to its side
+    assert not moved[1] and keep[1]                                                      # off every way: untouched
+    assert not keep[2]                                                                   # between road and path: no room
+    assert not moved[3] and keep[3] and N[3] == 50.5                                     # under the bridge
+    assert moved[4] and abs(N[4] - (47.0 - p["clear_m"])) < 1e-6                         # through the deck: beside it
+    assert not moved[5] and keep[5]                                                      # over a tunnel
+    assert moved[6] and abs(abs(N[6]) - (3.0 + p["clear_m"])) < 1e-6                     # on the line itself
+    assert not on_ways(E[keep], N[keep], top[keep], [road, path, deck, tun], 0.0)[0].any()

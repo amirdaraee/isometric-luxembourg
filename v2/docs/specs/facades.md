@@ -311,4 +311,12 @@ crossing is still drawn in slate and stone: materials are per building (landmark
       roofs and are not touched.
     A wall records what it lost or did not get (`left_out_for_the_ground`), so a building whose street-facing
     wall took no door for want of ground is not counted as missing its door (F8). Checks F30, F30b.
-
+37. **A way through a building has a gateway** (`facades.gateways`, `params.json` facades.gateway; the owner, 1 Dec
+    2026, of the gate tower over the Rue du Rham: "building on the road"). The 3D model's buildings are whole
+    blocks; OSM says where a street or a path runs through one at ground level (`tunnel=building_passage`,
+    `covered=yes`). Each wall of that building the way's line crosses gets a gate where it crosses: as wide as
+    the way, 0.4 m from the wall's ends at the least; its foot at the way's level; as high as the way's clearance,
+    1 m under the wall's top at the most; none where there is no room for one 1.5 m wide and 2 m high. The wall's
+    openings within 0.3 m of the gate are left out, and the gate is the building's way in for rule 8. Layer 5
+    draws it as a tunnel's mouth is drawn (`geometry.portal_mesh`), on the walls that face the camera. Places of
+    worship and landmarks keep their walls as described. 42 gates on 23 buildings in the test area. Check F37.

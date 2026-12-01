@@ -154,6 +154,12 @@ A mix is weighted by the register's shares unless it gives its own weights; a sp
 whose measured height is within the species' range. Every draw is a hash of the tree's place: the same tree gets
 the same species in every build and in every area. **Rules 3 to 7 are plausible, not true tree by tree**; TE11
 reports how many trees each rule set.
+- **No trunk on a way** (`trees.way_clear`; the owner, 1 Dec 2026: a trunk through a footbridge at the Bock). The
+  survey's point is the crown's top, and a street tree's crown hangs over the street: 167 of the test area's
+  trunks stood on a carriageway or a track and 404 on a path or a stair. Such a tree is put straight out from the
+  way's line to 0.4 m beyond its edge, on its own side; where that place is on another way, against a building,
+  in water or on a face, it is left out (604 moved, 132 left out of 11,943). A tree whose top stays 1 m or more
+  under a bridge's deck stands under the bridge and stays. Check TE14.
 
 ## Ground cover (`scene_groundcover`)
 

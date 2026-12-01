@@ -396,24 +396,38 @@ def portal_mesh(scene, edge_ok=lambda e: True, ceiling=None):
             h = float(e.get("clearance_m", 4.5))
             if ceiling is not None:
                 h = min(h, max(float(ceiling(p[0], p[1], zz, w / 2 + 1.0)) - zz, 1.0))
-            ring = 24
-            # an arch: a rectangle w x (h - w/2) topped by a half ellipse (a half disc when there is room), as a fan
-            # from the base centre
-            pts = [(-w / 2, 0.0)]
-            sh = max(h - w / 2, 0.5)
-            ry = max(min(w / 2, h - sh), 0.2)
-            pts.append((-w / 2, sh))
-            for k in range(ring + 1):
-                a = math.pi - math.pi * k / ring
-                pts.append((w / 2 * math.cos(a), sh + ry * math.sin(a)))
-            pts.append((w / 2, 0.0))
-            base = np.array([p[0], p[1], zz]) + np.array([out[0], out[1], 0]) * 0.3
-            V = [base + np.array([left[0] * s, left[1] * s, t]) for s, t in pts]
-            c = np.array([p[0], p[1], zz + sh / 2]) + np.array([out[0], out[1], 0]) * 0.3
-            V = [c] + V
-            tris = [[0, k, k + 1] for k in range(1, len(V) - 1)]
-            M.add(V, tris, CLASS["portal"], i, "ink.line")
+            M.add(*arch_face(np.array([p[0], p[1], zz]), np.array([out[0], out[1], 0.0]), left, w, h, 0.3), CLASS["portal"], i, "ink.line")
+    # a gateway (facades.gateways): the same dark arch, on the wall a way runs through
+    index = {e["id"]: i for i, e in enumerate(g["edges"])}
+    for wl in (scene.facades or {}).get("walls", []):
+        for gate in wl.get("gates", []):
+            i = index.get(gate["edge"])
+            nx, ny = wl["normal"]
+            if i is None or not edge_ok(g["edges"][i]) or nx * VIEW[0] + ny * VIEW[1] > 0:
+                continue
+            (e0, n0, z0), (e1, n1, _) = wl["base"]
+            L = wl["length"] or 1.0
+            along = np.array([(e1 - e0) / L, (n1 - n0) / L])
+            foot = np.array([e0 + along[0] * gate["u"], n0 + along[1] * gate["u"], z0 + gate["foot"]])
+            M.add(*arch_face(foot, np.array([nx, ny, 0.0]), along, gate["width"], gate["height"], 0.08), CLASS["portal"], i, "ink.line")
     return M.done()
+
+
+def arch_face(foot, out, left, w, h, offset, ring=24):
+    """Vertices and triangles of an arch standing on `foot` (its base's middle), `offset` m out along `out`: a
+    rectangle w x (h - w/2) topped by a half ellipse (a half disc when there is room), as a fan from its middle."""
+    pts = [(-w / 2, 0.0)]
+    sh = max(h - w / 2, 0.5)
+    ry = max(min(w / 2, h - sh), 0.2)
+    pts.append((-w / 2, sh))
+    for k in range(ring + 1):
+        a = math.pi - math.pi * k / ring
+        pts.append((w / 2 * math.cos(a), sh + ry * math.sin(a)))
+    pts.append((w / 2, 0.0))
+    base = np.asarray(foot, float) + np.asarray(out, float) * offset
+    V = [base + np.array([left[0] * s, left[1] * s, t]) for s, t in pts]
+    V = [base + np.array([0.0, 0.0, sh / 2])] + V
+    return V, [[0, k, k + 1] for k in range(1, len(V) - 1)]
 
 
 # ------------------------------------------------------------------------------------------------ structures
