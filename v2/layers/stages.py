@@ -51,8 +51,9 @@ def colour_layer(name):
         idx0 = run_tiles(sc_folder, g, t, tiles, layer_writer(name, name in LOSSLESS), folder / "0", q=QUALITY,
                          workers=ctx.workers)
         lv = levels_for(tiles)
-        idx = pyramid(folder, idx0, lv, lossless=name in LOSSLESS, q=QUALITY, has_ids=name in ("transport", "buildings", "structures", "trees"))
-        write_index(folder, name, idx, ["k.bin"] + (["i.bin"] if name in ("transport", "buildings", "structures", "trees") else []))
+        ids = name in ("transport", "buildings", "structures", "trees", "trees_bare")
+        idx = pyramid(folder, idx0, lv, lossless=name in LOSSLESS, q=QUALITY, has_ids=ids)
+        write_index(folder, name, idx, ["k.bin"] + (["i.bin"] if ids else []))
         return {"layer": name, "tiles_z0": len(idx0), "levels": lv, "note": OUT_OF_SCOPE_NOTE.get(name, ""),
                 "bytes_z0": sum(p.stat().st_size for p in (folder / "0").iterdir())}
     build.__name__ = f"layer_{name}"
@@ -247,14 +248,20 @@ def _merged_tile(job):
                       q=90 if z >= FAR_LOSSY_FROM_ZOOM else 101)
 
 
-def layer_far(ctx):
+def layer_far_bare(ctx):
+    """The merged set of the leafless months (layer-07-trees.md, "Bare trees"): as layer_far, with the bare trees in
+    the trees' place."""
+    return layer_far(ctx, {"trees": "trees_bare"}, "far_bare")
+
+
+def layer_far(ctx, swap=None, name="far"):
     """The merged set (tiles-hosting.md "The merged set", PLAN_V2 section 5): the colour layers merged into one tile set
     by depth (the nearest surface per pixel, ties to the later layer, the relief multiplied onto the ground under
     it: _merged_tile), so a view loads one set of tiles instead of seven. k = layer * FAR_K + the layer's class. The viewer draws
     this set while every colour layer is on and no cutaway is, and the layers themselves otherwise; the frame is
     the same either way (check C9)."""
     from concurrent.futures import ProcessPoolExecutor
-    src = {L: str(ctx.dep(f"layer_{L}") / "tiles") for L in COLOUR_LAYERS}
+    src = {L: str(ctx.dep(f"layer_{(swap or {}).get(L, L)}") / "tiles") for L in COLOUR_LAYERS}
     idx = {L: json.loads((Path(src[L]) / "index.json").read_text())["tiles"] for L in COLOUR_LAYERS}
     out = ctx.out / "tiles"
     jobs = []
@@ -270,13 +277,13 @@ def layer_far(ctx):
         res.setdefault(z, {})
         if dm is not None:
             res[z][name] = dm
-    d = {"layer": "far", "tile_px": TILE, "levels": max(res), "from_zoom": FAR_FROM_ZOOM, "k_step": FAR_K,
+    d = {"layer": name, "tile_px": TILE, "levels": max(res), "from_zoom": FAR_FROM_ZOOM, "k_step": FAR_K,
          "tiles": {str(z): v for z, v in res.items()}, "files": ["c.webp", "g.bin", "k.bin"]}
     (out / "index.json").write_text(json.dumps(d, separators=(",", ":")))
     return {"from_zoom": FAR_FROM_ZOOM, "tiles": {z: len(v) for z, v in res.items()}}
 
 
-RELEASE_LAYERS = COLOUR_LAYERS + ["buffers", "far"]
+RELEASE_LAYERS = COLOUR_LAYERS + ["buffers", "far", "trees_bare", "far_bare"]
 
 
 def release(ctx):

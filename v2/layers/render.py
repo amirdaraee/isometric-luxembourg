@@ -232,7 +232,7 @@ class Renderer:
     others never use them); `ground_osm` and `transport_osm` are the shared OSM fetches (paths)."""
 
     PRIVATE = {"ground": "ground_osm", "relief": "walls", "water": "water_draw", "transport": "transport_draw",
-               "buildings": "buildings", "structures": "structures", "trees": "trees"}
+               "buildings": "buildings", "structures": "structures", "trees": "trees", "trees_bare": "trees"}
 
     def __init__(self, scene, ground_osm=None, transport_osm=None, omit=frozenset(), art=None):
         from v2.config.art import art_method
@@ -1278,6 +1278,15 @@ class Renderer:
     # ---------------------------------------------------------------- layer 7 placeholder: trees
     @cached_property
     def tree_geo(self):
+        return self._tree_geo(False)
+
+    @cached_property
+    def tree_geo_bare(self):
+        """The trees from mid November to the end of March (bare.py): a broadleaved tree as its trunk and boughs, a
+        conifer as ever."""
+        return self._tree_geo(True)
+
+    def _tree_geo(self, bare):
         if "trees" in self.omit:
             return None
         T = self.scene.trees
@@ -1301,20 +1310,43 @@ class Renderer:
         C = np.column_stack([e, n, cz])
         owner, kind = np.arange(len(e)), np.zeros(len(e), np.int64)
         group, sky = owner * 1024, np.ones(len(e))
+        r0, b0 = r.copy(), b.copy()
         if self.art != "plain":
             C, r, b, owner, kind, group, sky = crown_lobes(C, r, b, typ, tree_forms.form_of(sp), tree_keys(T))
-        # trunks: thin boxes from the ground to the crown's centre, in the species' bark
+        # a conifer keeps its needles (the survey's type 2); every other tree is bare when the trees are
+        leafless = (typ != 2) & bool(bare) & (self.art != "plain")
+        if bare:
+            keep = ~leafless[owner]
+            C, r, b, owner, kind, group, sky = (a[keep] for a in (C, r, b, owner, kind, group, sky))
+        # trunks: thin boxes from the ground to the crown's centre, in the species' bark; a leafless tree: its limbs
+        from v2.layers import bare as bare_
+        keys = tree_keys(T)
         M = G.Mesh()
         for i in range(len(e)):
             if cz[i] - base[i] < 0.5:
                 continue
             w = F["trunk_w"][sp[i]] if self.art != "plain" else 0.35
-            G.box(M, np.array([e[i], n[i]]), np.array([1.0, 0.0]), w, w, base[i], cz[i], CLASS["trunk"], i,
-                  "trees." + (F["trunk"][sp[i]] if self.art != "plain" else "trunk"))
+            bark = "trees." + (F["trunk"][sp[i]] if self.art != "plain" else "trunk")
+            if leafless[i]:
+                tall = b0[i] / max(r0[i], 0.1)                   # a column's crown is three or four times as tall as wide
+                V, Tr = bare_.limbs(e[i], n[i], base[i], h[i], max(h[i] - 2 * b0[i], 0.3 * h[i]), r0[i], w, keys[i],
+                                    steep=float(np.clip((tall - 1.2) / 1.8, 0, 1)), droop=float(F["hang"][sp[i]] > 0) * 0.6)
+                M.add(V, Tr, CLASS["trunk"], i, bark)
+            else:
+                G.box(M, np.array([e[i], n[i]]), np.array([1.0, 0.0]), w, w, base[i], cz[i], CLASS["trunk"], i, bark)
+            if self.art != "plain":
+                # the foot: the trunk spreads to its roots and stands in a patch of earth
+                (fv, ft), (ev, et) = bare_.foot(e[i], n[i], base[i], w, self.hf.sample)
+                M.add(fv, ft, CLASS["trunk"], i, bark)
+                M.add(ev, et, CLASS["trunk"], i, "trees.earth")
         return {"C": C, "r": r, "b": b, "type": typ, "species": sp, "tree": owner, "kind": kind, "group": group,
                 "sky": sky, "trunks": M.done(), "key": tree_keys(T)}
 
-    def trees(self, tile) -> LayerTile:
+    def trees_bare(self, tile) -> LayerTile:
+        """Layer 7 from mid November to the end of March (layer-07-trees.md, "Bare trees")."""
+        return self.trees(tile, bare=True)
+
+    def trees(self, tile, bare=False) -> LayerTile:
         """Layer 7 (code crowns for methods A and B, both with A's leaf clumps: owner, 10 Nov 2026): every surveyed tree at its measured place and size, a flat crown colour by type
         (albedo; layer 9 lights and shades it), a trunk under it."""
         self._guard("trees")
@@ -1322,7 +1354,7 @@ class Renderer:
             from v2.layers import bakeoff
             return bakeoff.painted_layer(self, "trees", tile)
         out = empty(tile)
-        g = self.tree_geo
+        g = self.tree_geo_bare if bare else self.tree_geo
         if g is None:
             return out
         H = W = tile.size

@@ -29,3 +29,10 @@ test("the picker goes to an event's next first day, or stays in it", () => {
   assert.deepEqual(ymd(nextStart("winterlights", day(2026, 11, 30))!), { y: 2026, m: 11, d: 30 });
   assert.deepEqual(ymd(nextStart("winterlights", day(2027, 1, 10))!), { y: 2027, m: 11, d: 19 });
 });
+
+test("the broadleaved trees are leafless from mid November to the end of March", async () => {
+  const { bareOf } = await import("./params.ts");
+  const d = (m: number, day: number) => new Date(Date.UTC(2026, m - 1, day, 12));
+  for (const [m, day, bare] of [[11, 14, false], [11, 15, true], [12, 1, true], [1, 20, true], [3, 31, true], [4, 1, false], [6, 24, false], [10, 31, false]] as const)
+    assert.equal(bareOf(d(m, day)), bare, `${day}.${m}.`);
+});

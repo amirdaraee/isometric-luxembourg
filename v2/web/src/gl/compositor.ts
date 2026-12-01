@@ -43,6 +43,7 @@ export interface LightState {
   sun: [number, number, number]; el: number; az: number;
   season: string; snow: boolean; hour: number; debug: number; off: Set<string>;
   xray?: boolean;          // tunnel view on
+  bare?: boolean;          // the broadleaved trees have no leaves (mid November to the end of March)
   water?: number;          // the moving water's clock (s); undefined or with ?off=flow: the water stands as the art has it
   cut?: string[];          // the landmarks whose cutaway is on
 }
@@ -628,7 +629,16 @@ export class Compositor {
 
   /** A layer's tile: loaded on first request; undefined until ready, null if the layer has no such tile.
    *  load false: it is not asked for, only used if it is there. */
+  /** The trees are leafless (LightState.bare) and the release has their tiles. */
+  private bare = false;
+  /** The tile set a layer is drawn from now: the bare trees', and the merged set made with them, when the trees
+   * are leafless (layer-07-trees.md, "Bare trees"). */
+  private setOf(layer: string): string {
+    return this.bare && (layer === "trees" || layer === "far") ? `${layer}_bare` : layer;
+  }
+
   tile(layer: string, z: number, name: string, load = true): TileTex | null | undefined {
+    layer = this.setOf(layer);
     const cut = layer.startsWith("cutaways/") ? this.idx.cutaways?.landmarks[layer.slice(9)] : undefined;
     const li = cut ? { tiles: cut.tiles, files: this.idx.cutaways!.files } : this.idx.layers[layer];
     const dmin = li?.tiles[String(z)]?.[name];
@@ -786,7 +796,9 @@ export class Compositor {
   private sources(st: LightState): [number, number, number, number] {
     const ready = this.hmA !== null;
     return [ready && !(st.off.has("ground") && st.off.has("relief") && st.off.has("water")) ? 1 : 0,
-      ready && !st.off.has("buildings") ? 1 : 0, ready && !st.off.has("trees") ? 1 : 0,
+      // (leafless trees cast no crown's shadow; the height map does not say which crowns are a conifer's, so in
+      // the leafless months no crown casts one)
+      ready && !st.off.has("buildings") ? 1 : 0, ready && !st.off.has("trees") && !this.bare ? 1 : 0,
       ready && !(st.off.has("structures") && st.off.has("transport")) ? 1 : 0];
   }
 
@@ -928,6 +940,7 @@ export class Compositor {
 
   render(view: View, st: LightState, veh: VehicleInstances | null) {
     const gl = this.gl, cfg = this.cfg;
+    this.bare = !!st.bare && !!this.idx.layers.trees_bare && !!this.idx.layers.far_bare && !st.off.has("bare");
     this.frameNo++;
     const z = this.level(view);
     const size = 512 * levelScale(this.idx, z);
@@ -1163,7 +1176,8 @@ export class Compositor {
       p.f("uSeasonTree", s.tree[0], s.tree[1], s.tree[2]);
       p.f("uSeasonGreen", s.green[0], s.green[1], s.green[2]);
       p.f("uSeasonSat", s.sat);
-      p.f("uWinter", seasonsOn && st.season === "winter" ? 1 : 0);
+      // (the winter's brown is for crowns that stand in for bare ones; with the bare trees drawn, what has a crown is a conifer)
+      p.f("uWinter", seasonsOn && st.season === "winter" && !this.bare ? 1 : 0);
       p.f("uSnow", seasonsOn && st.snow ? 1 : 0);
       p.f("uSnowCos", cfg.seasons.snow_cos);
       p.f("uPaper", paper[0], paper[1], paper[2]);

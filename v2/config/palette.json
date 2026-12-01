@@ -121,6 +121,7 @@
   "awning_yellow": {"rgb": [224, 182, 70], "src": "v2 A (shop awnings)"}
  },
  "trees": {
+  "earth":         {"rgb": [92, 74, 56],    "src": "v2 phase 3 (the patch of bare earth a tree stands in)"},
   "summer_dark":   {"rgb": [28, 44, 24],   "src": "pipeline/layers/v2_canopy.py dark"},
   "summer_light":  {"rgb": [130, 155, 44], "src": "v2 phase 3 (v1's lit foliage, measured on v1's art, over the viewer's light; owner 23 Nov 2026)"},
   "summer_light_warm": {"rgb": [150, 163, 40], "src": "v2 phase 3 (tree to tree variety: a yellower green; v1's trees)"},

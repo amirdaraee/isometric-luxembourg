@@ -80,6 +80,14 @@ export function luxDate(y: number, m: number, d: number, hour: number): Date {
   return new Date(guess - 3600_000);
 }
 
+/** Are the broadleaved trees leafless on this day? From 15 November to the end of March (the owner, 1 Dec 2026:
+ * "trees in winter and end of automn does not have leaves"; here the leaves are down by mid November and the buds
+ * open in April). */
+export function bareOf(date: Date): boolean {
+  const m = date.getUTCMonth() + 1, d = date.getUTCDate();
+  return m === 12 || m <= 3 || (m === 11 && d >= 15);
+}
+
 export function seasonOf(date: Date): Season {
   const m = date.getUTCMonth() + 1;
   return m >= 3 && m <= 5 ? "spring" : m >= 6 && m <= 8 ? "summer" : m >= 9 && m <= 11 ? "autumn" : "winter";

@@ -34,6 +34,27 @@ them; `v2/layers/tree_forms.py` reads it. A species sets:
 Which species a tree is comes from the scene (`scene.md`, "Tree species"): the city's register where it names the
 tree, else a rule. A tree the scene gives no species is drawn as its type's (`by_type`).
 
+**Bare trees (the owner, 1 Dec 2026: "trees in winter and end of automn does not have leaves").** From 15 November
+to the end of March (`params.ts` bareOf: the leaves are down by mid November, the buds open in April; a season
+chosen by hand: in winter) a broadleaved tree is drawn without its leaves: its trunk to the crown's foot, a leader
+on to its top, five to seven boughs out to the crown's radius, two branches off each half of a bough and, on a
+big tree, twigs (`v2/layers/bare.py`), in the species' bark. A narrow crown's boughs go up, a weeping crown's hang
+at their ends; every length and angle is a hash of the tree's own key, so it is the same tree in every build and
+fills the size it has in leaf. A conifer (the survey's type) keeps its needles and is drawn as ever. Until now
+winter was the summer's crowns turned brown.
+- The leafless trees are a tile set of their own, `trees_bare`, and the merged set has a twin made with them,
+  `far_bare` (a view still loads one set of tiles); the viewer draws them in place of `trees` and `far`.
+- A leafless tree casts no crown's shadow. The shadow height map does not say which crowns are a conifer's, so in
+  the leafless months no crown casts one: a conifer is without its shadow then (known, not done).
+- Checks TB1 to TB3 (`check_bare`): no pixel of a broadleaved crown in the leafless tiles; the trunks and boughs
+  cover at least 1.5 times the pixels the trunks alone do in leaf; the conifers' crowns are all there. Unit test
+  `v2/layers/tests/test_bare.py`.
+
+**The foot (the owner, 1 Dec 2026: "when trees goes into ground can be better").** A trunk was a straight post
+ending at the ground. In leaf or not, it now spreads to its roots (2.1 trunks wide at the ground, from 0.3 m under
+it, so a slope does not leave it hanging) and stands in a patch of bare earth (palette `trees.earth`) whose edge
+lies on the ground. The crowns are as they were (the owner liked them, 30 Nov 2026).
+
 **Crown shape and variety (phase 3; v1's trees, the owner, 23 Nov 2026).** A crown is a dark inside (five shapes
 up the crown, together the outline at 0.8 of its size) with leaf clumps all over the outline's surface, one of them
 on top; a crown under 1.2 m radius stays one shape.

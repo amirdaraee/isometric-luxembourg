@@ -153,7 +153,8 @@ def graph() -> Graph:
 
 LAYER_CODE = GEO + CAM + ("v2.layers.common", "v2.layers.raster", "v2.layers.geometry", "v2.layers.render", "v2.layers.detail",
                           "v2.layers.tiles", "v2.layers.light", "v2.layers.data", "v2.data.scene.facades",
-                          "v2.layers.art_a", "v2.layers.bakeoff", "v2.config.art", "v2.layers.tree_forms", "v2.layers.cliffs")
+                          "v2.layers.art_a", "v2.layers.bakeoff", "v2.config.art", "v2.layers.tree_forms", "v2.layers.cliffs",
+                          "v2.layers.bare")
 
 
 def _art(area):
@@ -195,7 +196,7 @@ def phase1(g0_checks) -> list:
     """Phase 1 (PLAN_V2 section 10): the code layers on the test area, the viewer's data and the gate G1 checks."""
     from v2.layers import stages as L
     from v2.checks import layer_checks as lc, g1_checks as gc, light_checks as hc, line_checks as lic, event_checks as ec
-    from v2.checks import lamp_checks as lpc
+    from v2.checks import lamp_checks as lpc, tree_checks as tc2
     from v2.build import report1
     from v2.layers import events, models
     base = ("scene", "fetch_osm_ground", "fetch_osm_transport")
@@ -205,6 +206,8 @@ def phase1(g0_checks) -> list:
                **(art if i >= 4 else lay))
          for i, n in enumerate(L.COLOUR_LAYERS)]
     S += [
+        Stage("layer_trees_bare", L.colour_layer("trees_bare"), deps=base, **art,
+              doc="layer 7 from mid November to the end of March: the broadleaved trees without their leaves"),
         Stage("layer_buffers", L.layer_buffers, deps=base, doc="layer 8: depth, normal, height, ids of the nearest surface", **art),
         Stage("layer_light", L.layer_light, deps=base, doc="layer 9: the shadow height map", **art),
         Stage("layer_night", L.layer_night, deps=base, doc="layer 10: windows, doors, shop fronts, street lamps",
@@ -218,6 +221,8 @@ def phase1(g0_checks) -> list:
         Stage("layer_labels", L.layer_labels, deps=base, doc="layer 15: labels and pins", **art),
         Stage("layer_far", L.layer_far, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS), code=LAYER_CODE, params=_detail,
               doc="the merged set: the colour layers merged by depth, at every zoom"),
+        Stage("layer_far_bare", L.layer_far_bare, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS if n != "trees") + ("layer_trees_bare",),
+              code=LAYER_CODE, params=_detail, doc="the merged set of the leafless months: with the bare trees"),
         Stage("layer_models", models.build, deps=(), raw=lambda area: [_layer_raw(area)[0]],         # their paints: palette.json
               doc="layers 12 and 13: the vehicles and the events' objects as models"),
         Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light"),
@@ -250,6 +255,9 @@ def phase1(g0_checks) -> list:
         Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "fetch_osm_transport"), kind="check", params=_p("lamps"),
               code=GEO + ("v2.checks.framework", "v2.layers.lamps", "v2.data.scene.access", "v2.layers.common"),
               doc="layer 10: every street lamp stands where one can, and the lit streets have them"),
+        Stage("check_bare", tc2.check_bare, deps=("layer_trees", "layer_trees_bare"), kind="check",
+              code=("v2.checks.framework", "v2.layers.common"),
+              doc="layer 7 without leaves: no broadleaved crown, the boughs show, conifers keep their needles"),
         Stage("check_seams", gc.check_seams, deps=("release",) + base, **chk, doc="no edge or tone step at tile borders"),
         Stage("check_vehicles", gc.check_vehicles, deps=("release",) + base,
               **{**chk, "raw": lambda area: chk["raw"](area) + web(area) + [REPO / "v2/web/scripts/audit.ts"]},

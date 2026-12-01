@@ -6,7 +6,7 @@ import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, 
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
-import { luxDate, params, seasonOf, today, type Season } from "./params.ts";
+import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
 import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
 import { luxDayMask, luxSeconds } from "./sim/transit.ts";
@@ -77,6 +77,8 @@ async function main() {
     st.az = p.az; st.el = p.el; st.sun = sunVector(p.az, p.el);
     st.hour = luxSeconds(t) / 3600;
     st.season = season ?? seasonOf(t);
+    // leafless by the day; a season chosen by hand: in winter, and in no other
+    st.bare = season ? season === "winter" : bareOf(t);
     dayChanged();                             // the events are the day's
   };
   updateSun();
