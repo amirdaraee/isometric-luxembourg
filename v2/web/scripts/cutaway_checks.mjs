@@ -77,13 +77,14 @@ for (const [name, L] of Object.entries(J.landmarks)) {
     r.off_differs_px[hour] = differ(before, after);
     r.on_differs_px[hour] = differ(before, on);
     if (hour !== J.hours[0]) continue;
-    // K2, and the whole frame against the tiles: what is drawn, and its colour
-    await set({ cut: [name], off: ["labels", "vehicles"], debug: "layer" });
+    // K2, and the whole frame against the tiles: what is drawn, and its colour (without what is drawn as models
+    // over the tiles: the vehicles, the street lamps, the construction sites)
+    await set({ cut: [name], off: ["labels", "vehicles", "lamps", "works"], debug: "layer" });
     save(`${name}_layer`, await grab());
     await set({ debug: "albedo" });
     save(`${name}_albedo`, await grab());
     // K5: the probe vehicles against the cutaway's depth
-    await set({ off: ["labels"], debug: "layer", probes: L.probes });
+    await set({ off: ["labels", "lamps", "works"], debug: "layer", probes: L.probes });
     save(`${name}_probes`, await grab());
     await set({ probes: null });
     // K5: the label points
@@ -95,7 +96,7 @@ for (const [name, L] of Object.entries(J.landmarks)) {
       return pts.map((p) => (v.depthAt(p[0], p[1], z) === null ? -1 : v.labelHidden(p[0], p[1], p[2], z) ? 1 : 0));
     }, L.labels);
     // with layer 5 off the cutaway is off too
-    await set({ off: ["labels", "vehicles", "buildings"], debug: "layer" });
+    await set({ off: ["labels", "vehicles", "lamps", "works", "buildings"], debug: "layer" });
     const noB = await grab();
     let n5 = 0;
     for (let i = 0; i < noB.length; i += 3) if (Math.round((noB[i] / 255) * 8) === 5) n5++;

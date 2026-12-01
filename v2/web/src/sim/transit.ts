@@ -83,13 +83,13 @@ export function at(s: Shape, d: number): [number, number, number] {
 
 /** The lines.json way at distance d along a shape and the distance along that way (map px), or null for a shape
  * without runs. */
-export function wayAt(s: Shape, d: number): { id: number; s: number; tunnel: boolean } | null {
+export function wayAt(s: Shape, d: number): { id: number; s: number; tunnel: boolean; k: number } | null {
   const R = s.runs;
   if (!R.length) return null;
   let lo = 0, hi = R.length - 1;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (R[mid].d1 < d) lo = mid + 1; else hi = mid; }
   const r = R[lo];
-  return { id: r.id, s: r.s0 + (Math.min(Math.max(d, r.d0), r.d1) - r.d0) * r.k, tunnel: r.tunnel };
+  return { id: r.id, s: r.s0 + (Math.min(Math.max(d, r.d0), r.d1) - r.d0) * r.k, tunnel: r.tunnel, k: r.k };
 }
 
 /** The shape between distances d0 and d1 as map px points [x, y, x, y, ...]. */
@@ -159,6 +159,8 @@ export interface Section {
   end: number;
   /** lines.json way under the centre and the distance along it (map px); way -1 for a shape without runs. */
   way: number; s: number;
+  /** v2: 1 where the section's heading runs with its way's distances, -1 against them. */
+  along: number;
   /** The section reaches into a tunnel: draw it, then clip it at the portal. */
   portal: boolean;
   shape: number;
@@ -217,9 +219,11 @@ export function transitSections(d: TransitData, shapes: Shape[], sec: number, ma
         const forward = ang + (dir < 0 ? Math.PI : 0);
         const last = i === types.length - 1;
         const w = wayAt(sh, centre);
+        const turned = tr.k === "tram" && last;
         out.push({
-          kind: tr.k as "tram" | "train" | "funicular", type, x, y, h: tr.k === "tram" && last ? forward + Math.PI : forward,
-          end: i === 0 ? 1 : last ? -1 : 0, way: w ? w.id : -1, s: w ? w.s : 0, portal, shape: tr.s, d0: lo, d1: hi, idx: i,
+          kind: tr.k as "tram" | "train" | "funicular", type, x, y, h: turned ? forward + Math.PI : forward,
+          end: i === 0 ? 1 : last ? -1 : 0, way: w ? w.id : -1, s: w ? w.s : 0, along: w ? dir * (w.k < 0 ? -1 : 1) * (turned ? -1 : 1) : 1,
+          portal, shape: tr.s, d0: lo, d1: hi, idx: i,
         });
       });
     }

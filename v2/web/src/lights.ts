@@ -59,11 +59,11 @@ export function duskFactor(L: LightsConfig, el: number): number {
  * vehicle on a call has a blue lamp over its roof, on for a quarter of a second and off for a quarter. `shown`
  * says whether a lamp at (x, y, z) reaching `reach` metres can light anything on the screen.
  */
-export function vehicleLights(L: LightsConfig, veh: { count: number; inst: Float32Array; size: Float32Array; deep?: Uint8Array; lamps?: Uint8Array },
+export function vehicleLights(L: LightsConfig, veh: { count: number; inst: Float32Array; size: Float32Array; deep?: Uint8Array; lamps?: Uint8Array; tilt?: Float32Array },
   sec: number, out: Float32Array, n: number, shown: (x: number, y: number, z: number, reach: number) => boolean = () => true): number {
   if (!veh.lamps) return n;
   const cone = Math.cos(L.head_cone_deg * Math.PI / 180), blueOn = Math.floor(sec * 4) % 2 === 0;
-  const down = -0.06, q = Math.hypot(1, down);
+  const down = -0.06;
   const put = (x: number, y: number, z: number, reach: number, dx: number, dy: number, dz: number, c: number, col: number[], k: number) => {
     if ((n + 1) * LIGHT_FLOATS > out.length) return;
     out.set([x, y, z, reach, dx, dy, dz, c, col[0], col[1], col[2], k], n * LIGHT_FLOATS); n++;
@@ -73,9 +73,10 @@ export function vehicleLights(L: LightsConfig, veh: { count: number; inst: Float
     if (!f || veh.deep?.[i]) continue;                       // in a tunnel past its portal: not drawn, and no light of it
     const x = veh.inst[i * 4], y = veh.inst[i * 4 + 1], z = veh.inst[i * 4 + 2], h = veh.inst[i * 4 + 3], half = veh.size[i * 4] / 2;
     if (!shown(x, y, z, L.head_reach_m + half)) continue;
-    const c = Math.cos(h), s = Math.sin(h);
-    if (f & HEAD) put(x + c * half, y + s * half, z + L.head_height_m, L.head_reach_m, c / q, s / q, down / q, cone, L.head_rgb, L.head);
-    if (f & TAIL) put(x - c * (half + 0.3), y - s * (half + 0.3), z + 0.8, L.tail_reach_m, 0, 0, 0, -2, L.tail_rgb, L.tail);
+    // the lamps are on the vehicle, and the vehicle lies along its way (tilt: its rise along its heading)
+    const c = Math.cos(h), s = Math.sin(h), t = veh.tilt ? veh.tilt[i] : 0, q = Math.hypot(1, down + t);
+    if (f & HEAD) put(x + c * half, y + s * half, z + L.head_height_m + t * half, L.head_reach_m, c / q, s / q, (down + t) / q, cone, L.head_rgb, L.head);
+    if (f & TAIL) put(x - c * (half + 0.3), y - s * (half + 0.3), z + 0.8 - t * (half + 0.3), L.tail_reach_m, 0, 0, 0, -2, L.tail_rgb, L.tail);
     if (f & BLUE && blueOn) put(x, y, z + veh.size[i * 4 + 2] + 0.4, L.blue_reach_m, 0, 0, 0, -2, L.blue_rgb, L.blue);
   }
   return n;

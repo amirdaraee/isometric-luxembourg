@@ -13,7 +13,7 @@ export interface VehiclesData { unit_m: number; origin_en: [number, number]; edg
 export const SIZES: Record<string, [number, number, number]> = {
   car: [4.4, 1.8, 1.45], van: [5.4, 2.0, 2.2], bus: [12.0, 2.55, 3.1], police: [4.7, 1.85, 1.5],
   ambulance: [5.9, 2.1, 2.6], fire: [8.5, 2.5, 3.2], tram_end: [9.5, 2.65, 3.6], tram_mid: [8.7, 2.65, 3.6],
-  train_cab: [26.8, 2.9, 4.6], train_coach: [26.8, 2.9, 4.6], train_loco: [19.0, 2.9, 4.6], funicular: [14.0, 2.6, 3.4],
+  train_cab: [26.8, 2.9, 4.6], train_coach: [26.8, 2.9, 4.6], train_loco: [19.0, 2.9, 4.6], funicular: [14.0, 2.4, 2.9],
 };
 const COLOUR: Record<string, number> = { car: 0, van: 2, bus: 1, police: 6, ambulance: 2, fire: 5, tram_end: 4,
   tram_mid: 4, train_cab: 5, train_coach: 6, train_loco: 5, funicular: 7 };
@@ -43,6 +43,7 @@ export interface Sample {
   id: number; kind: string; x: number; y: number; z: number; h: number; L: number; W: number; H: number;
   edge: number; tunnel: boolean; bridge: boolean;
   deep: boolean;            // in a tunnel past its portal (tunnel view draws it in the tube)
+  tilt: number;             // the rise of its way along its heading (m per m): it lies along its way
 }
 
 /** A vehicle's box in the plan: its middle (m), heading (rad), length and width (m), height of its ground (m). */
@@ -108,6 +109,10 @@ export class Vehicles {
   samples: Sample[] = [];
   /** Tunnel view: per vehicle, 1 when it is in a tunnel past its portal (needs `tunnels`). */
   deep = new Uint8Array(4096);
+  /** Per vehicle, the rise of its way along its heading (m per m). A vehicle lies along its way: drawn level, a bus
+   * on a ramp of one in ten stood 0.6 m into the road at one end and as far over it at the other, and the
+   * funicular's cabin went through the roof of its tunnel. */
+  tilt = new Float32Array(4096);
   /** Per vehicle, its model and its own colour (r g b, scale 1), once the release's models are known. */
   model = new Uint8Array(4096);
   tint = new Float32Array(4 * 4096);
@@ -144,7 +149,9 @@ export class Vehicles {
     for (const t of transit.trips) if (t.k !== "bus") this.railShapes.add(t.s);
     this.prepareBuses();
     // the buses are the timetable's when it has any (v1: one vehicle in twenty on a main road, by chance)
-    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: this.streetRails(), buses: !this.busTrips.length,
+    const rails = this.streetRails();
+    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: rails.lines, railZ: rails.z, buses: !this.busTrips.length,
+      level: (rid, x, y) => this.roadZ(rid, x, y),
       ring: ring ? ring.map(([e, n]) => [e / data.unit_m, -n / data.unit_m] as [number, number]) : undefined });
     this.crossings = this.findCrossings();
     this.traffic.setCrossings(this.crossings);
@@ -152,7 +159,7 @@ export class Vehicles {
 
   /** The stretches of the trams' and trains' ways that lie within 8 m of a road and at its height (sim units):
    * rails in or beside a street. Each stretch once, however many runs pass over it. */
-  private streetRails(): number[][] {
+  private streetRails(): { lines: number[][]; z: number[][] } {
     const U = this.data.unit_m, near = 8 / U, cell = 200, grid = new Map<number, number[]>(), pts: number[] = [];
     const key = (cx: number, cy: number) => (cx + 50000) * 100000 + (cy + 50000);
     for (const r of this.data.roads) for (let i = 0; i < r.p.length; i += 2) {
@@ -160,10 +167,11 @@ export class Vehicles {
       (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push(pts.length / 3);
       pts.push(r.p[i], r.p[i + 1], r.id);
     }
-    const seen = new Set<string>(), out: number[][] = [];
+    const seen = new Set<string>(), out: number[][] = [], outZ: number[][] = [];
     for (const [si, sh] of this.shapes.entries()) {
       if (!this.railShapes.has(si)) continue;
-      let run: number[] = [];
+      let run: number[] = [], runZ: number[] = [];
+      const zAt = (k: number) => { const w = wayAt(sh, sh.cum[k]); return w ? this.edgeZ(w.id, w.s) : 0; };
       const q = sh.q;
       for (let i = 0; i + 3 < q.length; i += 2) {
         const mx = (q[i] + q[i + 2]) / 2, my = (q[i + 1] + q[i + 3]) / 2;
@@ -187,12 +195,12 @@ export class Vehicles {
           }
           seen.add(tag);
         }
-        if (ok) { if (!run.length) run.push(q[i], q[i + 1]); run.push(q[i + 2], q[i + 3]); }
-        else if (run.length) { out.push(run); run = []; }
+        if (ok) { if (!run.length) { run.push(q[i], q[i + 1]); runZ.push(zAt(i / 2)); } run.push(q[i + 2], q[i + 3]); runZ.push(zAt(i / 2 + 1)); }
+        else if (run.length) { out.push(run); outZ.push(runZ); run = []; runZ = []; }
       }
-      if (run.length) out.push(run);
+      if (run.length) { out.push(run); outZ.push(runZ); }
     }
-    return out;
+    return { lines: out, z: outZ };
   }
 
   /** Where rails cross a road at the road's own height (sim units), with the rails' direction: level crossings. */
@@ -280,9 +288,37 @@ export class Vehicles {
       const L2 = dx * dx + dy * dy || 1e-9;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2));
       const qx = ax + dx * t - x, qy = ay + dy * t - y, d = qx * qx + qy * qy;
-      if (d < best) { best = d; bs = r.cum[i / 2] + Math.sqrt(L2) * t; }
+      if (d < best) { best = d; bs = r.cum[i / 2] + Math.sqrt(L2) * t; this.dirX = dx; this.dirY = dy; }
     }
     return bs;
+  }
+  /** The direction of the road's line at the point roadS() found last (sim units, not of length one). */
+  private dirX = 1; private dirY = 0;
+
+  /** The rise of an edge's profile along its own direction (m per m), over the stretch `half` either side of s
+   * (sim units): a vehicle's length, so that it does not nod at every kink of the profile. At the end of an edge
+   * the stretch is what is left of it: the next edge goes on from there. */
+  edgeRise(edge: number, s: number, half: number): number {
+    const e = this.data.edges[edge];
+    if (!e || e.s.length < 2) return 0;
+    const n = e.s.length;
+    let a = Math.max(e.s[0], s - half), b = Math.min(e.s[n - 1], s + half);
+    if (b - a < 1e-6) { a = s <= e.s[0] ? e.s[0] : e.s[n - 2]; b = s <= e.s[0] ? e.s[1] : e.s[n - 1]; }
+    return b - a < 1e-9 ? 0 : (interp(e.s, e.z, b) - interp(e.s, e.z, a)) / ((b - a) * this.data.unit_m);
+  }
+
+  /** A car's rise along its heading (hx, hy: sim units, y down): its road's, the way the car faces along it; across
+   * a junction from the road it leaves to the road it enters, as its height. */
+  carRise(c: { rid: number; rid0: number; u: number; x: number; y: number }, hx: number, hy: number, half: number): number {
+    const one = (rid: number) => {
+      if (!this.roadById.has(rid)) return 0;
+      const s = this.roadS(rid, c.x, c.y);
+      return this.edgeRise(rid, s, half) * (this.dirX * hx + this.dirY * hy < 0 ? -1 : 1);
+    };
+    const r1 = one(c.rid);
+    if (c.rid0 < 0 || c.rid0 === c.rid) return r1;
+    const r0 = one(c.rid0);
+    return r0 + (r1 - r0) * c.u;
   }
 
   /** A car's height: on a lane, its road's profile; crossing a junction (whose box can join nodes up to 20 m
@@ -433,7 +469,7 @@ export class Vehicles {
     const tun = this.tunnels;
     // along: how far along its edge (sim units) the vehicle is, asked only for an edge that is a tube
     const put = (id: number, kind: string, x: number, y: number, z: number, hScreen: number, edge: number, tunnel: boolean, bridge: boolean,
-      along: () => number, variant = 0, lamps = 3) => {
+      along: () => number, variant = 0, lamps = 3, rise = 0) => {
       const sz = SIZES[kind] ?? SIZES.car;
       if (n >= this.inst.length / 4) return;
       const le = x * U, ln = -y * U, h = -hScreen;
@@ -445,16 +481,18 @@ export class Vehicles {
       const col = cols && cols.length ? cols[variant % cols.length] : null;
       this.model[n] = mi;
       this.lamps[n] = lamps;
+      this.tilt[n] = rise;
       this.tint[n * 4] = col ? col[0] / 255 : 1; this.tint[n * 4 + 1] = col ? col[1] / 255 : 1; this.tint[n * 4 + 2] = col ? col[2] / 255 : 1;
       this.tint[n * 4 + 3] = 1;
       const deep = !!tun && tun.has(edge) && tun.inside(edge, along() * U, sz[0] / 2);
       this.deep[n] = deep ? 1 : 0;
-      if (keepSamples) this.samples.push({ id, kind, x: le, y: ln, z, h, L: sz[0], W: sz[1], H: sz[2], edge, tunnel, bridge, deep });
+      if (keepSamples) this.samples.push({ id, kind, x: le, y: ln, z, h, L: sz[0], W: sz[1], H: sz[2], edge, tunnel, bridge, deep, tilt: rise });
       n++;
     };
     for (const c of this.traffic.cars()) {
+      const half = (SIZES[c.type] ?? SIZES.car)[0] / 2 / U;
       put(c.id, c.type, c.x, c.y, this.carZ(c), c.headingScreenRad, c.rid, c.tunnel, c.bridge, () => this.roadS(c.rid, c.x, c.y), c.variant,
-        c.siren ? 7 : 3);
+        c.siren ? 7 : 3, this.carRise(c, Math.cos(c.headingScreenRad), Math.sin(c.headingScreenRad), half));
     }
     const box: [number, number, number, number] = [this.area.x0 - 2000, this.area.y0 - 2000, this.area.x1 + 2000, this.area.y1 + 2000];
     for (const s of transitSections(this.transit, this.shapes, secOfDay, dayMask, box)) {
@@ -462,8 +500,9 @@ export class Vehicles {
       const e = this.data.edges[s.way];
       // a tram's or a train's lamps are at its two ends (a tram's last section is turned round: its front is the train's rear)
       const one = s.kind === "funicular", last = s.end === -1;
+      const rise = s.way >= 0 ? this.edgeRise(s.way, s.s, (SIZES[s.type] ?? SIZES.tram_mid)[0] / 2 / U) * s.along : 0;
       put(1_000_000 + s.shape * 1000 + Math.round(s.d0) % 1000, s.type, s.x, s.y, z, s.h, s.way, e?.st === "tunnel", e?.st === "bridge", () => s.s, 0,
-        one ? 3 : s.end === 1 ? 1 : last ? (s.kind === "tram" ? 0 : 2) : 0);
+        one ? 3 : s.end === 1 ? 1 : last ? (s.kind === "tram" ? 0 : 2) : 0, rise);
     }
     this.count = n;
     return n;

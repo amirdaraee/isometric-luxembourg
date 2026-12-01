@@ -299,8 +299,9 @@ BUS_LIVERIES = {n: _c("vehicles", "bus_" + n) for n in ("avl", "rgtr")}
 
 def funicular():
     """One cabin of the Pfaffenthal-Kirchberg funicular: a long glazed cabin, white over a grey skirt, level on its
-    slope (the real cabin's floor is stepped; the box is not)."""
-    L, W = 14.0, 2.6
+    slope (the real cabin's floor is stepped; the box is not). It fits its way: no wider than the track's 2.5 m and
+    no higher than its tunnels' 3 m (the tunnel view draws the tubes by those; a cabin 2.6 m by 3.4 m stuck out)."""
+    L, W, K = 14.0, 2.3, 2.9 / 3.4
     p = [box(0, 0, 0.1, L - 1.6, W - 0.5, 0.3, DARK, part=905),
          box(0, 0, 0.4, L, W, 0.7, _c("vehicles", "funicular_body")),
          hexa(-L / 2, L / 2, -W / 2, W / 2, 1.1, 3.0, WHITE, front=0.5, back=0.5),
@@ -309,7 +310,7 @@ def funicular():
     for x in (-4.2, 0.0, 4.2):
         for s in (-1, 1):
             p.append(box(x, s * (W / 2 + 0.03), 0.5, 1.3, 0.05, 2.2, _c("vehicles", "funicular_stripe"), part=911))
-    return p
+    return [(v * np.array([1.0, 1.0, K]), col, part) for v, col, part in p]
 
 
 # The sizes the viewer's simulation moves them by (v2/web/src/vehicles.ts SIZES: length, width, height in metres;
@@ -317,7 +318,7 @@ def funicular():
 SIZES = {"car": (4.4, 1.8, 1.45), "van": (5.4, 2.0, 2.2), "bus": (12.0, 2.55, 3.1), "police": (4.7, 1.85, 1.5),
          "ambulance": (5.9, 2.1, 2.6), "fire": (8.5, 2.5, 3.2), "tram_end": (9.5, 2.65, 3.6), "tram_mid": (8.7, 2.65, 3.6),
          "train_cab": (26.8, 2.9, 4.6), "train_coach": (26.8, 2.9, 4.6), "train_loco": (19.0, 2.9, 4.6),
-         "funicular": (14.0, 2.6, 3.4)}
+         "funicular": (14.0, 2.4, 2.9)}
 
 BODY = (TINT, 1.0)
 
@@ -660,7 +661,7 @@ def site_cabin():
     D, W, H = 2.4, 6.0, 2.6
     return [box(0, 0, 0.0, D - 0.4, W - 0.4, 0.18, MACHINE_DARK),
             box(0, 0, 0.18, D, W, H, CABIN),
-            box(0, 0, 0.18 + H - 0.32, D + 0.04, W + 0.04, 0.32, CABIN_BAND),
+            box(0, 0, 0.18 + H - 0.34, D + 0.04, W + 0.04, 0.32, CABIN_BAND),          # ends 2 cm under the roof
             box(D / 2 + 0.02, -1.7, 0.18, 0.04, 0.9, 2.0, MACHINE_DARK),
             box(D / 2 + 0.02, 0.9, 1.15, 0.04, 1.7, 0.85, GLASS, part=913)]
 

@@ -1,8 +1,8 @@
 // Headless audit of layer 12 (the simulation the viewer runs), for the gate checks in v2/checks/g1_checks.py:
 //   node --experimental-strip-types scripts/audit.ts <release folder> <out folder> [sample seconds]
 // Runs the traffic for a simulated weekday on the v2 graph (with the buses, trams, trains and the funicular of the
-// timetable), writes every vehicle's box every <sample> seconds (samples.bin: float32 x 10 per vehicle: E, N
-// local, z, heading, length, width, height, edge, kind code, sim second), and measures the largest height change
+// timetable), writes every vehicle's box every <sample> seconds (samples.bin: float32 x 11 per vehicle: E, N
+// local, z, heading, length, width, height, edge, kind code, sim second, rise along its heading), and measures the largest height change
 // between two frames (1/30 s) for every car over a simulated hour and every tram and train over the day
 // (jumps.json). Every second of the day it also counts the vehicles drawn whose boxes overlap (traffic: no vehicle
 // in another), and it keeps how the buses kept their timetable and how many stuck vehicles were taken off.
@@ -46,7 +46,7 @@ for (let sec = 0; sec < 86400; sec += dt, k++) {
   const sampled = Math.abs(sec / SAMPLE - Math.round(sec / SAMPLE)) < dt / SAMPLE / 2;
   if (sampled || k % 10 === 0) v.update(sec, 1, true);
   if (sampled) {
-    for (const s of v.samples) rows.push(s.x, s.y, s.z, s.h, s.L, s.W, s.H, s.edge, KIND[s.kind] ?? 0, sec);
+    for (const s of v.samples) rows.push(s.x, s.y, s.z, s.h, s.L, s.W, s.H, s.edge, KIND[s.kind] ?? 0, sec, s.tilt);
     n++;
   }
   if (k % 10 === 0) {
@@ -118,6 +118,6 @@ for (const trip of td.trips) {
   }
 }
 writeFileSync(join(out, "jumps.json"), JSON.stringify({ frame_s: fr, cars: { max_m: carMax, frames: carN, worst: carWorst },
-  transit: { max_m: trMax, frames: trN, worst: trWorst }, samples: n, sample_s: SAMPLE, rows: rows.length / 10,
+  transit: { max_m: trMax, frames: trN, worst: trWorst }, samples: n, sample_s: SAMPLE, rows: rows.length / 11,
   seconds: (Date.now() - t0) / 1000, stats: v.traffic.stats, traffic }));
-console.log(JSON.stringify({ samples: n, vehicles: rows.length / 10, carMax, trMax, seconds: (Date.now() - t0) / 1000 }));
+console.log(JSON.stringify({ samples: n, vehicles: rows.length / 11, carMax, trMax, seconds: (Date.now() - t0) / 1000 }));

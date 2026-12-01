@@ -97,6 +97,30 @@ test("trams run on their matched run and take its profile", () => {
   }
 });
 
+test("a vehicle lies along its way: it rises along its heading as its road or track does", () => {
+  const v = new Vehicles(network(), tram(), 3);
+  for (let f = 0; f < 600; f++) v.step(0.1, 8.5);
+  v.update(36050, 1, true);
+  let up = 0, down = 0, flat = 0;
+  v.samples.forEach((s, i) => {
+    assert.equal(v.tilt[i], Math.fround(s.tilt));
+    if (s.kind.startsWith("tram")) {
+      // the tram climbs 5 m in 400 m eastwards; its last section is turned round, and so faces down the line
+      const want = Math.cos(s.h) > 0 ? 0.0125 : -0.0125;
+      assert.ok(Math.abs(s.tilt - want) < 1e-6, `${s.kind} heading ${s.h}: ${s.tilt}`);
+      if (want > 0) up++; else down++;
+    } else if (s.edge === 0 && s.x > 30 && s.x < 370 && Math.abs(Math.sin(s.h)) < 0.05) {
+      // the road climbs 10 m in 400 m eastwards: up it one way, down it the other
+      assert.ok(Math.abs(s.tilt - (Math.cos(s.h) > 0 ? 0.025 : -0.025)) < 1e-6, `car heading ${s.h}: ${s.tilt}`);
+      flat++;
+    } else if (s.edge === 1 && s.y > 30 && s.y < 270) assert.ok(Math.abs(s.tilt) < 1e-9, `on the level road: ${s.tilt}`);
+  });
+  assert.ok(up >= 1 && down === 1, `tram sections up ${up}, turned round ${down}`);
+  assert.ok(flat >= 1, "cars on the ramp");
+  // at the end of an edge the rise is that of what is left of it, not half of it
+  assert.ok(Math.abs(v.edgeRise(0, 0, 10 / U) - 0.025) < 1e-9 && Math.abs(v.edgeRise(0, 400 / U, 10 / U) - 0.025) < 1e-9);
+});
+
 test("point in polygon", () => {
   const sq: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
   assert.ok(inside(sq, 5, 5));

@@ -173,7 +173,7 @@ const pixels = () => page.evaluate(() => {
   // the middle itself: the three stages of the Blues'n Jazz Rallye stand in three places, and between them is none
   const spot = (id) => page.evaluate((id) => {
     const v = window.__v2, c = v.idx.camera, e = v.eventList.find((x) => x.id === id);
-    if (!e) return null;
+    if (!e || !e.objects.length) return null;
     const R2 = Math.SQRT1_2, S30 = 0.5, C30 = Math.sqrt(3) / 2;
     const at = e.objects.map((o) => {
       const le = o[1] - c.origin_en[0], ln = o[2] - c.origin_en[1];
@@ -194,18 +194,43 @@ const pixels = () => page.evaluate(() => {
     res.models.vehicle_part_pixels = pick(a, (r, g, b) => r === 255 && b === 0 && g > 0);
   }
   const ids = await page.evaluate(() => (window.__v2.eventList ?? []).map((e) => e.id));
+  // an event of lights only (fireworks, a procession's torches): where and when they are, in map pixels and hours
+  const lit = (id) => page.evaluate((id) => {
+    const v = window.__v2, c = v.idx.camera, e = v.eventList.find((x) => x.id === id);
+    const R2 = Math.SQRT1_2, S30 = 0.5, C30 = Math.sqrt(3) / 2;
+    const px = (E, N, z) => { const le = E - c.origin_en[0], ln = N - c.origin_en[1];
+      return [((le + ln) * R2 - c.frame.sx0) / c.mpp, (c.frame.sy1 - ((ln - le) * R2 * S30 + z * C30)) / c.mpp]; };
+    if (e.fireworks) { const f = e.fireworks; return [...px(f.e, f.n, f.z + (f.burst_m[0] + f.burst_m[1]) / 2), f.from_hour + 6 / 3600, 0.4]; }
+    if (e.torches) { const t = e.torches, p = t.route[Math.min(20, t.route.length - 1)]; return [...px(p[0], p[1], p[2]), t.from_hour + 90 / 3600, 1.5]; }
+    return null;
+  }, id);
+  res.models.lights = {};
   for (const id of ids) {
     const at = await spot(id);
+    if (!at) {
+      const w = await lit(id);
+      if (!w) { res.models.lights[id] = 0; continue; }
+      const q = `nosim&hour=${w[2].toFixed(5)}&date=${DATE}&x=${w[0].toFixed(0)}&y=${w[1].toFixed(0)}&z=${w[3]}&event=${id}`;
+      await go(q, { vehicles: false });
+      const a = await pixels();
+      await go(`${q}&off=events`, { vehicles: false });
+      const b = await pixels();
+      let d = 0;
+      for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) d++;
+      res.models.lights[id] = d;
+      continue;
+    }
     const q = `nosim&hour=13&date=${DATE}&x=${at[0].toFixed(0)}&y=${at[1].toFixed(0)}&z=1`;
-    await go(`${q}&event=${id}&debug=layer`, { vehicles: false });
+    // the lamps and the sites' objects are things of the same pass: off, so that what is counted is the event's
+    await go(`${q}&event=${id}&off=lamps,works&debug=layer`, { vehicles: false });
     const on = pick(await pixels(), (r, g, b) => b === 255);
-    await go(`${q}&event=${id}&off=events&debug=layer`, { vehicles: false });
+    await go(`${q}&event=${id}&off=events,lamps,works&debug=layer`, { vehicles: false });
     const off = pick(await pixels(), (r, g, b) => b === 255);
     res.models.events[id] = { objects: at[2], pixels: on, pixels_off: off };
   }
   if (ids.length) {
     // the frame with the events switched off, and on a day of no event, against each other: the map's own
-    const at = await spot(ids[0]);
+    const at = await spot(ids[0]);          // the first event of the list has objects
     const q = `nosim&hour=13&x=${at[0].toFixed(0)}&y=${at[1].toFixed(0)}&z=1`;
     await go(`${q}&date=2026-08-12`, { vehicles: false });
     const plain = await pixels();
@@ -221,7 +246,7 @@ const pixels = () => page.evaluate(() => {
     for (let k = 0; k < plain.length; k += 4) if (plain[k] !== with_[k] || plain[k + 1] !== with_[k + 1] || plain[k + 2] !== with_[k + 2]) d++;
     res.models.event_changes = d;
     // by the date alone: a day of the first event's rule
-    await go(`${q}&date=2026-12-05&debug=layer`, { vehicles: false });
+    await go(`${q}&date=2026-12-05&off=lamps,works&debug=layer`, { vehicles: false });
     res.models.by_date = { on: await page.evaluate(() => window.__v2.events ?? []), pixels: pick(await pixels(), (r, g, b) => b === 255) };
     // C15: an event's objects cast shadows (and a shadow only takes light away): the frame with them against the
     // frame with ?off=cast, at 10:00, the sun to one side
@@ -238,7 +263,8 @@ const pixels = () => page.evaluate(() => {
   {
     const lum = (a, k) => a[k] * 0.2126 + a[k + 1] * 0.7152 + a[k + 2] * 0.0722;
     const versus = (a, b) => { let darker = 0, brighter = 0; for (let k = 0; k < a.length; k += 4) { const d = lum(a, k) - lum(b, k); if (d < -2) darker++; else if (d > 2) brighter++; } return { darker, brighter }; };
-    const qn = `nosim&hour=23&date=${DATE}&x=${cx}&y=${cy}&z=0.6`;
+    const ex = await page.evaluate(() => window.__v2.idx.extent_px);
+    const qn = `nosim&hour=23&date=${DATE}&x=${Math.round((ex[0] + ex[2]) / 2)}&y=${Math.round((ex[1] + ex[3]) / 2)}&z=0.6`;
     await go(qn, { vehicles: false });
     const lit = await pixels();
     await go(`${qn}&off=lamplight`, { vehicles: false });
@@ -368,16 +394,45 @@ async function shot(q) { await go(`nosim&date=${DATE}&x=${x0 + W / 2}&y=${y0 + H
   writeFileSync(join(out, "albedo_13.bin"), Uint8Array.from(await quiet("hour=13&debug=albedo")));
 }
 {
-  const cls = await shot("hour=13&debug=layer");
-  const s = await shot("hour=13&season=summer"), au = await shot("hour=13&season=autumn"), wi = await shot("hour=13&season=winter");
-  let n = 0;
-  for (let k = 0; k < s.length; k += 4) {
-    const layer = Math.round(cls[k] / 255 * 8), kk = Math.round(cls[k + 1] / 255 * 16);
-    const allowed = (layer === 7 && kk >= 1 && kk <= 4) || (layer === 1 && kk >= 6 && kk <= 12);
-    if (allowed) continue;
-    for (const o of [au, wi]) if (o[k] !== s[k] || o[k + 1] !== s[k + 1] || o[k + 2] !== s[k + 2]) { n++; break; }
+  // A season changes the trees, the green ground and what the trees shade, and nothing else. In three parts:
+  // the map without its trees (only the green ground changes); summer against autumn, the trees in leaf in both
+  // (only the trees and the green ground); and winter, the trees bare: beside its trees the frame is the frame
+  // without them (a bare tree casts no shadow), which the first part has already compared with summer's.
+  const differs = (a, b, k) => a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2];
+  const code = (a, k) => [Math.round(a[k] / 255 * 8), Math.round(a[k + 1] / 255 * 16)];
+  const green = ([layer, kk]) => layer === 1 && kk >= 6 && kk <= 12;
+  const tree = ([layer, kk]) => layer === 7 && kk >= 1 && kk <= 4;
+  let n = 0, plain;
+  {
+    const cls = await shot("hour=13&off=trees&debug=layer");
+    const s = await shot("hour=13&season=summer&off=trees"), au = await shot("hour=13&season=autumn&off=trees"), wi = await shot("hour=13&season=winter&off=trees");
+    for (let k = 0; k < s.length; k += 4) if (!green(code(cls, k)) && (differs(au, s, k) || differs(wi, s, k))) n++;
+    plain = wi;
+  }
+  {
+    const cls = await shot("hour=13&debug=layer");
+    const s = await shot("hour=13&season=summer"), au = await shot("hour=13&season=autumn");
+    for (let k = 0; k < s.length; k += 4) { const c = code(cls, k); if (!green(c) && !tree(c) && differs(au, s, k)) n++; }
   }
   res.season_outside = n;
+  {
+    // the bare trees' own pixels, and the 2 px beside them that the scaling of the tiles to the screen blends
+    const cls = await shot("hour=13&season=winter&debug=layer"), wi = await shot("hour=13&season=winter");
+    const cw = await page.evaluate(() => document.getElementById("map").width), ch = cls.length / 4 / cw;
+    const near = new Uint8Array(cw * ch);
+    let trees = 0;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      if (code(cls, (y * cw + x) * 4)[0] !== 7) continue;
+      trees++;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const u = x + dx, v = y + dy;
+        if (u >= 0 && v >= 0 && u < cw && v < ch) near[v * cw + u] = 1;
+      }
+    }
+    let beside = 0;
+    for (let k = 0; k < wi.length; k += 4) if (!near[k / 4] && differs(wi, plain, k)) beside++;
+    res.season_bare = { beside, tree_pixels: trees };
+  }
 }
 
 // ---------------------------------------------------------------- labels never overlap

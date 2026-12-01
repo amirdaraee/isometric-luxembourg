@@ -372,7 +372,7 @@ def measure_day(sc, data, TF, rows, deep_ref, eps, own_tubes):
            "hidden_own_samples": 0, "unseen_samples": 0, "hidden_ex": [], "out_by_kind": {}}
     for k in np.flatnonzero(deep_ref):
         X, Y, Z, Hd, L, W, Hh, EDGE, KIND, SEC = rows[k, :10]
-        V, tri = box_tris(X + oe, Y + on, Z, Hd, L, W, Hh)
+        V, tri = box_tris(X + oe, Y + on, Z, Hd, L, W, Hh, rows[k, 11])
         bx, by, bd = box_pixels(V, tri)
         if not len(bx):
             continue
@@ -429,9 +429,10 @@ def measure_stills(F, views, V, oe, on):
         inst = np.array(S["inst"], float).reshape(-1, 4)
         size = np.array(S["size"], float).reshape(-1, 4)
         deep = np.array(S["deep"], bool)
+        tilt = np.array(S.get("tilt") or np.zeros(len(deep)), float)
         boxes = []
         for k in np.flatnonzero(deep):
-            Vb, tri = box_tris(inst[k, 0] + oe, inst[k, 1] + on, inst[k, 2], inst[k, 3], size[k, 0], size[k, 1], size[k, 2])
+            Vb, tri = box_tris(inst[k, 0] + oe, inst[k, 1] + on, inst[k, 2], inst[k, 3], size[k, 0], size[k, 1], size[k, 2], tilt[k])
             boxes.append(box_pixels(Vb, tri))
         out["vehicles_in_tunnels"] += len(boxes)
         shown = np.zeros(len(boxes), bool)
@@ -617,7 +618,7 @@ def check_tunnel_view(ctx):
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=WEB)
     if r.returncode:
         raise RuntimeError("the audit failed: " + r.stderr[-2000:])
-    rows = np.frombuffer((audit / "samples.bin").read_bytes(), np.float32).reshape(-1, 11).astype(float)
+    rows = np.frombuffer((audit / "samples.bin").read_bytes(), np.float32).reshape(-1, 12).astype(float)
     (audit / "samples.bin").unlink()
     TF = TubeFaces(data)
     vm = np.frombuffer((audit / "mesh.bin").read_bytes(), np.float32).reshape(-1, 3, 4).astype(float)      # triangles
@@ -647,7 +648,7 @@ def check_tunnel_view(ctx):
                 f"{day['pixels']} pixels; {day['out_samples']} samples stick out, by kind code {day['out_by_kind']})",
                 day["out_px"], 0, day["out_ex"])
     rep.info("X3e", "vehicles in tunnels against the tubes' depth (rule 4), of the pixels above: behind the floor of their own tube "
-             "(a vehicle is a level box: on a steep floor its uphill end is under it, as on the surface); behind a face of another "
+             "(a vehicle lies along its way over its own length: where the floor bends, part of it is under the floor); behind a face of another "
              "tube; samples with no pixel left", {"own_floor_px": day["hidden_own_px"], "own_floor_samples": day["hidden_own_samples"],
                                                    "other_tube_px": day["hidden_other_px"], "wholly_hidden_samples": day["unseen_samples"],
                                                    "e.g.": day["hidden_ex"][:2]})

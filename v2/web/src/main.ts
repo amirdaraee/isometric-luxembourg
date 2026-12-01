@@ -159,12 +159,14 @@ async function main() {
   let eventsChanged: () => void = () => {};
   const showEvents = () => {
     if (!models || (!events.length && !works)) return;
-    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${works && !off.has("works") ? 1 : 0}`;
+    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${off.has("events") ? 0 : 1} ${works && !off.has("works") ? 1 : 0}`;
     if (key === eventsShown) return;
     eventsShown = key;
     const on = eventsOn(events, d, pickedEvent);
     eventsNow = on;
-    const o = instances(works && !off.has("works") ? [...on, works] : on, models, idx.camera.origin_en);
+    // what stands on the map: the day's events' objects and the construction sites', each with its own switch
+    const shown = off.has("events") ? [] : on;
+    const o = instances(works && !off.has("works") ? [...shown, works] : shown, models, idx.camera.origin_en);
     comp.setObjects(o.inst, o.runs, o.key);
     hooks.events = on.map((e) => e.id);
     eventsChanged();
@@ -306,7 +308,7 @@ async function main() {
   // ------------------------------------------------------------------ drawing
   const draw = () => {
     const t = performance.now();
-    comp.render(view, st, probes ?? (veh && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps,
+    comp.render(view, st, probes ?? (veh && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps, tilt: veh.tilt,
       ...(models ? { model: veh.model, tint: veh.tint } : {}) } : null));
     hooks.lastFrameMs = performance.now() - t;
     hooks.xrayDrawn = !!st.xray;
@@ -540,7 +542,7 @@ async function main() {
   toggles.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement;
     if (t.checked) off.delete(t.dataset.l!); else off.add(t.dataset.l!);
-    if (t.dataset.l === "works") showEvents();
+    if (t.dataset.l === "works" || t.dataset.l === "events") showEvents();
     dirty = true;
   });
   // ------------------------------------------------------------------ review notes (?review, notes.ts)

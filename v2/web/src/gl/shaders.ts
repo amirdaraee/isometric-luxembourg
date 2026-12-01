@@ -164,6 +164,7 @@ in vec3 aPos;           // unit cube corner (-0.5..0.5, -0.5..0.5, 0..1)
 in vec3 aNrm;
 in vec4 aInst;          // local E, N, z of the ground centre, heading (radians, from east, counter-clockwise)
 in vec4 aSize;          // length, width, height, colour index
+in float aTilt;         // the rise of its way along its heading (m per m): it lies along its way, its uprights upright
 ${CAM_GLSL}
 ${VIEW_GLSL}
 uniform float uEps;
@@ -172,10 +173,11 @@ flat out float vCol;
 void main() {
   float c = cos(aInst.w), s = sin(aInst.w);
   vec3 l = vec3(aPos.x * aSize.x, aPos.y * aSize.y, aPos.z * aSize.z);
-  vec3 w = vec3(aInst.x + l.x * c - l.y * s, aInst.y + l.x * s + l.y * c, aInst.z + l.z);
+  vec3 w = vec3(aInst.x + l.x * c - l.y * s, aInst.y + l.x * s + l.y * c, aInst.z + l.z + aTilt * l.x);
   vec3 m = projectLocal(w);
   gl_Position = vec4(mapToClip(m.xy), depth01(m.z - uEps) * 2.0 - 1.0, 1.0);
-  vN = vec3(aNrm.x * c - aNrm.y * s, aNrm.x * s + aNrm.y * c, aNrm.z);
+  vec3 n = vec3(aNrm.x - aTilt * aNrm.z, aNrm.y, aNrm.z);
+  vN = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
   vCol = aSize.w;
 }`;
 
@@ -205,6 +207,7 @@ in vec3 aNrm;
 in vec4 aCol;           // r g b, code (class + 16 * tint)
 in vec4 aInst;          // local E, N, z of the ground under its centre, heading (radians, from east, counter-clockwise)
 in vec4 aTint;          // the instance's own colour (a tinted part's paint is this times aCol); w: its scale
+in float aTilt;         // a vehicle: the rise of its way along its heading (m per m); a thing that stands: 0
 ${CAM_GLSL}
 ${VIEW_GLSL}
 uniform float uEps;
@@ -214,10 +217,12 @@ flat out float vClass;
 void main() {
   float c = cos(aInst.w), s = sin(aInst.w);
   vec3 l = aPos * (aTint.w > 0.0 ? aTint.w : 1.0);
-  vec3 w = vec3(aInst.x + l.x * c - l.y * s, aInst.y + l.x * s + l.y * c, aInst.z + l.z);
+  // a vehicle lies along its way: every point of it rises with the way under it, and its uprights stay upright
+  vec3 w = vec3(aInst.x + l.x * c - l.y * s, aInst.y + l.x * s + l.y * c, aInst.z + l.z + aTilt * l.x);
   vec3 m = projectLocal(w);
   gl_Position = vec4(mapToClip(m.xy), depth01(m.z - uEps) * 2.0 - 1.0, 1.0);
-  vN = vec3(aNrm.x * c - aNrm.y * s, aNrm.x * s + aNrm.y * c, aNrm.z);
+  vec3 n = vec3(aNrm.x - aTilt * aNrm.z, aNrm.y, aNrm.z);
+  vN = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
   float tint = floor(aCol.a / 16.0 + 0.001);
   vClass = aCol.a - tint * 16.0;
   vCol = tint > 0.5 ? aCol.rgb * aTint.rgb : aCol.rgb;

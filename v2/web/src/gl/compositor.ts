@@ -49,6 +49,8 @@ export interface LightState {
 }
 /** deep: per vehicle, 1 when it is in a tunnel past its portal (tunnel view draws those in their tube). */
 export interface VehicleInstances { count: number; inst: Float32Array; size: Float32Array; deep?: Uint8Array;
+  /** per vehicle, the rise of its way along its heading (m per m): it lies along its way (none: level) */
+  tilt?: Float32Array;
   /** per vehicle, its lamps: 1 headlamps at its front, 2 tail lamps at its rear, 4 a blue lamp flashing */
   lamps?: Uint8Array;
   /** per vehicle, its model (an index into the release's models) and its own colour (r g b, scale) */
@@ -123,6 +125,8 @@ export class Compositor {
   private mesh: { buf: WebGLBuffer; first: number[]; count: number[] } | null = null;
   private modelInst: WebGLBuffer;
   private modelScratch = new Float32Array(8 * 4096);
+  // the vehicles' rise along their heading, an instance's one float, in the order they are drawn in
+  private tiltBuf: WebGLBuffer; private tiltScratch = new Float32Array(4096);
   // an event's objects (layer 13): they stand still, so their instances are uploaded once
   private objects: { buf: WebGLBuffer; runs: ModelRun[]; key: string; inst: Float32Array } | null = null;
   private gbuf!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
@@ -172,6 +176,7 @@ export class Compositor {
     this.progVeh = new Prog(gl, compile(gl, VEH_VS, VEH_FS));
     this.progModel = new Prog(gl, compile(gl, MODEL_VS, MODEL_FS));
     this.modelInst = gl.createBuffer()!;
+    this.tiltBuf = gl.createBuffer()!;
     this.progLight = new Prog(gl, compile(gl, FULL_VS, LIGHT_FS));
     // the shadow pass writes floats (a distance and a depth): without the extension the light pass marches itself
     if (gl.getExtension("EXT_color_buffer_float")) this.progShadow = new Prog(gl, compile(gl, FULL_VS, SHADOW_FS));
@@ -360,6 +365,7 @@ export class Compositor {
           if (!veh.deep[i]) continue;
           this.xInst.set(veh.inst.subarray(i * 4, i * 4 + 4), n * 4);
           this.xSize.set(veh.size.subarray(i * 4, i * 4 + 4), n * 4);
+          this.tiltScratch[n] = veh.tilt ? veh.tilt[i] : 0;
           n++;
         }
       }
@@ -384,8 +390,9 @@ export class Compositor {
         gl.bindBuffer(gl.ARRAY_BUFFER, xr.size);
         gl.bufferData(gl.ARRAY_BUFFER, this.xSize.subarray(0, n * 4), gl.DYNAMIC_DRAW);
         gl.enableVertexAttribArray(aSize); gl.vertexAttribPointer(aSize, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(aSize, 1);
+        const aTilt = this.tilts(p, this.tiltScratch.subarray(0, n));
         gl.drawArraysInstanced(gl.TRIANGLES, 0, this.cube.n, n);
-        for (const a of [aInst, aSize]) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+        for (const a of [aInst, aSize, aTilt]) if (a >= 0) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
         gl.disableVertexAttribArray(aNrm);
       }
       this.stats.tunnelVehicles = n;
@@ -522,7 +529,7 @@ export class Compositor {
   private castPass(view: View, st: LightState, veh: VehicleInstances | null): boolean {
     const gl = this.gl, cfg = this.cfg, C = cfg.march.cast;
     if (!C || !this.dyn || st.el <= C.min_el_deg || st.off.has("light") || st.off.has("shadows") || st.off.has("cast")) return false;
-    const objs = this.objects && !st.off.has("events") && !st.xray ? this.objects : null;
+    const objs = this.objects;
     let need = (veh ? veh.count : 0) * 8;
     if (objs) for (const r of objs.runs) need += r[2] * 8;
     if (!need && !(this.lamps && this.lampThings)) return false;
@@ -830,9 +837,20 @@ export class Compositor {
     this.objects = { buf, runs, key, inst };
   }
 
+  /** The rise of each box of a VEH_VS draw (an instance's one float; none: level). Returns the attribute. */
+  private tilts(p: Prog, data: Float32Array | null): number {
+    const gl = this.gl, a = gl.getAttribLocation(p.p, "aTilt");
+    if (a < 0) return a;
+    if (!data) { gl.disableVertexAttribArray(a); gl.vertexAttrib1f(a, 0); return -1; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.tiltBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 1, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(a, 1);
+    return a;
+  }
+
   /** Models into the G-buffer (MODEL_VS): `inst` holds eight floats an instance, `runs` says which are of which
    * model. layer: 8 a vehicle, 9 an event's object. */
-  private drawModels(view: View, inst: WebGLBuffer, runs: ModelRun[], layer: number, eps: number) {
+  private drawModels(view: View, inst: WebGLBuffer, runs: ModelRun[], layer: number, eps: number, tilt: WebGLBuffer | null = null) {
     const gl = this.gl, mesh = this.mesh;
     if (!mesh || !runs.length) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);
@@ -847,20 +865,31 @@ export class Compositor {
     p.f("uEps", eps);
     p.f("uLayer", layer);
     const loc = (n: string) => gl.getAttribLocation(p.p, n);
-    const aPos = loc("aPos"), aNrm = loc("aNrm"), aCol = loc("aCol"), aInst = loc("aInst"), aTint = loc("aTint");
+    const aPos = loc("aPos"), aNrm = loc("aNrm"), aCol = loc("aCol"), aInst = loc("aInst"), aTint = loc("aTint"), aTilt = loc("aTilt");
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
     for (const [a, size, off] of [[aPos, 3, 0], [aNrm, 3, 12], [aCol, 4, 24]] as const) {
       gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 40, off); gl.vertexAttribDivisor(a, 0);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
     for (const a of [aInst, aTint]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); }
+    // a vehicle's rise along its heading, an instance's one float in `tilt`; a thing that stands has none
+    if (aTilt >= 0) {
+      if (tilt) { gl.enableVertexAttribArray(aTilt); gl.vertexAttribDivisor(aTilt, 1); }
+      else { gl.disableVertexAttribArray(aTilt); gl.vertexAttrib1f(aTilt, 0); }
+    }
     for (const [m, first, count] of runs) {
       if (m < 0 || m >= mesh.first.length || !count) continue;
       gl.vertexAttribPointer(aInst, 4, gl.FLOAT, false, 32, first * 32);
       gl.vertexAttribPointer(aTint, 4, gl.FLOAT, false, 32, first * 32 + 16);
+      if (tilt && aTilt >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, tilt);
+        gl.vertexAttribPointer(aTilt, 1, gl.FLOAT, false, 4, first * 4);
+        gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+      }
       gl.drawArraysInstanced(gl.TRIANGLES, mesh.first[m], mesh.count[m], count);
     }
     for (const a of [aInst, aTint]) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+    if (tilt && aTilt >= 0) { gl.vertexAttribDivisor(aTilt, 0); gl.disableVertexAttribArray(aTilt); }
     for (const a of [aNrm, aCol]) gl.disableVertexAttribArray(a);
   }
 
@@ -876,7 +905,7 @@ export class Compositor {
     const dir = of === 1 ? st.sun : g.moonDir;
     // what a kept value depends on besides the surface it is on
     const key = JSON.stringify([of, dir, this.sources(st), this.zTop, this.cfg.march,
-      this.objects && !st.off.has("events") ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : ""]);
+      this.objects ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : ""]);
     const now = performance.now();
     let keep = 0, sx = 0, sy = 0;
     if (this.keepShadows && sh.view && sh.key === key) {
@@ -1063,11 +1092,12 @@ export class Compositor {
         }
       }
     }
-    // the events' objects (layer 13): part of the map, so drawn before its shadows are taken
-    if (this.objects && this.mesh && !st.off.has("events") && !st.xray)
+    // the events' objects (layer 13): part of the map, so drawn before its shadows are taken (and, in the tunnel
+    // view, faded with the rest of the city)
+    if (this.objects && this.mesh)
       this.drawModels(view, this.objects.buf, this.objects.runs, 9, 0);
     // the street lamps: things that stand in the street (layer 10), part of the map as an event's objects are
-    if (this.lampThings && this.mesh && !st.off.has("lamps") && !st.xray)
+    if (this.lampThings && this.mesh && !st.off.has("lamps"))
       this.drawModels(view, this.lampThings.buf, this.lampThings.runs, 9, 0);
     // ------------------------------------------------------------ 2. shadows, of the map without the vehicles
     const shadowOf = this.shadowPass(view, st);
@@ -1076,7 +1106,7 @@ export class Compositor {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
       // the instances in runs of one model each
-      const nm = this.mesh.first.length, n = Math.min(veh.count, this.modelScratch.length / 8);
+      const nm = this.mesh.first.length, n = Math.min(veh.count, this.modelScratch.length / 8, this.tiltScratch.length);
       const at = new Int32Array(nm + 1);
       for (let i = 0; i < n; i++) at[Math.min(veh.model[i], nm - 1) + 1]++;
       for (let m = 0; m < nm; m++) at[m + 1] += at[m];
@@ -1087,10 +1117,13 @@ export class Compositor {
         const o = to[Math.min(veh.model[i], nm - 1)]++ * 8;
         out.set(veh.inst.subarray(i * 4, i * 4 + 4), o);
         out.set(veh.tint.subarray(i * 4, i * 4 + 4), o + 4);
+        this.tiltScratch[o / 8] = veh.tilt ? veh.tilt[i] : 0;
       }
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.tiltBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, this.tiltScratch.subarray(0, n), gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.modelInst);
       gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, n * 8), gl.DYNAMIC_DRAW);
-      this.drawModels(view, this.modelInst, runs, 8, cfg.vehicles.depth_eps_m as number);
+      this.drawModels(view, this.modelInst, runs, 8, cfg.vehicles.depth_eps_m as number, this.tiltBuf);
     } else
     // ... or, from a release without models, as boxes
     if (veh && veh.count && !st.off.has("vehicles")) {
@@ -1115,8 +1148,9 @@ export class Compositor {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vehSize);
       gl.bufferData(gl.ARRAY_BUFFER, veh.size.subarray(0, veh.count * 4), gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(aSize); gl.vertexAttribPointer(aSize, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(aSize, 1);
+      const aTilt = this.tilts(p, veh.tilt ? veh.tilt.subarray(0, veh.count) : null);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, this.cube.n, veh.count);
-      for (const a of [aInst, aSize]) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+      for (const a of [aInst, aSize, aTilt]) if (a >= 0) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
       gl.disableVertexAttribArray(aNrm);
     }
     // ------------------------------------------------------------ 2a. the shadows of what moves and of the day's objects

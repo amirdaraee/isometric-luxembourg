@@ -83,8 +83,8 @@ test("cars wait for a tram at a level crossing and do not stand on the rails", (
 });
 
 test("lanes keep a vehicle's width from rails beside them and from another street's lanes beside them", () => {
-  // two one-way carriageways drawn 2 m apart, and a rail 1.5 m north of the northern one
-  const roads = [...pieces(0, 0, 1, 400, 1, 1, { o: true, w: 3.25 }), ...pieces(1, 400, -1, 0, -1, 1, { o: true, w: 3.25 })];
+  // two one-way carriageways drawn 3 m apart, and a rail 1.5 m north of the northern one
+  const roads = [...pieces(0, 0, 1, 400, 1, 1, { o: true, w: 3.25 }), ...pieces(1, 400, -2, 0, -2, 1, { o: true, w: 3.25 })];
   const rail = [0, -2.5 / U, 400 / U, -2.5 / U];
   const t = new Traffic(roads, { seed: 1, mpp: U, rails: [rail] });
   const lines = t.laneLines({ x0: -10, y0: -100, x1: 2000, y1: 100 });
@@ -93,6 +93,17 @@ test("lanes keep a vehicle's width from rails beside them and from another stree
   const [n, s] = lines.map(yAt).sort((a, b) => b - a);
   assert.ok(2.5 - n >= 2.85, `the northern lane is ${(2.5 - n).toFixed(2)} m from the rail`);
   assert.ok(n - s >= 2.85, `the lanes are ${(n - s).toFixed(2)} m apart`);
+  // each lane's line is still on its own carriageway (3.25 m wide, about 1 and -2)
+  assert.ok(Math.abs(n - 1) <= 1.63 && Math.abs(s + 2) <= 1.63, `the lanes at ${n.toFixed(2)} and ${s.toFixed(2)} are on their streets`);
+  // with no room on the street (the carriageways 1 m apart), a lane stays on it and comes as far as its edge
+  const tight = new Traffic([...pieces(0, 0, 1, 400, 1, 1, { o: true, w: 3.25 }), ...pieces(1, 400, 0, 0, 0, 1, { o: true, w: 3.25 })], { seed: 1, mpp: U, rails: [rail] });
+  const [n2, s2] = tight.laneLines({ x0: -10, y0: -100, x1: 2000, y1: 100 }).map(yAt).sort((a, b) => b - a);
+  assert.ok(Math.abs(n2 - 1) <= 1.63 && Math.abs(s2) <= 1.63, `tight: the lanes at ${n2.toFixed(2)} and ${s2.toFixed(2)} are on their streets`);
+  // a street on another level (a tunnel under it, 8 m down) is not beside it: neither moves
+  const level = (rid: number) => (rid < 100 ? 300 : 292);
+  const under = new Traffic([...pieces(0, 0, 0, 400, 0, 1, { o: true, w: 3.25 }), ...pieces(100, 400, -1, 0, -1, 1, { o: true, w: 3.25, t: true })], { seed: 1, mpp: U, level });
+  const ys = under.laneLines({ x0: -10, y0: -100, x1: 2000, y1: 100 }).map(yAt).sort((a, b) => b - a);
+  assert.ok(Math.abs(ys[0]) < 0.01 && Math.abs(ys[1] + 1) < 0.01, `over and under: the lanes stay at ${ys.map((v) => v.toFixed(2))}`);
 });
 
 test("three lanes that come together from two streets go on lane for lane, without a car in another", () => {
@@ -117,6 +128,26 @@ test("a two-way street too narrow for two cars to pass is driven one way", () =>
   assert.ok(seen > 50, `cars on the narrow street (${seen})`);
   assert.equal(wrong, 0, "cars against the way it is drawn");
   assert.equal(over, 0, "seconds of overlap");
+});
+
+test("a one-way street with a bus lane the other way: its lanes share its width evenly, and none makes way into another", () => {
+  // three lanes east and a bus lane west on 9.75 m (the Pont Viaduc)
+  const t = new Traffic(pieces(0, 0, 0, 400, 0, 1, { o: true, w: 9.75, l: 3, a: 1 | 2 | 8 | 16 }), { seed: 1, mpp: U });
+  const yAt = (p: number[]) => { let k = 0; for (let i = 0; i < p.length; i += 2) if (Math.abs(p[i] * U - 200) < Math.abs(p[k] * U - 200)) k = i; return -p[k + 1] * U; };
+  const ys = t.laneLines({ x0: -10, y0: -100, x1: 2000, y1: 100 }).map(yAt).sort((a, b) => b - a);
+  assert.equal(ys.length, 4);
+  for (let i = 0; i < 4; i++) assert.ok(Math.abs(ys[i] - (1.5 - i) * 9.75 / 4) < 0.01, `lane ${i} at ${ys[i].toFixed(2)}`);
+  // making way for a siren: a car moves over no further than the lane beside it leaves free; only the lane at the
+  // kerb has the kerb's room
+  const T = t as any, car = { wid: 1.8 };
+  const lanes = (T.lanes as any[]).filter((l) => l.fwd).sort((a, b) => a.idx - b.idx);
+  assert.equal(T.room(car, lanes[0], -1), 0, "the first lane: the bus lane is on its left");
+  assert.equal(T.room(car, lanes[1], 1), 0, "the middle lane: the third is on its right");
+  assert.ok(Math.abs(T.room(car, lanes[2], 1) - (9.75 / 8 - 0.9 - 0.3)) < 0.01, "the third lane: to the kerb");
+  // on lanes 3.2 m wide a car in the middle one has what a bus beside it leaves
+  const wide = new Traffic(pieces(0, 0, 0, 400, 0, 1, { o: true, w: 9.6, l: 3 }), { seed: 1, mpp: U }) as any;
+  const mid = (wide.lanes as any[]).find((l) => l.idx === 1);
+  assert.ok(Math.abs(wide.room(car, mid, 1) - (3.2 - 0.9 - 1.275 - 0.3)) < 0.01, `the middle lane of three: ${wide.room(car, mid, 1)}`);
 });
 
 test("a bus on a set way takes its turns, draws up at its stop and does not leave before its time", () => {

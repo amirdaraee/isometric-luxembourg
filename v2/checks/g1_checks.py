@@ -505,13 +505,15 @@ def _run_audit(rel: Path, out: Path, sample_s) -> dict:
     return json.loads((out / "jumps.json").read_text())
 
 
-def box_tris(x, y, z, h, L, W, H):
-    """A vehicle box (ground centre x, y, z; heading h from east) as 12 triangles of world points."""
+def box_tris(x, y, z, h, L, W, H, tilt=0.0):
+    """A vehicle box (ground centre x, y, z; heading h from east) as 12 triangles of world points. tilt: the rise
+    of its way along its heading (m per m): the box lies along its way, its uprights upright, as the viewer draws
+    it (VEH_VS, MODEL_VS)."""
     c, s = math.cos(h), math.sin(h)
     pts = []
     for dz in (0, H):
         for a, b in ((L / 2, W / 2), (-L / 2, W / 2), (-L / 2, -W / 2), (L / 2, -W / 2)):
-            pts.append((x + a * c - b * s, y + a * s + b * c, z + dz))
+            pts.append((x + a * c - b * s, y + a * s + b * c, z + dz + tilt * a))
     V = np.array(pts)
     T = np.array([[4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7],
                   [0, 2, 1], [0, 3, 2]])
@@ -561,11 +563,11 @@ def check_vehicles(ctx):
     eps = float(LIGHT["vehicles"]["depth_eps_m"])
     t0 = time.time()
     J = _run_audit(rel, ctx.out / "audit", P["sim_day_sample_s"])
-    rows = np.frombuffer((ctx.out / "audit" / "samples.bin").read_bytes(), np.float32).reshape(-1, 10).astype(float)
+    rows = np.frombuffer((ctx.out / "audit" / "samples.bin").read_bytes(), np.float32).reshape(-1, 11).astype(float)
     shutil.rmtree(ctx.out / "audit", ignore_errors=True) if False else None
     from v2.config.camera import camera
     oe, on = camera()["origin_en"]
-    X, Y, Z, Hd, L, W, Hh, EDGE, KIND, SEC = rows.T
+    X, Y, Z, Hd, L, W, Hh, EDGE, KIND, SEC, TILT = rows.T
     E, N = X + oe, Y + on
     EDGE = EDGE.astype(int)
     edges = sc.graph["edges"]
@@ -632,7 +634,7 @@ def check_vehicles(ctx):
         if float(td[j]) - L[k] / 2 < portal_d.get(str(e.get("chain")), 40.0):
             continue
         n_in += 1
-        V, T = box_tris(E[k], N[k], Z[k], Hd[k], L[k], W[k], Hh[k])
+        V, T = box_tris(E[k], N[k], Z[k], Hd[k], L[k], W[k], Hh[k], TILT[k])
         bx, by, bd = box_pixels(V, T)
         dep = np.array([np.inf if v is None else v for v in buf.lookup(bx + 0.5, by + 0.5, "depth")])
         shown = int((bd - eps <= dep).sum())
@@ -906,7 +908,10 @@ def check_viewer(ctx):
     moved = float(((masks["10"] < 128) != (masks["16"] < 128)).mean())
     rep.at_least("V3b", "share of pixels whose shadow changes between 10:00 and 16:00 (shadows move with ?hour)", round(moved, 4), 0.02)
     rep.at_most("V4", "pixels changed by the night layer at 13:00 (no light by day, L10.2)", V["night_by_day"], 0)
-    rep.at_most("V5", "pixels changed by the season outside the tree and green-ground masks (L11.1)", V["season_outside"], 0)
+    rep.at_most("V5", "pixels changed by the season outside the tree and green-ground masks: the map without its trees in every season, and summer against autumn with them (L11.1)", V["season_outside"], 0)
+    if V.get("season_bare"):
+        B = V["season_bare"]
+        rep.at_most("V5b", f"winter, the trees bare ({B['tree_pixels']} pixels of trees): pixels beside the trees (past the 2 px the scaling blends) that are not the frame without trees (a bare tree changes nothing but its own pixels)", B["beside"], 0)
     rep.at_most("V6", "overlapping labels at the reference views (L15.2)", V["label_overlaps"], 0)
     day = np.frombuffer((out / "day_13.bin").read_bytes(), np.uint8).reshape(-1, 4)[:, :3].astype(float) / 255
     once = look_grade(day)
@@ -968,6 +973,9 @@ def check_viewer(ctx):
         rep.at_most("C12", "events whose objects are not in the frame when the event is picked", len(dark), 0, dark)
         rep.info("C12b", "an event's objects, and their pixels at its place, by event",
                  {k: [e["objects"], e["pixels"]] for k, e in M["events"].items()})
+        dim = [k for k, n in M.get("lights", {}).items() if n < 1]
+        rep.at_most("C12c", "events of lights only (fireworks, torches) whose lights change no pixel of the frame at their hour", len(dim), 0, dim)
+        rep.info("C12d", "pixels an event's lights change at its hour, by event", M.get("lights", {}))
         rep.at_most("C13", "pixels of an event's objects left with ?off=events (every event)",
                     sum(e["pixels_off"] for e in M["events"].values()), 0)
         if M.get("off_differs") is not None:

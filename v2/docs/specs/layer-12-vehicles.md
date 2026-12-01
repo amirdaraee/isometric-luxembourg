@@ -35,13 +35,34 @@ marked "v2:" in the code):
   seconds, and never drives onto rails it could not drive clear of (`setCrossings`, `railStop`).
 - *Lines closer than lanes are wide.* A lane is at least 2.9 m from any rail and from any lane of another street
   that runs beside it; all the lanes one way on a street move over together (`spread`). A two-way street under
-  4.2 m is driven one way, the way it is drawn.
+  4.2 m is driven one way, the way it is drawn. Beside means on the same level (within 2.5 m): a street over a
+  tunnel is not beside it (a boulevard over a road tunnel was driven 2 m off its carriageway). And a lane stays on
+  its own carriageway: it moves over no further than its edge, so where a street is too narrow for a lane and the
+  rail beside it as the map has them, the lane stays on the street.
+- *A bus lane against a one-way street.* The lanes one way and the bus lane the other way share the street's
+  width evenly (`laneOffset`). Laid as the lanes one way alone with the bus lane put beside them, the Pont
+  Viaduc's four lanes lay 2.2 m, 3.2 m and 2.2 m apart.
+- *Making way for a siren.* In a simulated morning 272 of the 385 seconds of overlap left were on the Pont
+  Viaduc: a car in the middle lane of three made way "to the kerb", through the cars on its right. A vehicle
+  moves over no further than the lane beside it leaves free with a bus on it (`room`). A corridor between the
+  first two lanes is made only where every vehicle on them can leave the siren its width; where one cannot, there
+  is none and the siren drives with the traffic. A car stays aside while a siren is beside it on the next lane.
+  And a siren pulls out onto the oncoming lane only when that lane is clear beside its whole length, not only
+  ahead of it. The same morning after: 63 seconds.
 - *Lanes.* The simulation was given each street's layer for its number of lanes. It has the tagged lanes now, up
   to four one way, and where the number changes at a junction the lanes go on from left to right, lane for lane.
 - *Long vehicles.* A vehicle is drawn from its rear axle to its front axle, both on its way, not as a box turned
   about its middle; round a hairpin a car keeps half a width more room for every radian between it and the car
   ahead.
-What is left: a bus turning in a junction of 4 m still sweeps the corner (its turn is tighter than a real bus's).
+What is left: a bus turning in a junction of 4 m still sweeps the corner (its turn is tighter than a real bus's);
+a siren that has pulled out to overtake can still meet a vehicle standing beyond the stretch it looked along.
+
+**A vehicle lies along its way.** Drawn level, a bus on a ramp of one in ten stood 0.6 m into the road at one end
+and as far over it at the other, and the funicular's cabin (14 m) went through the roof of its tunnel. Every
+vehicle has the rise of its way along its heading (`Vehicles.tilt`, m per m: its road's or track's profile over
+the vehicle's own length, so it does not nod at every kink), and the viewer draws each point of it that much
+higher or lower by how far along the vehicle it is: its uprights stay upright, as a funicular's cabin is built.
+The lamps are on the vehicle and tilt with it. The checks' boxes are built the same way (`box_tris`).
 
 **Timetables** (owner, 1 Dec 2026: "do the actual timetables of trams, buses, and trains"). Trams and trains were
 on the national timetable already (GTFS, by day type: a weekday, a Saturday, a Sunday or holiday), placed by the
