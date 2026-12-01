@@ -56,7 +56,7 @@ Christmas market: "this is not like the actuall christmas market in this place")
   time. They are laid over the frame and hidden behind what is nearer.
 - *Not drawn, by what is known.* New Year: the city has no display and bans private fireworks (v1's research).
   The marathon's runners: people.
-- Checks: L13.2a (an event has objects or lights), L13.3 (tree lights in the area, a procession has 100 m of way);
+- Checks: L13.2a (an event has objects or lights), L13.4 (tree lights in the area, a procession has 100 m of way);
   unit tests `events.test.ts`, `calendar.test.ts`.
 
 **Checks.**

@@ -58,8 +58,8 @@ def check_events(ctx):
                 off.append([e["id"], "lights in trees outside the area, or none"])
         if "torches" in e and len(e["torches"]["route"]) * 2.0 < 100.0:
             off.append([e["id"], "the procession's way is under 100 m"])
-    rep.at_most("L13.3", "events whose lights in trees are not in the area, or whose procession has no way to go", len(off), 0, off)
-    rep.info("L13.3b", "lights in trees, the procession's way (m), fireworks, by event",
+    rep.at_most("L13.4", "events whose lights in trees are not in the area, or whose procession has no way to go", len(off), 0, off)
+    rep.info("L13.4b", "lights in trees, the procession's way (m), fireworks, by event",
              {e["id"]: {"tree lights": len(e.get("sparks", {}).get("at", [])), "way_m": len(e.get("torches", {}).get("route", [])) * 2,
                         "fireworks": "fireworks" in e} for e in J["events"] if any(k in e for k in lights)})
     area = area_polygon(ctx.area)
