@@ -95,7 +95,7 @@ def build(R, P, ground_osm):
     polys = R.water_drawn
     step = float(P["step_m"])
     if not polys:
-        return np.zeros((1, 1, 4), np.uint8), {"e0": 0.0, "n0": 0.0, "step": step, "width": 1, "height": 1}
+        return np.zeros([1, 1, 4], np.uint8), {"e0": 0.0, "n0": 0.0, "step": step, "width": 1, "height": 1}
     u = shapely.unary_union(polys).intersection(sc.polygon.buffer(20))
     x0, y0, x1, y1 = u.bounds
     e0, n0 = np.floor(x0) - step, np.floor(y0) - step

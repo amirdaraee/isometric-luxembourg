@@ -15,6 +15,7 @@ times the vertex's (a car's body: one mesh for every colour).
 from __future__ import annotations
 
 import json
+import math
 
 import numpy as np
 
@@ -622,6 +623,95 @@ def objects():
             "advent_house": (advent_house(), []), "big_wheel": (big_wheel(), []), "pyramid": (pyramid(), [])}
 
 
+# ---- construction sites (layer 13; v2/layers/works.py) ------------------------------------------------------------
+# What stands on a site, as on the city's own: a fence of panels on concrete feet, a cabin, an excavator at rest,
+# a heap of earth, pallets, and over a building site a tower crane.
+
+FENCE, FENCE_FOOT = _c("works", "fence"), _c("works", "fence_foot")
+CABIN, CABIN_BAND = _c("works", "cabin"), _c("works", "cabin_band")
+MACHINE, MACHINE_DARK = _c("works", "machine_yellow"), _c("works", "machine_dark")
+EARTH, PALLET = _c("works", "earth"), _c("works", "pallet")
+BAR_RED, BAR_WHITE = _c("works", "barrier_red"), _c("works", "barrier_white")
+
+
+def beam(a, b, width, thick, colour, y=0.0):
+    """A straight beam from a to b, each (x, z), `width` across (along y, about `y`) and `thick` deep."""
+    (xa, za), (xb, zb) = a, b
+    L = math.hypot(xb - xa, zb - za) or 1.0
+    nx, nz = -(zb - za) / L * thick / 2, (xb - xa) / L * thick / 2
+    c = [(xa + nx, za + nz), (xb + nx, zb + nz), (xb - nx, zb - nz), (xa - nx, za - nz)]
+    lo = [(x, y - width / 2, z) for x, z in c]
+    hi = [(x, y + width / 2, z) for x, z in c]
+    return faces([lo, hi] + [[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)], colour)
+
+
+def site_fence():
+    """One panel of site fence, 2.5 m along y: mesh in a steel frame on two concrete feet, a red and white board."""
+    W, H = 2.5, 2.0
+    p = [box(0, s * (W / 2 - 0.2), 0.0, 0.6, 0.24, 0.14, FENCE_FOOT) for s in (-1, 1)]
+    p.append(box(0, 0, 0.14, 0.05, W, H - 0.14, FENCE))
+    p += [box(0, -W / 2 + 0.25 + i * 0.5, 0.95, 0.08, 0.5, 0.26, BAR_RED if i % 2 == 0 else BAR_WHITE) for i in range(5)]
+    return p
+
+
+def site_cabin():
+    """A site cabin: a container 6 m long (along y) on blocks, a blue band under its roof, a door and a window in
+    its front (+x)."""
+    D, W, H = 2.4, 6.0, 2.6
+    return [box(0, 0, 0.0, D - 0.4, W - 0.4, 0.18, MACHINE_DARK),
+            box(0, 0, 0.18, D, W, H, CABIN),
+            box(0, 0, 0.18 + H - 0.32, D + 0.04, W + 0.04, 0.32, CABIN_BAND),
+            box(D / 2 + 0.02, -1.7, 0.18, 0.04, 0.9, 2.0, MACHINE_DARK),
+            box(D / 2 + 0.02, 0.9, 1.15, 0.04, 1.7, 0.85, GLASS, part=913)]
+
+
+def excavator():
+    """A tracked excavator at rest: two tracks, the yellow house with its cab, the boom up and the stick down to
+    the bucket on the ground. Its front is +x."""
+    p = [box(0, s * 0.95, 0.0, 3.6, 0.5, 0.72, MACHINE_DARK) for s in (-1, 1)]
+    p += [box(-0.2, 0, 0.72, 3.1, 2.3, 1.0, MACHINE),
+          box(-1.35, 0, 1.72, 0.8, 2.1, 0.5, MACHINE_DARK),                # the engine's cover
+          hexa(0.0, 1.35, -1.1, -0.1, 1.72, 2.9, MACHINE, front=0.25),      # the cab
+          box(1.14, -0.6, 1.95, 0.04, 0.8, 0.7, GLASS, part=913),
+          beam((0.9, 1.7), (3.5, 3.9), 0.34, 0.42, MACHINE, y=0.45),         # boom
+          beam((3.5, 3.9), (4.5, 1.2), 0.3, 0.34, MACHINE, y=0.45),          # stick
+          hexa(4.1, 4.95, -0.1, 1.0, 0.0, 1.2, MACHINE_DARK, back=0.35)]     # bucket
+    return p
+
+
+def earth_heap():
+    """A heap of dug earth."""
+    return frustum(0, 0, 0.0, 1.7, 2.9, 0.5, EARTH, n=7, turn=0.3) + frustum(1.6, 1.2, 0.0, 0.9, 1.6, 0.3, EARTH, n=6)
+
+
+def pallets():
+    """Two stacks of pallets with what came on them."""
+    return [box(0, -0.75, 0.0, 1.2, 1.0, 0.15, PALLET), box(0, -0.75, 0.15, 1.1, 0.9, 0.8, CABIN),
+            box(0, 0.75, 0.0, 1.2, 1.0, 0.15, PALLET), box(0, 0.75, 0.15, 1.1, 0.9, 0.5, FENCE_FOOT),
+            box(0, 0.75, 0.65, 1.2, 1.0, 0.15, PALLET), box(0, 0.75, 0.8, 1.1, 0.9, 0.45, BAR_RED)]
+
+
+def tower_crane():
+    """A tower crane: a foot of ballast, a lattice mast of 30 m drawn as a slender tower, the cab, a jib of 28 m
+    forward (+x) and a counter-jib of 9 m with its ballast, the tie's two rods over the tower's top."""
+    H = 30.0
+    p = [box(0, 0, 0.0, 4.0, 4.0, 0.8, FENCE_FOOT), box(0, 0, 0.8, 1.5, 1.5, H - 0.8, MACHINE)]
+    p += [box(0, 0, z, 1.56, 1.56, 0.14, MACHINE_DARK) for z in np.arange(3.0, H - 1.0, 3.0)]      # the mast's frames
+    p += [box(0.3, -1.2, H - 2.4, 1.6, 1.2, 1.9, CABIN), box(1.12, -1.2, H - 1.9, 0.04, 1.0, 1.0, GLASS, part=913),
+          box(9.5, 0, H, 28.0, 1.0, 0.9, MACHINE),                                                  # jib (to x = 23.5)
+          box(-6.0, 0, H, 9.0, 1.2, 0.5, MACHINE), box(-9.0, 0, H - 1.6, 2.4, 1.6, 1.6, FENCE_FOOT), # counter-jib, ballast
+          box(0, 0, H + 0.9, 1.0, 1.0, 5.0, MACHINE),                                                # the tower's top
+          beam((0.0, H + 5.9), (16.0, H + 0.9), 0.12, 0.12, MACHINE_DARK), beam((0.0, H + 5.9), (-9.5, H + 0.5), 0.12, 0.12, MACHINE_DARK),
+          box(16.0, 0, H - 8.0, 0.08, 0.08, 8.0, MACHINE_DARK), box(16.0, 0, H - 8.5, 0.5, 0.5, 0.5, MACHINE_DARK)]   # the rope and its hook
+    return p
+
+
+def site_objects():
+    """kind -> (parts, colours): what stands on a construction site."""
+    return {"site_fence": (site_fence(), []), "site_cabin": (site_cabin(), []), "excavator": (excavator(), []),
+            "earth_heap": (earth_heap(), []), "pallets": (pallets(), []), "tower_crane": (tower_crane(), [])}
+
+
 # ---- street furniture (layer 10) ---------------------------------------------------------------------------------
 # A street lamp is a thing that stands in the street, not a point of light in the air (the owner, 1 Dec 2026:
 # "street lights are not good"). Three kinds, as the city has them: a lantern on a post in a street or on a path,
@@ -706,7 +796,7 @@ def build_all():
     """Every model: (the mesh of all, their list). A vehicle is stretched to the simulation's length; an object's
     size is its own box."""
     out, info, first = [], [], 0
-    for kind, (parts, colours) in {**vehicles(), **objects(), **furniture()}.items():
+    for kind, (parts, colours) in {**vehicles(), **objects(), **furniture(), **site_objects()}.items():
         M = mesh(parts, SIZES[kind][0] if kind in SIZES else None)
         lo, hi = extent(M)
         size = list(SIZES[kind]) if kind in SIZES else [round(float(v), 3) for v in hi - lo]

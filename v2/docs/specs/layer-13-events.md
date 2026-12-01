@@ -33,8 +33,8 @@ Guillaume II, the Eimaischen on the Marche-aux-Poissons, the Fete de la Musique'
 Rallye's stage on the abbey's forecourt, the abbey's Halloween weekend. Place d'Armes and Place de la Constitution
 lie across the test area's western edge; their markets come with the whole city.
 
-**Not drawn yet.** What moves or flares: National Day's fireworks and torchlight procession, the marathon's
-runners, New Year's sparkles (v1 had them as effects over the map). Light strung across lanes and in trees.
+**Not drawn yet.** Light strung across lanes. The marathon's runners and New Year's sparkles are not drawn (see
+"What flares and moves" below).
 
 **What flares and moves, and the Knuedler's Christmas (the owner, 1 Dec 2026: "do all the not done"; of the first
 Christmas market: "this is not like the actuall christmas market in this place").**
@@ -59,8 +59,31 @@ Christmas market: "this is not like the actuall christmas market in this place")
 - Checks: L13.2a (an event has objects or lights), L13.4 (tree lights in the area, a procession has 100 m of way);
   unit tests `events.test.ts`, `calendar.test.ts`.
 
+**Construction sites** (`v2/layers/works.py`, `params.json` works; the owner, 1 Dec 2026: "construction sites and
+work, can we add that?"). OSM maps a site as an area (`landuse=construction`) and says what is built on it
+(`construction=*`). Nothing says what stands on it, so every site is drawn by one rule, simple on purpose:
+- a fence of site-fence panels along its outline, one every 2.5 m;
+- inside, 1.2 m from the outline: a cabin on sites of 150 m² or more; an excavator, a heap of earth and pallets on
+  sites of 300 m² or more; a tower crane on sites of 800 m² or more where a building is built (the `construction`
+  value is a building's kind, or not given). A crane stands on its foot; its jib may hang over what is round it.
+- Each piece is put on a point of a 2 m grid inside the site, tried in an order that is a hash of the site's id (the
+  same site, the same layout in every build), where it can stand by rule 2: off the buildings, the trunks and the
+  water, on level ground, clear of the others. A piece with no place is left out and counted.
+- The objects are models (`site_fence`, `site_cabin`, `excavator`, `earth_heap`, `pallets`, `tower_crane`), written
+  to `events.json` as `works` (the sites with their outlines, and the objects' rows) and always on the map; the
+  viewer's `?off=works` takes them off. The tiles do not change: the ground inside a site is what layer 1 draws.
+- Not drawn: a way under construction (`highway=construction`: the map draws no way there, by the transport
+  graph's rule), and works the map does not know. The city's list of road works is not in the data.
+- The test area has 3 sites (206, 1,004 and 1,133 m²: a small one, a miniature golf and a footway being built);
+  the commune's data 59.
+- Checks: L13.5 (every object of a site stands where it is, on or in its site), L13.5a (every site has its fence),
+  L13.5b (numbers); unit test `test_works.py`.
+
 **Checks.**
 - L13.1 (gate) The tiles are the same with an event on or off: an event is objects only (rule 1).
 - L13.2 (gate) Every placed object is inside the area, off the buildings, the trunks and the water, and on level
-  ground (rule 2); every event of the list has at least one object.
+  ground (rule 2); every event of the list has at least one object, or something that flares or moves.
 - L13.3 (gate) With `?off=events` no pixel of an object is left; with an event on, its objects are in the frame.
+- L13.4 (gate) An event's lights in trees hang inside the area; a procession has at least 100 m of way.
+- L13.5 (gate) Every object of a construction site stands where it is, on or in its site; L13.5a every site of
+  the area has its fence.

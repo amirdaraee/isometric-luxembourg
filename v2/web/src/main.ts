@@ -150,6 +150,7 @@ async function main() {
   let pickedEvent: string | null = params.event;
   let eventsShown = "?";                       // the day and the pick the objects on the map are for
   let eventsNow: EventInfo[] = [];             // the events on, for their points of light (events.ts eventSparks)
+  let works: EventInfo | null = null;          // the construction sites' objects
   const sparkData = new Float32Array(SPARK_FLOATS * 2048);
   const luxDay = (t: Date): Day => {
     const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number);
@@ -157,13 +158,13 @@ async function main() {
   };
   let eventsChanged: () => void = () => {};
   const showEvents = () => {
-    if (!models || !events.length) return;
-    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""}`;
+    if (!models || (!events.length && !works)) return;
+    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${works && !off.has("works") ? 1 : 0}`;
     if (key === eventsShown) return;
     eventsShown = key;
     const on = eventsOn(events, d, pickedEvent);
     eventsNow = on;
-    const o = instances(on, models, idx.camera.origin_en);
+    const o = instances(works && !off.has("works") ? [...on, works] : on, models, idx.camera.origin_en);
     comp.setObjects(o.inst, o.runs, o.key);
     hooks.events = on.map((e) => e.id);
     eventsChanged();
@@ -172,7 +173,10 @@ async function main() {
   dayChanged = showEvents;
   const loadEvents = async () => {
     if (!idx.events) { hooks.eventsReady = true; return; }     // a release built before the events: none
-    events = (await fetchJSON<{ events: EventInfo[] }>(idx.events.file)).events;
+    const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] } }>(idx.events.file);
+    events = file.events;
+    // the construction sites (v2/layers/works.py): objects that are always on the map
+    if (file.works?.objects.length) works = { id: "works", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.works.objects };
     hooks.eventList = events;
     showEvents();
     hooks.eventsReady = true;
@@ -488,7 +492,7 @@ async function main() {
   snowIn.checked = st.snow;
   snowIn.addEventListener("change", () => { st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "events", "look", "labels"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "events", "works", "look", "labels"];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");
@@ -536,6 +540,7 @@ async function main() {
   toggles.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement;
     if (t.checked) off.delete(t.dataset.l!); else off.add(t.dataset.l!);
+    if (t.dataset.l === "works") showEvents();
     dirty = true;
   });
   // ------------------------------------------------------------------ review notes (?review, notes.ts)

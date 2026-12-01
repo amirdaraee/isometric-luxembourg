@@ -155,6 +155,9 @@ def _sec(t):
     return h * 3600 + m * 60 + s
 
 
+DAY_BITS = [1 << k for k in range(3)]      # a trip's days as bits: weekdays, Saturdays, Sundays
+
+
 def transit_data(sc, transit_params):
     """v1's TransitData on the v2 graph: one 'shape' per matched run (its path over graph edges), trips as
     [arrival s, departure s, distance along the path] at every stop (extrapolated past the path's ends)."""
@@ -355,7 +358,7 @@ def funicular_data(sc, P, out, stop_times, trips, tunnels):
             continue
         for _, arr, dep, stop in rows:
             if stop in F["station_stops"]:
-                for bit in (1, 2, 4):
+                for bit in DAY_BITS:
                     if info["mask"] & bit:
                         lo, hi = day.get(bit, (arr, dep))
                         day[bit] = (min(lo, arr), max(hi, dep))

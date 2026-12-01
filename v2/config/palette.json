@@ -299,5 +299,18 @@
   "lamp_pole":     {"rgb": [62, 66, 74],    "src": "v2 phase 3 (street lamps: dark painted steel)"},
   "lamp_cap":      {"rgb": [44, 47, 54],    "src": "v2 phase 3 (street lamps: the lantern's roof and frame)"},
   "lamp_glass":    {"rgb": [255, 232, 176], "src": "v2 phase 3 (street lamps: the lantern's glass, lit at dusk)"}
+ },
+ "works": {
+  "note": "Layer 13's construction sites (v2/layers/works.py, v2/layers/models.py): the fence, the cabin, the machines, the heap. v2's own.",
+  "fence": {"rgb": [178, 182, 188], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "fence_foot": {"rgb": [152, 148, 142], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "cabin": {"rgb": [228, 228, 222], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "cabin_band": {"rgb": [58, 104, 160], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "machine_yellow": {"rgb": [240, 180, 44], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "machine_dark": {"rgb": [62, 60, 62], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "earth": {"rgb": [150, 112, 74], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "pallet": {"rgb": [198, 162, 112], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "barrier_red": {"rgb": [214, 62, 50], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"},
+  "barrier_white": {"rgb": [244, 242, 236], "src": "v2 phase 3 (construction sites: the fence, the cabin and the machines as they stand on the city's sites; owner 1 Dec 2026)"}
  }
 }

@@ -19,7 +19,7 @@ from v2.data.geo import area_polygon
 from v2.data.scene.buildings import footprints, load
 from v2.data.scene.grid import Grid
 from v2.data.scene.water import load_polygons
-from v2.layers import events, models
+from v2.layers import events, models, works
 
 
 def check_events(ctx):
@@ -85,6 +85,26 @@ def check_events(ctx):
                 len(bad), 0, bad)
     rep.at_most("L13.2b", "objects standing over or under the ground by more than the ground under one may differ", len(floating), 0, floating[:5])
     rep.info("L13.2c", "objects standing, by event", {e["id"]: len(e["objects"]) for e in J["events"]})
+    # the construction sites: every object stands (the same test, the fence's panels each on their own), on or in
+    # its site; a site of the area has its fence
+    W = J.get("works", {"sites": [], "objects": []})
+    tree = shapely.STRtree(fps) if fps else None
+    sites_ = [shapely.Polygon(s["outline"]) for s in W["sites"]]
+    reach = shapely.union_all([g.buffer(1.5) for g in sites_]) if sites_ else None
+    off_site, taken = [], []
+    for o in W["objects"]:
+        kind = info[int(o[0])]["kind"]
+        g = events.outline(works.foot(kind, boxes), o[1], o[2], math.degrees(o[4]), o[6])
+        r, _ = events.refusal(g, tree, trunks, water, area, [], [] if kind == "site_fence" else taken, terrain.sample, stands)
+        if kind != "site_fence":
+            taken.append(g)
+        if r is not None or reach is None or not reach.contains(g.centroid):
+            off_site.append([kind, o[1], o[2], r or "off its site"])
+    rep.at_most("L13.5", "objects of a construction site that cannot stand where they are, or stand off their site", len(off_site), 0, off_site[:5])
+    bare = [s["id"] for s in W["sites"] if not s["objects"].get("site_fence")]
+    rep.at_most("L13.5a", "construction sites of the area with no fence", len(bare), 0, bare)
+    rep.info("L13.5b", "construction sites: their number, their objects by kind, the pieces left out by reason",
+             [len(W["sites"]), {k: sum(s["objects"].get(k, 0) for s in W["sites"]) for k in sorted({k for s in W["sites"] for k in s["objects"]})}])
     man = ctx.dep("layer_events") / "manifest.json"
     if man.exists():
         left = json.loads(man.read_text()).get("summary", {}).get("left_out")

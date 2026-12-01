@@ -225,8 +225,9 @@ def phase1(g0_checks) -> list:
               code=LAYER_CODE, params=_detail, doc="the merged set of the leafless months: with the bare trees"),
         Stage("layer_models", models.build, deps=(), raw=lambda area: [_layer_raw(area)[0]],         # their paints: palette.json
               doc="layers 12 and 13: the vehicles and the events' objects as models"),
-        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport"),
-              code=GEO + ("v2.layers.models", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
+        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport",
+                                                  "fetch_osm_ground"), params=_p("works"),
+              code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
               raw=lambda area: [events.SOURCE],
               doc="layer 13: the events of the area and where their objects can stand"),
     ]
@@ -250,7 +251,7 @@ def phase1(g0_checks) -> list:
               doc="the shadow height map: nothing in it stands over, hangs under or is taller than the map can hold"),
         Stage("check_events", ec.check_events, deps=("layer_events", "layer_models", "scene_buildings", "scene_trees", "scene_water",
                                                       "scene_terrain", "layer_light"), kind="check",
-              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models"), raw=lambda area: [events.SOURCE],
+              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works"), raw=lambda area: [events.SOURCE],
               doc="layers 12 and 13: the models are sound, every event's objects stand where an object may"),
         Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "fetch_osm_transport"), kind="check", params=_p("lamps"),
               code=GEO + ("v2.checks.framework", "v2.layers.lamps", "v2.data.scene.access", "v2.layers.common"),

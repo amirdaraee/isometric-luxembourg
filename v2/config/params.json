@@ -43,6 +43,11 @@
    "min_gap_m": 0.1, "sample_m": 0.5, "outside_m": 0.5, "below_m": 0.5
   }
  },
+ "works": {
+  "about": "Construction sites (v2/layers/works.py; owner, 1 Dec 2026: \"construction sites and work, can we add that?\"). OSM maps a site as an area and says what is built; nothing says what stands on it, so each is drawn by one rule: a fence of panels every panel_m along its outline; inside, inset_m from the outline, on the points of a grid of grid_m tried in an order that is a hash of the site's id: a cabin on sites of cabin_min_m2 or more, an excavator, a heap of earth and pallets on sites of machine_min_m2 or more, a tower crane on sites of crane_min_m2 or more where a building is built (construction one of crane_for, or not given). A piece that cannot stand by the rules an event's objects stand by is left out.",
+  "panel_m": 2.5, "inset_m": 1.2, "grid_m": 2.0, "cabin_min_m2": 150, "machine_min_m2": 300, "crane_min_m2": 800,
+  "crane_for": ["building", "residential", "commercial", "apartments", "office", "retail", "industrial", "house", "hotel", "school", "yes"]
+ },
  "facades": {
   "gateway": {
    "about": "A way through a building has a gateway in each wall it crosses (owner, 1 Dec 2026, of the gate tower over the Rue du Rham: \"building on the road\"). OSM's passages (tunnel=building_passage, covered=yes) of roads and paths min_width_m wide or more, at least min_inside_m (or half their length) inside the building; the way's line is run on reach_m past its ends to meet the wall. The gate is as wide as the way, margin_m from the wall's ends at the least, as high as the way's clearance, under_eave_m under the wall's top at the most, min_height_m high at the least; openings within clear_m of it are left out. Drawn as a tunnel's mouth is (geometry.portal_mesh).",

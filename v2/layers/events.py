@@ -255,7 +255,13 @@ def build(ctx):
         if rows or more:
             out.append({"id": ev["id"], "name": ev["name"], "rule": ev["rule"], "season": ev.get("season"), "hour": ev.get("hour"),
                         "note": ev.get("note", ""), "places": places, "objects": rows, **more})
-    (ctx.out / "events.json").write_text(json.dumps({"events": out}, ensure_ascii=False))
+    # the construction sites (v2/layers/works.py): always on the map
+    from v2.layers import works
+    ground_osm = json.loads((ctx.dep("fetch_osm_ground") / "ground.json").read_text())
+    site_rows, site_list, site_left = works.build(ground_osm["elements"] if isinstance(ground_osm, dict) else ground_osm, area, boxes, index,
+                                                  STRtree(fps) if fps else None, trunks, water, terrain.sample, stands, ctx.params["works"])
+    (ctx.out / "events.json").write_text(json.dumps({"events": out, "works": {"sites": site_list, "objects": site_rows}}, ensure_ascii=False))
     return {"events": {e["id"]: len(e["objects"]) for e in out}, "left_out": left,
+            "works": {"sites": len(site_list), "objects": len(site_rows), "left_out": site_left},
             "lights": {e["id"]: {k: (len(e[k]["at"]) if k == "sparks" else len(e[k].get("route", [])) or 1) for k in ("sparks", "torches", "fireworks") if k in e}
                        for e in out if any(k in e for k in ("sparks", "torches", "fireworks"))}}
