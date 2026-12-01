@@ -243,6 +243,22 @@ const pixels = () => page.evaluate(() => {
     const lit = await pixels();
     await go(`${qn}&off=lamplight`, { vehicles: false });
     res.models.lamplight = versus(lit, await pixels());
+    // C17: the water moves, and only the water: two frames a second and a half apart at a weir, the vehicles off;
+    // with ?off=flow the two are the same frame
+    const differ = async (q) => {
+      await go(q, { vehicles: false });
+      await page.waitForTimeout(300);
+      const a = await pixels();
+      await page.waitForTimeout(1500);
+      const b = await pixels();
+      let n = 0;
+      for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) n++;
+      return n;
+    };
+    if (await page.evaluate(() => !!window.__v2.idx.flow)) {
+      const qw = `hour=13&date=${DATE}&x=64080&y=34380&z=1&off=vehicles`;
+      res.models.water = { moving: await differ(qw), still: await differ(`${qw},flow`) };
+    }
     await go(`hour=23&date=${DATE}&simtime=600`, { vehicles: true });
     res.models.vehicle_lamps = await page.evaluate(() => { const v = window.__v2.vehicles; let n = 0; for (let i = 0; i < v.count; i++) if (v.lamps[i]) n++; return { vehicles: v.count, with_lamps: n }; });
   }

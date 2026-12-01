@@ -43,6 +43,7 @@ export interface LightState {
   sun: [number, number, number]; el: number; az: number;
   season: string; snow: boolean; hour: number; debug: number; off: Set<string>;
   xray?: boolean;          // tunnel view on
+  water?: number;          // the moving water's clock (s); undefined or with ?off=flow: the water stands as the art has it
   cut?: string[];          // the landmarks whose cutaway is on
 }
 /** deep: per vehicle, 1 when it is in a tunnel past its portal (tunnel view draws those in their tube). */
@@ -430,6 +431,19 @@ export class Compositor {
   }
 
   // -------------------------------------------------------------------------------------------- data
+  /** The water's flow (v2/layers/flow.py, the release's flow.bin): four bytes a cell, row 0 the southernmost. */
+  setFlow(A: Uint8Array) {
+    const gl = this.gl, F = this.idx.flow;
+    if (!F) return;
+    this.flow = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.flow);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, F.width, F.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, A);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  private flow: WebGLTexture | null = null;
+
   setHeightMap(A: Uint8Array, B: Uint8Array) {
     const gl = this.gl, L = this.idx.light;
     const up = (d: Uint8Array) => {
@@ -1109,6 +1123,17 @@ export class Compositor {
       this.setMarch(p, 4, st);
       gl.activeTexture(gl.TEXTURE0 + 12); gl.bindTexture(gl.TEXTURE_2D, this.dyn ? this.dyn.tex : null); p.i("uDyn", 12);
       p.f("uDynOn", dynOn ? 1 : 0);
+      {
+        const F = this.idx.flow, W = cfg.water, on = !!this.flow && !!F && !!W && st.water !== undefined && !st.off.has("flow");
+        gl.activeTexture(gl.TEXTURE0 + 13); gl.bindTexture(gl.TEXTURE_2D, on ? this.flow : null); p.i("uFlow", 13);
+        if (on) {
+          const o = this.idx.camera.origin_en;
+          p.f("uFlowBox", F!.e0 - o[0], F!.n0 - o[1], 1 / (F!.width * F!.step), 1 / (F!.height * F!.step));
+          p.f("uWater", st.water!, W!.speed_m_s, W!.streak_s, 1);
+          p.f("uWaterLook", W!.streak_m[0], W!.streak_m[1], W!.light, W!.dark);
+          p.f("uWaterMore", W!.white, W!.still, W!.gone_px_m[0], W!.gone_px_m[1]);
+        } else p.f("uWater", 0, 0, 1, 0);
+      }
       p.i("uShadowOf", shadowOf);
       p.f("uSun", st.sun[0], st.sun[1], st.sun[2], st.el);
       const lightOn = !st.off.has("light");

@@ -22,6 +22,8 @@ export interface ReleaseIndex {
   extent_px: [number, number, number, number];
   light: { e0: number; n0: number; step: number; width: number; height: number; zbase: number;
     encoding: { building_unit_m: number; tree_unit_m: number; structure_unit_m: number; cover_steps?: number } };
+  /** The water's flow (v2/layers/flow.py): a grid of `step` metres from (e0, n0), in `file` (four bytes a cell). */
+  flow?: { e0: number; n0: number; step: number; width: number; height: number; file: string };
   /** lamp_floats: the numbers a lamp in lamps.bin (5: E, N, ground z, heading, kind; before: 3, a point of light);
    * lamp_kinds: the kinds' models. */
   night: { windows: number; lamps: number; lamp_floats?: number; lamp_kinds?: string[] };
@@ -65,6 +67,11 @@ export interface LightConfig {
     window_lit_share_evening: number; window_lit_share_late: number; lamp_height_m: number; lamp_radius_px: number;
     depth_eps_m: number; window_gain: number; window_halo: number; window_halo_grow: number; lamp_gain: number;
     church_glow?: number; church_warm?: number };
+  /** Moving water (the light pass's waterLook): the fastest water's speed (m/s), the seconds a streak lives, a
+   * streak's length and width (m), how much lighter and darker the streaks are, white water's strength, the share
+   * of the streaks that shows on still water, and the pixel sizes (m) from which and at which they are gone. */
+  water?: { speed_m_s: number; streak_s: number; streak_m: [number, number]; light: number; dark: number; white: number; still: number;
+    gone_px_m: [number, number] };
   /** The sky's light on a cutaway's opening: its level by day, at golden hour and at night (releases before it: none). */
   cutaway?: { sky_day: number; sky_golden: number; sky_night: number };
   seasons: Record<string, { tree: number[]; green: number[]; sat: number }> & { snow_cos: number };

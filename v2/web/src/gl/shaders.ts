@@ -450,6 +450,11 @@ ${MARCH_GLSL}
 uniform sampler2D uShadow;     // the shadow pass's result (SHADOW_FS oCast)
 uniform sampler2D uDyn;        // the shadows of the vehicles and of an event's objects (CAST_FS): > 0.5 in one
 uniform float uDynOn;
+uniform sampler2D uFlow;       // the water's flow (v2/layers/flow.py): direction E, N; speed; 0 no water, else 1 + white water
+uniform vec4 uFlowBox;         // the grid's south-west corner (local E, N) and one over its width and height (m)
+uniform vec4 uWater;           // seconds, the fastest water's speed (m/s), the seconds a streak lives, 0: no moving water
+uniform vec4 uWaterLook;       // a streak's length and width (m), how much lighter a light streak is, how much darker a dark one
+uniform vec4 uWaterMore;       // white water's strength, still water's share of the streaks; the pixel sizes (m) from which and at which the streaks are gone
 uniform int uShadowOf;         // the light it holds: 1 the sun, 2 the moon, 0 none (every pixel is marched here)
 uniform vec4 uSun;             // sun vector (E, N, up), elevation (deg)
 uniform vec4 uLightK;          // wrap, ambient, direct
@@ -501,6 +506,44 @@ bool covered(vec3 P) {          // something above this point (a crown, a deck, 
 
 vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(vec3(l), c, s); }
 
+// Moving water (layer 3): the art's water is flat and still, and the viewer moves it (the owner, 1 Dec 2026:
+// "water effect and current?"). Streaks of lighter and darker water, long the way the water flows and thin across
+// it, drift downstream at the water's speed there: fastest in the middle, slow by the banks, still in a pond.
+// A streak lives for uWater.z seconds: two sets of them, half a life apart, each fading in and out as it drifts,
+// so the drift never has to jump back. Under a weir the water is white. All of it is the water's own colour made
+// lighter or darker, before the light: a shadow on the water is a shadow on the streaks too.
+float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float wNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float wStreaks(vec2 q, vec2 d) {
+  vec2 s = vec2(dot(q, d) / uWaterLook.x, dot(q, vec2(-d.y, d.x)) / uWaterLook.y);
+  return wNoise(s) * 0.62 + wNoise(s * 2.13 + 7.1) * 0.38;
+}
+vec3 waterLook(vec3 c, vec3 P) {
+  vec4 f = texture(uFlow, (P.xy - uFlowBox.xy) * uFlowBox.zw);
+  if (f.a < 0.002) return c;
+  float fade = 1.0 - smoothstep(uWaterMore.z, uWaterMore.w, uMpp / uView.z);      // a pixel too big for a streak: none
+  if (fade <= 0.0) return c;
+  vec2 d = f.rg * 2.0 - 1.0;
+  float sp = f.b, len = length(d);
+  float still = sp < 0.02 || len < 0.2 ? 1.0 : 0.0;
+  d = still > 0.5 ? vec2(0.94, 0.34) : d / len;
+  float ph0 = fract(uWater.x / uWater.z), ph1 = fract(uWater.x / uWater.z + 0.5);
+  float w0 = 1.0 - abs(ph0 * 2.0 - 1.0);
+  // still water: its streaks barely stir, and fewer show
+  vec2 drift = d * (still > 0.5 ? 0.12 : sp) * uWater.y * uWater.z;
+  float n = mix(wStreaks(P.xy - drift * (ph1 - 0.5) + 31.7, d), wStreaks(P.xy - drift * (ph0 - 0.5), d), w0);
+  float k = fade * (still > 0.5 ? uWaterMore.y : 1.0);
+  c = mix(c, min(c * 1.3 + 0.07, vec3(1.0)), smoothstep(0.60, 0.66, n) * uWaterLook.z * k);
+  c *= 1.0 - smoothstep(0.40, 0.34, n) * uWaterLook.w * k;
+  float foam = (f.a * 255.0 - 1.0) / 254.0;
+  if (foam > 0.01) c = mix(c, vec3(0.93, 0.96, 0.98), fade * uWaterMore.x * foam * smoothstep(0.30, 0.55, n + foam * 0.35));
+  return c;
+}
+
 void main() {
   ivec2 fc = ivec2(gl_FragCoord.xy);
   float d01 = texelFetch(uDepth, fc, 0).r;
@@ -518,6 +561,7 @@ void main() {
   if (uDebug == 2) { oColor = vec4(float(layer) / 8.0, float(k) / 16.0, layer == 9 ? 1.0 : 0.0, 1.0); return; }
   if (uDebug == 4) { oColor = vec4(vec3(fract(dm / 10.0)), 1.0); return; }
   if (uDebug == 5) { oColor = vec4(n * 0.5 + 0.5, 1.0); return; }
+  if (layer == 3 && uWater.w > 0.5) c = waterLook(c, P);
   // layer 11: seasons change only trees and green ground; snow on up-facing, uncovered surfaces
   bool crown = layer == 7 && k >= 1 && k <= 4;
   bool green = layer == 1 && k >= 6 && k <= 12;

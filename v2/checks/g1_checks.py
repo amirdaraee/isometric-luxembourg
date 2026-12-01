@@ -980,6 +980,10 @@ def check_viewer(ctx):
             rep.at_least("C15", "an event's objects cast shadows: pixels darker with them than with ?off=cast (10:00)",
                          M["cast"]["darker"], 200)
             rep.at_most("C15b", "the same: pixels brighter (a shadow only takes light away)", M["cast"]["brighter"], 0)
+        if "water" in M:
+            rep.at_least("C17", "the water moves: pixels that differ between two frames 1.5 s apart at a weir, the vehicles off",
+                         M["water"]["moving"], 200)
+            rep.at_most("C17b", "the same with ?off=flow (the art's still water: the same frame twice)", M["water"]["still"], 0)
         if "lamplight" in M:
             rep.at_least("C16", "street lamps light what is round them: pixels brighter with them than with ?off=lamplight (23:00)",
                          M["lamplight"]["brighter"], 200)

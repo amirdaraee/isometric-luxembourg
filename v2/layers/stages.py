@@ -134,6 +134,18 @@ def layer_light(ctx):
     return {"shape": list(hm.shape), "bytes": (ctx.out / "shadow_a.bin").stat().st_size + (ctx.out / "shadow_b.bin").stat().st_size}
 
 
+def layer_flow(ctx):
+    """Layer 3's flow: which way the water runs and how fast, for the viewer's moving water (flow.bin)."""
+    from v2.layers import flow
+    from v2.layers.render import Renderer
+    sc = Scene(ctx.dep("scene"))
+    g, t = _osm(ctx)
+    A, meta = flow.build(Renderer(sc, g, t), ctx.params["water_flow"], json.loads(g.read_text())["elements"])
+    (ctx.out / "flow.bin").write_bytes(pack_bin(A))
+    ctx.write_json("flow.json", meta, indent=1)
+    return {k: meta[k] for k in ("width", "height", "cells", "flowing", "white", "lines", "weirs") if k in meta}
+
+
 # ------------------------------------------------------------------------------------------------ layers 10, 12, 15
 def layer_night(ctx):
     from v2.layers.data import lamp_data, night_data
@@ -297,6 +309,7 @@ def release(ctx):
     idx["extent_px"] = [v * TILE // LINE for v in (min(tx), min(ty), max(tx) + 1, max(ty) + 1)]       # map pixels
     for name, files in (("layer_light", ["light.json", "shadow_a.bin", "shadow_b.bin"]),
                         ("layer_night", ["night.json", "windows.bin", "lamps.bin"]),
+                        ("layer_flow", ["flow.bin"]),
                         ("layer_vehicles", ["vehicles.json", "transit.json"]),
                         ("layer_labels", ["labels.json"]),
                         ("layer_models", ["models.json", "models.bin"]),
@@ -314,6 +327,7 @@ def release(ctx):
     idx["cutaways"] = json.loads((ctx.dep("layer_cutaways") / "tiles" / "index.json").read_text())
     idx["light"] = json.loads((ctx.dep("layer_light") / "light.json").read_text())
     idx["night"] = json.loads((ctx.dep("layer_night") / "night.json").read_text())
+    idx["flow"] = json.loads((ctx.dep("layer_flow") / "flow.json").read_text())
     from v2.config import CONFIG
     idx["config"] = json.loads((CONFIG / "light.json").read_text())
     idx["palette"] = json.loads((CONFIG / "palette.json").read_text())

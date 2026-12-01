@@ -213,6 +213,8 @@ def phase1(g0_checks) -> list:
               code=LAYER_CODE + ("v2.data.scene.access",),
               raw=lambda area: _layer_raw(area) + [raw_dir() / params()["transit"]["gtfs_dir"]],
               doc="layer 12: roads and profiles for the simulation; trams and trains on the graph"),
+        Stage("layer_flow", L.layer_flow, deps=base, doc="layer 3: which way the water flows, for the viewer's moving water",
+              **{**lay, "params": _with(_detail, "water_flow"), "code": lay["code"] + ("v2.layers.flow",)}),
         Stage("layer_labels", L.layer_labels, deps=base, doc="layer 15: labels and pins", **art),
         Stage("layer_far", L.layer_far, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS), code=LAYER_CODE, params=_detail,
               doc="the merged set: the colour layers merged by depth, at every zoom"),

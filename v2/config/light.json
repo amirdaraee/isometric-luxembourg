@@ -56,6 +56,8 @@
            "window_lit_share_evening": 0.55, "window_lit_share_late": 0.18, "lamp_height_m": 5.0, "lamp_radius_px": 44,
            "depth_eps_m": 0.35, "window_gain": 1.05, "window_halo": 0.36, "window_halo_grow": 1.4, "lamp_gain": 1.5,
            "church_glow": 0.8, "church_warm": 0.22},
+ "water": {"about": "Moving water (the owner, 1 Dec 2026: 'water effect and current?'). The art's water is flat and still; the viewer draws streaks of lighter and darker water on it, streak_m long and wide, that drift the way the water flows (the release's flow.bin) at up to speed_m_s, each living streak_s seconds. `light` and `dark`: how much of a streak's tone shows. `white`: the white water on and under a weir. `still`: the share of it all that shows on water that does not flow. gone_px_m: the streaks fade out from the first pixel size (metres a screen pixel) to the second, where a pixel is wider than a streak.",
+           "speed_m_s": 1.1, "streak_s": 6.0, "streak_m": [8.0, 0.9], "light": 0.55, "dark": 0.13, "white": 0.8, "still": 0.4, "gone_px_m": [0.45, 1.2]},
  "cutaway": {
   "about": "The light on a landmark cutaway's opening (landmark-cutaways.md rule 3; the owner, 13 Nov 2026: lit by the sky only). The opening's faces get the hour's sky light (sun.ambient times the grade's sky colour) times these levels, the same on every face: no cast shadow, no sun, fill or moon by direction. Each level is set so that the interior is about as bright as the kept outside stone at that hour (its median lit level on 24 June: 0.85 at 13:00, 0.84 at 21:18, 0.31 at 23:15): day 0.58 x 1.47 = 0.85, golden hour 0.78 x 1.08 = 0.84, night 0.25 x 1.22 = 0.31.",
   "sky_day": 1.47,

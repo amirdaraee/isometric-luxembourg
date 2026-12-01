@@ -117,11 +117,17 @@ async function main() {
       dirty = true;
     }
   };
+  let flowing = false;
   // ------------------------------------------------------------------ night data
   const loadNight = async () => {
     const [w, l] = await Promise.all([fetchBytes("windows.bin"), fetchBytes("lamps.bin")]);
     comp.setWindows(new Float32Array(w));
     comp.setLamps(new Float32Array(l), idx.night.lamp_floats ?? 3, idx.night.lamp_kinds ?? []);
+    // the water's flow, in a release that has it: the water moves while the simulation runs
+    if (idx.flow) {
+      const F = await fetchBin(idx.flow.file, idx.flow.height, 4);
+      if (F) { comp.setFlow(F); flowing = !params.nosim; }
+    }
     dirty = true;
   };
   // ------------------------------------------------------------------ models (vehicles, events' objects)
@@ -334,6 +340,8 @@ async function main() {
       veh.update(sec, luxDayMask(now()));
       simDirty = true;
     }
+    // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
+    if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
     if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {
       dirty = false; simDirty = false; drawnAt = t;
       draw();

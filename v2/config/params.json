@@ -351,6 +351,11 @@
   "first_view_mb": 24,
   "speed_pan_fps_phone": 30
  },
+ "water_flow": {
+  "about": "The water's flow for the viewer's moving water (v2/layers/flow.py; the owner, 1 Dec 2026: 'water effect and current?'). A grid of step_m over the drawn water: a cell flows the way the nearest OSM waterway line is drawn (downstream), smoothed over smooth_m, at the line's kind's speed (1: the fastest the viewer shows), slower within bank_m of the water's edge (down to bank_speed of it); water further than still_m from any line stands still. A weir has white water on it (weir_m either side) and for foam_m downstream, fading.",
+  "step_m": 1.0, "still_m": 40.0, "smooth_m": 3.0, "bank_m": 3.0, "bank_speed": 0.3, "weir_m": 1.5, "foam_m": 12.0,
+  "speed": {"river": 1.0, "stream": 0.8, "canal": 0.35, "ditch": 0.3, "drain": 0.3}
+ },
  "lamps": {
   "about": "Where street lamps stand (v2/layers/lamps.py; the owner, 1 Dec 2026: 'street lights are not good'). OSM has 108 in the test area; a lamp stands where it is mapped and, where none is, along every lit street and path: one every spacing_m of the way's kind, on alternate sides (both from both_sides_width_m), kerb_m beyond the carriageway (path_kerb_m beside a path, deck_inset_m inside a bridge deck's edge). Lit: tagged lit=yes or the like; untagged, the kinds in lit_by_default. Not within min_gap of its spacing of another lamp, not where the ground at the kerb is more than max_drop_m off the street's. tall: the kinds with a mast and an arm (a lamp of the map within 14 m of one is tall too). wall_lamps: a house at the kerb gets a lantern on its wall.",
   "spacing_m": {"default": 30.0, "primary": 34.0, "secondary": 34.0, "tertiary": 32.0, "primary_link": 34.0, "residential": 28.0, "living_street": 26.0,
