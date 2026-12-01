@@ -163,3 +163,29 @@ test("a bus of the timetable comes onto the streets at its time, stands at its s
   for (let sec = 35990; sec < 36020; sec += 0.1) w.step(0.1, 10, sec, 2);
   assert.equal(w.busStats.put, 0);
 });
+
+test("a vehicle's lamps: a cone ahead of its front, a red glow behind it, a blue lamp that flashes", async () => {
+  const { vehicleLights, duskFactor, LIGHT_FLOATS, HEAD, TAIL, BLUE } = await import("./lights.ts");
+  const L = { lamp_reach_m: 14, lamp_rgb: [1, 0.8, 0.5], lamp: 1, head_reach_m: 24, head_cone_deg: 20, head_height_m: 0.7, head_rgb: [1, 1, 0.8], head: 1,
+    tail_reach_m: 3.5, tail_rgb: [1, 0, 0], tail: 0.5, blue_reach_m: 16, blue_rgb: [0, 0, 1], blue: 1, dusk_deg: [-1, 5] as [number, number], bands: 4, banded: 0.3, lift: 0.1 };
+  assert.equal(duskFactor(L, 30), 0);
+  assert.equal(duskFactor(L, -10), 1);
+  assert.ok(duskFactor(L, 2) > 0 && duskFactor(L, 2) < 1);
+  // a car at (100, 50), ground at 300 m, heading north; a tram's leading section; a car in a tunnel; one on a call
+  const veh = { count: 4, inst: new Float32Array([100, 50, 300, Math.PI / 2, 0, 0, 0, 0, 5, 5, 5, 0, 200, 0, 10, 0]),
+    size: new Float32Array([4.4, 1.8, 1.45, 0, 9.5, 2.65, 3.6, 0, 4.4, 1.8, 1.45, 0, 4.7, 1.85, 1.5, 0]),
+    deep: new Uint8Array([0, 0, 1, 0]), lamps: new Uint8Array([HEAD | TAIL, HEAD, HEAD | TAIL, HEAD | TAIL | BLUE]) };
+  const out = new Float32Array(LIGHT_FLOATS * 16);
+  const n = vehicleLights(L, veh, 0.1, out, 0);
+  assert.equal(n, 2 + 1 + 0 + 3, "two for the car, one for the tram, none in the tunnel, three on a call");
+  const lamp = (i: number) => Array.from(out.subarray(i * LIGHT_FLOATS, (i + 1) * LIGHT_FLOATS));
+  const head = lamp(0), tail = lamp(1);
+  assert.ok(Math.abs(head[0] - 100) < 1e-4 && Math.abs(head[1] - 52.2) < 1e-4 && Math.abs(head[2] - 300.7) < 1e-4, "at its front, 0.7 m up");
+  assert.ok(head[5] > 0.99 && head[6] < 0 && Math.abs(head[4]) < 1e-6, "pointing the way it drives, a little down");
+  assert.ok(Math.abs(head[7] - Math.cos(20 * Math.PI / 180)) < 1e-6);
+  assert.ok(tail[1] < 50 - 2.2 && tail[7] === -2 && tail[8] === 1 && tail[9] === 0, "a red glow behind it, all round");
+  // the blue lamp is off for the next quarter of a second
+  assert.equal(vehicleLights(L, veh, 0.3, out, 0), 5);
+  // nothing for a lamp that cannot light anything on the screen
+  assert.equal(vehicleLights(L, veh, 0.1, out, 0, () => false), 0);
+});

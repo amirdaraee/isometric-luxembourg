@@ -1,6 +1,7 @@
 // Loading the release: index.json, tiles and data files. Data tiles (g.bin, k.bin, i.bin, h.bin) are rows of bytes
 // delta-coded per byte and zlib-compressed (v2/layers/common.py pack_bin): decoded exactly with DecompressionStream.
 
+import type { LightsConfig } from "./lights.ts";
 import type { CutawaysIndex } from "./cutaways.ts";
 import { limiter, retry } from "./loadq.ts";
 
@@ -50,7 +51,13 @@ export interface LightConfig {
     golden_shadow_soft: number; golden_fill: number; golden_fill_tint: number[]; golden_fill_el_deg: number; shadow_soft_m: [number, number]; blue_tint: number[]; blue_level: number;
     night_tint: number[]; night_level: number; night_desaturate: number; moon_az_el_deg: [number, number];
     moon_tint: number[]; moon_direct: number; moon_shadow: number };
-  night: { window_lit_share_evening: number; window_lit_share_late: number; lamp_height_m: number; lamp_radius_px: number;
+  night: {
+    /** The light of lamps on what is round them (LIGHTS_VS): how far it reaches (m), its colour and strength, for a
+     * street lamp, a vehicle's headlamps (a cone of head_cone_deg either side, from head_height_m), its tail lamps
+     * and a blue lamp; from which sun elevation down to which it comes on (dusk_deg: fully on, off); and how a
+     * cartoon's light falls off (bands steps, banded: the share of it that is stepped). */
+    lights?: LightsConfig;
+    window_lit_share_evening: number; window_lit_share_late: number; lamp_height_m: number; lamp_radius_px: number;
     depth_eps_m: number; window_gain: number; window_halo: number; window_halo_grow: number; lamp_gain: number;
     church_glow?: number; church_warm?: number };
   /** The sky's light on a cutaway's opening: its level by day, at golden hour and at night (releases before it: none). */

@@ -291,7 +291,7 @@ async function main() {
   // ------------------------------------------------------------------ drawing
   const draw = () => {
     const t = performance.now();
-    comp.render(view, st, probes ?? (veh && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep,
+    comp.render(view, st, probes ?? (veh && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps,
       ...(models ? { model: veh.model, tint: veh.tint } : {}) } : null));
     hooks.lastFrameMs = performance.now() - t;
     hooks.xrayDrawn = !!st.xray;

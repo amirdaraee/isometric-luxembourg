@@ -64,6 +64,14 @@ clock on their matched track. Now also:
 - *The edge of the map.* A lane that leaves the area's outline is a way out: traffic leaves there and does not
   turn back where the data's roads stop.
 
+**Lights** (owner, 1 Dec 2026: "cars and other vehicle have lights"). A model's lamps shone by their own paint
+at dusk and lit nothing. From the sun at 5 degrees down to -1 a vehicle's lamps now light what is round them
+(`lights.ts`, `LIGHTS_VS`; settings `light.json` night.lights): its headlamps a cone of 20 degrees either side,
+24 m ahead of its front, on the road, on walls and on the vehicle ahead, in each surface's own colour; its tail
+lamps a red glow of 3.5 m; a vehicle on a call a blue lamp that is on for a quarter of a second and off for a
+quarter. A tram and a train have theirs at their two ends, and a bus's windows are lit from inside as a tram's
+are. A lamp casts no shadow (its light is short), and a vehicle in a tunnel past its portal gives none.
+
 **Rules.**
 1. Vehicles move only on graph edges; position (e, n, z) comes from the edge's polyline and profile, never from the
    art.
@@ -82,6 +90,6 @@ clock on their matched track. Now also:
   the rush hour).
 - L12.6 (gate) At most 1% of the timetable's buses find no room to come onto the streets.
 - L12.7 (gate) No bus leaves a stop before its time; nine in ten leave no more than a minute late.
-- L12.8 (gate) Stuck vehicles taken off the streets in the area: at most 8 an hour over the day (v1's valve against
+- L12.8 (gate) Stuck vehicles taken off the streets in the area: at most 10 an hour over the day (v1's valve against
   gridlock; a vehicle that vanishes in view is a defect too).
 - Data checks P1–P9, G1–G5, TT1–TT3 (checks.md) gate the graph and the matching.

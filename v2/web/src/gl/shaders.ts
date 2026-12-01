@@ -18,6 +18,20 @@ vec3 projectLocal(vec3 w) {
 float depth01(float dm) { return (dm * 100.0 - uDepthRange.x) / (uDepthRange.y - uDepthRange.x); }
 `;
 
+/** The point a frame's pixel shows, from its depth (needs CAM_GLSL and VIEW_GLSL). */
+export const WORLD_GLSL = `
+// The point a frame's pixel shows, from its depth (0 to 1): local E, N (relative to the camera origin), z.
+vec3 worldAt(vec2 frag, float d01) {
+  float dm = (uDepthRange.x + d01 * (uDepthRange.y - uDepthRange.x)) / 100.0;
+  vec2 m = fragToMap(frag);
+  float u = uFrame.x + m.x * uMpp;
+  float sy = uFrame.y - m.y * uMpp;
+  float f = sy * S30 + dm * C30;
+  float z = sy * C30 - dm * S30;
+  return vec3((u - f) * R2, (u + f) * R2, z);
+}
+`;
+
 export const VIEW_GLSL = `
 uniform vec4 uView;       // centre x, centre y (map px), scale (device px per map px), unused
 uniform vec2 uSize;       // canvas size (device px)
@@ -245,16 +259,7 @@ uniform vec4 uSources;         // terrain, buildings, trees, structures cast sha
 uniform float uHmCover;        // the steps a cell's cover is stored in (0: a map without it, every cell whole)
 uniform float uRefine;         // the points an interval of the march that may hold an edge is read at
 
-// The point a frame's pixel shows, from its depth (0 to 1): local E, N (relative to the camera origin), z.
-vec3 worldAt(vec2 frag, float d01) {
-  float dm = (uDepthRange.x + d01 * (uDepthRange.y - uDepthRange.x)) / 100.0;
-  vec2 m = fragToMap(frag);
-  float u = uFrame.x + m.x * uMpp;
-  float sy = uFrame.y - m.y * uMpp;
-  float f = sy * S30 + dm * C30;
-  float z = sy * C30 - dm * S30;
-  return vec3((u - f) * R2, (u + f) * R2, z);
-}
+${WORLD_GLSL}
 
 // The shadow height map at q, read between its cells' centres (v2/layers/light.py hm_at): the terrain bilinear; a
 // building or a structure where the four cells around q are more than half covered by one (their covers by their
@@ -737,6 +742,84 @@ void main() {
   if (r > 1.0) discard;
   float a = exp(-r * r * 4.0) * 0.55 * (1.0 - r) + smoothstep(0.1, 0.0, r) * 0.6;
   oColor = vec4(uWarm * a * uNight, 1.0);
+}`;
+
+/**
+ * Lamps that light what is round them (layer 10): a street lamp, a vehicle's headlamps and tail lamps, the blue
+ * lamp of a vehicle on a call. Each is a rectangle of the screen over what its light can reach; a pixel in it is
+ * lit by how far the surface it shows is from the lamp and how it is turned to it, in the surface's own colour
+ * (added to the frame: a pool of light on the road is the road by day, as far as the lamp reaches). A headlamp
+ * lights a cone ahead. No lamp casts a shadow: its light is short, and a wall turned away from it stays dark.
+ */
+export const LIGHTS_VS = `#version 300 es
+in vec2 aCorner;
+in vec4 aA;              // the lamp: local E, N, z; how far its light reaches (m)
+in vec4 aB;              // a headlamp: the way it points (unit vector) and the cosine of its cone's half angle; a lamp that shines all round: w = -2
+in vec4 aC;              // its light: r g b, strength
+${CAM_GLSL}
+${VIEW_GLSL}
+flat out vec4 vA;
+flat out vec4 vB;
+flat out vec4 vC;
+void main() {
+  vec2 lo = vec2(1e9), hi = vec2(-1e9);
+  if (aB.w < -1.5) {
+    // a ball round the lamp: no wider on the map than its radius
+    vec3 c = projectLocal(aA.xyz);
+    float r = aA.w / uMpp;
+    lo = c.xy - r; hi = c.xy + r;
+  } else {
+    // the box ahead of the lamp its cone fills: as long as the light reaches, as wide as the cone there, from
+    // the road (1 m under the lamp) to 3 m over it
+    vec3 f = normalize(vec3(aB.xy, 0.0)), s = vec3(-f.y, f.x, 0.0);
+    float w = aA.w * sqrt(max(1.0 - aB.w * aB.w, 0.0)) / max(aB.w, 0.2) + 1.0;
+    for (int i = 0; i < 8; i++) {
+      vec3 p = aA.xyz + f * ((i & 1) == 0 ? -1.0 : aA.w) + s * ((i & 2) == 0 ? -w : w) + vec3(0.0, 0.0, (i & 4) == 0 ? -1.2 : 3.0);
+      vec2 m = projectLocal(p).xy;
+      lo = min(lo, m); hi = max(hi, m);
+    }
+  }
+  gl_Position = vec4(mapToClip(mix(lo, hi, aCorner)), 0.0, 1.0);
+  vA = aA; vB = aB; vC = aC;
+}`;
+
+export const LIGHTS_FS = `#version 300 es
+precision highp float;
+flat in vec4 vA;
+flat in vec4 vB;
+flat in vec4 vC;
+uniform sampler2D uAlbedo;
+uniform sampler2D uNormal;
+uniform highp sampler2D uDepth;
+uniform float uNight;     // how much of the lamps' light shows (0 by day)
+uniform vec3 uBands;      // a cartoon's light: the number of steps a lamp's light falls off in, how much of it is stepped;
+                          // and how much of the lamp's own colour shows on a dark surface
+${CAM_GLSL}
+${VIEW_GLSL}
+${WORLD_GLSL}
+${OCT_GLSL}
+out vec4 oColor;
+void main() {
+  ivec2 fc = ivec2(gl_FragCoord.xy);
+  float d01 = texelFetch(uDepth, fc, 0).r;
+  if (d01 >= 1.0) discard;
+  vec3 P = worldAt(gl_FragCoord.xy, d01);
+  vec3 v = vA.xyz - P;
+  float d = length(v);
+  if (d >= vA.w) discard;
+  vec3 l = v / max(d, 1e-4);
+  float a = 1.0 - d / vA.w;
+  a *= a;
+  if (vB.w > -1.5) {
+    float c = dot(-l, vB.xyz);
+    a *= smoothstep(vB.w, mix(vB.w, 1.0, 0.4), c);
+  }
+  if (a <= 0.003) discard;
+  a = mix(a, ceil(a * uBands.x) / uBands.x, uBands.y);
+  vec3 n = octDecode(texelFetch(uNormal, fc, 0).rg);
+  float facing = clamp((dot(n, l) + 0.25) / 1.25, 0.0, 1.0);
+  vec3 alb = mix(texelFetch(uAlbedo, fc, 0).rgb, vec3(1.0), uBands.z);
+  oColor = vec4(alb * vC.rgb * (vC.a * a * facing * uNight), 1.0);
 }`;
 
 // ------------------------------------------------------------------------------------------------ look (layer 14)

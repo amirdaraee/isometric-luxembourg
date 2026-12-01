@@ -92,7 +92,7 @@ WHITE = _c("vehicles", "white")
 def bus(livery):
     p = [*wheels((-3.0, 3.6), 1.06, d=0.95, w=0.3),
          box(0, 0, 0.32, 12.0, 2.55, 0.78, livery),                                      # coloured lower body
-         box(0, 0, 1.1, 12.0, 2.5, 1.5, GLASS),                                          # window band
+         box(0, 0, 1.1, 12.0, 2.5, 1.5, GLASS, part=903),                                # window band, lit from inside at night
          hexa(-6.0, 6.0, -1.275, 1.275, 2.6, 3.0, WHITE, side=0.08, front=0.05),         # white roof
          box(-1.0, 0, 3.0, 3.2, 1.7, 0.18, _c("vehicles", "bus_roof_unit"))]                             # roof air-conditioning
     for x in (-4.6, -2.3, 0.0, 2.3):                                                     # window pillars

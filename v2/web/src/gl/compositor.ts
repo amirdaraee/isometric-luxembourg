@@ -24,8 +24,9 @@ import type { LightConfig, ReleaseIndex } from "../data.ts";
 import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { retryWaitMs, Stale } from "../loadq.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
+import { duskFactor, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
-import { CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
+import { CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
@@ -46,6 +47,8 @@ export interface LightState {
 }
 /** deep: per vehicle, 1 when it is in a tunnel past its portal (tunnel view draws those in their tube). */
 export interface VehicleInstances { count: number; inst: Float32Array; size: Float32Array; deep?: Uint8Array;
+  /** per vehicle, its lamps: 1 headlamps at its front, 2 tail lamps at its rear, 4 a blue lamp flashing */
+  lamps?: Uint8Array;
   /** per vehicle, its model (an index into the release's models) and its own colour (r g b, scale) */
   model?: Uint8Array; tint?: Float32Array }
 /** A run of instances of one model in an instance buffer (eight floats each: E, N, z, heading; r, g, b, scale). */
@@ -99,7 +102,9 @@ export class Compositor {
   W = 1; H = 1;
   private quad: WebGLBuffer;
   private progLayer: Prog; private progGround: Prog; private progVeh: Prog; private progLight: Prog;
-  private progWin: Prog; private progLamp: Prog; private progLook: Prog;
+  private progWin: Prog; private progLamp: Prog; private progLook: Prog; private progLights: Prog;
+  /** The lamps that light what is round them: the street lamps (kept), then this frame's vehicles' (LIGHTS_VS). */
+  private lightBuf: WebGLBuffer | null = null; private lightData = new Float32Array(12 * 1024); private lampPts: Float32Array | null = null;
   private progModel: Prog;
   // the models' mesh (v2/layers/models.py: ten floats a vertex) and where each model's vertices are in it
   private mesh: { buf: WebGLBuffer; first: number[]; count: number[] } | null = null;
@@ -159,6 +164,7 @@ export class Compositor {
     if (gl.getExtension("EXT_color_buffer_float")) this.progShadow = new Prog(gl, compile(gl, FULL_VS, SHADOW_FS));
     this.progWin = new Prog(gl, compile(gl, WIN_VS, WIN_FS));
     this.progLamp = new Prog(gl, compile(gl, LAMP_VS, LAMP_FS));
+    this.progLights = new Prog(gl, compile(gl, LIGHTS_VS, LIGHTS_FS));
     this.progLook = new Prog(gl, compile(gl, FULL_VS, LOOK_FS));
     this.cube = this.makeCube();
     this.vehBuf = gl.createBuffer()!;
@@ -446,6 +452,36 @@ export class Compositor {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lampBuf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     this.lampCount = data.length / 3;
+    this.lampPts = data;
+  }
+
+  /**
+   * The lamps of this frame as LIGHTS_VS takes them (twelve floats each), into lightData; returns how many. The
+   * street lamps in view, each shining all round; a vehicle's headlamps as one cone ahead of its front, its tail
+   * lamps as a small red glow behind it, a blue lamp flashing twice a second on a vehicle on a call.
+   */
+  private lights(view: View, veh: VehicleInstances | null, sec: number): number {
+    const N = this.cfg.night, L = N.lights;
+    if (!L) return 0;
+    const need = ((this.lampPts?.length ?? 0) / 3 + (veh?.count ?? 0) * 3) * 12;
+    if (this.lightData.length < need) this.lightData = new Float32Array(need);
+    const out = this.lightData;
+    let n = 0;
+    const put = (x: number, y: number, z: number, reach: number, dx: number, dy: number, dz: number, cone: number, col: number[], k: number) => {
+      out.set([x, y, z, reach, dx, dy, dz, cone, col[0], col[1], col[2], k], n * 12); n++;
+    };
+    // what the screen shows, in local metres, and a lamp's reach beyond it
+    const cam = this.idx.camera, mpp = cam.mpp, R2 = Math.SQRT1_2;
+    const inView = (x: number, y: number, z: number, reach: number) => {
+      const u = (x + y) * R2, f = (y - x) * R2, sy = f * 0.5 + z * 0.8660254;
+      const mx = (u - cam.frame.sx0) / mpp, my = (cam.frame.sy1 - sy) / mpp, r = reach / mpp;
+      const hw = this.W / 2 / view.scale + r, hh = this.H / 2 / view.scale + r;
+      return Math.abs(mx - view.cx) < hw && Math.abs(my - view.cy) < hh;
+    };
+    const P = this.lampPts;
+    if (P) for (let i = 0; i < P.length; i += 3) if (inView(P[i], P[i + 1], P[i + 2], L.lamp_reach_m)) put(P[i], P[i + 1], P[i + 2], L.lamp_reach_m, 0, 0, 0, -2, L.lamp_rgb, L.lamp);
+    if (veh) n = vehicleLights(L, veh, sec, out, n, inView);
+    return n;
   }
 
   private texFrom(data: Uint8Array | ImageBitmap, fmt: "rgba" | "r", linear: boolean) {
@@ -1060,6 +1096,33 @@ export class Compositor {
       }
       gl.disable(gl.BLEND);
       gl.disable(gl.DEPTH_TEST);
+    }
+    // ------------------------------------------------------------ 3b. the lamps' light on what is round them
+    const dusk = cfg.night.lights ? duskFactor(cfg.night.lights, st.el) : 0;
+    if (dusk > 0 && !st.off.has("night") && !st.off.has("light") && st.debug === 0) {
+      const n = this.lights(view, veh && !st.off.has("vehicles") ? veh : null, st.hour * 3600 + performance.now() / 1000);
+      if (n) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fb);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        const p = this.progLights;
+        gl.useProgram(p.p);
+        this.setView(p, view); this.setCam(p);
+        p.f("uNight", dusk);
+        p.f("uBands", cfg.night.lights!.bands, cfg.night.lights!.banded, cfg.night.lights!.lift);
+        [this.gbuf.albedo, this.gbuf.normal, this.gbuf.depth].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+        p.i("uAlbedo", 0); p.i("uNormal", 1); p.i("uDepth", 2);
+        this.bindQuad(p);
+        this.lightBuf ??= gl.createBuffer()!;
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.lightBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, this.lightData.subarray(0, n * 12), gl.DYNAMIC_DRAW);
+        const at = ["aA", "aB", "aC"].map((name) => gl.getAttribLocation(p.p, name));
+        at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(a, 1); });
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+        gl.disable(gl.BLEND);
+      }
     }
     // ------------------------------------------------------------ 4. look, to the canvas
     // (tunnel view on: faded, into the tunnel pass's target; a city debug frame is shown as it is)

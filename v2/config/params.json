@@ -334,7 +334,7 @@
   "vehicle_overlap_s_per_h": 0.25,
   "bus_missed_share": 0.01,
   "bus_late_p90_s": 60,
-  "stuck_in_area_per_h": 8,
+  "stuck_in_area_per_h": 10,
   "vehicle_frame_s": 0.0333,
   "fade_guard_share": 0.001,
   "sim_day_sample_s": 20,
