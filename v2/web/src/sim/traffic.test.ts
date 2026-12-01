@@ -118,3 +118,45 @@ test("a two-way street too narrow for two cars to pass is driven one way", () =>
   assert.equal(wrong, 0, "cars against the way it is drawn");
   assert.equal(over, 0, "seconds of overlap");
 });
+
+test("a bus on a set way takes its turns, draws up at its stop and does not leave before its time", () => {
+  // west to a crossroads, where its line turns north; a stop half way to the crossroads
+  const roads = [...pieces(0, 0, 0, 300, 0, 1), ...pieces(1, 300, 0, 600, 0, 1), ...pieces(2, 300, 0, 300, 300, 1), ...pieces(3, 300, -300, 300, 0, 1)];
+  const t = new Traffic(roads, { seed: 9, mpp: U, emergency: false, buses: false });
+  t.step(0.1, view, 0.3);                                          // the streets near the view come alive
+  const ok = t.addService({ type: "bus", variant: 1, path: [0, 2], fwd: true, stops: [{ i: 0, x: 150 / U, y: 0, leave: 90 }] });
+  assert.ok(ok, "the bus is put on the streets");
+  assert.equal(t.services, 1);
+  let stoodFrom = -1, stoodTo = -1, north = 0, east = 0, over = 0, seen = 0;
+  for (let k = 0; k < 2400 && t.services; k++) {
+    t.step(0.1, view, 0.3);
+    const all = boxes(t), bus = all.find((b) => b.type === "bus");
+    if (k % 5 === 0) over += collisions(all).length * 0.5;
+    if (!bus) continue;
+    seen++;
+    const car = t.cars().find((c) => c.type === "bus")!;
+    assert.equal(car.variant, 1, "its livery");
+    if (Math.abs(bus.x - 150) < 3 && car.braking && Math.abs(bus.y) < 4) { if (stoodFrom < 0) stoodFrom = t.t; stoodTo = t.t; }
+    if (bus.y > 30) north++;
+    if (bus.x > 330) east++;
+  }
+  assert.ok(seen > 300, "the bus drove");
+  assert.ok(stoodFrom > 0 && stoodFrom < 60, `it drew up at its stop (at ${stoodFrom.toFixed(0)} s)`);
+  assert.ok(stoodTo >= 90 - 0.2, `it stood there until its time (${stoodTo.toFixed(1)} s, due 90)`);
+  assert.ok(north > 50 && east === 0, "it turned into its line's street and no other");
+  assert.equal(t.services, 0, "at the end of its way it left the streets");
+  assert.equal(over, 0, "seconds of overlap");
+});
+
+test("a lane that leaves what is drawn is a way out: no car on it turns back", () => {
+  // two carriageways cut off at the node they share, 100 m beyond the outline
+  const roads = [...pieces(0, 400, 2, 0, 2, 1, { o: true, w: 3.5 }), ...pieces(1, 0, 2, 0, -2, 1, { o: true, w: 3.5 }), ...pieces(2, 0, -2, 400, -2, 1, { o: true, w: 3.5 })];
+  const ring: [number, number][] = [[100 / U, -50 / U], [500 / U, -50 / U], [500 / U, 50 / U], [100 / U, 50 / U]];
+  for (const [r, turned] of [[undefined, true], [ring, false]] as const) {
+    const t = new Traffic(roads, { seed: 3, mpp: U, emergency: false, buses: false, ring: r });
+    const came = new Set<number>(), back = new Set<number>();
+    run(t, 600, () => { for (const c of t.cars()) { if (c.rid === 0) came.add(c.id); else if (c.rid === 2 && came.has(c.id)) back.add(c.id); } });
+    assert.ok(came.size > 20, "cars drive out");
+    assert.equal(back.size > 0, turned, r ? "none comes back" : "without an outline they turn back (v1)");
+  }
+});

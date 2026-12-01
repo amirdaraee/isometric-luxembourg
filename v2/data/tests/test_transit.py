@@ -14,7 +14,7 @@ def track(way, mode, x0, x1, y, node0):
 
 def edges_of(net, en, kind):
     _, _, paths = match(net, np.array(en, float), kind, P)
-    return [[net.edges[wi]["id"] for wi, _, _ in runs_of(p)] for p in paths]
+    return [[net.edges[wi]["id"] for wi, _, _ in runs_of(p)] for p in paths if runs_of(p)]
 
 
 def test_tram_double_track_each_direction_its_own():

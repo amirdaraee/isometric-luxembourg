@@ -170,9 +170,9 @@ async function main() {
   let veh: Vehicles | null = null;
   const loadVehicles = async () => {
     const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json")]);
-    veh = new Vehicles(vd, td, params.seed ?? 20240607);
+    veh = new Vehicles(vd, td, params.seed ?? 20240607,
+      idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]));
     if (models) veh.setModels(models);
-    veh.ring = idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]);
     veh.tunnels = tunnels;
     // fill the streets: run the simulation for a while first
     const warm = params.nosim ? Math.min(params.simtime, 600) : params.simtime;

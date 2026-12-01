@@ -109,6 +109,9 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | TT1 | yes | ≥ 99% of GTFS tram and train track in the area matched onto the rail graph |
 | TT2 | yes | ≥ 90% of GTFS samples within 17 m of their matched path (GTFS shapes are coarse) |
 | TT3 | yes | Every shape in the area has a matched run |
+| TT5 | yes | No stretch of track in the area is matched in both directions (trams or trains through each other); tracks tagged for both directions are listed (TT5a), a one-line tunnel is a named exception |
+| TT6 | yes | No tram or train run is cut inside the area (a train would jump from one piece to the next) |
+| TT7 | yes | ≥ 97% of the GTFS bus lines' way in the area matched onto roads a bus may drive |
 | **Places** | | |
 | PL1 | yes | 95th percentile round trip to v1 pixels ≤ 0.75 px |
 | PL2a | yes | Largest round trip ≤ 4 px (v1 stored whole pixels; on cliff edges half a pixel moves a ray off a cell) |

@@ -133,3 +133,33 @@ test("every vehicle says which model is its own and in which of its colours", ()
   }
   assert.ok(tints.size > 1);                                     // not every car the same colour
 });
+
+test("a bus of the timetable comes onto the streets at its time, stands at its stop, and runs on its day only", () => {
+  const d = network();
+  const U2 = d.unit_m;
+  const along: number[] = [];
+  for (let i = 0; i <= 20; i++) along.push((i * 20) / U2, 0);
+  const td: TransitData = { shapes: [along], runs: [[[0, 0, 400 / U2]]], tunnels: [],
+    trips: [{ s: 0, k: "bus", n: "9", v: 1, d: 1, t: [[36000 - 60, 36000 - 60, -480 / U2], [36030, 36050, 200 / U2], [36200, 36200, 900 / U2]] }] };
+  const v = new Vehicles(d, td, 3);
+  assert.equal(v.busTrips.length, 1);
+  // between the stop before its way and the first stop on it, 680 m in 90 s: at its way's start after 63.5 s
+  assert.ok(Math.abs(v.busTrips[0].t0 - 36003.5) < 0.1, `at its way's start at ${v.busTrips[0].t0}`);
+  let first = -1, stood = 0, most = 0;
+  for (let sec = 35900; sec < 36120; sec += 0.1) {
+    v.step(0.1, 10, sec, 1);
+    const bus = v.traffic.cars().find((c) => c.type === "bus");
+    most = Math.max(most, v.traffic.cars().filter((c) => c.type === "bus").length);
+    if (bus && first < 0) first = sec;
+    if (bus && Math.abs(bus.x * U2 - 200) < 8 && bus.braking && sec < 36050) stood++;
+    if (bus && sec < 36049) assert.ok(bus.x * U2 < 212, `before its time it is not past its stop (${(bus.x * U2).toFixed(0)} m at ${sec.toFixed(0)})`);
+  }
+  assert.ok(first >= 36003.5 && first < 36010, `it came at ${first.toFixed(1)}`);
+  assert.ok(stood > 20, "it stood at its stop");
+  assert.equal(v.busStats.put, 1);
+  assert.equal(most, 1, "and no bus came by chance");
+  // another day type: no bus
+  const w = new Vehicles(network(), td, 3);
+  for (let sec = 35990; sec < 36020; sec += 0.1) w.step(0.1, 10, sec, 2);
+  assert.equal(w.busStats.put, 0);
+});

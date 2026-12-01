@@ -12,6 +12,9 @@
    "reason": "Yard tracks (railway=rail, service=yard) that end inside a tunnel at a buffer stop, as sidings do: a real dead end, like the garage driveways the owner exempted."},
   {"checks": ["L4.6"], "features": ["way/25731554"],
    "place": "the Stierchen footbridge's north end, Grund (77774 E, 75200 N)",
-   "reason": "Its first graph edge is 1.26 m long and climbs 1.7 m (134%, the abutment's steps mapped as the bridge): seen almost edge-on, one sample of its centre line falls on a pixel the deck does not cover (1 of 5,741 samples). The rest of the bridge passes."}
+   "reason": "Its first graph edge is 1.26 m long and climbs 1.7 m (134%, the abutment's steps mapped as the bridge): seen almost edge-on, one sample of its centre line falls on a pixel the deck does not cover (1 of 5,741 samples). The rest of the bridge passes."},
+  {"checks": ["TT5"], "features": ["way/22761936"],
+   "place": "the railway tunnel under the Plateau du Rham and Verlorenkost, south of the Clausen viaduct (77724-77800 E, 74368-74560 N)",
+   "reason": "OSM has the tunnel as one way (railway=rail, ref 1, no direction and no tracks tag) where the line's two tracks, drawn apart on the viaduct, come together at its mouth: both directions of the northern line are matched onto it because it is the only line there is. It is under ground for all its length, so two trains meet in it only in the tunnel view."}
  ]
 }

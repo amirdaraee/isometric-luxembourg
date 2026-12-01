@@ -22,7 +22,9 @@ export interface TransitData {
   /** The ids of the ways in `runs` that are tunnels. */
   tunnels?: number[];
   /** d: day types the trip runs on (1 weekday, 2 Saturday, 4 Sunday and public holidays). */
-  trips: { s: number; k: "tram" | "train" | "funicular"; n: string; t: [number, number, number][]; d?: number }[];
+  /** v2: k "bus": driven by the traffic simulation along the shape's roads (vehicles.ts), not placed by the clock;
+   * v: which of the model's liveries. */
+  trips: { s: number; k: "tram" | "train" | "funicular" | "bus"; n: string; t: [number, number, number][]; d?: number; v?: number }[];
 }
 /** One stretch of a shape along one way: shape distance d0..d1 maps onto way distance s0 + (d - d0) * k. */
 interface Run { d0: number; d1: number; id: number; s0: number; k: number; tunnel: boolean }
@@ -175,7 +177,7 @@ export function transitSections(d: TransitData, shapes: Shape[], sec: number, ma
   box: [number, number, number, number], lengthPx: (type: string) => number = () => 0): Section[] {
   const out: Section[] = [];
   for (const tr of d.trips) {
-    if (tr.d !== undefined && !(tr.d & mask)) continue;
+    if (tr.k === "bus" || (tr.d !== undefined && !(tr.d & mask))) continue;
     const t = tr.t;
     for (const s2 of [sec, sec + 86400]) {   // trips after midnight are stored with times > 24 h
       if (s2 < t[0][0] || s2 > t[t.length - 1][1]) continue;
@@ -193,7 +195,7 @@ export function transitSections(d: TransitData, shapes: Shape[], sec: number, ma
       const sh = shapes[tr.s];
       if (sh.box[2] < box[0] - 400 || sh.box[0] > box[2] + 400 || sh.box[3] < box[1] - 400 || sh.box[1] > box[3] + 400) continue;
       const dir = t[t.length - 1][2] >= t[0][2] ? 1 : -1;
-      const types = TYPES[tr.k];
+      const types = TYPES[tr.k as "tram" | "train" | "funicular"];
       let back = 0;
       types.forEach((type, i) => {
         // lengths along the track are on-screen map px, so a section takes its foreshortened length
@@ -216,7 +218,7 @@ export function transitSections(d: TransitData, shapes: Shape[], sec: number, ma
         const last = i === types.length - 1;
         const w = wayAt(sh, centre);
         out.push({
-          kind: tr.k, type, x, y, h: tr.k === "tram" && last ? forward + Math.PI : forward,
+          kind: tr.k as "tram" | "train" | "funicular", type, x, y, h: tr.k === "tram" && last ? forward + Math.PI : forward,
           end: i === 0 ? 1 : last ? -1 : 0, way: w ? w.id : -1, s: w ? w.s : 0, portal, shape: tr.s, d0: lo, d1: hi, idx: i,
         });
       });

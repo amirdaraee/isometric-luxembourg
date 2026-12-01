@@ -648,6 +648,22 @@ def check_vehicles(ctx):
                 round(J["cars"]["max_m"], 3), P["vehicle_jump_m"], [J["cars"]["worst"]])
     rep.at_most("L12.2b", f"largest height change of a tram or train section between frames (m; {J['transit']['frames']})",
                 round(J["transit"]["max_m"], 3), P["vehicle_jump_m"], [J["transit"]["worst"]])
+    # ------------------------------------------------------------ L12.5-L12.8 the traffic itself, over the day
+    T = J["traffic"]
+    ov, bus, stuck = T["overlap"], T["buses"], T["stuck"]
+    rep.at_most("L12.5", f"seconds two drawn vehicles' boxes overlap, per vehicle-hour ({ov['seconds']} s in "
+                         f"{round(ov['vehicle_h'])} vehicle-hours of a simulated weekday)",
+                round(ov["seconds"] / max(ov["vehicle_h"], 1e-9), 3), P["vehicle_overlap_s_per_h"],
+                [ov["by"]] + ov["longest"][:8])
+    wanted = bus["put"] + bus["missed"]
+    rep.at_most("L12.6", f"share of the timetable's buses there was no room to put on the streets (of {wanted})",
+                round(bus["missed"] / wanted, 4) if wanted else 0.0, P["bus_missed_share"])
+    rep.at_most("L12.7a", f"buses that left a stop before the timetable's time (of {bus['stops_left']} departures)", bus["early"], 0)
+    rep.at_most("L12.7b", "seconds late leaving a stop, 9 buses in 10 no later than (median "
+                          f"{round(bus['late_median_s'], 1)} s)", round(bus["late_p90_s"], 1), P["bus_late_p90_s"])
+    rep.at_most("L12.8", f"stuck vehicles taken off the streets in the area, per hour ({stuck['in_area']} in the day; "
+                         f"{stuck['all']} with the streets beyond it, {stuck['buses']} of them buses)",
+                round(stuck["in_area"] / 24, 2), P["stuck_in_area_per_h"], [stuck["why"]])
     rep.info("V9", "seconds", round(time.time() - t0, 1))
     return rep.result()
 

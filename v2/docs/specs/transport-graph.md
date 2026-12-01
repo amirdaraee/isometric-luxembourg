@@ -77,17 +77,22 @@ plus `en`, `s`, `z`, `ground`, `deck_obs` on bridges, `cover`, `tunnel_d`, chain
 the profile was solved), portals (node, edge, found, distance from the tunnel end, position, cover).
 
 ## Transit (`scene_transit`)
-GTFS (national feed, CC BY) trams, trains and funiculars for a weekday, a Saturday and a Sunday; each shape that
-touches the area is matched onto the rail/tram/funicular edges with v1's HMM (`build_transit.py`, kept): a sample
+GTFS (national feed, CC BY) trams, trains and buses for a weekday, a Saturday and a Sunday; each shape that
+touches the area is matched with v1's HMM (`build_transit.py`, kept), trams and trains onto the rail edges, buses
+onto the roads a bus may drive (v1's access rules, `access.py`: a one-way street as drawn, unless buses may come
+the other way; a way many lines share is matched once): a sample
 every 20 m, candidates within 40 m, emission = distance from the point moved 2 m to the running side (trams and
 trains both run on the right here) plus a cost of 3 for a position on the wrong one of two tracks, transition =
-|graph distance − straight distance| / 25 m; a run with an impossible step is matched in halves rather than lost.
+|graph distance − straight distance| / 25 m. A run with an impossible step is not lost: it is cut, at that step or
+at the earliest sample from which there is a way through to it, whichever keeps the longer stretch whole (a train
+that came in on the only track the graph has at its edge is on the wrong line by the time the lines part).
 A track has a direction where the data gives one: OSM `railway:preferred_direction`, or, for a tram track, the way
 it is drawn when another tram track runs within 8 m drawn the other way. A position against a track's direction
-is no candidate. A track without a direction is the wrong one when a parallel track lies 1.5 to 8 m to its running
+is no candidate; between two positions a train may pass over a stretch against its direction (a crossover), its
+length counting four times. A track without a direction is the wrong one when a parallel track lies 1.5 to 8 m to its running
 side. Output `transit.json`: per shape its lines, trips per day type, matched edge
 runs and coverage (a sample is covered when the matched path passes within 17 m, or it is part of a matched run).
 
 ## Checks
-P1–P12 (profiles), G1–G6 (graph), TT1–TT4 (transit): see checks.md. Unit tests: `v2/data/tests/test_profile.py`,
+P1–P12 (profiles), G1–G6 (graph), TT1–TT8 (transit): see checks.md. Unit tests: `v2/data/tests/test_profile.py`,
 `test_transport.py` (a synthetic valley with a bridge and a hill with a tunnel).

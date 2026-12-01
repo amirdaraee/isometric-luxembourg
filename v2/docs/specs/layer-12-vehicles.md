@@ -43,6 +43,27 @@ marked "v2:" in the code):
   ahead.
 What is left: a bus turning in a junction of 4 m still sweeps the corner (its turn is tighter than a real bus's).
 
+**Timetables** (owner, 1 Dec 2026: "do the actual timetables of trams, buses, and trains"). Trams and trains were
+on the national timetable already (GTFS, by day type: a weekday, a Saturday, a Sunday or holiday), placed by the
+clock on their matched track. Now also:
+- *Buses.* Every bus line through the area (200 ways of about 80 lines, 3,550 weekday trips) is matched onto the
+  roads a bus may drive (`transport-graph.md`), and a bus of the timetable is a vehicle of the traffic
+  (`Traffic.addService`): it comes onto the streets where and when the timetable has it reach the map, drives its
+  line's way among the cars and by their rules (lights, level crossings, the car ahead), draws up at its stops and
+  leaves each no earlier than its time, eight seconds after stopping at the least. It can be late, as a bus can;
+  when the clock is moved the buses are put where the timetable has them at the new time. There are no buses by
+  chance any more (v1: one vehicle in twenty). City buses and the country's wear their two liveries.
+- *Who may drive where.* v1's access rules (`v2/data/scene/access.py`): private and destination-only streets,
+  bus-only roads, bus lanes against a one-way street. The v2 data had left them out, and every street was a
+  through road.
+- *The funicular* is in no timetable ("automatic and runs independently of train or tram timetables",
+  transports.public.lu). Its published rhythm is written out as each cabin's day: a run of 63 seconds, 140 seconds
+  of waiting, two cabins on one rope passing in the loop, the second line at peak hours. Its hours are not
+  published: it runs while trains call at the station at its foot; the peak hours are an assumption (params
+  `transit.funicular`).
+- *The edge of the map.* A lane that leaves the area's outline is a way out: traffic leaves there and does not
+  turn back where the data's roads stop.
+
 **Rules.**
 1. Vehicles move only on graph edges; position (e, n, z) comes from the edge's polyline and profile, never from the
    art.
@@ -56,6 +77,11 @@ What is left: a bus turning in a junction of 4 m still sweeps the corner (its tu
 - L12.2 (gate) Smooth height on viaducts: no jump > 0.5 m between frames for any vehicle (brief 8; data side: P3).
 - L12.3 (gate) The fade guard of v1 is not needed (< 0.1% of samples).
 - L12.4 (gate) Vehicles on drawn road ≥ 99.5% (L4.2); trams and trains on drawn track ≥ 99.5%.
-- L12.5 (gate) No vehicle in another: over the audit's simulated day, the seconds two drawn vehicles' boxes overlap
-  (each taken 0.15 m smaller all round, on the same level), per vehicle-hour.
+- L12.5 (gate) No vehicle in another: over the audit's simulated weekday, the seconds two drawn vehicles' boxes
+  overlap (each taken 0.15 m smaller all round, on the same level), per vehicle-hour: at most 0.25 (before: 1.7 in
+  the rush hour).
+- L12.6 (gate) At most 1% of the timetable's buses find no room to come onto the streets.
+- L12.7 (gate) No bus leaves a stop before its time; nine in ten leave no more than a minute late.
+- L12.8 (gate) Stuck vehicles taken off the streets in the area: at most 8 an hour over the day (v1's valve against
+  gridlock; a vehicle that vanishes in view is a defect too).
 - Data checks P1–P9, G1–G5, TT1–TT3 (checks.md) gate the graph and the matching.

@@ -50,6 +50,15 @@ export interface DrawableCar {
   rid0: number; u: number;
 }
 export interface SignalLight { x: number; y: number; state: "green" | "amber" | "red" }
+/**
+ * v2: a vehicle that drives a set way (a bus of the timetable): the RoadLines of its way in order, the way it
+ * drives the first of them (true: as drawn), and its stops, each on the RoadLine at index `i` of the way, at a
+ * place (map px) it leaves no earlier than `leave` (in the simulation's seconds, Traffic.t).
+ */
+export interface Service {
+  type: VehicleType; variant: number; path: number[]; fwd: boolean;
+  stops: { i: number; x: number; y: number; leave: number }[];
+}
 export interface TrafficOptions {
   /** Only roads inside these rectangles carry traffic (meta.painted). Omit for everywhere. */
   areas?: { x0: number; y0: number; w: number; h: number }[];
@@ -67,6 +76,11 @@ export interface TrafficOptions {
   /** v2: the rails that lie at street level, as lines in map px. A lane keeps a vehicle's width off rails that run
    * beside it (offRails); where rails cross a lane, see setCrossings. */
   rails?: number[][];
+  /** v2: the outline of what is drawn (map px). The streets go on beyond it for a while and then stop where the
+   * data stops: a lane that leaves the outline is a way out, and no car on it turns into another street or back.
+   * (Where a boulevard's two carriageways were cut off at the node they share, every car on the one turned
+   * back into the other, and the jam reached back across the Red Bridge.) */
+  ring?: [number, number][];
   /** v2: buses among the traffic that comes and goes by chance (default true, as in v1). False: the only buses
    * are those put in by the timetable. */
   buses?: boolean;
@@ -216,6 +230,10 @@ interface Car {
   lat: number; pull: number;
   /** v2: how far ahead it has to stop for rails (accel; Infinity: not). */
   rail: number;
+  /** v2: on a set way (addService): the way, how far along it the car's lane is (index into path), the next stop
+   * (index into stops) with the lane it is on and where on it the car's front stops (-1 until the car is on that
+   * lane), since when it stands there (-1: not yet), and the lane beside its own it has to change to. */
+  svc: { path: number[]; pi: number; stops: Service["stops"]; si: number; lane: Lane | null; s: number; since: number; want: Lane | null } | null;
 }
 const isEmg = (t: VehicleType) => t === "police" || t === "ambulance" || t === "fire";
 
@@ -348,9 +366,10 @@ function segsCross(ax: number, ay: number, bx: number, by: number, cx: number, c
  * meets the street, where rails cross it. A street came as pieces of a metre or two, each a lane of its own, and
  * a car is longer than such a lane: the car behind could not see it and drove into it. Pieces that meet end to
  * end, two and no more at the place, and are the same road (kind, direction, level, lanes, access, width) are one
- * line here, as an OSM way was in v1. `parts` keeps which piece is where.
+ * line here, as an OSM way was in v1. `parts` keeps which piece is where. Beyond what is drawn the pieces stay
+ * pieces (`keep`): a lane that leaves the outline has to end there, to be a way out.
  */
-export function joinRoads(roads: RoadLine[]): RoadLine[] {
+export function joinRoads(roads: RoadLine[], keep: (x: number, y: number) => boolean = () => false): RoadLine[] {
   const key = (x: number, y: number) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
   const ends = new Map<string, number>(), inner = new Set<string>();
   for (const r of roads) {
@@ -360,7 +379,10 @@ export function joinRoads(roads: RoadLine[]): RoadLine[] {
       if (i === 0 || i === n - 1) ends.set(k, (ends.get(k) ?? 0) + 1); else inner.add(k);
     }
   }
-  const plain = (k: string) => ends.get(k) === 2 && !inner.has(k);
+  // keep(x, y): a joint that stays a joint (one beyond what is drawn: the lanes that end there are ways out)
+  const kept = new Set<string>();
+  for (const r of roads) for (const i of [0, r.p.length - 2]) if (keep(r.p[i], r.p[i + 1])) kept.add(key(r.p[i], r.p[i + 1]));
+  const plain = (k: string) => ends.get(k) === 2 && !inner.has(k) && !kept.has(k);
   const same = (a: RoadLine, b: RoadLine) => a.k === b.k && !!a.o === !!b.o && !!a.b === !!b.b && !!a.t === !!b.t &&
     String(a.l ?? "") === String(b.l ?? "") && a.a === b.a && Math.abs((a.w ?? 0) - (b.w ?? 0)) < 0.05 && (a.c ?? 0) === (b.c ?? 0) &&
     !a.q && !b.q;
@@ -404,6 +426,19 @@ export class Traffic {
   private readonly emergencyOn: boolean;
   private readonly fitted: boolean;
   private readonly chanceBuses: boolean;
+  private readonly ring: [number, number][] | null;
+  /** v2: is the point (m) inside what is drawn? (Everywhere is, without an outline.) */
+  private inRing(x: number, y: number): boolean {
+    const R = this.ring;
+    if (!R) return true;
+    x /= this.mpp; y /= this.mpp;
+    let c = false;
+    for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
+      const [xi, yi] = R[i], [xj, yj] = R[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
   /** Emergency vehicles alive with the siren on. */
   private sirens: Car[] = [];
   /** Deadlock removals by cause, for tuning. */
@@ -437,6 +472,7 @@ export class Traffic {
     this.emergencyOn = opts.emergency ?? true;
     this.fitted = opts.fitted ?? true;
     this.chanceBuses = opts.buses ?? true;
+    this.ring = opts.ring ?? null;
     this.build(roads, opts.areas, opts.rails);
   }
 
@@ -461,7 +497,8 @@ export class Traffic {
       if (k === "pedestrian") return (a & A_BUS) !== 0 || (this.emergencyOn && (a & A_EMG) !== 0);
       return (a & A_BUS) !== 0 && !(a & A_CAR);
     };
-    const ways = joinRoads(roads.filter((r) => usable(r) && r.p.length >= 4)).filter((r) => (() => {
+    const beyond = (x: number, y: number) => !!this.ring && !this.inRing(x * M, y * M);
+    const ways = joinRoads(roads.filter((r) => usable(r) && r.p.length >= 4), beyond).filter((r) => (() => {
       for (let i = 0; i < r.p.length; i += 2) if (inArea(r.p[i], r.p[i + 1], 400)) return true;
       return false;
     })());
@@ -688,53 +725,58 @@ export class Traffic {
       }
       return cur.to === j && len < 30;
     };
-    for (const j of this.junctions) {
-      for (const L of j.ins) {
-        let cand: Lane[];
-        if (!j.box) cand = j.outs.filter((m) => !uturn(L, m) && m.idx === L.idx);
-        else {
-          cand = j.outs.filter((m) => !uturn(L, m) && Math.abs(wrap(m.hStart - L.hEnd)) < 2.6 &&
-            (m.edge.perDir !== L.edge.perDir || m.idx === L.idx));
-          // Not onto a stub that only leads back into the same box (slivers between merged junction nodes): cars
-          // going round such a loop lock it.
-          const keep = cand.filter((m) => !loopsBack(m, j));
-          if (keep.length) cand = keep;
-          // v2: straight on where the number of lanes changes (v1: from every lane into every lane, and the moves
-          // crossed each other). The lanes that come in side by side, from whichever streets, and the lanes that
-          // lead straight on, into whichever streets, are each taken from left to right: lane for lane where there
-          // are as many, sharing where more come in than go out (a merge), each its share where fewer do (a fork).
-          const straight = (x: Lane, m: Lane) => !uturn(x, m) && Math.abs(wrap(m.hStart - x.hEnd)) < 0.6;
-          const car = (x: Lane) => x.acc & A_CAR;
-          const K = j.outs.filter((m) => straight(L, m) && car(m) === car(L));
-          const G = j.ins.filter((x) => Math.abs(wrap(x.hEnd - L.hEnd)) < 0.6 && car(x) === car(L) && K.some((m) => straight(x, m)));
-          if (K.length && G.includes(L) && (K.length > 1 || G.length > 1)) {
-            const sx = -Math.sin(L.hEnd), sy = Math.cos(L.hEnd);      // to the right of travel (y is down)
-            G.sort((u, v) => (sx * u.x[u.x.length - 1] + sy * u.y[u.y.length - 1]) - (sx * v.x[v.x.length - 1] + sy * v.y[v.y.length - 1]));
-            K.sort((u, v) => (sx * u.x[0] + sy * u.y[0]) - (sx * v.x[0] + sy * v.y[0]));
-            const r = G.indexOf(L), n = G.length, k = K.length, lo = Math.floor((r * k) / n);
-            const hi = n >= k ? lo : Math.floor(((r + 1) * k) / n) - 1;
-            cand = cand.filter((m) => { const i = K.indexOf(m); return i < 0 || (i >= lo && i <= Math.max(lo, hi)); });
+    const link = () => {
+      for (const j of this.junctions) {
+        for (const L of j.ins) {
+          // v2: a lane that leaves what is drawn is a way out
+          if (this.ring && this.inRing(L.x[0], L.y[0]) && !this.inRing(L.x[L.x.length - 1], L.y[L.y.length - 1])) continue;
+          let cand: Lane[];
+          if (!j.box) cand = j.outs.filter((m) => !uturn(L, m) && m.idx === L.idx);
+          else {
+            cand = j.outs.filter((m) => !uturn(L, m) && Math.abs(wrap(m.hStart - L.hEnd)) < 2.6 &&
+              (m.edge.perDir !== L.edge.perDir || m.idx === L.idx));
+            // Not onto a stub that only leads back into the same box (slivers between merged junction nodes): cars
+            // going round such a loop lock it.
+            const keep = cand.filter((m) => !loopsBack(m, j));
+            if (keep.length) cand = keep;
+            // v2: straight on where the number of lanes changes (v1: from every lane into every lane, and the moves
+            // crossed each other). The lanes that come in side by side, from whichever streets, and the lanes that
+            // lead straight on, into whichever streets, are each taken from left to right: lane for lane where there
+            // are as many, sharing where more come in than go out (a merge), each its share where fewer do (a fork).
+            const straight = (x: Lane, m: Lane) => !uturn(x, m) && Math.abs(wrap(m.hStart - x.hEnd)) < 0.6;
+            const car = (x: Lane) => x.acc & A_CAR;
+            const K = j.outs.filter((m) => straight(L, m) && car(m) === car(L));
+            const G = j.ins.filter((x) => Math.abs(wrap(x.hEnd - L.hEnd)) < 0.6 && car(x) === car(L) && K.some((m) => straight(x, m)));
+            if (K.length && G.includes(L) && (K.length > 1 || G.length > 1)) {
+              const sx = -Math.sin(L.hEnd), sy = Math.cos(L.hEnd);      // to the right of travel (y is down)
+              G.sort((u, v) => (sx * u.x[u.x.length - 1] + sy * u.y[u.y.length - 1]) - (sx * v.x[v.x.length - 1] + sy * v.y[v.y.length - 1]));
+              K.sort((u, v) => (sx * u.x[0] + sy * u.y[0]) - (sx * v.x[0] + sy * v.y[0]));
+              const r = G.indexOf(L), n = G.length, k = K.length, lo = Math.floor((r * k) / n);
+              const hi = n >= k ? lo : Math.floor(((r + 1) * k) / n) - 1;
+              cand = cand.filter((m) => { const i = K.indexOf(m); return i < 0 || (i >= lo && i <= Math.max(lo, hi)); });
+            }
           }
-        }
-        // Turning back only where there is no other way on, for each kind of vehicle the lane carries.
-        for (const cls of [A_CAR, A_BUS, A_EMG]) {
-          if (!(L.acc & cls) || cand.some((m) => m.acc & cls)) continue;
-          for (const m of j.outs) if (uturn(L, m) && (m.idx === L.idx || m.edge.perDir === 1) && !cand.includes(m)) cand.push(m);
-        }
-        for (const m of cand) this.connect(L, m, j);
-        // Most cars go straight on: the exit with the smallest change of heading is favoured.
-        if (L.outs.length) {
-          let best = Infinity;
-          for (const c of L.outs) best = Math.min(best, c.turn);
-          const per = new Map<Edge, number>();
-          for (const c of L.outs) per.set(c.to.edge, (per.get(c.to.edge) ?? 0) + 1);
-          for (const c of L.outs) {
-            const straight = c.turn === best && best < 0.6 ? 7 : 1;
-            c.w = straight * (MAJOR.has(c.to.edge.kind) ? 1.5 : 1) * (c.to.edge.kind === "living_street" ? 0.4 : 1) / per.get(c.to.edge)!;
+          // Turning back only where there is no other way on, for each kind of vehicle the lane carries.
+          for (const cls of [A_CAR, A_BUS, A_EMG]) {
+            if (!(L.acc & cls) || cand.some((m) => m.acc & cls)) continue;
+            for (const m of j.outs) if (uturn(L, m) && (m.idx === L.idx || m.edge.perDir === 1) && !cand.includes(m)) cand.push(m);
+          }
+          for (const m of cand) this.connect(L, m, j);
+          // Most cars go straight on: the exit with the smallest change of heading is favoured.
+          if (L.outs.length) {
+            let best = Infinity;
+            for (const c of L.outs) best = Math.min(best, c.turn);
+            const per = new Map<Edge, number>();
+            for (const c of L.outs) per.set(c.to.edge, (per.get(c.to.edge) ?? 0) + 1);
+            for (const c of L.outs) {
+              const straight = c.turn === best && best < 0.6 ? 7 : 1;
+              c.w = straight * (MAJOR.has(c.to.edge.kind) ? 1.5 : 1) * (c.to.edge.kind === "living_street" ? 0.4 : 1) / per.get(c.to.edge)!;
+            }
           }
         }
       }
-    }
+    };
+    link();
 
     // 5a. v2: the lanes with a sharp bend (bendGap)
     for (const l of this.lanes) {
@@ -840,10 +882,11 @@ export class Traffic {
     }
     let moved = false;
     for (let pass = 0; pass < 16; pass++) {
-      const seg: number[] = [], own: number[] = [], grid = new Map<number, number[]>();
-      const add = (ax: number, ay: number, bx: number, by: number, e: number) => {
+      // per segment: whose it is, and whether it begins (1) or ends (2) its lane
+      const seg: number[] = [], own: number[] = [], tip: number[] = [], of: (Lane | null)[] = [], grid = new Map<number, number[]>();
+      const add = (ax: number, ay: number, bx: number, by: number, e: number, ends = 0, lane: Lane | null = null) => {
         const k = own.length;
-        seg.push(ax, ay, bx, by); own.push(e);
+        seg.push(ax, ay, bx, by); own.push(e); tip.push(ends); of.push(lane);
         for (let cx = Math.floor(Math.min(ax, bx) / cell); cx <= Math.floor(Math.max(ax, bx) / cell); cx++)
           for (let cy = Math.floor(Math.min(ay, by) / cell); cy <= Math.floor(Math.max(ay, by) / cell); cy++) {
             const kk = ck(cx, cy);
@@ -857,7 +900,7 @@ export class Traffic {
       for (const g of groups.values()) for (let li = 0; li < g.lanes.length; li++) {
         at(g, li, 0);
         let px = o.x, py = o.y;
-        for (let i = 1; i < g.n; i++) { at(g, li, i); add(px, py, o.x, o.y, g.edge.id); px = o.x; py = o.y; }
+        for (let i = 1; i < g.n; i++) { at(g, li, i); add(px, py, o.x, o.y, g.edge.id, (i === 1 ? 1 : 0) | (i === g.n - 1 ? 2 : 0), g.lanes[li]); px = o.x; py = o.y; }
       }
       let any = false;
       const P = new Map<Group, Float64Array>();
@@ -875,7 +918,12 @@ export class Traffic {
             if (e === g.edge.id) continue;
             const ax = seg[k * 4], ay = seg[k * 4 + 1], dx = seg[k * 4 + 2] - ax, dy = seg[k * 4 + 3] - ay, L2 = dx * dx + dy * dy;
             if (L2 < 1e-9 || Math.abs(hx * dx + hy * dy) < 0.94 * Math.sqrt(L2)) continue;
-            const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / L2));
+            // the lane this one leads into, or comes out of: ahead of it or behind it, not beside it
+            const m = of[k], me = g.lanes[li];
+            if (m && hx * dx + hy * dy > 0 && (me.to === m.from || me.from === m.to)) continue;
+            const t0 = ((x - ax) * dx + (y - ay) * dy) / L2, t = Math.min(1, Math.max(0, t0));
+            // beyond the end of the other lane: it lies ahead or behind (the next street's lane), not beside
+            if ((t0 <= 0 && tip[k] & 1) || (t0 >= 1 && tip[k] & 2)) continue;
             const qx = ax + dx * t, qy = ay + dy * t, d = Math.hypot(qx - x, qy - y);
             if (d >= NEED || d < (e < 0 ? 1 : 0.2)) continue;
             const amount = (NEED - d) * (e < 0 ? 1 : 0.5);
@@ -896,15 +944,31 @@ export class Traffic {
         P.set(g, p); any = true;
       }
       if (!any) break;
-      for (const [g, p] of P) {
-        // what it has moved over in all, eased again: several passes of a metre in 8 are not one
+      // what a street has moved over in all, eased again: several passes of a metre in 8 are not one
+      const easeAll = (g: Group) => {
         const ease = g.len / (g.n - 1) / 8, pos = new Float64Array(g.n), neg = new Float64Array(g.n);
-        for (let i = 0; i < g.n; i++) { const a = Math.max(-4, Math.min(4, g.A[i] + p[i])); pos[i] = Math.max(a, 0); neg[i] = Math.max(-a, 0); }
+        for (let i = 0; i < g.n; i++) { pos[i] = Math.max(g.A[i], 0); neg[i] = Math.max(-g.A[i], 0); }
         for (const q of [pos, neg]) {
           for (let i = 1; i < g.n; i++) q[i] = Math.max(q[i], q[i - 1] - ease);
           for (let i = g.n - 2; i >= 0; i--) q[i] = Math.max(q[i], q[i + 1] - ease);
         }
         for (let i = 0; i < g.n; i++) g.A[i] = pos[i] - neg[i];
+      };
+      for (const [g, p] of P) {
+        for (let i = 0; i < g.n; i++) g.A[i] = Math.max(-4, Math.min(4, g.A[i] + p[i]));
+        easeAll(g);
+      }
+      // where two pieces of a street simply join, the one goes on where the other left off: both take what
+      // either has moved over at the join, and ease from there (else the lane jumps sideways at the join)
+      for (const j of this.junctions) {
+        if (j.box) continue;
+        for (const L of j.ins) for (const m of j.outs) {
+          if (m.edge === L.edge) continue;
+          const a = groups.get(L.edge.id * 2 + (L.fwd ? 1 : 0))!, b = groups.get(m.edge.id * 2 + (m.fwd ? 1 : 0))!;
+          const va = a.A[a.n - 1], vb = b.A[0], v = Math.abs(va) >= Math.abs(vb) ? va : vb;
+          if (va !== v) { a.A[a.n - 1] = v; easeAll(a); }
+          if (vb !== v) { b.A[0] = v; easeAll(b); }
+        }
       }
       moved = true;
     }
@@ -1093,12 +1157,12 @@ export class Traffic {
       route: [], res: null, hold: null, holdS: 0, waiting: false, waitSince: 0, why: Why.None, blocker: null, stall: 0, longWait: 0,
       alive: true, dest: type !== "bus" && !emg && a & A_DEST ? 1 : 0, parkLane: null, parkS: 0,
       emg, siren: false, callEnd: 0, aside: 0, asideTill: 0, rejoinAt: 0, pullTo: 0, asideStop: false, pass: false,
-      flee: 0, fled: false, sirenPull: 0, overtake: false, overtakeEnd: 0, overtakeLane: null, lat: 0, pull: 0, rail: Infinity };
+      flee: 0, fled: false, sirenPull: 0, overtake: false, overtakeEnd: 0, overtakeLane: null, lat: 0, pull: 0, rail: Infinity, svc: null };
     if (emg) {
       this.stats.emergency++;
       if (force ? force.siren : this.rnd() < CALL_FRAC) this.startCall(c);
     }
-    this.plan(c);
+    if (!(force && !emg)) this.plan(c);      // v2: a vehicle on a set way is planned once it has its way (addService)
     this.stats.alive++; this.stats.spawned++;
     return c;
   }
@@ -1136,6 +1200,7 @@ export class Traffic {
 
   /** Choose the next few moves ahead, among those the vehicle may take. */
   private plan(c: Car) {
+    if (c.svc) { this.planService(c); return; }
     if (c.dest === 2 || c.parkLane) return; // arriving: no further
     let L: Lane = c.route.length ? c.route[c.route.length - 1].to : c.el.kind === 0 ? c.el : c.el.to;
     let dest = c.dest;
@@ -1160,6 +1225,134 @@ export class Traffic {
         else if (dest !== 1) { c.parkLane = L; break; } // arrives here: no further
       }
     }
+  }
+
+  // -------------------------------------------------------------------------------------------------------------
+  // v2: vehicles on a set way (the buses of the timetable)
+
+  private rids(e: Edge): number[] { return e.prid ?? [e.rid]; }
+
+  /** How far along a set way (index into path) a lane reaches, coming from index pi. */
+  private reach(path: number[], pi: number, l: Lane): number {
+    const r = this.rids(l.edge);
+    while (pi + 1 < path.length && r.includes(path[pi + 1])) pi++;
+    return pi;
+  }
+
+  /**
+   * The moves ahead of a vehicle on a set way: at each junction the move into the next street of its way; of
+   * several lanes of that street, the one that leads on into the street after it, else the one nearest the kerb.
+   * Where its own lane has no such move and the lane beside it has, it changes lane (step). Where its way ends, or
+   * is not to be found, it drives to the end of its lane and leaves.
+   */
+  private planService(c: Car) {
+    const sv = c.svc!, path = sv.path;
+    let L: Lane = c.el.kind === 0 ? c.el : c.el.to, pi = this.reach(path, sv.pi, L), ahead = 0;
+    for (const cn of c.route) { L = cn.to; pi = this.reach(path, pi, L); ahead += cn.len + L.len; }
+    sv.want = null;
+    while ((c.route.length < 3 || ahead < 60) && c.route.length < 16 && L.edge.active && pi + 1 < path.length) {
+      const next = path[pi + 1];
+      const into = (m: Lane) => this.rids(m.edge).includes(next) && (m.acc & A_BUS) !== 0;
+      const leadsOn = (m: Lane) => { const q = this.reach(path, pi + 1, m); return q + 1 >= path.length || m.outs.some((o) => this.rids(o.to.edge).includes(path[q + 1])); };
+      let pick: Conn | null = null;
+      for (const o of L.outs) {
+        if (!into(o.to)) continue;
+        if (!pick || (leadsOn(o.to) && !leadsOn(pick.to)) || (leadsOn(o.to) === leadsOn(pick.to) && o.to.off > pick.to.off)) pick = o;
+      }
+      if (!pick) {
+        // the lane beside it may have the move: over to it (only from the lane it is on now)
+        if (!c.route.length && c.el.kind === 0) {
+          for (const m of L.edge.lanes) if (m !== L && m.fwd === L.fwd && m.outs.some((o) => into(o.to))) {
+            if (!sv.want || Math.abs(m.idx - L.idx) < Math.abs(sv.want.idx - L.idx)) sv.want = m;
+          }
+        }
+        break;
+      }
+      c.route.push(pick);
+      L = pick.to; pi = this.reach(path, pi + 1, L);
+      ahead += pick.len + L.len;
+    }
+  }
+
+  /** The stop a vehicle on a set way is coming to, placed on its lane if it is on this lane. */
+  private placeStop(c: Car) {
+    const sv = c.svc!;
+    if (c.el.kind !== 0) return;
+    const l = c.el, r = this.rids(l.edge);
+    // the stretch of its way this lane is: path[lo..pi]; stops on streets before it are passed
+    let lo = sv.pi;
+    while (lo > 0 && r.includes(sv.path[lo - 1])) lo--;
+    while (sv.si < sv.stops.length && sv.stops[sv.si].i < lo) { sv.si++; sv.lane = null; sv.since = -1; }
+    const st = sv.stops[sv.si];
+    if (!st || sv.lane === l || st.i > sv.pi) return;
+    // the place on the lane nearest the stop; the vehicle stands with its middle there
+    const x = st.x * this.mpp, y = st.y * this.mpp;
+    let best = Infinity, at = 0;
+    for (let i = 1; i < l.x.length; i++) {
+      const ax = l.x[i - 1], ay = l.y[i - 1], dx = l.x[i] - ax, dy = l.y[i] - ay, L2 = dx * dx + dy * dy || 1e-9;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / L2)), d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+      if (d < best) { best = d; at = l.cum[i - 1] + t * Math.sqrt(L2); }
+    }
+    sv.lane = l; sv.s = Math.min(l.len - 0.5, at + c.len / 2); sv.since = -1;
+    if (sv.s < c.s - 2) { sv.si++; sv.lane = null; this.placeStop(c); }      // put on the streets beyond it
+  }
+
+  /**
+   * Puts a vehicle on its set way: at the start of the way, or at the place `at` (map px) on the first street of
+   * the `path` given (a bus that is on its way when the map opens). False when there is no room there now, or no
+   * such lane.
+   */
+  addService(svc: Service, at?: { x: number; y: number }): boolean {
+    let lane: Lane | null = null;
+    for (const e of this.activeEdges) {
+      if (!this.rids(e).includes(svc.path[0])) continue;
+      for (const l of e.lanes) if (l.fwd === svc.fwd && l.acc & A_BUS && (!lane || l.off > lane.off)) lane = l;
+    }
+    if (!lane) return false;
+    const len = svc.type === "bus" ? 12 : 4.4;
+    let s = len + 0.5;
+    if (at) {
+      const x = at.x * this.mpp, y = at.y * this.mpp;
+      let best = Infinity;
+      for (let i = 1; i < lane.x.length; i++) {
+        const ax = lane.x[i - 1], ay = lane.y[i - 1], dx = lane.x[i] - ax, dy = lane.y[i] - ay, L2 = dx * dx + dy * dy || 1e-9;
+        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / L2)), d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+        if (d < best) { best = d; s = lane.cum[i - 1] + t * Math.sqrt(L2) + len / 2; }
+      }
+      s = Math.min(Math.max(s, len + 0.5), lane.len - 0.5);
+    }
+    if (this.onRails(lane, s - len - 1, s + 1)) return false;
+    let i = 0;
+    while (i < lane.cars.length && lane.cars[i].s > s) i++;
+    const ahead = lane.cars[i - 1], behind = lane.cars[i];
+    if (ahead && ahead.s - ahead.len - s < IDM_S0 + 1) return false;
+    if (behind && s - len - behind.s < IDM_S0 + 1 + behind.v * 1.5) return false;
+    // a tail that lies back over the start of the lane, from the lane ahead
+    if (!ahead && lane.len - s < 13) for (const o of lane.outs) { const r = o.cars[o.cars.length - 1]; if (r && lane.len - s + r.s - r.len < IDM_S0) return false; }
+    const c = this.makeCar(lane, s, Math.min(lane.v0 * 0.6, ahead ? ahead.v + 1 : 99), { type: svc.type, siren: false });
+    c.variant = svc.variant; c.dest = 0; c.route.length = 0;
+    c.svc = { path: svc.path, pi: 0, stops: svc.stops, si: 0, lane: null, s: -1, since: -1, want: null };
+    c.svc.pi = this.reach(svc.path, 0, lane);
+    lane.cars.splice(i, 0, c);
+    this.plan(c);
+    this.placeStop(c);
+    return true;
+  }
+
+  /** Takes every vehicle on a set way off the streets (the clock was moved: they are put back where they are now). */
+  clearServices() {
+    const all: Car[] = [];
+    for (const l of this.lanes) for (const c of l.cars) if (c.svc) all.push(c);
+    for (const cn of this.busyConns) for (const c of cn.cars) if (c.svc) all.push(c);
+    for (const c of all) this.remove(c, false);
+  }
+
+  /** The vehicles on a set way now on the streets. */
+  get services(): number {
+    let n = 0;
+    for (const l of this.activeLanes) for (const c of l.cars) if (c.svc) n++;
+    for (const cn of this.busyConns) for (const c of cn.cars) if (c.svc) n++;
+    return n;
   }
 
   private release(c: Car, cn: Conn) {
@@ -1199,9 +1392,18 @@ export class Traffic {
     return null;
   }
 
+  /** v2: for the audit: when set, how late (s; negative: early) each vehicle on a set way left each of its stops. */
+  serviceLog: number[] | null = null;
+  /** v2: for the audit: when set, where (map px) and why each stuck vehicle was taken off the streets. */
+  removedLog: { x: number; y: number; type: VehicleType; service: boolean }[] | null = null;
+
   private remove(c: Car, deadlock: boolean) {
     if (!c.alive) return;
     c.alive = false;
+    if (deadlock && this.removedLog) {
+      sample(c.el, c.s, this.tmp);
+      this.removedLog.push({ x: this.tmp.x / this.mpp, y: this.tmp.y / this.mpp, type: c.type, service: !!c.svc });
+    }
     const arr = c.el.cars, i = arr.indexOf(c);
     if (i >= 0) arr.splice(i, 1);
     if (c.el.kind === 1 && !arr.length) this.busyConns.delete(c.el);
@@ -1281,6 +1483,17 @@ export class Traffic {
     if (el.kind === 1 && el.box) [gap, lv] = this.mergeLeader(c, el, el.len - c.s);
     // Arriving at a destination-only street: pull in and stop at the parking spot.
     if (c.dest === 2 && el === c.parkLane) gap = Math.min(gap, c.parkS - c.s + IDM_S0);
+    // v2: its stop: it draws up to it, stands until it is time to leave (eight seconds at least), and goes on
+    if (c.svc && c.svc.lane === el) {
+      const sv = c.svc, st = sv.stops[sv.si];
+      if (sv.since < 0 && c.v < 0.3 && sv.s - c.s < 1.5) sv.since = this.t;
+      // (a quarter of an hour at most: a stop it should stand at for longer than that is a mistake in its place)
+      if (sv.since >= 0 && this.t >= Math.max(sv.since + 8, Math.min(st.leave, sv.since + 900))) {
+        this.serviceLog?.push(this.t - st.leave);
+        sv.si++; sv.lane = null; sv.since = -1; this.placeStop(c);
+      }
+      else gap = Math.min(gap, Math.max(sv.s - c.s, 0) + IDM_S0);
+    }
     // The car ahead, passing over any a siren may share the lane with (see ghost).
     let li = i - 1;
     while (li >= 0 && this.ghost(c, arr[li])) li--;
@@ -1495,6 +1708,7 @@ export class Traffic {
     if (el.kind === 0) { c.route.shift(); this.plan(c); this.busyConns.add(next as Conn); }
     else {
       const L = next as Lane;
+      if (c.svc) { c.svc.pi = this.reach(c.svc.path, c.svc.pi, L); this.placeStop(c); }
       if (c.parkLane === L) { c.dest = 2; c.parkS = Math.min(L.len - 1, Math.max(over + c.len, L.len * (0.3 + 0.5 * this.rnd()))); }
       else if (c.dest === 1 && !(L.acc & A_DEST)) c.dest = 0;
       if (!el.cars.length) this.busyConns.delete(el);
@@ -1801,6 +2015,13 @@ export class Traffic {
     }
 
     this.emergencyStep();
+    // v2: a vehicle on a set way whose lane does not lead on changes to the lane beside it that does
+    for (const l of this.activeLanes) for (const c of l.cars) {
+      const want = c.svc?.want;
+      if (!want || c.res || c.el !== l) continue;
+      const side = l.edge.lanes.find((m) => m.fwd === l.fwd && m.idx === l.idx + Math.sign(want.idx - l.idx));
+      if (side && this.changeLane(c, l, side)) { c.svc!.lane = null; this.placeStop(c); break; }   // the lane's list has changed: the rest next step
+    }
     for (const e of this.sirens) { this.stats.sirenS += dt; this.stats.sirenM += e.v * dt; }
 
     // Accelerations.

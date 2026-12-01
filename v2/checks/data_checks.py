@@ -874,16 +874,60 @@ def check_transit(ctx):
     r = Report("transit")
     c = ctx.params["checks"]
     t = json.loads((ctx.dep("scene_transit") / "transit.json").read_text())
-    sh = t["shapes"]
-    n_in = sum(s["samples_in_area"] for s in sh); n_cov = sum(s["covered"] for s in sh)
+    rail = [s for s in t["shapes"] if s["kind"] != "bus"]
+    bus = [s for s in t["shapes"] if s["kind"] == "bus"]
+    n_in = sum(s["samples_in_area"] for s in rail); n_cov = sum(s["covered"] for s in rail)
     share = n_cov / n_in if n_in else 1.0
     r.at_least("TT1", "share of GTFS tram and train track in the area matched onto the rail graph", round(share, 4),
-               c["transit_min_match_share"], [[s["shape"], s["lines"], s["share"]] for s in sh if (s["share"] or 0) < 0.99])
-    near = sum(s["near_share"] * s["samples_in_area"] for s in sh if s["near_share"] is not None) / n_in if n_in else 1.0
+               c["transit_min_match_share"], [[s["shape"], s["lines"], s["share"]] for s in rail if (s["share"] or 0) < 0.99])
+    near = sum(s["near_share"] * s["samples_in_area"] for s in rail if s["near_share"] is not None) / n_in if n_in else 1.0
     r.at_least("TT2", "share of GTFS samples within 17 m of their matched rail path", round(near, 4), 0.9)
-    no_run = [s["shape"] for s in sh if not s["runs"]]
+    no_run = [s["shape"] for s in rail if not s["runs"]]
     r.at_most("TT3", "shapes in the area with no matched run", len(no_run), 0, no_run)
-    r.info("TT4", "shapes by kind", {k: sum(1 for s in sh if s["kind"] == k) for k in ("tram", "train", "funicular")})
+    r.info("TT4", "shapes by kind", {k: sum(1 for s in t["shapes"] if s["kind"] == k) for k in ("tram", "train", "bus", "funicular")})
+    # each direction on its own track: no stretch of track is driven both ways by trams, or by trains
+    # (a single track would be: there is none in the test area; an area that has one names it in exceptions.json)
+    g = json.loads((ctx.dep("scene_transport") / "graph.json").read_text())
+    E = {e["id"]: e for e in g["edges"]}
+    area = area_polygon(ctx.area)
+
+    def at(eid, m):
+        e = E[eid]
+        en = np.array(e["en"], float)
+        return float(np.interp(m, e["s"], en[:, 0])), float(np.interp(m, e["s"], en[:, 1]))
+    use = {}
+    for s in rail:
+        for run in s["runs"]:
+            for eid, a, b in run:
+                if abs(b - a) > c["transit_both_ways_min_m"]:
+                    use.setdefault((s["kind"], eid), {}).setdefault(b >= a, []).append((min(a, b), max(a, b)))
+    single = excepted("TT5")                       # a single track, driven both ways: named with its reason
+    both = []
+    for (k, eid), d in sorted(use.items()):
+        if len(d) < 2 or E[eid]["way"] in single or eid in t.get("both_ways", []):
+            continue
+        # where the two directions share it, inside the area (beyond it the graph may have one track of two)
+        lo = max(min(a for a, _ in d[True]), min(a for a, _ in d[False]))
+        hi = min(max(b for _, b in d[True]), max(b for _, b in d[False]))
+        if hi - lo > c["transit_both_ways_min_m"] and any(shapely.contains_xy(area, *at(eid, m)) for m in np.linspace(lo, hi, 9)):
+            both.append([k, eid, round(lo), round(hi)])
+    r.at_most("TT5", "stretches of track in the area matched in both directions (trams and trains through each other)", len(both), 0, both[:20])
+    r.info("TT5a", "tracks tagged for both directions (OSM railway:preferred_direction=both), driven both ways",
+           [eid for (k, eid), d in sorted(use.items()) if len(d) == 2 and eid in t.get("both_ways", [])])
+    # a trip's matched run is whole where it is seen: no jump from one piece to the next inside the area
+    cuts = []
+    for s in rail:
+        for p, q in zip(s["runs"][:-1], s["runs"][1:]):
+            a, b = at(p[-1][0], p[-1][2]), at(q[0][0], q[0][1])
+            if shapely.contains_xy(area, *a) or shapely.contains_xy(area, *b):
+                cuts.append([s["shape"], s["lines"], [round(v) for v in a], [round(v) for v in b]])
+    r.at_most("TT6", "tram and train runs cut inside the area (a train would jump)", len(cuts), 0, cuts[:20])
+    b_in = sum(s["samples_in_area"] for s in bus); b_cov = sum(s["covered"] for s in bus)
+    if bus:
+        r.at_least("TT7", "share of the GTFS bus lines' way in the area matched onto roads a bus may drive",
+                   round(b_cov / b_in, 4) if b_in else 1.0, c["transit_min_bus_share"],
+                   [[s["shape"], s["lines"], s["share"]] for s in bus if (s["share"] or 0) < 0.95][:20])
+        r.info("TT8", "bus ways in one piece, in more", [sum(1 for s in bus if len(s["runs"]) == 1), sum(1 for s in bus if len(s["runs"]) > 1)])
     return r.result()
 
 

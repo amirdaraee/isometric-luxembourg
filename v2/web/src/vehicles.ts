@@ -3,8 +3,8 @@
 // road it is on; a tram or train section's is its track edge's profile. The boxes are depth-tested per pixel by
 // the compositor (rule 2). No DOM here, so the headless audit (scripts/audit.ts) runs it in Node.
 
-import { Traffic, type RoadLine } from "./sim/traffic.ts";
-import { prepareShapes, transitSections, wayAt, type Shape, type TransitData } from "./sim/transit.ts";
+import { Traffic, type RoadLine, type Service } from "./sim/traffic.ts";
+import { at, prepareShapes, transitSections, wayAt, type Shape, type TransitData } from "./sim/transit.ts";
 import type { TunnelIndex } from "./tunnels.ts";
 
 export interface EdgeProfile { m: string; st: string; s: number[]; z: number[]; id: string }
@@ -121,7 +121,10 @@ export class Vehicles {
   data: VehiclesData;
   transit: TransitData;
 
-  constructor(data: VehiclesData, transit: TransitData, seed = 20240607) {
+  /** ring: the area's outline in local metres (E, N from the camera origin), when known from the start: beyond it
+   * the traffic leaves (Traffic's ring). */
+  constructor(data: VehiclesData, transit: TransitData, seed = 20240607, ring: [number, number][] | null = null) {
+    this.ring = ring;
     this.data = data;
     this.transit = transit;
     for (const r of data.roads) {
@@ -135,7 +138,11 @@ export class Vehicles {
     }
     this.area = { x0, y0, x1, y1 };
     this.shapes = prepareShapes(transit, false);
-    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: this.streetRails() });
+    for (const t of transit.trips) if (t.k !== "bus") this.railShapes.add(t.s);
+    this.prepareBuses();
+    // the buses are the timetable's when it has any (v1: one vehicle in twenty on a main road, by chance)
+    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: this.streetRails(), buses: !this.busTrips.length,
+      ring: ring ? ring.map(([e, n]) => [e / data.unit_m, -n / data.unit_m] as [number, number]) : undefined });
     this.crossings = this.findCrossings();
     this.traffic.setCrossings(this.crossings);
   }
@@ -151,7 +158,8 @@ export class Vehicles {
       pts.push(r.p[i], r.p[i + 1], r.id);
     }
     const seen = new Set<string>(), out: number[][] = [];
-    for (const sh of this.shapes) {
+    for (const [si, sh] of this.shapes.entries()) {
+      if (!this.railShapes.has(si)) continue;
       let run: number[] = [];
       const q = sh.q;
       for (let i = 0; i + 3 < q.length; i += 2) {
@@ -200,7 +208,8 @@ export class Vehicles {
         }
     }
     const out: { x: number; y: number; tx: number; ty: number }[] = [];
-    for (const sh of this.shapes) {
+    for (const [si, sh] of this.shapes.entries()) {
+      if (!this.railShapes.has(si)) continue;
       const q = sh.q;
       for (let i = 0; i + 3 < q.length; i += 2) {
         const ax = q[i], ay = q[i + 1], bx = q[i + 2], by = q[i + 3];
@@ -287,9 +296,129 @@ export class Vehicles {
     return e ? interp(e.s, e.z, s) : 0;
   }
 
-  /** One step of the traffic. With the clock (seconds of the day, the day's type) the trams close their crossings. */
+  /** The shapes trams and trains run on (the others are the buses' ways over the roads). */
+  private railShapes = new Set<number>();
+
+  // ---------------------------------------------------------------------------------------------- buses
+  // A bus of the timetable is a vehicle of the traffic: it comes onto the streets where and when the timetable has
+  // it reach the map, drives its line's way among the cars, by their rules, draws up at its stops and leaves each
+  // no earlier than the timetable says. It can be late, as a bus can; it is never early.
+
+  /** Per bus trip: its shape's way as road ids, the seconds of the day it reaches and leaves that way. */
+  busTrips: { trip: TransitData["trips"][number]; t0: number; t1: number }[] = [];
+  /** Per shape with buses: its way (road ids in order) and, per run of the shape, where in the way it is. */
+  private busWay = new Map<number, { path: number[]; at: number[] }>();
+  private busClock = -1;
+  private busMask = 0;
+  /** Buses there was no room for yet: the trip, its day's base, until when to try, and whether it is put where
+   * the timetable has it now (true) or at the start of its way. */
+  private busWaiting: { k: number; base: number; until: number; mid: boolean }[] = [];
+  /** Counters: buses put on the streets, and those for which there was no room within two minutes. */
+  busStats = { put: 0, missed: 0 };
+
+  private prepareBuses() {
+    const DRIVE = new Set(["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential",
+      "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link", "living_street"]);
+    for (const trip of this.transit.trips) {
+      if (trip.k !== "bus" || trip.t.length < 2) continue;
+      const sh = this.shapes[trip.s];
+      if (!sh || !sh.runs.length || trip.t[trip.t.length - 1][2] < trip.t[0][2]) continue;
+      if (!this.busWay.has(trip.s)) {
+        const path: number[] = [], where: number[] = [];
+        for (const r of sh.runs) { if (path[path.length - 1] !== r.id) path.push(r.id); where.push(path.length - 1); }
+        this.busWay.set(trip.s, { path, at: where });
+        // a service road on a bus line (a bus station's loop) is the buses' as far as the traffic goes
+        for (const id of path) { const r = this.roadById.get(id); if (r && !DRIVE.has(r.k ?? "")) r.a = ((r.a ?? 2) & ~5) | 2; }
+      }
+      const t0 = this.busTime(trip, 0), t1 = this.busTime(trip, sh.len);
+      if (t1 > t0) this.busTrips.push({ trip, t0, t1 });
+    }
+    // the roads the traffic is built from are the data's own: carry the buses' roads over
+    for (const r of this.data.roads) { const m = this.roadById.get(r.id); if (m && m.a !== r.a) r.a = m.a; }
+  }
+
+  /** When a bus trip is at distance d along its shape (seconds of the day; standing at a stop: when it leaves). */
+  private busTime(trip: TransitData["trips"][number], d: number): number {
+    const t = trip.t;
+    if (d <= t[0][2]) return t[0][1] - (t[0][2] - d) * this.data.unit_m / 8;          // before its first stop: at 8 m/s
+    for (let i = 1; i < t.length; i++) if (d <= t[i][2]) {
+      const a = t[i - 1], b = t[i], f = (d - a[2]) / Math.max(b[2] - a[2], 1e-6);
+      return d >= b[2] ? b[1] : a[1] + (b[0] - a[1]) * f;
+    }
+    const z = t[t.length - 1];
+    return z[1] + (d - z[2]) * this.data.unit_m / 8;
+  }
+
+  /** Where along its shape a bus trip is at second s of the day, by the timetable. */
+  private busDist(trip: TransitData["trips"][number], s: number): number {
+    const t = trip.t;
+    if (s <= t[0][1]) return t[0][2] - (t[0][1] - s) * 8 / this.data.unit_m;
+    for (let i = 1; i < t.length; i++) if (s <= t[i][1]) {
+      const a = t[i - 1], b = t[i];
+      return s >= b[0] ? b[2] : a[2] + (b[2] - a[2]) * (s - a[1]) / Math.max(b[0] - a[1], 1);
+    }
+    const z = t[t.length - 1];
+    return z[2] + (s - z[1]) * 8 / this.data.unit_m;
+  }
+
+  /** The bus of trip k as the traffic takes it, from distance d of its shape on, at second `sec` of its day. */
+  private busService(k: number, d: number, sec: number): { svc: Service; at: { x: number; y: number } } | null {
+    const { trip } = this.busTrips[k], sh = this.shapes[trip.s], way = this.busWay.get(trip.s)!;
+    let ri = 0;
+    while (ri < sh.runs.length - 1 && sh.runs[ri].d1 < d) ri++;
+    const p0 = way.at[ri], stops: Service["stops"] = [];
+    for (const [, dep, sd] of trip.t) {
+      if (sd < d || sd > sh.len) continue;
+      let rj = ri;
+      while (rj < sh.runs.length - 1 && sh.runs[rj].d1 < sd) rj++;
+      const [x, y] = at(sh, sd);
+      stops.push({ i: way.at[rj] - p0, x, y, leave: this.traffic.t + (dep - sec) });
+    }
+    const [x, y] = at(sh, Math.max(d, 0));
+    return { svc: { type: "bus", variant: trip.v ?? 0, path: way.path.slice(p0), fwd: sh.runs[ri].k > 0, stops }, at: { x, y } };
+  }
+
+  /** The buses that reach the map between the last step and this one; all that are on their way, when the clock
+   * has been moved (or at the first step). */
+  private buses(sec: number, mask: number) {
+    if (!this.busTrips.length || this.traffic.t === 0) return;       // the traffic has no streets before its first step
+    const jumped = this.busClock < 0 || mask !== this.busMask || Math.abs(sec - this.busClock) > 20 && Math.abs(sec - this.busClock) < 86380;
+    if (jumped) {
+      this.traffic.clearServices();
+      this.busWaiting = [];
+      for (let k = 0; k < this.busTrips.length; k++) {
+        const b = this.busTrips[k];
+        if (b.trip.d !== undefined && !(b.trip.d & mask)) continue;
+        for (const base of [0, 86400]) {
+          const s = sec + base;
+          if (s <= b.t0 || s >= b.t1) continue;
+          this.busWaiting.push({ k, base, until: this.traffic.t + 30, mid: true });
+        }
+      }
+    } else {
+      const last = this.busClock > sec ? this.busClock - 86400 : this.busClock;
+      for (let k = 0; k < this.busTrips.length; k++) {
+        const b = this.busTrips[k];
+        if (b.trip.d !== undefined && !(b.trip.d & mask)) continue;
+        for (const base of [0, 86400]) if (b.t0 > last + base && b.t0 <= sec + base) this.busWaiting.push({ k, base, until: this.traffic.t + 120, mid: false });
+      }
+    }
+    for (let i = this.busWaiting.length - 1; i >= 0; i--) {
+      const w = this.busWaiting[i], b = this.busTrips[w.k], s = sec + w.base;
+      // at the start of its way, or at its first stop when its way begins there; or where the timetable has it now
+      const inside = w.mid || b.trip.t[0][2] > 0;
+      const one = s < b.t1 ? this.busService(w.k, w.mid ? this.busDist(b.trip, s) : Math.max(0, b.trip.t[0][2]), s) : null;
+      const ok = !!one && this.traffic.addService(one.svc, inside ? one.at : undefined);
+      if (ok) this.busStats.put++; else if (this.traffic.t > w.until) this.busStats.missed++;
+      if (ok || this.traffic.t > w.until) this.busWaiting.splice(i, 1);
+    }
+    this.busClock = sec; this.busMask = mask;
+  }
+
+  /** One step of the traffic. With the clock (seconds of the day, the day's type) the buses of the timetable come
+   * onto the streets and the trams close their crossings. */
   step(dt: number, hour: number, secOfDay?: number, dayMask = 1) {
-    if (secOfDay !== undefined) this.closeCrossings(secOfDay, dayMask);
+    if (secOfDay !== undefined) { this.closeCrossings(secOfDay, dayMask); this.buses(secOfDay, dayMask); }
     this.traffic.step(dt, this.area, busyAt(hour));
   }
 
