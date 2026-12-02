@@ -102,4 +102,12 @@ def check_heightmap(ctx):
     rep.at_most("L9.10", "cells whose height sits at the most the map can store (255 units)", sum(full.values()), 0,
                 [{k: v} for k, v in full.items() if v])
     rep.info("L9.10a", "metres per stored unit (building, tree, structure)", [U[k] for k in ("building_unit_m", "tree_unit_m", "structure_unit_m")])
+    # L9.11: a cell's cover (30 Nov 2026: the edge of what casts a shadow is read where the thing's own edge is)
+    steps = int(U.get("cover_steps", 0))
+    cb, cs = B[..., 3] & 15, B[..., 3] >> 4
+    wrong = int(((A[..., 2] > 0) != (cb > 0)).sum() + ((B[..., 1] > 0) != (cs > 0)).sum())
+    rep.at_most("L9.11", "cells with a building or a structure and no cover stored, or with cover and neither", wrong if steps else 1, 0)
+    rim = (A[..., 3] > 0) & (B[..., 0] > A[..., 3])
+    rep.info("L9.11a", "cells partly covered by a building, partly by a structure, and cells of a crown's rim (bottom over top)",
+             [int(((cb > 0) & (cb < steps)).sum()), int(((cs > 0) & (cs < steps)).sum()), int(rim.sum())])
     return rep.result()

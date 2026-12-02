@@ -24,8 +24,9 @@ import type { LightConfig, ReleaseIndex } from "../data.ts";
 import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { retryWaitMs, Stale } from "../loadq.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
+import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
-import { CUT_LAYER_FS, FULL_VS, GROUND_FS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LOOK_FADE_FS, LOOK_FS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
+import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, SPARK_FS, SPARK_VS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
@@ -42,10 +43,20 @@ export interface LightState {
   sun: [number, number, number]; el: number; az: number;
   season: string; snow: boolean; hour: number; debug: number; off: Set<string>;
   xray?: boolean;          // tunnel view on
+  bare?: boolean;          // the broadleaved trees have no leaves (mid November to the end of March)
+  water?: number;          // the moving water's clock (s); undefined or with ?off=flow: the water stands as the art has it
   cut?: string[];          // the landmarks whose cutaway is on
 }
 /** deep: per vehicle, 1 when it is in a tunnel past its portal (tunnel view draws those in their tube). */
-export interface VehicleInstances { count: number; inst: Float32Array; size: Float32Array; deep?: Uint8Array }
+export interface VehicleInstances { count: number; inst: Float32Array; size: Float32Array; deep?: Uint8Array;
+  /** per vehicle, the rise of its way along its heading (m per m): it lies along its way (none: level) */
+  tilt?: Float32Array;
+  /** per vehicle, its lamps: 1 headlamps at its front, 2 tail lamps at its rear, 4 a blue lamp flashing */
+  lamps?: Uint8Array;
+  /** per vehicle, its model (an index into the release's models) and its own colour (r g b, scale) */
+  model?: Uint8Array; tint?: Float32Array }
+/** A run of instances of one model in an instance buffer (eight floats each: E, N, z, heading; r, g, b, scale). */
+export type ModelRun = [model: number, first: number, count: number];
 export const DEBUG_XID = 6, DEBUG_XDEPTH = 7;
 const VEH_COLOURS = new Float32Array([[0.78, 0.22, 0.2], [0.2, 0.36, 0.62], [0.92, 0.9, 0.86], [0.22, 0.24, 0.26], [0.85, 0.72, 0.25],
   [0.82, 0.16, 0.18], [0.86, 0.86, 0.84], [0.35, 0.55, 0.3]].flat());
@@ -95,7 +106,29 @@ export class Compositor {
   W = 1; H = 1;
   private quad: WebGLBuffer;
   private progLayer: Prog; private progGround: Prog; private progVeh: Prog; private progLight: Prog;
-  private progWin: Prog; private progLamp: Prog; private progLook: Prog;
+  private progWin: Prog; private progLamp: Prog; private progLook: Prog; private progLights: Prog; private progCast: Prog;
+  /** The shadows of the vehicles and of an event's objects this frame (CAST_FS): a mask the size of the frame; the
+   * boxes that cast them (eight floats each); the models' sizes and kinds (a fir casts a cone's shadow). */
+  private dyn: { fb: WebGLFramebuffer; tex: WebGLTexture } | null = null;
+  private castBuf: WebGLBuffer | null = null; private castData = new Float32Array(8 * 1024);
+  /** The events' points of light this frame (events.ts eventSparks: eight floats each). */
+  private progSpark!: Prog; private sparkBuf: WebGLBuffer | null = null; private sparks: { data: Float32Array; n: number } | null = null;
+  setSparks(data: Float32Array | null, n = 0) { this.sparks = data && n ? { data, n } : null; }
+  /** The street lamps (lights.ts), and as things: their models' instances. */
+  private lamps: (ReturnType<typeof streetLamps> & { kinds: string[] }) | null = null;
+  private lampThings: { buf: WebGLBuffer; runs: ModelRun[]; key: string } | null = null;
+  private modelSize: number[][] = []; private modelKind: string[] = [];
+  /** The lamps that light what is round them: the street lamps (kept), then this frame's vehicles' (LIGHTS_VS). */
+  private lightBuf: WebGLBuffer | null = null; private lightData = new Float32Array(12 * 1024); private lampPts: Float32Array | null = null;
+  private progModel: Prog;
+  // the models' mesh (v2/layers/models.py: ten floats a vertex) and where each model's vertices are in it
+  private mesh: { buf: WebGLBuffer; first: number[]; count: number[] } | null = null;
+  private modelInst: WebGLBuffer;
+  private modelScratch = new Float32Array(8 * 4096);
+  // the vehicles' rise along their heading, an instance's one float, in the order they are drawn in
+  private tiltBuf: WebGLBuffer; private tiltScratch = new Float32Array(4096);
+  // an event's objects (layer 13): they stand still, so their instances are uploaded once
+  private objects: { buf: WebGLBuffer; runs: ModelRun[]; key: string; inst: Float32Array } | null = null;
   private gbuf!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
   private litbuf!: { fb: WebGLFramebuffer; fbDepth: WebGLFramebuffer; color: WebGLTexture };
   // the kept shadows: two targets (one is read while the other is written), which holds the last frame's, the view
@@ -141,11 +174,17 @@ export class Compositor {
     this.progLayer = new Prog(gl, compile(gl, TILE_VS, LAYER_FS));
     this.progGround = new Prog(gl, compile(gl, TILE_VS, GROUND_FS));
     this.progVeh = new Prog(gl, compile(gl, VEH_VS, VEH_FS));
+    this.progModel = new Prog(gl, compile(gl, MODEL_VS, MODEL_FS));
+    this.modelInst = gl.createBuffer()!;
+    this.tiltBuf = gl.createBuffer()!;
     this.progLight = new Prog(gl, compile(gl, FULL_VS, LIGHT_FS));
     // the shadow pass writes floats (a distance and a depth): without the extension the light pass marches itself
     if (gl.getExtension("EXT_color_buffer_float")) this.progShadow = new Prog(gl, compile(gl, FULL_VS, SHADOW_FS));
     this.progWin = new Prog(gl, compile(gl, WIN_VS, WIN_FS));
     this.progLamp = new Prog(gl, compile(gl, LAMP_VS, LAMP_FS));
+    this.progLights = new Prog(gl, compile(gl, LIGHTS_VS, LIGHTS_FS));
+    this.progCast = new Prog(gl, compile(gl, CAST_VS, CAST_FS));
+    this.progSpark = new Prog(gl, compile(gl, SPARK_VS, SPARK_FS));
     this.progLook = new Prog(gl, compile(gl, FULL_VS, LOOK_FS));
     this.cube = this.makeCube();
     this.vehBuf = gl.createBuffer()!;
@@ -213,6 +252,11 @@ export class Compositor {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
     this.litbuf = { fb: lfb, fbDepth: dfb, color };
+    if (this.dyn) { gl.deleteTexture(this.dyn.tex); gl.deleteFramebuffer(this.dyn.fb); }
+    const dtex = tex(gl.R8, gl.RED, gl.UNSIGNED_BYTE), yfb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, yfb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, dtex, 0);
+    this.dyn = { fb: yfb, tex: dtex };
     if (this.progShadow) {
       // per pixel 8 bytes, twice: the depth as a float (it says which surface a value is for), the value and the normal
       const sd = [0, 1].map(() => tex(gl.R32F, gl.RED, gl.FLOAT)), sc = [0, 1].map(() => tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE));
@@ -321,6 +365,7 @@ export class Compositor {
           if (!veh.deep[i]) continue;
           this.xInst.set(veh.inst.subarray(i * 4, i * 4 + 4), n * 4);
           this.xSize.set(veh.size.subarray(i * 4, i * 4 + 4), n * 4);
+          this.tiltScratch[n] = veh.tilt ? veh.tilt[i] : 0;
           n++;
         }
       }
@@ -345,8 +390,9 @@ export class Compositor {
         gl.bindBuffer(gl.ARRAY_BUFFER, xr.size);
         gl.bufferData(gl.ARRAY_BUFFER, this.xSize.subarray(0, n * 4), gl.DYNAMIC_DRAW);
         gl.enableVertexAttribArray(aSize); gl.vertexAttribPointer(aSize, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(aSize, 1);
+        const aTilt = this.tilts(p, this.tiltScratch.subarray(0, n));
         gl.drawArraysInstanced(gl.TRIANGLES, 0, this.cube.n, n);
-        for (const a of [aInst, aSize]) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+        for (const a of [aInst, aSize, aTilt]) if (a >= 0) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
         gl.disableVertexAttribArray(aNrm);
       }
       this.stats.tunnelVehicles = n;
@@ -397,6 +443,19 @@ export class Compositor {
   }
 
   // -------------------------------------------------------------------------------------------- data
+  /** The water's flow (v2/layers/flow.py, the release's flow.bin): four bytes a cell, row 0 the southernmost. */
+  setFlow(A: Uint8Array) {
+    const gl = this.gl, F = this.idx.flow;
+    if (!F) return;
+    this.flow = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.flow);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, F.width, F.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, A);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  private flow: WebGLTexture | null = null;
+
   setHeightMap(A: Uint8Array, B: Uint8Array) {
     const gl = this.gl, L = this.idx.light;
     const up = (d: Uint8Array) => {
@@ -409,7 +468,8 @@ export class Compositor {
     this.hmA = up(A); this.hmB = up(B);
     // the coarse tops the light pass asks before it reads the cells (heightmap.ts)
     const E = L.encoding;
-    const C = coarseTops(A, B, L.width, L.height, L.zbase, [E.building_unit_m, E.tree_unit_m, E.structure_unit_m]);
+    const C = coarseTops(A, B, L.width, L.height, L.zbase, [E.building_unit_m, E.tree_unit_m, E.structure_unit_m], TOP_CELLS,
+                         E.cover_steps ?? 0);
     this.hmTop = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.hmTop);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, C.width, C.height, 0, gl.RG, gl.FLOAT, C.data);
@@ -426,12 +486,139 @@ export class Compositor {
     this.winCount = data.length / 8;
   }
 
-  setLamps(data: Float32Array) {
+  /** The street lamps (lights.ts streetLamps): `floats` numbers a lamp, in the kinds of the release's
+   * night.lamp_kinds (the names of their models). */
+  setLamps(data: Float32Array, floats = 3, kinds: string[] = []) {
     const gl = this.gl;
+    const S = streetLamps(data, floats, this.cfg.night.lights);
+    this.lamps = { ...S, kinds };
     this.lampBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lampBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    this.lampCount = data.length / 3;
+    gl.bufferData(gl.ARRAY_BUFFER, S.head, gl.STATIC_DRAW);
+    this.lampCount = S.n;
+    this.lampPts = S.head;
+    this.lampModels();
+  }
+
+  /** The lamps as things: their models' instances, in runs of one model (once both the lamps and the models are
+   * there). */
+  private lampModels() {
+    const gl = this.gl, S = this.lamps;
+    if (this.lampThings) { gl.deleteBuffer(this.lampThings.buf); this.lampThings = null; }
+    if (!S || !this.modelKind.length) return;
+    const runs: ModelRun[] = [], out = new Float32Array(S.n * 8);
+    let n = 0;
+    S.kinds.forEach((name, k) => {
+      const m = this.modelKind.indexOf(name);
+      if (m < 0) return;
+      const first = n;
+      for (let i = 0; i < S.n; i++) if (S.kind[i] === k) { out.set(S.inst.subarray(i * 4, i * 4 + 4), n * 8); out.set([1, 1, 1, 1], n * 8 + 4); n++; }
+      if (n > first) runs.push([m, first, n - first]);
+    });
+    if (!n) return;
+    const buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, n * 8), gl.STATIC_DRAW);
+    this.lampThings = { buf, runs, key: `lamps ${n}` };
+  }
+
+  /**
+   * The mask of the shadows the vehicles and the events' objects cast this frame (CAST_FS), into this.dyn; false
+   * when there is none to draw (the sun down, the light off, nothing there).
+   */
+  private castPass(view: View, st: LightState, veh: VehicleInstances | null): boolean {
+    const gl = this.gl, cfg = this.cfg, C = cfg.march.cast;
+    if (!C || !this.dyn || st.el <= C.min_el_deg || st.off.has("light") || st.off.has("shadows") || st.off.has("cast")) return false;
+    const objs = this.objects;
+    let need = (veh ? veh.count : 0) * 8;
+    if (objs) for (const r of objs.runs) need += r[2] * 8;
+    if (!need && !(this.lamps && this.lampThings)) return false;
+    if (this.castData.length < need) this.castData = new Float32Array(need);
+    const out = this.castData;
+    let n = 0;
+    if (veh) for (let i = 0; i < veh.count; i++) {
+      if (veh.deep?.[i]) continue;
+      out.set(veh.inst.subarray(i * 4, i * 4 + 4), n * 8);
+      out.set(veh.size.subarray(i * 4, i * 4 + 3), n * 8 + 4);
+      out[n * 8 + 7] = 0; n++;
+    }
+    // a lamp's post casts a thin shadow
+    const S = this.lamps, K = cfg.night.lights?.lamp_kinds;
+    if (S && K && this.lampThings && !st.off.has("lamps")) {
+      if (this.castData.length < need + S.n * 8) { const big = new Float32Array(need + S.n * 8); big.set(this.castData.subarray(0, n * 8)); this.castData = big; }
+      for (let i = 0; i < S.n; i++) {
+        const k = K[S.kind[i]];
+        if (!k || !k.post_m) continue;
+        this.castData.set([S.inst[i * 4], S.inst[i * 4 + 1], S.inst[i * 4 + 2], 0, k.post_m, k.post_m, k.head_m, 0], n * 8);
+        n++;
+      }
+    }
+    if (objs) for (const [m, first, count] of objs.runs) {
+      const size = this.modelSize[m];
+      if (!size) continue;
+      for (let i = first; i < first + count; i++) {
+        const k = objs.inst[i * 8 + 7] > 0 ? objs.inst[i * 8 + 7] : 1;
+        this.castData.set(objs.inst.subarray(i * 8, i * 8 + 4), n * 8);
+        this.castData.set([size[0] * k, size[1] * k, size[2] * k, C.cones.includes(this.modelKind[m]) ? 1 : 0], n * 8 + 4);
+        n++;
+      }
+    }
+    if (!n) return false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.dyn.fb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const p = this.progCast;
+    gl.useProgram(p.p);
+    this.setView(p, view); this.setCam(p);
+    p.f("uSunV", st.sun[0], st.sun[1], st.sun[2]);
+    p.f("uReach", C.reach_m);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.gbuf.depth); p.i("uDepth", 0);
+    this.bindQuad(p);
+    this.castBuf ??= gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.castBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, this.castData.subarray(0, n * 8), gl.DYNAMIC_DRAW);
+    const at = ["aA", "aB"].map((name) => gl.getAttribLocation(p.p, name));
+    at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(a, 1); });
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+    return true;
+  }
+
+  /**
+   * The lamps of this frame as LIGHTS_VS takes them (twelve floats each), into lightData; returns how many. The
+   * street lamps in view, each shining all round; a vehicle's headlamps as one cone ahead of its front, its tail
+   * lamps as a small red glow behind it, a blue lamp flashing twice a second on a vehicle on a call.
+   */
+  private offLamps = false;
+  private lights(view: View, veh: VehicleInstances | null, sec: number): number {
+    const N = this.cfg.night, L = N.lights;
+    if (!L) return 0;
+    const need = ((this.lampPts?.length ?? 0) / 3 + (veh?.count ?? 0) * 3) * 12;
+    if (this.lightData.length < need) this.lightData = new Float32Array(need);
+    const out = this.lightData;
+    let n = 0;
+    const put = (x: number, y: number, z: number, reach: number, dx: number, dy: number, dz: number, cone: number, col: number[], k: number) => {
+      out.set([x, y, z, reach, dx, dy, dz, cone, col[0], col[1], col[2], k], n * 12); n++;
+    };
+    // what the screen shows, in local metres, and a lamp's reach beyond it
+    const cam = this.idx.camera, mpp = cam.mpp, R2 = Math.SQRT1_2;
+    const inView = (x: number, y: number, z: number, reach: number) => {
+      const u = (x + y) * R2, f = (y - x) * R2, sy = f * 0.5 + z * 0.8660254;
+      const mx = (u - cam.frame.sx0) / mpp, my = (cam.frame.sy1 - sy) / mpp, r = reach / mpp;
+      const hw = this.W / 2 / view.scale + r, hh = this.H / 2 / view.scale + r;
+      return Math.abs(mx - view.cx) < hw && Math.abs(my - view.cy) < hh;
+    };
+    const S = this.lamps;
+    if (S && !this.offLamps) for (let i = 0; i < S.n; i++) {
+      const x = S.head[i * 3], y = S.head[i * 3 + 1], z = S.head[i * 3 + 2];
+      // the light is just under the lantern, so that the lantern's own floor does not turn it away
+      if (inView(x, y, z, S.reach[i])) put(x, y, z - 0.3, S.reach[i], 0, 0, 0, -2, L.lamp_rgb, S.light[i]);
+    }
+    if (veh) n = vehicleLights(L, veh, sec, out, n, inView);
+    return n;
   }
 
   private texFrom(data: Uint8Array | ImageBitmap, fmt: "rgba" | "r", linear: boolean) {
@@ -453,7 +640,16 @@ export class Compositor {
 
   /** A layer's tile: loaded on first request; undefined until ready, null if the layer has no such tile.
    *  load false: it is not asked for, only used if it is there. */
+  /** The trees are leafless (LightState.bare) and the release has their tiles. */
+  private bare = false;
+  /** The tile set a layer is drawn from now: the bare trees', and the merged set made with them, when the trees
+   * are leafless (layer-07-trees.md, "Bare trees"). */
+  private setOf(layer: string): string {
+    return this.bare && (layer === "trees" || layer === "far") ? `${layer}_bare` : layer;
+  }
+
   tile(layer: string, z: number, name: string, load = true): TileTex | null | undefined {
+    layer = this.setOf(layer);
     const cut = layer.startsWith("cutaways/") ? this.idx.cutaways?.landmarks[layer.slice(9)] : undefined;
     const li = cut ? { tiles: cut.tiles, files: this.idx.cutaways!.files } : this.idx.layers[layer];
     const dmin = li?.tiles[String(z)]?.[name];
@@ -600,6 +796,8 @@ export class Compositor {
     p.f("uHmUnits", L.encoding.building_unit_m, L.encoding.tree_unit_m, L.encoding.structure_unit_m);
     p.f("uMarch", cfg.march.t0_m, cfg.march.growth, cfg.march.steps, cfg.march.bias_m);
     p.f("uNormalOff", cfg.march.normal_m ?? 0);
+    p.f("uRefine", cfg.march.refine ?? 1);
+    p.f("uHmCover", L.encoding.cover_steps ?? 0);
     p.f("uHmTopCells", TOP_CELLS);
     p.f("uZTop", this.zTop);
     p.f("uSources", ...this.sources(st));
@@ -609,8 +807,90 @@ export class Compositor {
   private sources(st: LightState): [number, number, number, number] {
     const ready = this.hmA !== null;
     return [ready && !(st.off.has("ground") && st.off.has("relief") && st.off.has("water")) ? 1 : 0,
-      ready && !st.off.has("buildings") ? 1 : 0, ready && !st.off.has("trees") ? 1 : 0,
+      // (leafless trees cast no crown's shadow; the height map does not say which crowns are a conifer's, so in
+      // the leafless months no crown casts one)
+      ready && !st.off.has("buildings") ? 1 : 0, ready && !st.off.has("trees") && !this.bare ? 1 : 0,
       ready && !(st.off.has("structures") && st.off.has("transport")) ? 1 : 0];
+  }
+
+  /** The models' mesh: ten floats a vertex, and each model's first vertex and count. */
+  setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = []) {
+    this.modelSize = sizes; this.modelKind = kinds;
+    queueMicrotask(() => this.lampModels());              // (after the mesh below is set)
+    const gl = this.gl;
+    const buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    this.mesh = { buf, first, count };
+  }
+
+  /** The objects standing on the map now (the events of the day): eight floats an instance, in runs of one model.
+   * key: what they are, for the kept shadows (they are part of what the shadows fall on). */
+  setObjects(inst: Float32Array | null, runs: ModelRun[], key: string) {
+    const gl = this.gl;
+    if (this.objects) gl.deleteBuffer(this.objects.buf);
+    this.objects = null;
+    if (!inst || !runs.length) return;
+    const buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, inst, gl.STATIC_DRAW);
+    this.objects = { buf, runs, key, inst };
+  }
+
+  /** The rise of each box of a VEH_VS draw (an instance's one float; none: level). Returns the attribute. */
+  private tilts(p: Prog, data: Float32Array | null): number {
+    const gl = this.gl, a = gl.getAttribLocation(p.p, "aTilt");
+    if (a < 0) return a;
+    if (!data) { gl.disableVertexAttribArray(a); gl.vertexAttrib1f(a, 0); return -1; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.tiltBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 1, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(a, 1);
+    return a;
+  }
+
+  /** Models into the G-buffer (MODEL_VS): `inst` holds eight floats an instance, `runs` says which are of which
+   * model. layer: 8 a vehicle, 9 an event's object. */
+  private drawModels(view: View, inst: WebGLBuffer, runs: ModelRun[], layer: number, eps: number, tilt: WebGLBuffer | null = null) {
+    const gl = this.gl, mesh = this.mesh;
+    if (!mesh || !runs.length) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    const p = this.progModel;
+    gl.useProgram(p.p);
+    this.setView(p, view); this.setCam(p);
+    p.f("uEps", eps);
+    p.f("uLayer", layer);
+    const loc = (n: string) => gl.getAttribLocation(p.p, n);
+    const aPos = loc("aPos"), aNrm = loc("aNrm"), aCol = loc("aCol"), aInst = loc("aInst"), aTint = loc("aTint"), aTilt = loc("aTilt");
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
+    for (const [a, size, off] of [[aPos, 3, 0], [aNrm, 3, 12], [aCol, 4, 24]] as const) {
+      gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, size, gl.FLOAT, false, 40, off); gl.vertexAttribDivisor(a, 0);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    for (const a of [aInst, aTint]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); }
+    // a vehicle's rise along its heading, an instance's one float in `tilt`; a thing that stands has none
+    if (aTilt >= 0) {
+      if (tilt) { gl.enableVertexAttribArray(aTilt); gl.vertexAttribDivisor(aTilt, 1); }
+      else { gl.disableVertexAttribArray(aTilt); gl.vertexAttrib1f(aTilt, 0); }
+    }
+    for (const [m, first, count] of runs) {
+      if (m < 0 || m >= mesh.first.length || !count) continue;
+      gl.vertexAttribPointer(aInst, 4, gl.FLOAT, false, 32, first * 32);
+      gl.vertexAttribPointer(aTint, 4, gl.FLOAT, false, 32, first * 32 + 16);
+      if (tilt && aTilt >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, tilt);
+        gl.vertexAttribPointer(aTilt, 1, gl.FLOAT, false, 4, first * 4);
+        gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+      }
+      gl.drawArraysInstanced(gl.TRIANGLES, mesh.first[m], mesh.count[m], count);
+    }
+    for (const a of [aInst, aTint]) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+    if (tilt && aTilt >= 0) { gl.vertexAttribDivisor(aTilt, 0); gl.disableVertexAttribArray(aTilt); }
+    for (const a of [aNrm, aCol]) gl.disableVertexAttribArray(a);
   }
 
   /** The shadow pass (SHADOW_FS), on the G-buffer as the tiles left it. Returns the light whose shadows the target
@@ -624,7 +904,8 @@ export class Compositor {
     const of = st.el > 0 ? 1 : g.moon > 0 ? 2 : 0;
     const dir = of === 1 ? st.sun : g.moonDir;
     // what a kept value depends on besides the surface it is on
-    const key = JSON.stringify([of, dir, this.sources(st), this.zTop, this.cfg.march]);
+    const key = JSON.stringify([of, dir, this.sources(st), this.zTop, this.cfg.march,
+      this.objects ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : ""]);
     const now = performance.now();
     let keep = 0, sx = 0, sy = 0;
     if (this.keepShadows && sh.view && sh.key === key) {
@@ -692,6 +973,7 @@ export class Compositor {
 
   render(view: View, st: LightState, veh: VehicleInstances | null) {
     const gl = this.gl, cfg = this.cfg;
+    this.bare = !!st.bare && !!this.idx.layers.trees_bare && !!this.idx.layers.far_bare && !st.off.has("bare");
     this.frameNo++;
     const z = this.level(view);
     const size = 512 * levelScale(this.idx, z);
@@ -810,9 +1092,40 @@ export class Compositor {
         }
       }
     }
+    // the events' objects (layer 13): part of the map, so drawn before its shadows are taken (and, in the tunnel
+    // view, faded with the rest of the city)
+    if (this.objects && this.mesh)
+      this.drawModels(view, this.objects.buf, this.objects.runs, 9, 0);
+    // the street lamps: things that stand in the street (layer 10), part of the map as an event's objects are
+    if (this.lampThings && this.mesh && !st.off.has("lamps"))
+      this.drawModels(view, this.lampThings.buf, this.lampThings.runs, 9, 0);
     // ------------------------------------------------------------ 2. shadows, of the map without the vehicles
     const shadowOf = this.shadowPass(view, st);
-    // vehicles (layer 12): boxes, depth-tested per pixel
+    // vehicles (layer 12) as their models, depth-tested per pixel
+    if (veh && veh.count && veh.model && veh.tint && this.mesh && !st.off.has("vehicles")) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      // the instances in runs of one model each
+      const nm = this.mesh.first.length, n = Math.min(veh.count, this.modelScratch.length / 8, this.tiltScratch.length);
+      const at = new Int32Array(nm + 1);
+      for (let i = 0; i < n; i++) at[Math.min(veh.model[i], nm - 1) + 1]++;
+      for (let m = 0; m < nm; m++) at[m + 1] += at[m];
+      const runs: ModelRun[] = [];
+      for (let m = 0; m < nm; m++) if (at[m + 1] > at[m]) runs.push([m, at[m], at[m + 1] - at[m]]);
+      const to = at.slice(0, nm), out = this.modelScratch;
+      for (let i = 0; i < n; i++) {
+        const o = to[Math.min(veh.model[i], nm - 1)]++ * 8;
+        out.set(veh.inst.subarray(i * 4, i * 4 + 4), o);
+        out.set(veh.tint.subarray(i * 4, i * 4 + 4), o + 4);
+        this.tiltScratch[o / 8] = veh.tilt ? veh.tilt[i] : 0;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.tiltBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, this.tiltScratch.subarray(0, n), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.modelInst);
+      gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, n * 8), gl.DYNAMIC_DRAW);
+      this.drawModels(view, this.modelInst, runs, 8, cfg.vehicles.depth_eps_m as number, this.tiltBuf);
+    } else
+    // ... or, from a release without models, as boxes
     if (veh && veh.count && !st.off.has("vehicles")) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
@@ -835,10 +1148,13 @@ export class Compositor {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vehSize);
       gl.bufferData(gl.ARRAY_BUFFER, veh.size.subarray(0, veh.count * 4), gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(aSize); gl.vertexAttribPointer(aSize, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(aSize, 1);
+      const aTilt = this.tilts(p, veh.tilt ? veh.tilt.subarray(0, veh.count) : null);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, this.cube.n, veh.count);
-      for (const a of [aInst, aSize]) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+      for (const a of [aInst, aSize, aTilt]) if (a >= 0) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
       gl.disableVertexAttribArray(aNrm);
     }
+    // ------------------------------------------------------------ 2a. the shadows of what moves and of the day's objects
+    const dynOn = st.debug === 0 && this.castPass(view, st, veh && !st.off.has("vehicles") ? veh : null);
     // ------------------------------------------------------------ 2. light
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fb);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
@@ -856,6 +1172,19 @@ export class Compositor {
         gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); p.i(n, i);
       });
       this.setMarch(p, 4, st);
+      gl.activeTexture(gl.TEXTURE0 + 12); gl.bindTexture(gl.TEXTURE_2D, this.dyn ? this.dyn.tex : null); p.i("uDyn", 12);
+      p.f("uDynOn", dynOn ? 1 : 0);
+      {
+        const F = this.idx.flow, W = cfg.water, on = !!this.flow && !!F && !!W && st.water !== undefined && !st.off.has("flow");
+        gl.activeTexture(gl.TEXTURE0 + 13); gl.bindTexture(gl.TEXTURE_2D, on ? this.flow : null); p.i("uFlow", 13);
+        if (on) {
+          const o = this.idx.camera.origin_en;
+          p.f("uFlowBox", F!.e0 - o[0], F!.n0 - o[1], 1 / (F!.width * F!.step), 1 / (F!.height * F!.step));
+          p.f("uWater", st.water!, W!.speed_m_s, W!.streak_s, 1);
+          p.f("uWaterLook", W!.streak_m[0], W!.streak_m[1], W!.light, W!.dark);
+          p.f("uWaterMore", W!.white, W!.still, W!.gone_px_m[0], W!.gone_px_m[1]);
+        } else p.f("uWater", 0, 0, 1, 0);
+      }
       p.i("uShadowOf", shadowOf);
       p.f("uSun", st.sun[0], st.sun[1], st.sun[2], st.el);
       const lightOn = !st.off.has("light");
@@ -885,7 +1214,8 @@ export class Compositor {
       p.f("uSeasonTree", s.tree[0], s.tree[1], s.tree[2]);
       p.f("uSeasonGreen", s.green[0], s.green[1], s.green[2]);
       p.f("uSeasonSat", s.sat);
-      p.f("uWinter", seasonsOn && st.season === "winter" ? 1 : 0);
+      // (the winter's brown is for crowns that stand in for bare ones; with the bare trees drawn, what has a crown is a conifer)
+      p.f("uWinter", seasonsOn && st.season === "winter" && !this.bare ? 1 : 0);
       p.f("uSnow", seasonsOn && st.snow ? 1 : 0);
       p.f("uSnowCos", cfg.seasons.snow_cos);
       p.f("uPaper", paper[0], paper[1], paper[2]);
@@ -963,6 +1293,55 @@ export class Compositor {
       }
       gl.disable(gl.BLEND);
       gl.disable(gl.DEPTH_TEST);
+    }
+    // ------------------------------------------------------------ 3b. the lamps' light on what is round them
+    const dusk = cfg.night.lights ? duskFactor(cfg.night.lights, st.el) : 0;
+    if (dusk > 0 && !st.off.has("night") && !st.off.has("light") && !st.off.has("lamplight") && st.debug === 0) {
+      this.offLamps = st.off.has("lamps");
+      const n = this.lights(view, veh && !st.off.has("vehicles") ? veh : null, st.hour * 3600 + performance.now() / 1000);
+      if (n) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fb);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        const p = this.progLights;
+        gl.useProgram(p.p);
+        this.setView(p, view); this.setCam(p);
+        p.f("uNight", dusk);
+        p.f("uBands", cfg.night.lights!.bands, cfg.night.lights!.banded, cfg.night.lights!.lift);
+        [this.gbuf.albedo, this.gbuf.normal, this.gbuf.depth].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+        p.i("uAlbedo", 0); p.i("uNormal", 1); p.i("uDepth", 2);
+        this.bindQuad(p);
+        this.lightBuf ??= gl.createBuffer()!;
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.lightBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, this.lightData.subarray(0, n * 12), gl.DYNAMIC_DRAW);
+        const at = ["aA", "aB", "aC"].map((name) => gl.getAttribLocation(p.p, name));
+        at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(a, 1); });
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+        gl.disable(gl.BLEND);
+      }
+    }
+    // ------------------------------------------------------------ 3c. an event's points of light
+    if (this.sparks && !st.off.has("night") && !st.off.has("light") && !st.off.has("events") && st.debug === 0) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fbDepth);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      const p = this.progSpark;
+      gl.useProgram(p.p);
+      this.setView(p, view); this.setCam(p);
+      p.f("uEps", cfg.night.depth_eps_m);
+      p.f("uNight", dusk);
+      this.bindQuad(p);
+      this.sparkBuf ??= gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.sparkBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, this.sparks.data.subarray(0, this.sparks.n * 8), gl.DYNAMIC_DRAW);
+      const at = ["aA", "aB"].map((name) => gl.getAttribLocation(p.p, name));
+      at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(a, 1); });
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.sparks.n);
+      for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     }
     // ------------------------------------------------------------ 4. look, to the canvas
     // (tunnel view on: faded, into the tunnel pass's target; a city debug frame is shown as it is)

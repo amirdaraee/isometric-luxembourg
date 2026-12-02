@@ -18,6 +18,20 @@ vec3 projectLocal(vec3 w) {
 float depth01(float dm) { return (dm * 100.0 - uDepthRange.x) / (uDepthRange.y - uDepthRange.x); }
 `;
 
+/** The point a frame's pixel shows, from its depth (needs CAM_GLSL and VIEW_GLSL). */
+export const WORLD_GLSL = `
+// The point a frame's pixel shows, from its depth (0 to 1): local E, N (relative to the camera origin), z.
+vec3 worldAt(vec2 frag, float d01) {
+  float dm = (uDepthRange.x + d01 * (uDepthRange.y - uDepthRange.x)) / 100.0;
+  vec2 m = fragToMap(frag);
+  float u = uFrame.x + m.x * uMpp;
+  float sy = uFrame.y - m.y * uMpp;
+  float f = sy * S30 + dm * C30;
+  float z = sy * C30 - dm * S30;
+  return vec3((u - f) * R2, (u + f) * R2, z);
+}
+`;
+
 export const VIEW_GLSL = `
 uniform vec4 uView;       // centre x, centre y (map px), scale (device px per map px), unused
 uniform vec2 uSize;       // canvas size (device px)
@@ -150,6 +164,7 @@ in vec3 aPos;           // unit cube corner (-0.5..0.5, -0.5..0.5, 0..1)
 in vec3 aNrm;
 in vec4 aInst;          // local E, N, z of the ground centre, heading (radians, from east, counter-clockwise)
 in vec4 aSize;          // length, width, height, colour index
+in float aTilt;         // the rise of its way along its heading (m per m): it lies along its way, its uprights upright
 ${CAM_GLSL}
 ${VIEW_GLSL}
 uniform float uEps;
@@ -158,10 +173,11 @@ flat out float vCol;
 void main() {
   float c = cos(aInst.w), s = sin(aInst.w);
   vec3 l = vec3(aPos.x * aSize.x, aPos.y * aSize.y, aPos.z * aSize.z);
-  vec3 w = vec3(aInst.x + l.x * c - l.y * s, aInst.y + l.x * s + l.y * c, aInst.z + l.z);
+  vec3 w = vec3(aInst.x + l.x * c - l.y * s, aInst.y + l.x * s + l.y * c, aInst.z + l.z + aTilt * l.x);
   vec3 m = projectLocal(w);
   gl_Position = vec4(mapToClip(m.xy), depth01(m.z - uEps) * 2.0 - 1.0, 1.0);
-  vN = vec3(aNrm.x * c - aNrm.y * s, aNrm.x * s + aNrm.y * c, aNrm.z);
+  vec3 n = vec3(aNrm.x - aTilt * aNrm.z, aNrm.y, aNrm.z);
+  vN = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
   vCol = aSize.w;
 }`;
 
@@ -179,6 +195,51 @@ void main() {
   if (vN.z > 0.5) c = c * 0.92 + 0.08;          // the roof a touch lighter (paint, not light)
   oAlbedo = vec4(c, 8.0 / 255.0);
   oNormal = vec4(octEncode(normalize(vN)), 0.0, 0.0);
+}`;
+
+// ------------------------------------------------------------------------------------------------ models
+/** A model of v2/layers/models.py, drawn where an instance stands: a vehicle (layer 12) or an event's object
+ * (layer 13). It goes into the same buffers as the tiles (its paint, its normal, its part's class), so the light
+ * pass lights it as it lights a house: nothing of the light is in the model. */
+export const MODEL_VS = `#version 300 es
+in vec3 aPos;           // metres in the model's frame: x forward, y left, z up
+in vec3 aNrm;
+in vec4 aCol;           // r g b, code (class + 16 * tint)
+in vec4 aInst;          // local E, N, z of the ground under its centre, heading (radians, from east, counter-clockwise)
+in vec4 aTint;          // the instance's own colour (a tinted part's paint is this times aCol); w: its scale
+in float aTilt;         // a vehicle: the rise of its way along its heading (m per m); a thing that stands: 0
+${CAM_GLSL}
+${VIEW_GLSL}
+uniform float uEps;
+out vec3 vN;
+flat out vec3 vCol;
+flat out float vClass;
+void main() {
+  float c = cos(aInst.w), s = sin(aInst.w);
+  vec3 l = aPos * (aTint.w > 0.0 ? aTint.w : 1.0);
+  // a vehicle lies along its way: every point of it rises with the way under it, and its uprights stay upright
+  vec3 w = vec3(aInst.x + l.x * c - l.y * s, aInst.y + l.x * s + l.y * c, aInst.z + l.z + aTilt * l.x);
+  vec3 m = projectLocal(w);
+  gl_Position = vec4(mapToClip(m.xy), depth01(m.z - uEps) * 2.0 - 1.0, 1.0);
+  vec3 n = vec3(aNrm.x - aTilt * aNrm.z, aNrm.y, aNrm.z);
+  vN = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
+  float tint = floor(aCol.a / 16.0 + 0.001);
+  vClass = aCol.a - tint * 16.0;
+  vCol = tint > 0.5 ? aCol.rgb * aTint.rgb : aCol.rgb;
+}`;
+
+export const MODEL_FS = `#version 300 es
+precision highp float;
+in vec3 vN;
+flat in vec3 vCol;
+flat in float vClass;
+uniform float uLayer;   // 8: a vehicle; 9: an event's object
+layout(location = 0) out vec4 oAlbedo;
+layout(location = 1) out vec4 oNormal;
+${OCT_GLSL}
+void main() {
+  oAlbedo = vec4(vCol, uLayer / 255.0);
+  oNormal = vec4(octEncode(normalize(vN)), vClass / 255.0, 0.0);
 }`;
 
 // ------------------------------------------------------------------------------------------------ full screen
@@ -200,23 +261,19 @@ uniform float uNormalOff;      // the march starts this far (m) off the surface,
 uniform float uHmTopCells;     // cells along a block of uHmTop
 uniform float uZTop;
 uniform vec4 uSources;         // terrain, buildings, trees, structures cast shadows (1/0)
+uniform float uHmCover;        // the steps a cell's cover is stored in (0: a map without it, every cell whole)
+uniform float uRefine;         // the points an interval of the march that may hold an edge is read at
 
-// The point a frame's pixel shows, from its depth (0 to 1): local E, N (relative to the camera origin), z.
-vec3 worldAt(vec2 frag, float d01) {
-  float dm = (uDepthRange.x + d01 * (uDepthRange.y - uDepthRange.x)) / 100.0;
-  vec2 m = fragToMap(frag);
-  float u = uFrame.x + m.x * uMpp;
-  float sy = uFrame.y - m.y * uMpp;
-  float f = sy * S30 + dm * C30;
-  float z = sy * C30 - dm * S30;
-  return vec3((u - f) * R2, (u + f) * R2, z);
-}
+${WORLD_GLSL}
 
 // The shadow height map at q, read between its cells' centres (v2/layers/light.py hm_at): the terrain bilinear; a
-// building, a tree or a structure where more than half of the four cells around q have one (their weights), at
-// those cells' mean heights. So the edge of what casts a shadow is a line, not steps of a cell.
+// building or a structure where the four cells around q are more than half covered by one (their covers by their
+// weights), at the covered parts' mean height; a tree where more than half of the four cells have one, at their
+// mean heights (a crown's rim holds its bottom over its top, so the crown ends where the two meet). So the edge of
+// what casts a shadow is a line where the thing's own edge is, not steps of a cell.
 // Returns T (terrain), b (building top above it), t (tree top, bottom), s (structure top, bottom); 0 = none.
-// second: read uHmB too (false where the block has no tree and no structure: t and s are then 0 anyway).
+// second: read uHmB too (false where the block has no tree, no structure and no partly covered cell: t and s are
+// then 0 and every building's cell is whole).
 void hmAt(vec2 q, bool second, out float T, out float b, out vec2 t, out vec2 s) {
   vec2 g = (q - uHm.xy) / uHm.z - 0.5;
   ivec2 c0 = ivec2(floor(g));
@@ -231,45 +288,99 @@ void hmAt(vec2 q, bool second, out float T, out float b, out vec2 t, out vec2 s)
     vec4 A = texelFetch(uHmA, c, 0);
     vec4 B = second ? texelFetch(uHmB, c, 0) : vec4(0.0);
     T += w * (uHm.w + (floor(A.r * 255.0 + 0.5) + floor(A.g * 255.0 + 0.5) * 256.0) / 100.0);
+    float cb = 1.0, cs = 1.0;
+    if (second && uHmCover > 0.0) {
+      float code = floor(B.a * 255.0 + 0.5);
+      cs = floor(code / 16.0);
+      cb = (code - cs * 16.0) / uHmCover;
+      cs /= uHmCover;
+    }
     float bt = floor(A.b * 255.0 + 0.5) * uHmUnits.x;
-    if (bt > 0.0) { pb += w; hb += w * bt; }
+    if (bt > 0.0) { pb += w * cb; hb += w * cb * bt; }
     float tt = floor(A.a * 255.0 + 0.5) * uHmUnits.y;
     if (tt > 0.0) { pt += w; ht += w * vec2(tt, floor(B.r * 255.0 + 0.5) * uHmUnits.y); }
     float st = floor(B.g * 255.0 + 0.5) * uHmUnits.z;
-    if (st > 0.0) { ps += w; hs += w * vec2(st, floor(B.b * 255.0 + 0.5) * uHmUnits.z); }
+    if (st > 0.0) { ps += w * cs; hs += w * cs * vec2(st, floor(B.b * 255.0 + 0.5) * uHmUnits.z); }
   }
   b = pb > 0.5 ? hb / pb : 0.0;
   t = pt > 0.5 ? ht / pt : vec2(0.0);
   s = ps > 0.5 ? hs / ps : vec2(0.0);
 }
 
+// What a ray at height zr meets in a column of the map (light.py _met).
+bool metAt(float T, float b, vec2 tr, vec2 st, float zr) {
+  if (uSources.x > 0.5 && T > zr) return true;
+  if (uSources.y > 0.5 && b > 0.0 && T + b > zr) return true;
+  if (uSources.z > 0.5 && tr.x > 0.0 && T + tr.y < zr && T + tr.x > zr) return true;
+  if (uSources.w > 0.5 && st.x > 0.0 && T + st.y < zr && T + st.x > zr) return true;
+  return false;
+}
+
+// Whether a column holds something between the heights zlo and zhi (light.py _near): a ray that rises from zlo to
+// zhi on its way to or from it may meet it between two steps.
+bool nearAt(float T, float b, vec2 tr, vec2 st, float zlo, float zhi) {
+  if (uSources.x > 0.5 && T > zlo) return true;
+  if (uSources.y > 0.5 && b > 0.0 && T + b > zlo) return true;
+  if (uSources.z > 0.5 && tr.x > 0.0 && T + tr.y < zhi && T + tr.x > zlo) return true;
+  if (uSources.w > 0.5 && st.x > 0.0 && T + st.y < zhi && T + st.x > zlo) return true;
+  return false;
+}
+
 // The march of v2/layers/light.py shadow_ref towards a light at direction L (above the horizon): the distance along
 // the ground to the first thing in the way, or -1 where the light arrives. The march starts a little off the
-// surface along its normal's level part (uNormalOff), so a wall is not shadowed by its own cells.
+// surface along its normal's level part (uNormalOff), so a wall is not shadowed by its own cells. Its steps grow
+// with the distance, so an interval between two of them is read at uRefine points when the column at either end
+// holds something between the ray's two heights there (a roof's edge, a crown's): the ray may pass through it
+// between the steps. The first interval, from the surface itself, is not.
 float marchTo(vec3 P, vec3 L, vec3 n) {
   vec2 h = normalize(L.xy);
   float tz = L.z / length(L.xy);
   float t = uMarch.x;
   int steps = int(uMarch.z);
+  int refine = int(uRefine);
   vec2 p0 = P.xy + n.xy * uNormalOff;
   vec2 lo = uHm.xy, hi = uHm.xy + vec2(uHmSize) * uHm.z;
+  // the step before: its distance, the ray's height there, and the lowest underside over the ray in its column (a
+  // crown's or a deck's; none: far above). Of that column nothing else can be in the next interval's way: its
+  // ground and its building were under the ray there, or the march had ended, and the ray rises.
+  float tp = 0.0, zp = 0.0, underp = 1e9;
   for (int k = 0; k < 256; k++) {
     if (k >= steps) break;
     vec2 q = p0 + h * t;
     float zr = P.z + tz * t + uMarch.w;
-    if (zr > uZTop) break;
-    // the cells are read only where something in the block could be in the ray's way (the same shadows, fewer reads)
+    float zlo = k > 0 ? zp : zr;
+    if (zlo > uZTop) break;
+    // the cells are read only where something in the block could be in the ray's way since the step before (the
+    // same shadows, fewer reads)
     vec2 top = vec2(-1e9, 0.0);
     if (q.x >= lo.x && q.y >= lo.y && q.x < hi.x && q.y < hi.y)
       top = texelFetch(uHmTop, ivec2(floor((q - uHm.xy) / (uHm.z * uHmTopCells))), 0).rg;
-    if (top.r > zr) {
-      float T, bt; vec2 tr, st;
+    bool read = top.r > zlo;
+    bool edge = k > 0 && underp < zr;
+    float under = 1e9;
+    if (read) {
+      float T, bt;
+      vec2 tr, st;
       hmAt(q, top.g > 0.5, T, bt, tr, st);
-      if (uSources.x > 0.5 && T > zr) return t;
-      if (uSources.y > 0.5 && bt > 0.0 && T + bt > zr) return t;
-      if (uSources.z > 0.5 && tr.x > 0.0 && T + tr.y < zr && T + tr.x > zr) return t;
-      if (uSources.w > 0.5 && st.x > 0.0 && T + st.y < zr && T + st.x > zr) return t;
+      if (metAt(T, bt, tr, st, zr)) return t;
+      if (k > 0 && !edge) edge = nearAt(T, bt, tr, st, zlo, zr);
+      // what of this column the next interval has to ask of (nearAt of it, at the next step's heights)
+      if (uSources.z > 0.5 && tr.x > 0.0 && T + tr.x > zr) under = T + tr.y;
+      if (uSources.w > 0.5 && st.x > 0.0 && T + st.x > zr) under = min(under, T + st.y);
     }
+    if (edge) {
+      for (int j = 1; j < 32; j++) {
+        if (j >= refine) break;
+        float tj = mix(tp, t, float(j) / float(refine));
+        vec2 qj = p0 + h * tj;
+        if (qj.x < lo.x || qj.y < lo.y || qj.x >= hi.x || qj.y >= hi.y) continue;
+        float Tj, bj;
+        vec2 trj, stj;
+        hmAt(qj, true, Tj, bj, trj, stj);
+        if (metAt(Tj, bj, trj, stj, P.z + tz * tj + uMarch.w)) return t;
+      }
+    }
+    tp = t; zp = zr; underp = under;
     t *= uMarch.y;
   }
   return -1.0;
@@ -342,6 +453,13 @@ ${VIEW_GLSL}
 ${OCT_GLSL}
 ${MARCH_GLSL}
 uniform sampler2D uShadow;     // the shadow pass's result (SHADOW_FS oCast)
+uniform sampler2D uDyn;        // the shadows of the vehicles and of an event's objects (CAST_FS): > 0.5 in one
+uniform float uDynOn;
+uniform sampler2D uFlow;       // the water's flow (v2/layers/flow.py): direction E, N; speed; 0 no water, else 1 + white water
+uniform vec4 uFlowBox;         // the grid's south-west corner (local E, N) and one over its width and height (m)
+uniform vec4 uWater;           // seconds, the fastest water's speed (m/s), the seconds a streak lives, 0: no moving water
+uniform vec4 uWaterLook;       // a streak's length and width (m), how much lighter a light streak is, how much darker a dark one
+uniform vec4 uWaterMore;       // white water's strength, still water's share of the streaks; the pixel sizes (m) from which and at which the streaks are gone
 uniform int uShadowOf;         // the light it holds: 1 the sun, 2 the moon, 0 none (every pixel is marched here)
 uniform vec4 uSun;             // sun vector (E, N, up), elevation (deg)
 uniform vec4 uLightK;          // wrap, ambient, direct
@@ -386,12 +504,50 @@ bool covered(vec3 P) {          // something above this point (a crown, a deck, 
   vec4 A = texelFetch(uHmA, c, 0);
   vec4 B = texelFetch(uHmB, c, 0);
   float T = uHm.w + (floor(A.r * 255.0 + 0.5) + floor(A.g * 255.0 + 0.5) * 256.0) / 100.0;
-  float top = max(max(floor(A.b * 255.0 + 0.5) * uHmUnits.x, floor(A.a * 255.0 + 0.5) * uHmUnits.y),
-                  floor(B.g * 255.0 + 0.5) * uHmUnits.z);
+  float tree = B.r > A.a ? 0.0 : floor(A.a * 255.0 + 0.5) * uHmUnits.y;   // a crown's rim (bottom over top) is no cover
+  float top = max(max(floor(A.b * 255.0 + 0.5) * uHmUnits.x, tree), floor(B.g * 255.0 + 0.5) * uHmUnits.z);
   return top > 0.0 && T + top > P.z + 1.0;
 }
 
 vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(vec3(l), c, s); }
+
+// Moving water (layer 3): the art's water is flat and still, and the viewer moves it (the owner, 1 Dec 2026:
+// "water effect and current?"). Streaks of lighter and darker water, long the way the water flows and thin across
+// it, drift downstream at the water's speed there: fastest in the middle, slow by the banks, still in a pond.
+// A streak lives for uWater.z seconds: two sets of them, half a life apart, each fading in and out as it drifts,
+// so the drift never has to jump back. Under a weir the water is white. All of it is the water's own colour made
+// lighter or darker, before the light: a shadow on the water is a shadow on the streaks too.
+float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float wNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float wStreaks(vec2 q, vec2 d) {
+  vec2 s = vec2(dot(q, d) / uWaterLook.x, dot(q, vec2(-d.y, d.x)) / uWaterLook.y);
+  return wNoise(s) * 0.62 + wNoise(s * 2.13 + 7.1) * 0.38;
+}
+vec3 waterLook(vec3 c, vec3 P) {
+  vec4 f = texture(uFlow, (P.xy - uFlowBox.xy) * uFlowBox.zw);
+  if (f.a < 0.002) return c;
+  float fade = 1.0 - smoothstep(uWaterMore.z, uWaterMore.w, uMpp / uView.z);      // a pixel too big for a streak: none
+  if (fade <= 0.0) return c;
+  vec2 d = f.rg * 2.0 - 1.0;
+  float sp = f.b, len = length(d);
+  float still = sp < 0.02 || len < 0.2 ? 1.0 : 0.0;
+  d = still > 0.5 ? vec2(0.94, 0.34) : d / len;
+  float ph0 = fract(uWater.x / uWater.z), ph1 = fract(uWater.x / uWater.z + 0.5);
+  float w0 = 1.0 - abs(ph0 * 2.0 - 1.0);
+  // still water: its streaks barely stir, and fewer show
+  vec2 drift = d * (still > 0.5 ? 0.12 : sp) * uWater.y * uWater.z;
+  float n = mix(wStreaks(P.xy - drift * (ph1 - 0.5) + 31.7, d), wStreaks(P.xy - drift * (ph0 - 0.5), d), w0);
+  float k = fade * (still > 0.5 ? uWaterMore.y : 1.0);
+  c = mix(c, min(c * 1.3 + 0.07, vec3(1.0)), smoothstep(0.60, 0.66, n) * uWaterLook.z * k);
+  c *= 1.0 - smoothstep(0.40, 0.34, n) * uWaterLook.w * k;
+  float foam = (f.a * 255.0 - 1.0) / 254.0;
+  if (foam > 0.01) c = mix(c, vec3(0.93, 0.96, 0.98), fade * uWaterMore.x * foam * smoothstep(0.30, 0.55, n + foam * 0.35));
+  return c;
+}
 
 void main() {
   ivec2 fc = ivec2(gl_FragCoord.xy);
@@ -406,9 +562,11 @@ void main() {
   vec3 P = worldAt(gl_FragCoord.xy, d01);
   vec3 c = alb.rgb;
   if (uDebug == 1) { oColor = vec4(c, 1.0); return; }
-  if (uDebug == 2) { oColor = vec4(float(layer) / 8.0, float(k) / 16.0, 0.0, 1.0); return; }
+  // red: the layer (8 and over as 8), green: the class, blue: an event's object (layer 9)
+  if (uDebug == 2) { oColor = vec4(float(layer) / 8.0, float(k) / 16.0, layer == 9 ? 1.0 : 0.0, 1.0); return; }
   if (uDebug == 4) { oColor = vec4(vec3(fract(dm / 10.0)), 1.0); return; }
   if (uDebug == 5) { oColor = vec4(n * 0.5 + 0.5, 1.0); return; }
+  if (layer == 3 && uWater.w > 0.5) c = waterLook(c, P);
   // layer 11: seasons change only trees and green ground; snow on up-facing, uncovered surfaces
   bool crown = layer == 7 && k >= 1 && k <= 4;
   bool green = layer == 1 && k >= 6 && k <= 12;
@@ -428,6 +586,8 @@ void main() {
   }
   if (uDebug == 3) { oColor = vec4(vec3(1.0 - sh), 1.0); return; }
   if (uLightOn < 0.5) { oColor = vec4(c, 1.0); return; }
+  // the shadow of a vehicle or of an event's object: with the map's own, one shadow (and near what casts it)
+  if (uDynOn > 0.5 && uSun.w > 0.0 && texelFetch(uDyn, fc, 0).r > 0.5) { sh = 1.0; far = far < 0.0 ? 1.0 : min(far, 1.0); }
   // a low sun's long shadows are soft: the further the thing that casts one, the more light it lets round (none of
   // this by day: uSoft.x is 0 above the golden hour)
   if (far >= 0.0) sh = 1.0 - uSoft.x * smoothstep(uSoft.y, uSoft.z, far);
@@ -435,9 +595,9 @@ void main() {
   float L = clamp((dot(n, sv) + uLightK.x) / (1.0 + uLightK.x), 0.0, 1.0);
   L = L > uToon.y ? 1.0 : (L > uToon.x ? uToon.z : 0.0);     // a cartoon's light: a face is lit, half lit or not
   float up = clamp(uSun.w / 2.0, 0.0, 1.0);          // the sun's own light is gone at the horizon
-  bool upright = abs(n.z) < 0.5 && (layer == 5 || layer == 6);
+  bool upright = abs(n.z) < 0.5 && (layer == 5 || layer == 6 || layer == 9);
   float t = L * (1.0 - sh);
-  if ((layer == 5 && !upright) || layer == 7) t = max(t, uToon.w);     // a roof or a crown in shadow keeps its colour
+  if (((layer == 5 || layer == 9) && !upright) || layer == 7) t = max(t, uToon.w);     // a roof or a crown in shadow keeps its colour
   float direct = uLightK.z * t * up;
   vec3 amb = uLightK.y * uAmbTint * mix(vec3(1.0), upright ? uWallShade : uShade, (1.0 - t) * up);
   vec3 light = amb + uSunTint * direct;
@@ -454,6 +614,13 @@ void main() {
   vec3 lit = c * light;
   float top = max(lit.r, max(lit.g, lit.b));
   if (top > 1.0) lit = mix(lit / top, vec3(1.0), clamp((top - 1.0) * uPale, 0.0, 1.0));
+  // a model's lamps (v2/layers/models.py CLASSES): a head or tail lamp, a blue lamp and an event's lights shine by
+  // their own paint once the sun is low; a tram's or a train's windows are lit from inside
+  if (layer >= 8 && k >= 2) {
+    float on = 1.0 - clamp((uSun.w - 1.0) / 5.0, 0.0, 1.0);
+    if (k == 4) lit = mix(lit, vec3(1.0, 0.87, 0.6), on * 0.9);
+    else lit = mix(lit, min(alb.rgb * 1.25, vec3(1.0)), on);
+  }
   oColor = vec4(lit, 1.0);
 }`;
 
@@ -630,6 +797,189 @@ void main() {
   oColor = vec4(uWarm * a * uNight, 1.0);
 }`;
 
+/**
+ * The shadows of what the shadow height map does not hold: the vehicles, which move, and an event's objects,
+ * which come and go with the day (the owner, 1 Dec 2026: "shadows should cast on everything"). Each is its box
+ * (a fir: a cone in its box). A rectangle of the screen is drawn over all that its shadow can reach; a pixel in
+ * it is in the shadow when the way from the surface it shows to the sun passes through the box. So the shadow
+ * lies on whatever is there: the road, a slope, a wall, the next vehicle. The result is a mask the light pass
+ * takes with the map's own shadow (one shadow, never two on top of each other).
+ */
+export const CAST_VS = `#version 300 es
+in vec2 aCorner;
+in vec4 aA;              // the box: local E, N of its middle, z of its foot, heading
+in vec4 aB;              // its length, width and height (m); its shape (0 a box, 1 a cone on its foot)
+${CAM_GLSL}
+${VIEW_GLSL}
+uniform vec3 uSunV;      // towards the sun
+uniform float uReach;    // the longest shadow drawn (m along the ground)
+flat out vec4 vA;
+flat out vec4 vB;
+void main() {
+  float c = cos(aA.w), s = sin(aA.w);
+  // how far along the sun's ray the top's shadow is thrown, on ground up to 2 m lower than the foot
+  float k = min((aB.z + 2.0) / max(uSunV.z, 1e-3), uReach / max(length(uSunV.xy), 1e-3));
+  vec2 lo = vec2(1e9), hi = vec2(-1e9);
+  for (int i = 0; i < 8; i++) {
+    vec2 l = vec2((i & 1) == 0 ? -0.5 : 0.5, (i & 2) == 0 ? -0.5 : 0.5) * aB.xy;
+    vec3 p = vec3(aA.x + l.x * c - l.y * s, aA.y + l.x * s + l.y * c, aA.z + ((i & 4) == 0 ? 0.0 : aB.z));
+    vec2 m = projectLocal(p).xy;
+    lo = min(lo, m); hi = max(hi, m);
+    if ((i & 4) != 0) { m = projectLocal(p - uSunV * k).xy; lo = min(lo, m); hi = max(hi, m); }
+  }
+  gl_Position = vec4(mapToClip(mix(lo, hi, aCorner)), 0.0, 1.0);
+  vA = aA; vB = aB;
+}`;
+
+export const CAST_FS = `#version 300 es
+precision highp float;
+flat in vec4 vA;
+flat in vec4 vB;
+uniform highp sampler2D uDepth;
+uniform vec3 uSunV;
+${CAM_GLSL}
+${VIEW_GLSL}
+${WORLD_GLSL}
+out vec4 oColor;
+void main() {
+  float d01 = texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r;
+  if (d01 >= 1.0) discard;
+  vec3 o = worldAt(gl_FragCoord.xy, d01) - vec3(vA.xy, vA.z + vB.z * 0.5);
+  float c = cos(vA.w), s = sin(vA.w);
+  vec3 ro = vec3(o.x * c + o.y * s, -o.x * s + o.y * c, o.z);
+  vec3 rd = vec3(uSunV.x * c + uSunV.y * s, -uSunV.x * s + uSunV.y * c, uSunV.z);
+  rd = mix(rd, vec3(1e-5), lessThan(abs(rd), vec3(1e-5)));
+  vec3 h = vB.xyz * 0.5;
+  vec3 t1 = (-h - ro) / rd, t2 = (h - ro) / rd;
+  float tn = max(max(min(t1.x, t2.x), min(t1.y, t2.y)), min(t1.z, t2.z));
+  float tf = min(min(max(t1.x, t2.x), max(t1.y, t2.y)), max(t1.z, t2.z));
+  // (a point in the box or on it is the thing itself: what it shows of itself is lit by how it is turned)
+  if (tf < tn || tn < 0.12) discard;
+  if (vB.w > 0.5) {
+    bool hit = false;
+    for (int i = 0; i < 8; i++) {
+      vec3 q = ro + rd * mix(tn, tf, (float(i) + 0.5) / 8.0);
+      if (length(q.xy) < h.x * (h.z - q.z) / (2.0 * h.z)) hit = true;
+    }
+    if (!hit) discard;
+  }
+  oColor = vec4(1.0);
+}`;
+
+/**
+ * Lamps that light what is round them (layer 10): a street lamp, a vehicle's headlamps and tail lamps, the blue
+ * lamp of a vehicle on a call. Each is a rectangle of the screen over what its light can reach; a pixel in it is
+ * lit by how far the surface it shows is from the lamp and how it is turned to it, in the surface's own colour
+ * (added to the frame: a pool of light on the road is the road by day, as far as the lamp reaches). A headlamp
+ * lights a cone ahead. No lamp casts a shadow: its light is short, and a wall turned away from it stays dark.
+ */
+export const LIGHTS_VS = `#version 300 es
+in vec2 aCorner;
+in vec4 aA;              // the lamp: local E, N, z; how far its light reaches (m)
+in vec4 aB;              // a headlamp: the way it points (unit vector) and the cosine of its cone's half angle; a lamp that shines all round: w = -2
+in vec4 aC;              // its light: r g b, strength
+${CAM_GLSL}
+${VIEW_GLSL}
+flat out vec4 vA;
+flat out vec4 vB;
+flat out vec4 vC;
+void main() {
+  vec2 lo = vec2(1e9), hi = vec2(-1e9);
+  if (aB.w < -1.5) {
+    // a ball round the lamp: no wider on the map than its radius
+    vec3 c = projectLocal(aA.xyz);
+    float r = aA.w / uMpp;
+    lo = c.xy - r; hi = c.xy + r;
+  } else {
+    // the box ahead of the lamp its cone fills: as long as the light reaches, as wide as the cone there, from
+    // the road (1 m under the lamp) to 3 m over it
+    vec3 f = normalize(vec3(aB.xy, 0.0)), s = vec3(-f.y, f.x, 0.0);
+    float w = aA.w * sqrt(max(1.0 - aB.w * aB.w, 0.0)) / max(aB.w, 0.2) + 1.0;
+    for (int i = 0; i < 8; i++) {
+      vec3 p = aA.xyz + f * ((i & 1) == 0 ? -1.0 : aA.w) + s * ((i & 2) == 0 ? -w : w) + vec3(0.0, 0.0, (i & 4) == 0 ? -1.2 : 3.0);
+      vec2 m = projectLocal(p).xy;
+      lo = min(lo, m); hi = max(hi, m);
+    }
+  }
+  gl_Position = vec4(mapToClip(mix(lo, hi, aCorner)), 0.0, 1.0);
+  vA = aA; vB = aB; vC = aC;
+}`;
+
+export const LIGHTS_FS = `#version 300 es
+precision highp float;
+flat in vec4 vA;
+flat in vec4 vB;
+flat in vec4 vC;
+uniform sampler2D uAlbedo;
+uniform sampler2D uNormal;
+uniform highp sampler2D uDepth;
+uniform float uNight;     // how much of the lamps' light shows (0 by day)
+uniform vec3 uBands;      // a cartoon's light: the number of steps a lamp's light falls off in, how much of it is stepped;
+                          // and how much of the lamp's own colour shows on a dark surface
+${CAM_GLSL}
+${VIEW_GLSL}
+${WORLD_GLSL}
+${OCT_GLSL}
+out vec4 oColor;
+void main() {
+  ivec2 fc = ivec2(gl_FragCoord.xy);
+  float d01 = texelFetch(uDepth, fc, 0).r;
+  if (d01 >= 1.0) discard;
+  vec3 P = worldAt(gl_FragCoord.xy, d01);
+  vec3 v = vA.xyz - P;
+  float d = length(v);
+  if (d >= vA.w) discard;
+  vec3 l = v / max(d, 1e-4);
+  float a = 1.0 - d / vA.w;
+  a *= a;
+  if (vB.w > -1.5) {
+    float c = dot(-l, vB.xyz);
+    a *= smoothstep(vB.w, mix(vB.w, 1.0, 0.4), c);
+  }
+  if (a <= 0.003) discard;
+  a = mix(a, ceil(a * uBands.x) / uBands.x, uBands.y);
+  vec3 n = octDecode(texelFetch(uNormal, fc, 0).rg);
+  float facing = clamp((dot(n, l) + 0.25) / 1.25, 0.0, 1.0);
+  vec3 alb = mix(texelFetch(uAlbedo, fc, 0).rgb, vec3(1.0), uBands.z);
+  oColor = vec4(alb * vC.rgb * (vC.a * a * facing * uNight), 1.0);
+}`;
+
+/** An event's points of light (events.ts eventSparks): lights in trees, torches, a firework's sparks. A small
+ * round glow where each is, as big on the screen as its size on the ground (two pixels at the least), laid over
+ * the frame and hidden behind whatever is nearer. */
+export const SPARK_VS = `#version 300 es
+in vec2 aCorner;
+in vec4 aA;              // local E, N, z; size (m)
+in vec4 aB;              // r g b, strength
+${CAM_GLSL}
+${VIEW_GLSL}
+uniform float uEps;
+out vec2 vUV;
+flat out vec4 vB;
+void main() {
+  vec3 m = projectLocal(aA.xyz);
+  float r = max(aA.w / uMpp * uView.z, 2.0);
+  gl_Position = vec4(mapToClip(m.xy) + (aCorner * 2.0 - 1.0) * r / uSize * 2.0, depth01(m.z - uEps) * 2.0 - 1.0, 1.0);
+  vUV = aCorner * 2.0 - 1.0;
+  vB = aB;
+}`;
+
+export const SPARK_FS = `#version 300 es
+precision highp float;
+in vec2 vUV;
+flat in vec4 vB;
+uniform float uNight;
+out vec4 oColor;
+void main() {
+  float r = length(vUV);
+  if (r > 1.0) discard;
+  float a = smoothstep(1.0, 0.25, r) * 0.6 + smoothstep(0.45, 0.0, r) * 0.7;
+  // a strength over 2 is a flame's or a firework's (less 2): it shows by day too, at 0.45; a lamp's only from dusk
+  float k = vB.a > 1.5 ? (vB.a - 2.0) * max(uNight, 0.45) : vB.a * uNight;
+  // laid over the frame, not added to it: a spark over the paper beyond the map (a firework's, in the sky) shows too
+  oColor = vec4(vB.rgb, min(a * k, 1.0));
+}`;
+
 // ------------------------------------------------------------------------------------------------ look (layer 14)
 /** Grade (a projection: channels clamped, saturation capped, so applying it twice changes nothing) and ink where the
  * geometry breaks (depth steps, creases), never from colour. */
@@ -676,7 +1026,10 @@ void main() {
       if (dq - d > max(uLook.w, uInkMin)) ink = true;                    // a silhouette: the line on the nearer side
       if (uInkPx.x > 1 && dAt(p + 2 * nb[i]) - d > max(uLook.w, uInkMin)) ink = true;       // ... two pixels of it
       if (uInkPx.y > 0 && d - dq > max(uLook.w, uInkMin)) ink = true;                       // and one on the farther side
-      if (i < 2 && (lay == 5 || lay == 6) && dq < 1e8 && abs(dq - d) < uLook.w) {
+      // a model (a vehicle, an event's object) has its outline whatever stands behind it: a car is lower than
+      // the depth a silhouette asks for, and would have none
+      if (lay >= 8 && dq >= d && int(floor(texelFetch(uAlbedo, q, 0).a * 255.0 + 0.5)) != lay) ink = true;
+      if (i < 2 && (lay == 5 || lay == 6 || lay == 9) && dq < 1e8 && abs(dq - d) < uLook.w) {
         vec3 nq = octDecode(texelFetch(uNormal, q, 0).rg);
         if (dot(n, nq) < uInkCos) ink = true;            // a crease
       }

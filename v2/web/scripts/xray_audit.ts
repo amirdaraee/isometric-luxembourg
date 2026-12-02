@@ -1,7 +1,7 @@
 // Headless audit of the tunnel view's vehicles (check X3, v2/checks/tunnel_checks.py), as scripts/audit.ts:
 //   node --experimental-strip-types scripts/xray_audit.ts <release folder> <out folder> [sample seconds]
 // Runs the simulation the viewer runs for a simulated day, with the release's tubes loaded and inside the area's
-// outline as the viewer draws it, and writes every vehicle every <sample> seconds (samples.bin, float32 x 11: E, N
+// outline as the viewer draws it, and writes every vehicle every <sample> seconds (samples.bin, float32 x 12: E, N
 // local, z, heading, length, width, height, edge, kind code, sim second, and 1 when the viewer draws it in its
 // tunnel: Vehicles.deep). Also the viewer's tube mesh (mesh.bin: its triangles, per vertex float32 x 4: E, N local,
 // z, tube index).
@@ -37,7 +37,7 @@ for (let sec = 0; sec < 86400; sec += dt) {
   v.step(dt, sec / 3600);
   if (Math.abs(sec / SAMPLE - Math.round(sec / SAMPLE)) < dt / SAMPLE / 2) {
     v.update(sec, 1, true);
-    for (const s of v.samples) rows.push(s.x, s.y, s.z, s.h, s.L, s.W, s.H, s.edge, KIND[s.kind] ?? 0, sec, s.deep ? 1 : 0);
+    for (const s of v.samples) rows.push(s.x, s.y, s.z, s.h, s.L, s.W, s.H, s.edge, KIND[s.kind] ?? 0, sec, s.deep ? 1 : 0, s.tilt);
     n++;
   }
 }

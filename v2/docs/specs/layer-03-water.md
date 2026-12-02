@@ -28,6 +28,19 @@ the lowest terrain along the bank, per reach), palette (`water.*`).
    and basins have no stone edge: they are water to their own line. The data does not say which bank is walled
    and which is a meadow's, so every bank of a river gets the edge.
 
+5. **The water moves in the viewer** (the owner, 1 Dec 2026: "water effect and current?"). The art's water stays
+   flat and still. The build makes a grid of the water's flow (`v2/layers/flow.py`, stage `layer_flow`,
+   `flow.bin`: 1 m cells): a cell flows the way the nearest OSM waterway line is drawn, which is downstream,
+   smoothed over 3 m; fastest in the middle, slower within 3 m of the bank; water more than 40 m from any line (a
+   pond, a basin) stands still; a weir (OSM `waterway=weir`, four in the test area) has white water on it and for
+   12 m downstream, fading. The light pass draws streaks of lighter and darker water, 8 m long and 0.9 m wide,
+   that drift along the flow at up to 1.1 m/s, each living six seconds (two sets half a life apart, fading in and
+   out, so the drift never jumps back); they are the water's own colour before the light, so a shadow lies on
+   them too. The streaks fade out where a screen pixel is wider than one. They move by the page's own clock while
+   the simulation runs; `?off=flow` or `?nosim` shows the art's still water. Check C17 (`check_viewer`): two
+   frames 1.5 s apart at a weir differ in at least 200 pixels, and with `?off=flow` in none. Unit test
+   `v2/layers/tests/test_flow.py`.
+
 **Checks.**
 - L3.1 (gate) 100% of the drawn water area inside the area (OSM's areas, a river's drawn in by its stone edge) is
   water in the mask, and no water pixel lies outside it (± 1 px).

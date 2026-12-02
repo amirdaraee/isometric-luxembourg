@@ -25,6 +25,20 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
    a shadow is a line and not steps of half a metre. The march starts 0.5 m off the surface along its normal's
    level part (`march.normal_m`), so a sunlit wall is not shadowed by its own cells (that drew dotted lines down
    walls). The viewer's shader (`hmAt`, `marchTo`) and the reference (`light.py` `hm_at`, `shadow_ref`) do the same.
+   **Smooth edges** (owner, 30 Nov 2026: "shadows are not smooth", of a roof's shadow with teeth along it and a
+   comb at its corner). Two causes, two rules:
+   - *Cover.* A cell was all building or none, so a wall askew to the grid was stored as steps and read as a
+     wavy line. The map now stores the share of each cell that a building or a structure covers
+     (`heightmap.cover_steps`, counted on 4 x 4 points a cell), and a building or a structure is where the four
+     cells around the point are more than half covered, their covers by their weights. A wall's edge is then
+     read where the wall is, to about 6 cm. A tree's crown has a rim instead: the cells just past the crown hold
+     its top and bottom carried on outwards, the bottom over the top, so the crown ends where the two meet and
+     not at a cell's border.
+   - *The march.* Its steps grow with the distance (5.5% a step), and a ray could pass through the top of a wall
+     or the edge of a crown between two of them: the shadow's far edge came and went with the distance to what
+     cast it. An interval between two steps is now read at `march.refine` points when the column at either end
+     holds something between the ray's two heights there. The first interval, from the surface itself, is not:
+     the surface's own cells are in it.
    A building's top is stored above its own cell's ground. Where the ground steps up at a wall (higher outside
    than under the building), the ground read near the wall is part of the way up the step, and the top added to
    it stands over the roof: false shadows along the eaves (28 Nov 2026, in a build whose ground had pits under
@@ -96,3 +110,10 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
   the one the same code draws again: on 29 Nov 2026 a margin at the faces' edges put 1,698 cells along walls more
   than 3 m over their roofs, streaks of shadow across the roofs, and every check passed.)
 - L9.10 (gate, `check_heightmap`) No height in the map sits at the most it can store (255 units).
+- C15 (gate, `check_viewer`) What the height map does not hold casts a shadow too: the vehicles, which move, and
+  an event's objects, which come and go (the owner, 1 Dec 2026: "shadows should cast on everything"). Each casts
+  its box's shadow (a fir a cone's), at most 40 m long, on whatever lies behind it from the sun: a pixel is in it
+  when the way from the surface it shows to the sun passes through the box (`CAST_FS`; settings `light.json`
+  march.cast). The light pass takes it with the map's own shadow: one shadow. With an event's objects in the
+  frame at 10:00, at least 200 pixels are darker than with `?off=cast`, and none is brighter. (Vehicles and
+  objects took the map's shadows before: a vehicle's pixels are marched, an object's are in the shadow pass.)

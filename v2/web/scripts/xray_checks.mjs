@@ -97,7 +97,7 @@ for (const hour of J.vehicle_hours) {
   const veh = await page.evaluate(() => {
     const v = window.__v2.vehicles, c = window.__v2.idx.camera;
     return { count: v.count, inst: Array.from(v.inst.subarray(0, v.count * 4)), size: Array.from(v.size.subarray(0, v.count * 4)),
-      deep: Array.from(v.deep.subarray(0, v.count)), camera: c };
+      deep: Array.from(v.deep.subarray(0, v.count)), tilt: Array.from(v.tilt.subarray(0, v.count)), camera: c };
   });
   // the views that hold a vehicle in a tunnel
   const R2 = Math.SQRT1_2, C30 = Math.sqrt(3) / 2, c = veh.camera;
@@ -117,7 +117,7 @@ for (const hour of J.vehicle_hours) {
     save(`veh_${hour}_${i}_depth`, await grab());
     used.push(i);
   }
-  res.vehicles.push({ hour, count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, views: used });
+  res.vehicles.push({ hour, count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, tilt: veh.tilt, views: used });
 }
 
 // ---------------------------------------------------------------- X5: every layer off stays off in tunnel view

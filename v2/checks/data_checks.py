@@ -265,9 +265,24 @@ def check_facades(ctx):
             continue
         sw = [w for w in ws if w.get("street")]
         # a door left out because it had no ground before it (facades.on_ground) is not a missing door
-        if sw and not any(w["doors"] or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
+        # nor is one in whose place a gateway stands (facades.gateway): the way in is the gate
+        if sw and not any(w["doors"] or w.get("gates") or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
             missing.append(bid)
-    r.at_most("F8", "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b)", len(missing), 0, missing)
+    r.at_most("F8", "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b; a gateway is a way in)", len(missing), 0, missing)
+    # F37: a gateway (facades.gateway) lies within its wall, and no opening of the wall touches it
+    gw = p["gateway"]
+    bad_gate, n_gate = [], 0
+    for w in walls:
+        for g in w.get("gates", []):
+            n_gate += 1
+            lo, hi, top = g["u"] - g["width"] / 2, g["u"] + g["width"] / 2, g["foot"] + g["height"]
+            inside = lo >= gw["margin_m"] - 1e-3 and hi <= w["length"] - gw["margin_m"] + 1e-3 and top <= w["height"] - gw["under_eave_m"] + 1e-3
+            touch = any(float(o[2]) > lo and float(o[0]) < hi and float(o[1]) < top
+                        for kind in ("windows", "doors", "shopfronts") for o in w.get(kind, []))
+            if not inside or touch:
+                bad_gate.append([w["building"], w["wall"], g["edge"]])
+    r.at_most("F37", "gateways that reach out of their wall, or that an opening of the wall touches", len(bad_gate), 0, bad_gate[:5])
+    r.info("F37b", "gateways; buildings with one", [n_gate, len({w["building"] for w in walls if w.get("gates")})])
     on_party = [w["wall"] for w in walls if w["party"] and (w.get("doors") or w.get("shopfronts"))]
     r.at_most("F9", "doors or shop fronts on a party (shared) wall", len(on_party), 0, on_party)
     high, outside, floating, clash = [], [], [], []
@@ -577,11 +592,23 @@ def check_trees(ctx):
     if T is not None and len(h):
         cj = np.clip(np.floor((t["e"] - float(T["e0"])) / float(T["step"])).astype(int), 0, T["cls"].shape[1] - 1)
         ci = np.clip(np.floor((t["n"] - float(T["n0"])) / float(T["step"])).astype(int), 0, T["cls"].shape[0] - 1)
-        on_face = T["cls"][ci, cj] == 2
-        r.at_most("TE13", "trees whose trunk stands on a cliff cell (the face of a wall or a cliff)", int(on_face.sum()), 0,
+        from v2.data.scene.trees import face_zone
+        on_face = face_zone(T["cls"], T["slope"], float(T["step"]), params()["terrain"]["steep_deg"])[ci, cj]
+        r.at_most("TE13", "trees whose trunk stands on what is drawn as a rock face, or on a cell that touches it", int(on_face.sum()), 0,
                   [str(u) for u in t["uuid"][on_face][:5]])
         r.info("TE13b", "trees whose trunk was put on the nearest ground off a face",
                int(t["moved_off_a_face"].sum()) if "moved_off_a_face" in t.files else 0)
+    # TE14: no trunk on a way (trees.way_clear)
+    if "scene_transport" in ctx.deps and T is not None and len(h):
+        from v2.data.scene.grid import Grid
+        from v2.data.scene.trees import on_ways
+        ways = json.loads((ctx.dep("scene_transport") / "graph.json").read_text())["edges"]
+        top = Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt").sample(t["e"], t["n"]) + hm
+        on = on_ways(t["e"], t["n"], np.where(np.isfinite(top), top, np.inf), ways, 0.0, p["way_clear"]["under_deck_m"])[0]
+        r.at_most("TE14", "trees whose trunk stands on a carriageway, a track, a path or a stair", int(on.sum()), 0,
+                  [str(u) for u in t["uuid"][on][:5]])
+        r.info("TE14b", "trees whose trunk was put beside the way it stood on",
+               int(t["moved_off_a_way"].sum()) if "moved_off_a_way" in t.files else 0)
     # TE6-TE8: the drawn crown follows the tree's shape by species and age (layer-07 rule 1): never wider than that
     # shape allows, never narrower than surveyed unless thinned for a building; heights are the survey's
     from v2.data.scene.trees import shape_radius
@@ -873,16 +900,60 @@ def check_transit(ctx):
     r = Report("transit")
     c = ctx.params["checks"]
     t = json.loads((ctx.dep("scene_transit") / "transit.json").read_text())
-    sh = t["shapes"]
-    n_in = sum(s["samples_in_area"] for s in sh); n_cov = sum(s["covered"] for s in sh)
+    rail = [s for s in t["shapes"] if s["kind"] != "bus"]
+    bus = [s for s in t["shapes"] if s["kind"] == "bus"]
+    n_in = sum(s["samples_in_area"] for s in rail); n_cov = sum(s["covered"] for s in rail)
     share = n_cov / n_in if n_in else 1.0
     r.at_least("TT1", "share of GTFS tram and train track in the area matched onto the rail graph", round(share, 4),
-               c["transit_min_match_share"], [[s["shape"], s["lines"], s["share"]] for s in sh if (s["share"] or 0) < 0.99])
-    near = sum(s["near_share"] * s["samples_in_area"] for s in sh if s["near_share"] is not None) / n_in if n_in else 1.0
+               c["transit_min_match_share"], [[s["shape"], s["lines"], s["share"]] for s in rail if (s["share"] or 0) < 0.99])
+    near = sum(s["near_share"] * s["samples_in_area"] for s in rail if s["near_share"] is not None) / n_in if n_in else 1.0
     r.at_least("TT2", "share of GTFS samples within 17 m of their matched rail path", round(near, 4), 0.9)
-    no_run = [s["shape"] for s in sh if not s["runs"]]
+    no_run = [s["shape"] for s in rail if not s["runs"]]
     r.at_most("TT3", "shapes in the area with no matched run", len(no_run), 0, no_run)
-    r.info("TT4", "shapes by kind", {k: sum(1 for s in sh if s["kind"] == k) for k in ("tram", "train", "funicular")})
+    r.info("TT4", "shapes by kind", {k: sum(1 for s in t["shapes"] if s["kind"] == k) for k in ("tram", "train", "bus", "funicular")})
+    # each direction on its own track: no stretch of track is driven both ways by trams, or by trains
+    # (a single track would be: there is none in the test area; an area that has one names it in exceptions.json)
+    g = json.loads((ctx.dep("scene_transport") / "graph.json").read_text())
+    E = {e["id"]: e for e in g["edges"]}
+    area = area_polygon(ctx.area)
+
+    def at(eid, m):
+        e = E[eid]
+        en = np.array(e["en"], float)
+        return float(np.interp(m, e["s"], en[:, 0])), float(np.interp(m, e["s"], en[:, 1]))
+    use = {}
+    for s in rail:
+        for run in s["runs"]:
+            for eid, a, b in run:
+                if abs(b - a) > c["transit_both_ways_min_m"]:
+                    use.setdefault((s["kind"], eid), {}).setdefault(b >= a, []).append((min(a, b), max(a, b)))
+    single = excepted("TT5")                       # a single track, driven both ways: named with its reason
+    both = []
+    for (k, eid), d in sorted(use.items()):
+        if len(d) < 2 or E[eid]["way"] in single or eid in t.get("both_ways", []):
+            continue
+        # where the two directions share it, inside the area (beyond it the graph may have one track of two)
+        lo = max(min(a for a, _ in d[True]), min(a for a, _ in d[False]))
+        hi = min(max(b for _, b in d[True]), max(b for _, b in d[False]))
+        if hi - lo > c["transit_both_ways_min_m"] and any(shapely.contains_xy(area, *at(eid, m)) for m in np.linspace(lo, hi, 9)):
+            both.append([k, eid, round(lo), round(hi)])
+    r.at_most("TT5", "stretches of track in the area matched in both directions (trams and trains through each other)", len(both), 0, both[:20])
+    r.info("TT5a", "tracks tagged for both directions (OSM railway:preferred_direction=both), driven both ways",
+           [eid for (k, eid), d in sorted(use.items()) if len(d) == 2 and eid in t.get("both_ways", [])])
+    # a trip's matched run is whole where it is seen: no jump from one piece to the next inside the area
+    cuts = []
+    for s in rail:
+        for p, q in zip(s["runs"][:-1], s["runs"][1:]):
+            a, b = at(p[-1][0], p[-1][2]), at(q[0][0], q[0][1])
+            if shapely.contains_xy(area, *a) or shapely.contains_xy(area, *b):
+                cuts.append([s["shape"], s["lines"], [round(v) for v in a], [round(v) for v in b]])
+    r.at_most("TT6", "tram and train runs cut inside the area (a train would jump)", len(cuts), 0, cuts[:20])
+    b_in = sum(s["samples_in_area"] for s in bus); b_cov = sum(s["covered"] for s in bus)
+    if bus:
+        r.at_least("TT7", "share of the GTFS bus lines' way in the area matched onto roads a bus may drive",
+                   round(b_cov / b_in, 4) if b_in else 1.0, c["transit_min_bus_share"],
+                   [[s["shape"], s["lines"], s["share"]] for s in bus if (s["share"] or 0) < 0.95][:20])
+        r.info("TT8", "bus ways in one piece, in more", [sum(1 for s in bus if len(s["runs"]) == 1), sum(1 for s in bus if len(s["runs"]) > 1)])
     return r.result()
 
 

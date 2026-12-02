@@ -504,3 +504,30 @@ def test_a_door_or_a_shop_front_is_placed_only_where_it_has_ground():
     assert sum(len(w["doors"]) for w in walls) == 1 and not walls[0]["doors"]
     assert ds["not_placed_for_the_ground"] == {"doors": 1, "shopfronts": 0}
 
+
+
+def test_a_way_through_a_building_has_a_gateway():
+    """The wall a passage crosses gets a gate as wide as the way where it crosses, and loses the openings in it; a
+    wall it does not cross, and a building it only touches, get none."""
+    from shapely.geometry import box as _box
+    from v2.config import params
+    from v2.data.scene.facades import gateways
+    p = params()["facades"]
+
+    def wall(b, a, c, normal, wins):
+        L = float(np.hypot(c[0] - a[0], c[1] - a[1]))
+        return {"b": b, "base": [[*a, 100.0], [*c, 100.0]], "normal": list(normal), "length": L, "height": 12.0,
+                "windows": [list(w) for w in wins], "doors": [], "shopfronts": []}
+    wins = [(u, 1.0, u + 1.0, 2.5) for u in (0.5, 2.5, 4.5, 6.5, 8.5)] + [(4.5, 7.0, 5.5, 8.5)]
+    walls = [wall(0, (10, 0), (10, 10), (1, 0), wins), wall(0, (0, 10), (0, 0), (-1, 0), wins),
+             wall(0, (0, 0), (10, 0), (0, -1), wins), wall(1, (30, 0), (30, 10), (1, 0), wins)]
+    fps = [_box(0, 0, 10, 10), _box(20, 0, 30, 10)]
+    graph = {"edges": [{"id": "p", "structure": "passage", "mode": "road", "width": 4.0, "clearance_m": 4.5,
+                        "en": [[0, 5], [10, 5]], "s": [0, 10], "z": [100.5, 100.5]},
+                       {"id": "g", "structure": "ground", "mode": "road", "width": 4.0, "en": [[10, 5], [20, 5]], "s": [0, 10], "z": [100, 100]}]}
+    made, lost = gateways(walls, fps, graph, p)
+    assert made == 2 and lost == 6
+    g = walls[0]["gates"][0]
+    assert g["edge"] == "p" and abs(g["u"] - 5.0) < 1e-6 and abs(g["width"] - 4.0) < 1e-6 and abs(g["foot"] - 0.5) < 1e-6 and g["height"] == 4.5
+    assert [w[0] for w in walls[0]["windows"]] == [0.5, 8.5, 4.5]          # the three in the gate are gone, the one over it stays
+    assert "gates" not in walls[2] and "gates" not in walls[3] and len(walls[3]["windows"]) == 6

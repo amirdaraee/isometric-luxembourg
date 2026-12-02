@@ -8,11 +8,11 @@ export const TOP_CELLS = 4;
 export interface Tops { data: Float32Array; width: number; height: number; zTop: number }
 
 /** A, B: the height map's two RGBA textures (terrain cm low and high byte, building, tree top; tree bottom, structure
- * top, structure bottom); units: building, tree, structure (m). A point's reading mixes the four cells around it
+ * top, structure bottom, cover); units: building, tree, structure (m). A point's reading mixes the four cells around it
  * (terrain bilinear, tops averaged), which is never above the highest terrain plus the highest top among them; a
  * point in block I reads cells K*I - 1 to K*I + K, so each block also takes the row and column on either side. */
 export function coarseTops(A: Uint8Array, B: Uint8Array, width: number, height: number, zbase: number,
-                           units: [number, number, number], K = TOP_CELLS): Tops {
+                           units: [number, number, number], K = TOP_CELLS, cover = 0): Tops {
   const cw = Math.ceil(width / K), ch = Math.ceil(height / K);
   const maxT = new Float32Array(cw * ch).fill(-1e9), maxTop = new Float32Array(cw * ch), more = new Uint8Array(cw * ch);
   let tmax = -1e9;
@@ -23,7 +23,9 @@ export function coarseTops(A: Uint8Array, B: Uint8Array, width: number, height: 
       const i = (y * width + x) * 4;
       const T = A[i] + A[i + 1] * 256;
       const top = Math.max(A[i + 2] * units[0], A[i + 3] * units[1], B[i + 1] * units[2]);
-      const second = A[i + 3] > 0 || B[i + 1] > 0 ? 1 : 0;       // a tree or a structure: its numbers are in B
+      // a tree, a structure, or a building's cell that is not wholly covered (cover: the steps a cell's cover is
+      // stored in, 0 for a map without it): its numbers are in B
+      const second = A[i + 3] > 0 || B[i + 1] > 0 || (cover > 0 && A[i + 2] > 0 && (B[i + 3] & 15) < cover) ? 1 : 0;
       if (T > tmax) tmax = T;
       const I = Math.floor(x / K), rx = x % K;
       const I0 = rx === 0 && I > 0 ? I - 1 : I, I1 = rx === K - 1 && I + 1 < cw ? I + 1 : I;

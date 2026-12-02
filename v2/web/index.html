@@ -58,9 +58,11 @@
     <div class="row">Time <input id="hour" type="range" min="0" max="23.99" step="0.05"> <span id="hourOut"></span></div>
     <div class="row">Season <select id="season"><option value="auto">from date</option><option>spring</option><option>summer</option>
       <option>autumn</option><option>winter</option></select> <label><input id="snow" type="checkbox"> snow</label></div>
+    <div class="row" id="eventRow" hidden>Event <select id="event"><option value="">by the date</option></select> <small id="eventOut"></small></div>
     <div class="row" id="xrayRow"><button id="xray" type="button" aria-pressed="false">Tunnel view</button> <span>or hold X</span></div>
     <div class="row" id="cutawayRow"><button id="cutaway" type="button" aria-pressed="false">Cutaways</button></div>
     <div id="toggles"></div>
+    <div class="row" id="reviewRow"><a id="reviewLink" href="?review">Write review notes</a></div>
     <div id="review" hidden>
       <strong>Notes</strong> <small>right-click a place (or Alt-click)</small>
       <ol id="noteList"></ol>

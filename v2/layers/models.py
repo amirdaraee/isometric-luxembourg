@@ -1,0 +1,816 @@
+"""Models: the vehicles of layer 12 and the objects of layer 13 as small meshes the viewer draws into the same
+buffers as the tiles (specs: layer-12-vehicles.md, layer-13-events.md). A model is a handful of boxes in its own
+frame: x forward, y to the left, z up, metres, origin at the ground under its centre. Nothing of the light is in
+it: a face has its paint, its normal and its part's class, and the viewer's light pass does the rest (no baked
+shadow, no shading; the brief).
+
+The vehicles are v1's (pipeline/build_sprites.py, where they were drawn into sprites at 32 headings with a painted
+shadow): the same boxes, kept as boxes. The owner, 30 Nov 2026, of v2's plain boxes: "add the car, bus, train,
+trams to the test area (the good ones)".
+
+A vertex is ten floats: x y z, normal, r g b (0..1), code. code = class + 16 * tint: class is what the part is
+(CLASSES: the light pass lights lamps and lit glass at night), tint 1 where the paint is the instance's own colour
+times the vertex's (a car's body: one mesh for every colour).
+"""
+from __future__ import annotations
+
+import json
+import math
+
+import numpy as np
+
+from v2.config import palette as palette_cfg
+
+CLASSES = {"paint": 0, "glass": 1, "head": 2, "tail": 3, "lit_glass": 4, "blue": 5, "glow": 6}
+TINT = "tint"          # a part's colour (TINT, factor): the instance's colour times factor
+
+
+def _c(group, name):
+    """A paint of the one palette (v2/config/palette.json, specs/palette.md) as the 0..255 triple a part carries."""
+    return tuple(int(v) for v in palette_cfg()[group][name]["rgb"])
+
+
+def hexa(x0, x1, y0, y1, z0, z1, colour, front=0.0, back=0.0, side=0.0, part=None):
+    """A box from x0..x1, y0..y1, z0..z1, its top face pulled in by `front` at +x, `back` at -x and `side` on both
+    sides (windscreens, noses, rounded roofs). Returns (8 corners, colour, part id)."""
+    b = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)]
+    t = [(x0 + back, y0 + side, z1), (x1 - front, y0 + side, z1), (x1 - front, y1 - side, z1), (x0 + back, y1 - side, z1)]
+    return np.array(b + t, float), colour, part
+
+
+def box(cx, cy, cz0, lx, ly, lz, colour, **kw):
+    """Box centred on (cx, cy) along the ground, from height cz0 up by lz."""
+    return hexa(cx - lx / 2, cx + lx / 2, cy - ly / 2, cy + ly / 2, cz0, cz0 + lz, colour, **kw)
+
+
+
+FACES = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]  # bottom, top, sides
+
+
+def wheels(xs, half_track, d=0.62, w=0.24, colour=None):
+    return [box(x, s * half_track, 0.0, d, w, d, colour or _c("vehicles", "tyre"), part=900) for x in xs for s in (-1, 1)]
+
+
+# ---- models -----------------------------------------------------------------------------------------------------
+
+
+# ---- vehicles (v1's, as they were) ------------------------------------------------------------------------------
+
+GLASS = _c("vehicles", "glass")
+GLASS_LIT = _c("vehicles", "glass_lit")
+HEAD = _c("vehicles", "head_lamp")
+TAIL = _c("vehicles", "tail_lamp")
+DARK = _c("vehicles", "trim_dark")
+
+
+def car(body):
+    roof = (TINT, 0.95) if body[0] == TINT else tuple(int(c * 0.95) for c in body)
+    return [
+        *wheels((-1.38, 1.38), 0.78),
+        hexa(-2.2, 2.2, -0.9, 0.9, 0.28, 0.98, body, front=0.25, back=0.08),              # lower body, sloped bonnet
+        hexa(-1.45, 0.85, -0.82, 0.82, 0.98, 1.42, GLASS, front=0.55, back=0.32, side=0.08),  # glass band
+        hexa(-1.13, 0.3, -0.74, 0.74, 1.42, 1.5, roof),                                     # roof
+        box(2.19, 0.6, 0.7, 0.04, 0.32, 0.13, HEAD, part=901), box(2.19, -0.6, 0.7, 0.04, 0.32, 0.13, HEAD, part=901),
+        box(-2.19, 0.62, 0.74, 0.04, 0.3, 0.12, TAIL, part=902), box(-2.19, -0.62, 0.74, 0.04, 0.3, 0.12, TAIL, part=902),
+    ]
+
+
+def van(body):
+    return [
+        *wheels((-1.85, 1.75), 0.86, d=0.68),
+        hexa(-2.75, 2.75, -1.0, 1.0, 0.32, 1.12, body, front=0.12),                       # lower body
+        hexa(-2.75, 1.25, -1.0, 1.0, 1.12, 2.3, body, side=0.04),                          # load box
+        hexa(1.25, 2.55, -0.97, 0.97, 1.12, 2.12, GLASS, front=0.7, side=0.06),            # cab glass
+        hexa(1.25, 1.85, -0.92, 0.92, 2.12, 2.24, body),                                   # cab roof
+        box(2.74, 0.68, 0.82, 0.04, 0.34, 0.16, HEAD, part=901), box(2.74, -0.68, 0.82, 0.04, 0.34, 0.16, HEAD, part=901),
+        box(-2.74, 0.82, 0.8, 0.04, 0.22, 0.4, TAIL, part=902), box(-2.74, -0.82, 0.8, 0.04, 0.22, 0.4, TAIL, part=902),
+    ]
+
+
+WHITE = _c("vehicles", "white")
+
+
+def bus(livery):
+    p = [*wheels((-3.0, 3.6), 1.06, d=0.95, w=0.3),
+         box(0, 0, 0.32, 12.0, 2.55, 0.78, livery),                                      # coloured lower body
+         box(0, 0, 1.1, 12.0, 2.5, 1.5, GLASS, part=903),                                # window band, lit from inside at night
+         hexa(-6.0, 6.0, -1.275, 1.275, 2.6, 3.0, WHITE, side=0.08, front=0.05),         # white roof
+         box(-1.0, 0, 3.0, 3.2, 1.7, 0.18, _c("vehicles", "bus_roof_unit"))]                             # roof air-conditioning
+    for x in (-4.6, -2.3, 0.0, 2.3):                                                     # window pillars
+        for s in (-1, 1):
+            p.append(box(x, s * 1.255, 1.1, 0.16, 0.06, 1.5, WHITE, part=916))
+    p.append(box(5.995, 0, 1.0, 0.04, 2.3, 0.12, livery, part=904))                     # band under windscreen
+    p += [box(5.99, s * 0.95, 0.55, 0.04, 0.34, 0.14, HEAD, part=901) for s in (-1, 1)]
+    p += [box(-5.99, s * 1.0, 0.55, 0.04, 0.3, 0.3, TAIL, part=902) for s in (-1, 1)]
+    return p
+
+
+TRAM_BODY = _c("vehicles", "tram_body")
+TRAM_SILVER = _c("vehicles", "tram_silver")
+TURQ = _c("vehicles", "tram_turquoise")
+
+
+def tram(end):
+    """One 9 m section of a Luxtram CAF Urbos (five make a tram). `end`: a cab section, nose at +x."""
+    L, W = 9.0, 2.65
+    x0, x1 = -L / 2, L / 2
+    nose = 1.3 if end else 0.0
+    p = [box(0, 0, 0.12, L - 1.0, W - 0.5, 0.25, DARK, part=905),                       # skirted bogie
+         hexa(x0, x1, -W / 2, W / 2, 0.36, 1.02, TRAM_BODY, front=0.25 if end else 0.0),  # lower body
+         box(0, 0, 0.36, L, W + 0.02, 0.16, TURQ, part=906),                              # turquoise skirt line
+         box(-nose / 2, 0, 1.02, L - nose, W, 1.58, TRAM_BODY),                           # white upper body
+         hexa(x0, x1 - nose * 0.6, -W / 2, W / 2, 2.6, 3.2, TRAM_SILVER, side=0.12, front=0.35 if end else 0.0)]
+    # windows between the doors, on both sides
+    doors = (-L / 4, L / 4)
+    spans = [(x0 + 0.25, doors[0] - 0.8), (doors[0] + 0.8, doors[1] - 0.8), (doors[1] + 0.8, x1 - nose - 0.25)]
+    for a, b in spans:
+        for s in (-1, 1):
+            p.append(box((a + b) / 2, s * (W / 2 + 0.01), 1.18, b - a, 0.04, 1.22, GLASS, part=903))
+    for x in doors:                                                                       # doors, turquoise glass
+        for s in (-1, 1):
+            p.append(box(x, s * (W / 2 + 0.015), 0.52, 1.3, 0.05, 1.95, TURQ, part=907))
+    if end:
+        # tapered nose: wrap-round windscreen, turquoise mask under it
+        p.append(hexa(x1 - nose, x1 - 0.25, -W / 2 + 0.02, W / 2 - 0.02, 1.02, 2.6, GLASS, front=0.55, part=913))
+        p.append(hexa(x1 - 0.6, x1 - 0.05, -W / 2 + 0.05, W / 2 - 0.05, 0.62, 1.05, TURQ, front=0.12, part=908))
+        p += [box(x1 - 0.02, s * 0.9, 0.62, 0.06, 0.3, 0.12, HEAD, part=901) for s in (-1, 1)]
+        p += [box(x1 - 0.02, s * 0.5, 0.62, 0.06, 0.2, 0.12, TAIL, part=902) for s in (-1, 1)]
+    else:
+        p.append(box(0, 0, 3.2, 3.0, 1.4, 0.4, _c("vehicles", "tram_roof_unit")))                         # roof equipment
+    return p
+
+
+CFL_RED = _c("vehicles", "train_red")
+TRAIN_WHITE = _c("vehicles", "train_white")
+
+
+def coach(cab):
+    """One 26 m CFL double-deck coach. `cab`: the driving car, red nose at +x."""
+    L, W = 26.0, 2.8
+    x0, x1 = -L / 2, L / 2
+    p = [box(-8.6, 0, 0.0, 2.6, W - 0.6, 0.85, DARK, part=905), box(8.6, 0, 0.0, 2.6, W - 0.6, 0.85, DARK, part=905),
+         box(0, 0, 0.55, L, W, 0.5, CFL_RED),                                             # red lower band
+         hexa(x0, x1, -W / 2, W / 2, 1.05, 4.25, TRAIN_WHITE, side=0.12),                 # white body
+         hexa(x0 + 0.3, x1 - 0.3, -W / 2 + 0.02, W / 2 - 0.02, 4.25, 4.6, _c("vehicles", "train_roof"), side=0.35),  # roof
+         box(0, 0, 1.45, L - 4.6, W + 0.04, 0.72, GLASS, part=903),                       # lower deck windows
+         box(0, 0, 2.95, L - 2.2, W - 0.18, 0.8, GLASS, part=903)]                        # upper deck windows
+    for x in (-10.4, 10.4):                                                               # red doors over the bogies
+        for s in (-1, 1):
+            p.append(box(x, s * (W / 2 + 0.02), 0.6, 1.4, 0.04, 2.2, CFL_RED, part=911))
+    if cab:
+        nose = 2.4
+        p[3] = hexa(x0, x1 - nose, -W / 2, W / 2, 1.05, 4.25, TRAIN_WHITE, side=0.12)
+        p[4] = hexa(x0 + 0.3, x1 - nose - 0.3, -W / 2 + 0.02, W / 2 - 0.02, 4.25, 4.6, _c("vehicles", "train_roof"), side=0.35)
+        p[6] = box(-0.9, 0, 2.95, L - 2.2 - 1.8, W - 0.18, 0.8, GLASS, part=903)
+        p.append(hexa(x1 - nose, x1, -W / 2, W / 2, 0.55, 3.0, CFL_RED, front=1.2, side=0.15, part=912))  # red nose
+        p.append(hexa(x1 - nose, x1 - 1.2, -W / 2 + 0.15, W / 2 - 0.15, 3.0, 4.0, CFL_RED, front=0.6, side=0.15, part=912))
+        p.append(hexa(x1 - 1.25, x1 - 0.6, -W / 2 + 0.3, W / 2 - 0.3, 1.9, 3.0, GLASS, front=0.5, part=913))  # windscreen
+        p += [box(x1 + 0.02, s * 1.0, 0.9, 0.08, 0.3, 0.16, HEAD, part=901) for s in (-1, 1)]
+    return p
+
+
+def loco():
+    """A 19 m CFL electric locomotive (pushes the double-deck set from the other end)."""
+    L, W = 19.0, 2.95
+    x0, x1 = -L / 2, L / 2
+    p = [box(-5.6, 0, 0.0, 3.2, W - 0.6, 0.9, DARK, part=905), box(5.6, 0, 0.0, 3.2, W - 0.6, 0.9, DARK, part=905),
+         hexa(x0, x1, -W / 2, W / 2, 0.75, 3.95, CFL_RED, front=0.35, back=0.35, side=0.12),  # red body
+         box(0, 0, 1.6, L - 3.0, W + 0.04, 0.42, TRAIN_WHITE, part=914),                      # white side band
+         hexa(x0 + 0.6, x1 - 0.6, -W / 2 + 0.25, W / 2 - 0.25, 3.95, 4.3, _c("vehicles", "loco_roof")),   # roof
+         box(-3.5, 0, 4.3, 3.0, 1.2, 0.35, _c("vehicles", "loco_roof_unit")), box(3.5, 0, 4.3, 3.0, 1.2, 0.35, _c("vehicles", "loco_roof_unit"))]
+    # cab windscreens, lying on the sloped ends just proud of the body
+    slope = 0.35 / 3.2
+    xb, xt = x1 - slope * (2.6 - 0.75) + 0.02, x1 - slope * (3.45 - 0.75) + 0.02
+    p.append(hexa(x1 - 0.6, xb, -W / 2 + 0.35, W / 2 - 0.35, 2.6, 3.45, GLASS, front=xb - xt, part=913))
+    p.append(hexa(-xb, -(x1 - 0.6), -W / 2 + 0.35, W / 2 - 0.35, 2.6, 3.45, GLASS, back=xb - xt, part=913))
+    # Lamps at both ends. In a CFL push-pull set the locomotive is always at the back, its +x end coupled to the
+    # coaches: those lamps stay dark (917), and the -x end, the end of the train, shows red tail lamps.
+    p += [box(L / 2 - 0.02, s * 1.0, 1.0, 0.06, 0.3, 0.16, HEAD, part=917) for s in (-1, 1)]
+    p += [box(-(L / 2 - 0.02), s * 1.0, 1.0, 0.06, 0.3, 0.16, TAIL, part=902) for s in (-1, 1)]
+    return p
+
+
+# Emergency vehicles. Lamp parts (901, 902, 915) are left unshaded and uninked; the flashing itself is drawn by the
+# viewer over the blue lamps.
+BLUE_LAMP = _c("vehicles", "blue_lamp")
+POLICE_BLUE = _c("vehicles", "police_blue")
+HI_VIS_YELLOW = _c("vehicles", "hi_vis_yellow")
+FIRE_RED = _c("vehicles", "fire_red")
+MARK_RED = _c("vehicles", "mark_red")
+MARK_GREEN = _c("vehicles", "mark_green")
+
+
+def checks(x0, x1, z0, rows, size, half_w, a, b, part):
+    """Battenburg markings: `rows` rows of squares of `size` metres from x0 to x1 and from height z0 up, alternating
+    colours a and b, just proud of both sides."""
+    p = []
+    n = max(1, round((x1 - x0) / size))
+    sx = (x1 - x0) / n
+    for s in (-1, 1):
+        for r in range(rows):
+            for i in range(n):
+                col = a if (i + r) % 2 == 0 else b
+                p.append(box(x0 + (i + 0.5) * sx, s * (half_w + 0.015), z0 + r * size, sx, 0.03, size, col, part=part))
+    return p
+
+
+def police():
+    """Luxembourg Police patrol car: white estate, blue and yellow checks along the sides, blue light bar."""
+    body = WHITE
+    p = [
+        *wheels((-1.4, 1.42), 0.8),
+        hexa(-2.25, 2.25, -0.92, 0.92, 0.28, 1.0, body, front=0.25, back=0.06),
+        hexa(-1.75, 0.85, -0.84, 0.84, 1.0, 1.44, GLASS, front=0.55, back=0.12, side=0.08),   # estate: long glass
+        hexa(-1.62, 0.3, -0.76, 0.76, 1.44, 1.52, body),
+        hexa(1.6, 2.25, -0.93, 0.93, 0.62, 0.86, POLICE_BLUE, front=0.2, part=931),          # blue bonnet band
+        *checks(-2.2, 1.55, 0.44, 2, 0.24, 0.92, POLICE_BLUE, HI_VIS_YELLOW, 930),
+        box(-0.35, 0, 1.52, 0.32, 1.25, 0.13, _c("vehicles", "light_bar"), part=932),                        # light bar base
+        box(-0.35, 0.36, 1.6, 0.26, 0.44, 0.12, BLUE_LAMP, part=915),
+        box(-0.35, -0.36, 1.6, 0.26, 0.44, 0.12, BLUE_LAMP, part=915),
+        box(2.24, 0.6, 0.72, 0.04, 0.32, 0.13, HEAD, part=901), box(2.24, -0.6, 0.72, 0.04, 0.32, 0.13, HEAD, part=901),
+        box(-2.24, 0.64, 0.76, 0.04, 0.3, 0.12, TAIL, part=902), box(-2.24, -0.64, 0.76, 0.04, 0.3, 0.12, TAIL, part=902),
+    ]
+    return p
+
+
+def ambulance(mark):
+    """CGDIS ambulance: white cab and box body, yellow and red (or green) checks, blue lamps at the corners."""
+    L2, W2 = 2.9, 1.05
+    p = [
+        *wheels((-1.75, 1.95), 0.92, d=0.7),
+        hexa(-L2, L2, -W2, W2, 0.32, 1.1, WHITE, front=0.14),                                  # lower body
+        hexa(-L2, 1.2, -W2, W2, 1.1, 2.7, WHITE, side=0.04),                                    # box body
+        hexa(1.2, 2.72, -1.0, 1.0, 1.1, 2.2, GLASS, front=0.72, side=0.06),                     # cab glass
+        hexa(1.2, 1.95, -0.95, 0.95, 2.2, 2.32, WHITE),                                         # cab roof
+        *checks(-2.85, 1.15, 0.62, 2, 0.3, W2, HI_VIS_YELLOW, mark, 930),
+        box(-L2 + 0.03, 0, 1.25, 0.04, 1.6, 0.3, mark, part=931),                               # band on the back
+        box(L2 - 0.04, 0, 0.92, 0.04, 1.7, 0.16, mark, part=931),                               # band on the nose
+        box(1.55, 0, 2.32, 0.3, 1.5, 0.12, _c("vehicles", "light_bar"), part=932),                             # light bar on the cab
+        box(1.55, 0.45, 2.4, 0.24, 0.5, 0.12, BLUE_LAMP, part=915),
+        box(1.55, -0.45, 2.4, 0.24, 0.5, 0.12, BLUE_LAMP, part=915),
+        box(-2.75, 0.85, 2.7, 0.22, 0.22, 0.14, BLUE_LAMP, part=915),                           # rear corner lamps
+        box(-2.75, -0.85, 2.7, 0.22, 0.22, 0.14, BLUE_LAMP, part=915),
+        box(L2 - 0.01, 0.7, 0.84, 0.04, 0.34, 0.16, HEAD, part=901), box(L2 - 0.01, -0.7, 0.84, 0.04, 0.34, 0.16, HEAD, part=901),
+        box(-L2 + 0.01, 0.84, 0.8, 0.04, 0.22, 0.4, TAIL, part=902), box(-L2 + 0.01, -0.84, 0.8, 0.04, 0.22, 0.4, TAIL, part=902),
+    ]
+    return p
+
+
+def fire_engine():
+    """CGDIS fire engine: red, cab in front, equipment body with white stripes, ladder on the roof, blue lamps."""
+    L2, W2 = 4.5, 1.25
+    grey = _c("vehicles", "fire_grey")
+    p = [
+        *wheels((-2.6, -1.3, 2.75), 1.08, d=1.0, w=0.32),
+        hexa(-L2, L2, -W2, W2, 0.42, 1.3, FIRE_RED, front=0.1),                                  # chassis level
+        hexa(-L2, 2.3, -W2, W2, 1.3, 3.0, FIRE_RED, side=0.04),                                   # equipment body
+        hexa(2.3, 4.4, -1.22, 1.22, 1.3, 2.75, FIRE_RED, front=0.35, side=0.05),                  # cab
+        hexa(3.05, 4.42, -1.18, 1.18, 1.75, 2.62, GLASS, front=0.32, part=913),                   # windscreen
+        box(2.75, 0, 1.75, 0.55, W2 * 2 + 0.03, 0.75, GLASS, part=920),                           # cab side windows
+        box(-1.1, 0, 1.0, 6.7, W2 * 2 + 0.04, 0.32, WHITE, part=930),                             # white stripes
+        box(-1.1, 0, 2.62, 6.7, W2 * 2 + 0.04, 0.3, WHITE, part=930),
+        box(3.35, 0, 1.0, 2.2, W2 * 2 + 0.04, 0.32, WHITE, part=930),
+        box(-L2 + 0.04, 0, 1.0, 0.06, W2 * 2 - 0.1, 0.32, WHITE, part=930),
+        # shutters: darker panels between the stripes
+        *[box(x, s * (W2 + 0.012), 1.4, 1.5, 0.03, 1.14, _c("vehicles", "fire_red_dark"), part=934) for x in (-3.4, -1.7, 0.0, 1.55)
+          for s in (-1, 1)],
+        # roof ladder: two rails and rungs
+        box(-1.0, 0.55, 3.0, 6.4, 0.1, 0.16, grey, part=933), box(-1.0, -0.55, 3.0, 6.4, 0.1, 0.16, grey, part=933),
+        *[box(x, 0, 3.02, 0.08, 1.1, 0.1, grey, part=933) for x in np.arange(-4.0, 2.2, 0.55)],
+        box(3.3, 0, 2.75, 0.32, 1.9, 0.12, _c("vehicles", "light_bar"), part=932),                                # light bar on the cab
+        box(3.3, 0.6, 2.83, 0.26, 0.62, 0.13, BLUE_LAMP, part=915),
+        box(3.3, -0.6, 2.83, 0.26, 0.62, 0.13, BLUE_LAMP, part=915),
+        box(-4.3, 1.0, 3.0, 0.22, 0.22, 0.16, BLUE_LAMP, part=915), box(-4.3, -1.0, 3.0, 0.22, 0.22, 0.16, BLUE_LAMP, part=915),
+        box(L2 - 0.01, 0.85, 0.85, 0.04, 0.34, 0.18, HEAD, part=901), box(L2 - 0.01, -0.85, 0.85, 0.04, 0.34, 0.18, HEAD, part=901),
+        box(-L2 + 0.01, 1.0, 0.7, 0.04, 0.24, 0.3, TAIL, part=902), box(-L2 + 0.01, -1.0, 0.7, 0.04, 0.24, 0.3, TAIL, part=902),
+    ]
+    return p
+
+
+
+
+CAR_COLOURS = {n: _c("vehicles", "car_" + n)   # warm, slightly muted: they sit on a painted map
+               for n in ("red", "blue", "white", "black", "silver", "yellow", "green", "teal")}
+VAN_COLOURS = {n: _c("vehicles", "van_" + n) for n in ("white", "silver", "blue")}
+BUS_LIVERIES = {n: _c("vehicles", "bus_" + n) for n in ("avl", "rgtr")}
+
+
+# ---- v2's own ----------------------------------------------------------------------------------------------------
+
+def funicular():
+    """One cabin of the Pfaffenthal-Kirchberg funicular: a long glazed cabin, white over a grey skirt, level on its
+    slope (the real cabin's floor is stepped; the box is not). It fits its way: no wider than the track's 2.5 m and
+    no higher than its tunnels' 3 m (the tunnel view draws the tubes by those; a cabin 2.6 m by 3.4 m stuck out)."""
+    L, W, K = 14.0, 2.3, 2.9 / 3.4
+    p = [box(0, 0, 0.1, L - 1.6, W - 0.5, 0.3, DARK, part=905),
+         box(0, 0, 0.4, L, W, 0.7, _c("vehicles", "funicular_body")),
+         hexa(-L / 2, L / 2, -W / 2, W / 2, 1.1, 3.0, WHITE, front=0.5, back=0.5),
+         hexa(-L / 2 + 0.6, L / 2 - 0.6, -W / 2 + 0.1, W / 2 - 0.1, 3.0, 3.35, _c("vehicles", "funicular_roof"), side=0.2),
+         box(0, 0, 1.35, L - 1.8, W + 0.04, 1.3, GLASS, part=903)]
+    for x in (-4.2, 0.0, 4.2):
+        for s in (-1, 1):
+            p.append(box(x, s * (W / 2 + 0.03), 0.5, 1.3, 0.05, 2.2, _c("vehicles", "funicular_stripe"), part=911))
+    return [(v * np.array([1.0, 1.0, K]), col, part) for v, col, part in p]
+
+
+# The sizes the viewer's simulation moves them by (v2/web/src/vehicles.ts SIZES: length, width, height in metres;
+# the viewer refuses a release whose models differ). A model is stretched along its length to its size.
+SIZES = {"car": (4.4, 1.8, 1.45), "van": (5.4, 2.0, 2.2), "bus": (12.0, 2.55, 3.1), "police": (4.7, 1.85, 1.5),
+         "ambulance": (5.9, 2.1, 2.6), "fire": (8.5, 2.5, 3.2), "tram_end": (9.5, 2.65, 3.6), "tram_mid": (8.7, 2.65, 3.6),
+         "train_cab": (26.8, 2.9, 4.6), "train_coach": (26.8, 2.9, 4.6), "train_loco": (19.0, 2.9, 4.6),
+         "funicular": (14.0, 2.4, 2.9)}
+
+BODY = (TINT, 1.0)
+
+
+def vehicles():
+    """kind -> (parts, the colours an instance may have; [] for one livery)."""
+    cols = lambda d: [list(c) for c in d.values()]  # noqa: E731
+    return {
+        "car": (car(BODY), cols(CAR_COLOURS)), "van": (van(BODY), cols(VAN_COLOURS)), "bus": (bus(BODY), cols(BUS_LIVERIES)),
+        "police": (police(), []), "ambulance": (ambulance(MARK_RED), []), "fire": (fire_engine(), []),
+        "tram_end": (tram(True), []), "tram_mid": (tram(False), []),
+        "train_cab": (coach(True), []), "train_coach": (coach(False), []), "train_loco": (loco(), []),
+        "funicular": (funicular(), []),
+    }
+
+
+# ---- the objects of events (layer 13) ----------------------------------------------------------------------------
+# Drawn from photographs of each event at its place (30 Nov 2026, the owner: "look at the picture of the same day
+# on that location"): the Christmas market's dark wooden chalets under fir garlands and warm lights, its tall
+# fir with a star; the Octave fair's bright stalls, its white marquee and its roundabout; the white market tents
+# of the Eimaischen with pottery on their tables; the black roofed stages of the music nights. No people and no
+# cars are in them (the brief), and nothing of the light: a lamp is a part of class "glow", lit by the viewer once
+# the sun is low. An object's front is its +x side.
+
+GLOW = 940
+WOOD, WOOD_DARK, WOOD_PALE = _c("events", "wood"), _c("events", "wood_dark"), _c("events", "wood_pale")
+FIR = _c("events", "fir")
+BULB = _c("events", "bulb")
+CANVAS = _c("events", "canvas")
+RED, CREAM, GOLD = _c("events", "red"), _c("events", "cream"), _c("events", "gold")
+BLACK, STEEL = _c("events", "black"), _c("events", "steel")
+VIOLET, ORANGE = _c("events", "violet"), _c("events", "orange")
+
+
+def faces(Q, colour, part=None):
+    """A part given as its faces: rows of four corners (a triangle repeats its last)."""
+    return np.array(Q, float).reshape(-1, 4, 3), colour, part
+
+
+def frustum(cx, cy, z0, z1, r0, r1, colour, n=8, turn=0.0, part=None, stripes=None):
+    """A cone's slice with n flat sides, radius r0 at z0 and r1 at z1, and its top (a tent's roof, a fir's tier, a
+    roundabout). stripes: colours taken in turn by the sides, each side then a part of its own."""
+    a = turn + np.arange(n + 1) * 2 * np.pi / n
+    lo = np.column_stack([cx + r0 * np.cos(a), cy + r0 * np.sin(a), np.full(n + 1, z0)])
+    hi = np.column_stack([cx + r1 * np.cos(a), cy + r1 * np.sin(a), np.full(n + 1, z1)])
+    sides = [[lo[i], lo[i + 1], hi[i + 1], hi[i]] for i in range(n)]
+    top = [[hi[i], hi[i + 1], (cx, cy, z1), (cx, cy, z1)] for i in range(n)] if r1 > 1e-6 else []
+    if stripes:
+        return [faces([q], stripes[i % len(stripes)], part) for i, q in enumerate(sides)] + ([faces(top, stripes[0], part)] if top else [])
+    return [faces(sides + top, colour, part)]
+
+
+def bulbs(points, size=0.24, colour=BULB):
+    return [box(x, y, z, size, size, size, colour, part=GLOW) for x, y, z in points]
+
+
+def chalet():
+    """A Christmas market's chalet: dark boards, a counter open to the front, a wooden roof with its ridge along
+    the front, a fir garland and a string of lights under the eave."""
+    D, W = 2.4, 3.2
+    p = [box(0, 0, 0.0, D, W, 2.2, WOOD_DARK),
+         box(D / 2 + 0.01, 0, 1.0, 0.04, W - 0.7, 0.95, _c("events", "counter_chalet"), part=903),            # the open counter
+         box(D / 2 + 0.2, 0, 0.92, 0.4, W - 0.3, 0.08, WOOD_PALE),                          # its shelf
+         box(D / 2 + 0.3, -0.7, 1.0, 0.16, 0.3, 0.2, RED), box(D / 2 + 0.3, 0.1, 1.0, 0.16, 0.3, 0.16, GOLD),
+         box(D / 2 + 0.3, 0.8, 1.0, 0.16, 0.3, 0.22, CREAM),
+         hexa(-D / 2 - 0.45, D / 2 + 0.45, -W / 2 - 0.3, W / 2 + 0.3, 2.2, 3.15, WOOD, front=D / 2 + 0.45, back=D / 2 + 0.45),
+         box(D / 2 + 0.45, 0, 2.08, 0.14, W + 0.5, 0.16, FIR)]
+    p += bulbs([(D / 2 + 0.55, y, 1.98) for y in np.arange(-W / 2 - 0.1, W / 2 + 0.11, 0.6)])
+    p += bulbs([(x, s * (W / 2 + 0.3), 2.0 + (D / 2 + 0.45 - abs(x)) * 0.5) for x in (-1.1, -0.55, 0.0, 0.55, 1.1) for s in (-1, 1)])
+    return p
+
+
+def market_tent():
+    """A market's white tent (the Eimaischen's): four posts, a pointed white roof, a table of pottery."""
+    p = [box(sx * 1.4, sy * 1.4, 0.0, 0.08, 0.08, 2.1, STEEL) for sx in (-1, 1) for sy in (-1, 1)]
+    p.append(box(0, 0, 2.05, 3.0, 3.0, 0.22, CANVAS))
+    p += frustum(0, 0, 2.27, 3.15, 2.12, 0.0, CANVAS, n=4, turn=np.pi / 4)
+    p.append(box(0.5, 0, 0.72, 0.9, 2.3, 0.08, WOOD_PALE))
+    for y, c in zip(np.linspace(-0.95, 0.95, 7), (ORANGE, _c("events", "pottery_blue"), RED, GOLD, _c("events", "pottery_green"), CREAM, _c("events", "pottery_violet"))):
+        p.append(box(0.5, y, 0.8, 0.24, 0.2, 0.2, c))
+    return p
+
+
+def fair_stall():
+    """A fairground stall (the Octave's Maertchen): a painted trailer open to the front under a striped awning, a
+    lit sign along its roof."""
+    D, W = 2.4, 5.0
+    p = [box(0, 0, 0.3, D, W, 2.3, (TINT, 1.0)),
+         box(D / 2 + 0.01, 0, 1.1, 0.04, W - 0.6, 1.1, _c("events", "counter_stall"), part=903),
+         box(D / 2 + 0.25, 0, 1.0, 0.5, W - 0.2, 0.1, CREAM),
+         box(0, 0, 2.6, D + 0.1, W + 0.1, 0.12, (TINT, 0.8)),
+         box(D / 2 - 0.1, 0, 2.72, 0.12, W - 0.4, 0.5, CREAM),
+         box(D / 2 - 0.02, 0, 2.82, 0.06, W - 1.0, 0.3, GOLD, part=GLOW)]
+    n = 10
+    for i in range(n):                                                                    # the awning's stripes
+        y0 = -W / 2 + i * W / n
+        q = [(D / 2, y0, 2.6), (D / 2 + 1.1, y0, 2.25), (D / 2 + 1.1, y0 + W / n, 2.25), (D / 2, y0 + W / n, 2.6)]
+        p.append(faces([q], RED if i % 2 == 0 else CANVAS))
+    p += bulbs([(D / 2 + 1.12, y, 2.1) for y in np.arange(-W / 2 + 0.25, W / 2, 0.6)])
+    return p
+
+
+def marquee():
+    """The big white tent over the fair's tables: posts, a ridged roof, rows of tables under it."""
+    L, W = 16.0, 9.0
+    p = [box(x, s * (W / 2 - 0.1), 0.0, 0.14, 0.14, 2.9, STEEL) for x in np.linspace(-L / 2 + 0.1, L / 2 - 0.1, 5) for s in (-1, 1)]
+    p.append(box(0, 0, 2.8, L, W, 0.25, CANVAS))
+    p.append(hexa(-L / 2, L / 2, -W / 2, W / 2, 3.05, 4.9, CANVAS, side=W / 2, front=1.2, back=1.2))
+    for x in np.linspace(-L / 2 + 2.0, L / 2 - 2.0, 5):
+        for y in (-2.4, 0.0, 2.4):
+            p.append(box(x, y, 0.7, 0.8, 1.8, 0.08, WOOD_PALE))
+    return p
+
+
+def fir(height=12.0):
+    """The market's tall fir: four tiers, a star, and lights wound round it."""
+    k = height / 12.0
+    p = [box(0, 0, 0.0, 0.5 * k, 0.5 * k, 1.4 * k, WOOD_DARK)]
+    tiers = ((1.2, 4.6, 3.3, 1.5), (3.9, 7.1, 2.6, 1.0), (6.4, 9.4, 1.9, 0.55), (8.7, 11.4, 1.2, 0.0))
+    for z0, z1, r0, r1 in tiers:
+        p += frustum(0, 0, z0 * k, z1 * k, r0 * k, r1 * k, FIR, n=8)
+    p.append(box(0, 0, 11.2 * k, 0.9 * k, 0.9 * k, 0.9 * k, GOLD, part=GLOW))
+    pts = []
+    for z0, z1, r0, r1 in tiers:
+        for j, t in enumerate(np.linspace(0.06, 0.9, 16)):
+            a = j * 2.4 + z0
+            r = (r0 + (r1 - r0) * t) * k + 0.05
+            pts.append((r * np.cos(a), r * np.sin(a), (z0 + (z1 - z0) * t) * k))
+    return p + bulbs(pts[0::2], size=0.3 * k) + bulbs(pts[1::4], size=0.3 * k, colour=RED) + bulbs(pts[3::4], size=0.3 * k, colour=_c("events", "bulb_blue"))
+
+
+def roundabout():
+    """A fair's roundabout: a round floor, a striped roof on a drum, lamps round its rim."""
+    p = frustum(0, 0, 0.0, 0.4, 4.0, 4.0, RED, n=12)
+    p += frustum(0, 0, 0.4, 3.3, 0.9, 0.9, CREAM, n=12)
+    p += frustum(0, 0, 3.0, 3.35, 4.3, 4.3, GOLD, n=12)
+    p += frustum(0, 0, 3.35, 5.1, 4.3, 0.3, None, n=12, stripes=(RED, CREAM))
+    p.append(box(0, 0, 5.1, 0.3, 0.3, 0.5, GOLD, part=GLOW))
+    for i in range(12):
+        a = i * np.pi / 6
+        p.append(box(3.3 * np.cos(a), 3.3 * np.sin(a), 0.4, 0.08, 0.08, 2.6, GOLD))
+        if i % 2 == 0:
+            p.append(box(2.6 * np.cos(a + 0.26), 2.6 * np.sin(a + 0.26), 1.0, 0.9, 0.35, 0.7, CANVAS))   # a horse, as a block
+    p += bulbs([(4.4 * np.cos(a), 4.4 * np.sin(a), 3.05) for a in np.arange(0, 2 * np.pi, np.pi / 12)])
+    return p
+
+
+def arch():
+    """A market's gate: two posts in fir, a beam, the market's name in lights (as a lit band)."""
+    p = [box(0, s * 4.0, 0.0, 0.5, 0.5, 4.6, FIR) for s in (-1, 1)]
+    p.append(box(0, 0, 4.6, 0.5, 8.9, 0.7, FIR))
+    p.append(box(0.27, 0, 4.72, 0.06, 6.6, 0.42, GOLD, part=GLOW))
+    p += bulbs([(0.3, s * 4.0, z) for s in (-1, 1) for z in np.arange(0.6, 4.4, 0.6)])
+    return p
+
+
+def stage():
+    """A concert's stage: a deck, four trussed towers, a high roof, a dark back with a lit screen, loudspeakers at
+    its sides and lamps along the roof's front. Seen from 30 degrees up, a roof hides what is behind its front
+    edge and under it by 0.58 m a metre: the deck is shallow and the roof high, so the screen shows under it."""
+    D, W = 7.0, 14.0
+    p = [box(0, 0, 0.0, D, W, 1.4, BLACK),
+         box(0, 0, 1.4, D - 0.2, W - 0.2, 0.06, _c("events", "deck")),                           # the deck's floor
+         box(-D / 2 + 0.15, 0, 1.4, 0.3, W, 8.0, BLACK),
+         box(-D / 2 + 0.34, 0, 1.9, 0.06, W - 3.0, 4.4, VIOLET, part=GLOW),
+         box(-D / 2 + 0.36, -2.6, 2.6, 0.06, 3.2, 2.4, _c("events", "screen_blue"), part=GLOW),
+         box(-D / 2 + 0.36, 2.9, 3.4, 0.06, 2.6, 2.0, _c("events", "screen_pink"), part=GLOW)]
+    p += [box(sx * (D / 2 - 0.3), sy * (W / 2 - 0.3), 1.4, 0.5, 0.5, 8.2, STEEL) for sx in (-1, 1) for sy in (-1, 1)]
+    p.append(hexa(-D / 2 - 0.3, D / 2 + 0.5, -W / 2 - 0.3, W / 2 + 0.3, 9.6, 10.3, BLACK, front=0.8, side=0.5))
+    p.append(box(D / 2 + 0.15, 0, 9.2, 0.3, W, 0.4, STEEL))
+    p += [box(D / 2 - 0.6, s * (W / 2 + 0.9), 0.0, 1.2, 1.2, 4.2, BLACK) for s in (-1, 1)]
+    cols = (VIOLET, _c("events", "screen_blue"), BULB, _c("events", "screen_pink"))
+    p += [box(D / 2 + 0.15, y, 8.85, 0.36, 0.36, 0.36, cols[i % 4], part=GLOW) for i, y in enumerate(np.arange(-W / 2 + 0.8, W / 2, 1.2))]
+    return p
+
+
+def pumpkin():
+    """A big pumpkin of the Halloween weekend, its face lit from inside."""
+    p = frustum(0, 0, 0.0, 0.45, 0.5, 0.75, ORANGE, n=8)
+    p += frustum(0, 0, 0.45, 0.95, 0.75, 0.45, ORANGE, n=8)
+    p.append(box(0, 0, 0.95, 0.14, 0.14, 0.25, FIR))
+    p += [box(0.72, s * 0.22, 0.55, 0.06, 0.18, 0.16, BULB, part=GLOW) for s in (-1, 1)]
+    p.append(box(0.74, 0, 0.3, 0.06, 0.46, 0.1, BULB, part=GLOW))
+    return p
+
+
+STALL_COLOURS = [list(_c("events", "stall_" + n)) for n in ("yellow", "red", "blue", "green", "orange")]
+
+
+# ---- Winterkids (the Knuedler in the Christmas season) and the other squares' big things ---------------------------
+# The owner, 1 Dec 2026, of the chalets and the fir first drawn there: "this is not like the actuall christmas
+# market in this place". The city's page for the season (vdl.lu, "Winterkids", 20 Nov 2026 to 3 Jan 2027) names
+# what stands on Place Guillaume II: a ride of flying reindeer, a giant slide ridden on a tube, trampolines, and a
+# chalet whose front is an advent calendar. How they are arranged it does not say.
+
+RIDE_BLUE, RIDE_WHITE = _c("events", "ride_blue"), _c("events", "ride_white")
+ADVENT_RED, ADVENT_GREEN, NET = _c("events", "advent_red"), _c("events", "advent_green"), _c("events", "net")
+
+
+def wedge(x0, x1, y0, y1, z0, za, zb, colour, part=None):
+    """A box whose top slopes from height za at x0 to zb at x1."""
+    b = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)]
+    t = [(x0, y0, za), (x1, y0, zb), (x1, y1, zb), (x0, y1, za)]
+    return np.array(b + t, float), colour, part
+
+
+def slide():
+    """The giant slide: a wooden tower with stairs at one end, a white run of three lanes down from it between blue
+    rails, lamps along the rails. It is ridden towards +x."""
+    p = [box(-11.0, 0, 0.0, 3.0, 5.4, 8.2, WOOD),
+         hexa(-12.8, -9.2, -3.0, 3.0, 8.2, 9.6, WOOD_DARK, front=1.8, back=1.8),
+         wedge(-9.5, 10.0, -2.6, 2.6, 0.0, 7.6, 0.7, RIDE_WHITE),
+         box(12.0, 0, 0.0, 4.0, 5.2, 0.7, RIDE_WHITE)]
+    for y in (-2.7, 2.7):
+        p.append(wedge(-9.5, 10.0, y - 0.12, y + 0.12, 0.0, 8.3, 1.4, RIDE_BLUE))
+    for y in (-0.87, 0.87):
+        p.append(wedge(-9.5, 10.0, y - 0.05, y + 0.05, 0.0, 7.72, 0.82, RIDE_BLUE))
+    p += bulbs([(x, s * 2.7, 8.45 - (x + 9.5) * (6.9 / 19.5)) for x in np.arange(-9.0, 10.0, 1.6) for s in (-1, 1)])
+    return p
+
+
+def reindeer_ride():
+    """The ride of flying reindeer: a round floor, a mast, a striped canopy, and six sleighs each behind its
+    reindeer, some up and some down."""
+    p = frustum(0, 0, 0.0, 0.35, 5.0, 5.0, ADVENT_RED, n=12)
+    p += frustum(0, 0, 0.35, 6.2, 0.5, 0.4, CREAM, n=8)
+    p += frustum(0, 0, 5.6, 7.2, 5.2, 0.3, None, n=12, stripes=(ADVENT_RED, CREAM))
+    p.append(box(0, 0, 7.2, 0.4, 0.4, 0.6, GOLD, part=GLOW))
+    for i in range(6):
+        a, up = i * np.pi / 3, 1.0 + (1.6 if i % 2 else 0.5)
+        c, s = np.cos(a), np.sin(a)
+        p.append(box(3.6 * c, 3.6 * s, up, 1.3, 1.3, 0.7, ADVENT_RED))                     # the sleigh
+        p.append(box(3.6 * c - 1.3 * s, 3.6 * s + 1.3 * c, up + 0.15, 0.7, 0.7, 0.85, WOOD))   # its reindeer, ahead of it
+        p.append(box(3.6 * c - 1.8 * s, 3.6 * s + 1.8 * c, up + 0.9, 0.35, 0.35, 0.4, WOOD_DARK))
+        p.append(box(3.6 * c, 3.6 * s, up + 0.7, 0.07, 0.07, 5.6 - up - 0.7, GOLD))        # the arm it hangs from
+    p += bulbs([(5.3 * np.cos(a), 5.3 * np.sin(a), 5.65) for a in np.arange(0, 2 * np.pi, np.pi / 12)])
+    return p
+
+
+def trampolines():
+    """Four trampolines side by side, each between two masts with a beam over it (the ropes hang from it)."""
+    p = []
+    for i in range(4):
+        y = (i - 1.5) * 3.4
+        p += [box(0, y, 0.45, 2.8, 2.8, 0.12, NET), box(0, y, 0.0, 3.0, 3.0, 0.45, RIDE_BLUE),
+              box(-1.6, y, 0.0, 0.12, 0.12, 6.0, RIDE_WHITE), box(1.6, y, 0.0, 0.12, 0.12, 6.0, RIDE_WHITE),
+              box(0, y, 5.9, 3.3, 0.12, 0.12, RIDE_WHITE)]
+    return p
+
+
+def advent_house():
+    """The advent-calendar house: a tall chalet whose front is 24 doors in four rows, red, green and gold, lit from
+    behind; a counter at its foot."""
+    D, W, Ht = 6.0, 8.4, 6.6
+    p = [box(0, 0, 0.0, D, W, Ht, WOOD_DARK),
+         hexa(-D / 2 - 0.5, D / 2 + 0.5, -W / 2 - 0.4, W / 2 + 0.4, Ht, Ht + 2.4, WOOD, side=W / 2 + 0.4),
+         box(D / 2 + 0.01, 0, 0.9, 0.04, W - 1.6, 1.1, _c("events", "counter_chalet"), part=903),
+         box(D / 2 + 0.25, 0, 0.82, 0.5, W - 1.2, 0.08, WOOD_PALE)]
+    cols = (ADVENT_RED, ADVENT_GREEN, GOLD)
+    for r in range(4):
+        for c in range(6):
+            p.append(box(D / 2 + 0.03, (c - 2.5) * 1.25, 2.3 + r * 1.05, 0.06, 0.85, 0.8, cols[(r * 6 + c * 5 + r) % 3], part=GLOW))
+    p += bulbs([(D / 2 + 0.55, y, Ht - 0.05) for y in np.arange(-W / 2, W / 2 + 0.01, 0.7)])
+    return p
+
+
+def big_wheel():
+    """A big wheel of 32 m (Place de la Constitution's): two legs, a rim of 24 pieces with a cabin under every
+    second, a hub, lamps round the rim. It turns in the plane across its front (x is its front)."""
+    R, cz = 15.0, 17.0
+    p = [box(0, s * 6.0, 0.0, 1.0, 1.0, cz, RIDE_WHITE) for s in (-1, 1)]
+    p += [box(0, 0, 0.0, 6.0, 14.0, 0.6, RIDE_WHITE), box(0, 0, cz - 0.5, 1.4, 1.4, 1.0, ADVENT_RED)]
+    for i in range(24):
+        a = i * np.pi / 12
+        y, z = R * np.cos(a), cz + R * np.sin(a)
+        p.append(box(0, y, z - 0.25, 0.5, 2.6 if abs(np.sin(a)) > 0.7 else 1.2, 0.5 if abs(np.sin(a)) > 0.7 else 2.6, RIDE_WHITE))
+        if i % 2 == 0:
+            p.append(box(0, y, z - 2.0, 1.6, 1.4, 1.5, ADVENT_RED if i % 4 else GOLD))
+    p += [box(0, 0, cz - 0.2, 0.3, 2 * R, 0.4, RIDE_WHITE), box(0, 0, cz - R, 0.3, 0.4, 2 * R, RIDE_WHITE)]     # two spokes' lines
+    p += bulbs([(0.4, R * np.cos(a), cz + R * np.sin(a)) for a in np.arange(0, 2 * np.pi, np.pi / 24)], size=0.4)
+    return p
+
+
+def pyramid():
+    """A Christmas pyramid: three round storeys of wood, each smaller than the one under it, lamps at their rims,
+    and its sails on top."""
+    p = []
+    for z0, z1, r in ((0.0, 3.2, 4.2), (3.2, 6.2, 3.2), (6.2, 8.8, 2.2)):
+        p += frustum(0, 0, z0, z0 + 0.3, r + 0.4, r + 0.4, WOOD_DARK, n=8)
+        p += frustum(0, 0, z0 + 0.3, z1, r * 0.55, r * 0.55, WOOD, n=8)
+        p += [box((r - 0.2) * np.cos(a), (r - 0.2) * np.sin(a), z0 + 0.3, 0.2, 0.2, z1 - z0 - 0.3, WOOD_PALE) for a in np.arange(0, 2 * np.pi, np.pi / 4)]
+        p += bulbs([((r + 0.3) * np.cos(a), (r + 0.3) * np.sin(a), z0 + 0.4) for a in np.arange(0, 2 * np.pi, np.pi / 8)])
+    p += [box(0, 0, 8.8, 0.3, 0.3, 1.6, WOOD_DARK), box(0, 0, 10.3, 9.0, 0.9, 0.1, WOOD_PALE), box(0, 0, 10.32, 0.9, 9.0, 0.1, WOOD_PALE)]
+    return p
+
+
+def objects():
+    """kind -> (parts, the colours an instance may have)."""
+    return {"chalet": (chalet(), []), "market_tent": (market_tent(), []), "fair_stall": (fair_stall(), STALL_COLOURS),
+            "marquee": (marquee(), []), "fir": (fir(), []), "roundabout": (roundabout(), []), "arch": (arch(), []),
+            "stage": (stage(), []), "pumpkin": (pumpkin(), []),
+            "slide": (slide(), []), "reindeer_ride": (reindeer_ride(), []), "trampolines": (trampolines(), []),
+            "advent_house": (advent_house(), []), "big_wheel": (big_wheel(), []), "pyramid": (pyramid(), [])}
+
+
+# ---- construction sites (layer 13; v2/layers/works.py) ------------------------------------------------------------
+# What stands on a site, as on the city's own: a fence of panels on concrete feet, a cabin, an excavator at rest,
+# a heap of earth, pallets, and over a building site a tower crane.
+
+FENCE, FENCE_FOOT = _c("works", "fence"), _c("works", "fence_foot")
+CABIN, CABIN_BAND = _c("works", "cabin"), _c("works", "cabin_band")
+MACHINE, MACHINE_DARK = _c("works", "machine_yellow"), _c("works", "machine_dark")
+EARTH, PALLET = _c("works", "earth"), _c("works", "pallet")
+BAR_RED, BAR_WHITE = _c("works", "barrier_red"), _c("works", "barrier_white")
+
+
+def beam(a, b, width, thick, colour, y=0.0):
+    """A straight beam from a to b, each (x, z), `width` across (along y, about `y`) and `thick` deep."""
+    (xa, za), (xb, zb) = a, b
+    L = math.hypot(xb - xa, zb - za) or 1.0
+    nx, nz = -(zb - za) / L * thick / 2, (xb - xa) / L * thick / 2
+    c = [(xa + nx, za + nz), (xb + nx, zb + nz), (xb - nx, zb - nz), (xa - nx, za - nz)]
+    lo = [(x, y - width / 2, z) for x, z in c]
+    hi = [(x, y + width / 2, z) for x, z in c]
+    return faces([lo, hi] + [[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)], colour)
+
+
+def site_fence():
+    """One panel of site fence, 2.5 m along y: mesh in a steel frame on two concrete feet, a red and white board."""
+    W, H = 2.5, 2.0
+    p = [box(0, s * (W / 2 - 0.2), 0.0, 0.6, 0.24, 0.14, FENCE_FOOT) for s in (-1, 1)]
+    p.append(box(0, 0, 0.14, 0.05, W, H - 0.14, FENCE))
+    p += [box(0, -W / 2 + 0.25 + i * 0.5, 0.95, 0.08, 0.5, 0.26, BAR_RED if i % 2 == 0 else BAR_WHITE) for i in range(5)]
+    return p
+
+
+def site_cabin():
+    """A site cabin: a container 6 m long (along y) on blocks, a blue band under its roof, a door and a window in
+    its front (+x)."""
+    D, W, H = 2.4, 6.0, 2.6
+    return [box(0, 0, 0.0, D - 0.4, W - 0.4, 0.18, MACHINE_DARK),
+            box(0, 0, 0.18, D, W, H, CABIN),
+            box(0, 0, 0.18 + H - 0.34, D + 0.04, W + 0.04, 0.32, CABIN_BAND),          # ends 2 cm under the roof
+            box(D / 2 + 0.02, -1.7, 0.18, 0.04, 0.9, 2.0, MACHINE_DARK),
+            box(D / 2 + 0.02, 0.9, 1.15, 0.04, 1.7, 0.85, GLASS, part=913)]
+
+
+def excavator():
+    """A tracked excavator at rest: two tracks, the yellow house with its cab, the boom up and the stick down to
+    the bucket on the ground. Its front is +x."""
+    p = [box(0, s * 0.95, 0.0, 3.6, 0.5, 0.72, MACHINE_DARK) for s in (-1, 1)]
+    p += [box(-0.2, 0, 0.72, 3.1, 2.3, 1.0, MACHINE),
+          box(-1.35, 0, 1.72, 0.8, 2.1, 0.5, MACHINE_DARK),                # the engine's cover
+          hexa(0.0, 1.35, -1.1, -0.1, 1.72, 2.9, MACHINE, front=0.25),      # the cab
+          box(1.14, -0.6, 1.95, 0.04, 0.8, 0.7, GLASS, part=913),
+          beam((0.9, 1.7), (3.5, 3.9), 0.34, 0.42, MACHINE, y=0.45),         # boom
+          beam((3.5, 3.9), (4.5, 1.2), 0.3, 0.34, MACHINE, y=0.45),          # stick
+          hexa(4.1, 4.95, -0.1, 1.0, 0.0, 1.2, MACHINE_DARK, back=0.35)]     # bucket
+    return p
+
+
+def earth_heap():
+    """A heap of dug earth."""
+    return frustum(0, 0, 0.0, 1.7, 2.9, 0.5, EARTH, n=7, turn=0.3) + frustum(1.6, 1.2, 0.0, 0.9, 1.6, 0.3, EARTH, n=6)
+
+
+def pallets():
+    """Two stacks of pallets with what came on them."""
+    return [box(0, -0.75, 0.0, 1.2, 1.0, 0.15, PALLET), box(0, -0.75, 0.15, 1.1, 0.9, 0.8, CABIN),
+            box(0, 0.75, 0.0, 1.2, 1.0, 0.15, PALLET), box(0, 0.75, 0.15, 1.1, 0.9, 0.5, FENCE_FOOT),
+            box(0, 0.75, 0.65, 1.2, 1.0, 0.15, PALLET), box(0, 0.75, 0.8, 1.1, 0.9, 0.45, BAR_RED)]
+
+
+def tower_crane():
+    """A tower crane: a foot of ballast, a lattice mast of 30 m drawn as a slender tower, the cab, a jib of 28 m
+    forward (+x) and a counter-jib of 9 m with its ballast, the tie's two rods over the tower's top."""
+    H = 30.0
+    p = [box(0, 0, 0.0, 4.0, 4.0, 0.8, FENCE_FOOT), box(0, 0, 0.8, 1.5, 1.5, H - 0.8, MACHINE)]
+    p += [box(0, 0, z, 1.56, 1.56, 0.14, MACHINE_DARK) for z in np.arange(3.0, H - 1.0, 3.0)]      # the mast's frames
+    p += [box(0.3, -1.2, H - 2.4, 1.6, 1.2, 1.9, CABIN), box(1.12, -1.2, H - 1.9, 0.04, 1.0, 1.0, GLASS, part=913),
+          box(9.5, 0, H, 28.0, 1.0, 0.9, MACHINE),                                                  # jib (to x = 23.5)
+          box(-6.0, 0, H, 9.0, 1.2, 0.5, MACHINE), box(-9.0, 0, H - 1.6, 2.4, 1.6, 1.6, FENCE_FOOT), # counter-jib, ballast
+          box(0, 0, H + 0.9, 1.0, 1.0, 5.0, MACHINE),                                                # the tower's top
+          beam((0.0, H + 5.9), (16.0, H + 0.9), 0.12, 0.12, MACHINE_DARK), beam((0.0, H + 5.9), (-9.5, H + 0.5), 0.12, 0.12, MACHINE_DARK),
+          box(16.0, 0, H - 8.0, 0.08, 0.08, 8.0, MACHINE_DARK), box(16.0, 0, H - 8.5, 0.5, 0.5, 0.5, MACHINE_DARK)]   # the rope and its hook
+    return p
+
+
+def site_objects():
+    """kind -> (parts, colours): what stands on a construction site."""
+    return {"site_fence": (site_fence(), []), "site_cabin": (site_cabin(), []), "excavator": (excavator(), []),
+            "earth_heap": (earth_heap(), []), "pallets": (pallets(), []), "tower_crane": (tower_crane(), [])}
+
+
+# ---- street furniture (layer 10) ---------------------------------------------------------------------------------
+# A street lamp is a thing that stands in the street, not a point of light in the air (the owner, 1 Dec 2026:
+# "street lights are not good"). Three kinds, as the city has them: a lantern on a post in a street or on a path,
+# a tall mast with an arm over a big street, a lantern on a bracket on a house's wall. Its +x side is its street's.
+# The glass is of class "glow": the viewer lights it once the sun is low.
+
+LAMP_POLE, LAMP_CAP, LAMP_GLASS = _c("furniture", "lamp_pole"), _c("furniture", "lamp_cap"), _c("furniture", "lamp_glass")
+
+
+def lamp_post():
+    return [box(0, 0, 0.0, 0.34, 0.34, 0.5, LAMP_POLE),                    # foot
+            box(0, 0, 0.5, 0.16, 0.16, 3.5, LAMP_POLE),                    # post
+            box(0, 0, 4.0, 0.5, 0.5, 0.1, LAMP_CAP),                       # the lantern's floor
+            box(0, 0, 4.1, 0.42, 0.42, 0.5, LAMP_GLASS, part=GLOW),        # lantern
+            hexa(-0.34, 0.34, -0.34, 0.34, 4.6, 4.86, LAMP_CAP, front=0.2, back=0.2, side=0.2)]    # its roof
+
+
+def lamp_tall():
+    return [box(0, 0, 0.0, 0.4, 0.4, 0.6, LAMP_POLE),
+            box(0, 0, 0.6, 0.2, 0.2, 7.9, LAMP_POLE),                      # mast
+            box(0.7, 0, 8.3, 1.6, 0.14, 0.14, LAMP_POLE),                  # arm over the street
+            box(1.3, 0, 8.12, 0.9, 0.36, 0.18, LAMP_CAP),                  # head
+            box(1.3, 0, 8.04, 0.7, 0.26, 0.08, LAMP_GLASS, part=GLOW)]     # its glass, underneath
+
+
+def lamp_wall():
+    return [box(0.25, 0, 3.55, 0.5, 0.08, 0.08, LAMP_POLE),                # bracket out of the wall
+            box(0.5, 0, 3.0, 0.4, 0.4, 0.08, LAMP_CAP),
+            box(0.5, 0, 3.08, 0.34, 0.34, 0.42, LAMP_GLASS, part=GLOW),
+            hexa(0.5 - 0.28, 0.5 + 0.28, -0.28, 0.28, 3.5, 3.7, LAMP_CAP, front=0.16, back=0.16, side=0.16)]
+
+
+def furniture():
+    """kind -> (parts, colours). In the order of v2/layers/lamps.py's kinds: POST, TALL, WALL."""
+    return {"lamp_post": (lamp_post(), []), "lamp_tall": (lamp_tall(), []), "lamp_wall": (lamp_wall(), [])}
+
+
+# ---- meshes ------------------------------------------------------------------------------------------------------
+
+PART_CLASS = {901: "head", 902: "tail", 903: "lit_glass", 913: "glass", 920: "glass", 915: "blue", 940: "glow"}
+
+
+def mesh(parts, length=None):
+    """Flat faces of a list of boxes: (n, 10) float32 rows x y z, normal, r g b, code (see the module's head).
+    length: the model is stretched along x to this length (its boxes' own extent is its length)."""
+    rows = []
+    for v, col, part in parts:
+        tint = col[0] == TINT
+        c = np.full(3, col[1]) if tint else np.array(col, float) / 255
+        cls = PART_CLASS.get(part, "glass" if (not tint and tuple(col) == GLASS) else "paint")
+        code = CLASSES[cls] + (16 if tint else 0)
+        centre = v.reshape(-1, 3).mean(axis=0)
+        # a box's faces without its underside (never seen), or a part given as its faces (faces())
+        for q in (v if v.ndim == 3 else [v[list(f)] for f in FACES[1:]]):
+            n = np.cross(q[1] - q[0], q[2] - q[0])
+            if np.linalg.norm(n) < 1e-9:
+                n = np.cross(q[2] - q[0], q[3] - q[0])
+            ln = np.linalg.norm(n)
+            if ln < 1e-9:
+                continue                                     # a face pulled in to nothing
+            n /= ln
+            if np.dot(n, q.mean(axis=0) - centre) < 0:
+                n = -n
+            for i in (0, 1, 2, 0, 2, 3):                 # the quad as two triangles
+                rows.append([*q[i], *n, *c, code])
+    M = np.array(rows, np.float32)
+    if length is not None:
+        x0, x1 = float(M[:, 0].min()), float(M[:, 0].max())
+        k = length / (x1 - x0)
+        M[:, 0] = (M[:, 0] - (x0 + x1) / 2) * k
+        nrm = M[:, 3:6] * np.array([1 / k, 1, 1], np.float32)       # a stretched face's normal
+        M[:, 3:6] = nrm / np.linalg.norm(nrm, axis=1, keepdims=True)
+    return M
+
+
+def extent(M):
+    """A mesh's box: (x0, y0, z0), (x1, y1, z1)."""
+    return M[:, :3].min(0), M[:, :3].max(0)
+
+
+def build_all():
+    """Every model: (the mesh of all, their list). A vehicle is stretched to the simulation's length; an object's
+    size is its own box."""
+    out, info, first = [], [], 0
+    for kind, (parts, colours) in {**vehicles(), **objects(), **furniture(), **site_objects()}.items():
+        M = mesh(parts, SIZES[kind][0] if kind in SIZES else None)
+        lo, hi = extent(M)
+        size = list(SIZES[kind]) if kind in SIZES else [round(float(v), 3) for v in hi - lo]
+        info.append({"kind": kind, "first": first, "count": len(M), "size": size, "colours": colours,
+                     "box": [[round(float(v), 3) for v in lo], [round(float(v), 3) for v in hi]]})
+        out.append(M)
+        first += len(M)
+    return np.concatenate(out), info
+
+
+def build(ctx):
+    """Stage layer_models: models.bin (float32, ten a vertex) and models.json."""
+    M, info = build_all()
+    M.astype("<f4").tofile(ctx.out / "models.bin")
+    (ctx.out / "models.json").write_text(json.dumps({"vertex_floats": 10, "classes": CLASSES, "models": info}))
+    return {"models": len(info), "vertices": int(len(M))}

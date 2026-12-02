@@ -1,6 +1,7 @@
 // Loading the release: index.json, tiles and data files. Data tiles (g.bin, k.bin, i.bin, h.bin) are rows of bytes
 // delta-coded per byte and zlib-compressed (v2/layers/common.py pack_bin): decoded exactly with DecompressionStream.
 
+import type { LightsConfig } from "./lights.ts";
 import type { CutawaysIndex } from "./cutaways.ts";
 import { limiter, retry } from "./loadq.ts";
 
@@ -20,8 +21,12 @@ export interface ReleaseIndex {
   depth_cm: [number, number];
   extent_px: [number, number, number, number];
   light: { e0: number; n0: number; step: number; width: number; height: number; zbase: number;
-    encoding: { building_unit_m: number; tree_unit_m: number; structure_unit_m: number } };
-  night: { windows: number; lamps: number };
+    encoding: { building_unit_m: number; tree_unit_m: number; structure_unit_m: number; cover_steps?: number } };
+  /** The water's flow (v2/layers/flow.py): a grid of `step` metres from (e0, n0), in `file` (four bytes a cell). */
+  flow?: { e0: number; n0: number; step: number; width: number; height: number; file: string };
+  /** lamp_floats: the numbers a lamp in lamps.bin (5: E, N, ground z, heading, kind; before: 3, a point of light);
+   * lamp_kinds: the kinds' models. */
+  night: { windows: number; lamps: number; lamp_floats?: number; lamp_kinds?: string[] };
   config: LightConfig;
   palette: Record<string, Record<string, { rgb: [number, number, number] }>>;
   polygon_en: [number, number][];
@@ -29,6 +34,11 @@ export interface ReleaseIndex {
   tunnels?: { file: string; tubes: number; casemates: number; depth_cm: [number, number] };
   /** Landmark cutaways: their tiles under cutaways/<name>/ (releases built before them have none). */
   cutaways?: CutawaysIndex;
+  /** The models of the vehicles and of the events' objects: their list and their mesh (releases before them: none,
+   *  and vehicles are boxes). */
+  models?: { file: string; mesh: string };
+  /** The events of the area and where their objects stand (releases before them: none). */
+  events?: { file: string };
 }
 /** Map pixels per pixel of a tile at zoom z: 2^z over the release's detail (zoom 0 of a fine build is half a map
  *  pixel per tile pixel). A tile at zoom z covers 512 times this. */
@@ -37,7 +47,10 @@ export function levelScale(idx: { detail?: number }, z: number): number {
 }
 
 export interface LightConfig {
-  march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number };
+  march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number; refine?: number;
+    /** The shadows of the vehicles and of an event's objects (CAST_FS): the longest drawn (m along the ground), the
+     * sun's elevation under which none is drawn, and the models that cast a cone's shadow. */
+    cast?: { reach_m: number; min_el_deg: number; cones: string[] } };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
     toon: { bands: number[]; mid: number; floor: number; pale: number } };
   grade: { golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;
@@ -45,9 +58,20 @@ export interface LightConfig {
     golden_shadow_soft: number; golden_fill: number; golden_fill_tint: number[]; golden_fill_el_deg: number; shadow_soft_m: [number, number]; blue_tint: number[]; blue_level: number;
     night_tint: number[]; night_level: number; night_desaturate: number; moon_az_el_deg: [number, number];
     moon_tint: number[]; moon_direct: number; moon_shadow: number };
-  night: { window_lit_share_evening: number; window_lit_share_late: number; lamp_height_m: number; lamp_radius_px: number;
+  night: {
+    /** The light of lamps on what is round them (LIGHTS_VS): how far it reaches (m), its colour and strength, for a
+     * street lamp, a vehicle's headlamps (a cone of head_cone_deg either side, from head_height_m), its tail lamps
+     * and a blue lamp; from which sun elevation down to which it comes on (dusk_deg: fully on, off); and how a
+     * cartoon's light falls off (bands steps, banded: the share of it that is stepped). */
+    lights?: LightsConfig;
+    window_lit_share_evening: number; window_lit_share_late: number; lamp_height_m: number; lamp_radius_px: number;
     depth_eps_m: number; window_gain: number; window_halo: number; window_halo_grow: number; lamp_gain: number;
     church_glow?: number; church_warm?: number };
+  /** Moving water (the light pass's waterLook): the fastest water's speed (m/s), the seconds a streak lives, a
+   * streak's length and width (m), how much lighter and darker the streaks are, white water's strength, the share
+   * of the streaks that shows on still water, and the pixel sizes (m) from which and at which they are gone. */
+  water?: { speed_m_s: number; streak_s: number; streak_m: [number, number]; light: number; dark: number; white: number; still: number;
+    gone_px_m: [number, number] };
   /** The sky's light on a cutaway's opening: its level by day, at golden hour and at night (releases before it: none). */
   cutaway?: { sky_day: number; sky_golden: number; sky_night: number };
   seasons: Record<string, { tree: number[]; green: number[]; sat: number }> & { snow_cos: number };

@@ -409,6 +409,7 @@ class Blockers:
             from scipy.spatial import cKDTree
             self.crowns = (cKDTree(np.column_stack(crowns[:2])), np.asarray(crowns[2], float))
         self.by_layer = {}
+        self.bridges = list(bridges)
         layers = sorted({lay for lay, _ in bridges})
         for lay in layers:
             above = [g for l2, g in bridges if l2 > lay]
@@ -426,6 +427,9 @@ class Blockers:
             rr = np.where(ok, r[np.minimum(i, len(r) - 1)], 0.0)
             m |= (ok & (d < rr)).any(axis=1)
         if layer is not None:
+            if layer not in self.by_layer:                         # a layer no bridge has (a ground way's)
+                higher = [g for l2, g in self.bridges if l2 > layer]
+                self.by_layer[layer] = shapely.union_all(higher) if higher else None
             above = self.by_layer.get(layer)
             if above is not None and not above.is_empty:
                 m |= shapely.contains_xy(above, pts[:, 0], pts[:, 1])
@@ -484,6 +488,29 @@ def prepare(ed, mnt, mns, p, special, blockers=None, abutments=frozenset(), deck
                     ed["ground"][run] = surf[run]
                     w[run] = 1.0
                     ed["on_structure_m"] += float(abs(s[run[-1]] - s[run[0]]))
+        # A span OSM does not tag (rule 0c): ACT cuts every bridge out of the ground model, tagged in OSM or not.
+        # A stretch of a ground way where the surface model stands clear of the ground model, nothing covers it,
+        # the surface runs on as smoothly as a road does, and the ground just before and just after the stretch is
+        # at the surface's level, is a road on a structure: the road is the surface model there.
+        if st == "ground" and mode in ("road", "rail", "tram") and blockers is not None and len(s) >= 4:
+            sp = p["untagged_span"]
+            surf = np.nanmedian(np.stack([mns.sample(pts[:, 0] + nrm[:, 0] * o, pts[:, 1] + nrm[:, 1] * o) for o in lat]), axis=0)
+            free = ~blockers.mask(pts, layer=int(num(tg.get("layer")) or 0))
+            raised = np.isfinite(surf) & (surf - ed["ground"] > p["approach_structure_min_m"])
+            cap = p["max_grade"][grade_key(mode)] * max(ed["ds"], 0.1) + 0.3
+            m = np.r_[False, raised, False].astype(np.int8)
+            for a, b in zip(np.flatnonzero(np.diff(m) == 1), np.flatnonzero(np.diff(m) == -1) - 1):
+                if a == 0 or b == len(s) - 1 or s[b] - s[a] < sp["min_m"] or not free[a:b + 1].all():
+                    continue
+                if (np.abs(np.diff(surf[a:b + 1])) > cap).any():
+                    continue
+                if abs(ed["ground"][a - 1] - surf[a]) > cap + sp["end_tol_m"] or abs(ed["ground"][b + 1] - surf[b]) > cap + sp["end_tol_m"]:
+                    continue
+                ed["ground"] = ed["ground"].copy()
+                ed["ground"][a:b + 1] = surf[a:b + 1]
+                w[a:b + 1] = 1.0
+                ed["on_structure_m"] += float(s[b] - s[a])
+                ed["span_m"] = ed.get("span_m", 0.0) + float(s[b] - s[a])
     ed["w"] = w
     # where samples have no weight, hold the nearest observed level (a weak prior, so the profile is defined there)
     ok = (w > 0) & np.isfinite(ed["ground"])
@@ -546,25 +573,121 @@ def build(ctx):
     t = np.load(ctx.dep("fetch_trees") / "trees.npz")       # every surveyed crown (not only the scene's thinned ones)
     keep = mnt.inside(t["e"], t["n"]) & (t["h"] >= 2.0)
     crowns = (t["e"][keep], t["n"][keep], t["cmax"][keep] / 2.0 + p["crown_block_margin_m"])  # the widest extent
-    nodes, out_edges, portals, unsolved = solve_graph(edges, boundary, mnt, mns, p, chk, fps, crowns)
+    from v2.data.scene.water import load_polygons
+    water = load_polygons(ctx.dep("scene_water") / "water.json")
+    nodes, out_edges, portals, unsolved = solve_graph(edges, boundary, mnt, mns, p, chk, fps, crowns,
+                                                      shapely.union_all(list(water)) if water else None)
     ctx.write_json("graph.json", {"nodes": nodes, "edges": out_edges, "portals": portals})
     by = defaultdict(float)
     for e in out_edges:
         by[f"{e['mode']}/{e['structure']}"] += e["length"]
     return {"nodes": len(nodes), "edges": len(out_edges), "portals": len(portals), "grade_relaxed": unsolved,
             "approach_on_structure_m": round(sum(e.get("on_structure_m", 0) for e in out_edges), 1),
+            "untagged_spans": sorted({e["way"] for e in out_edges if e.get("span_m")}),
+            "tagged_bridges_on_the_ground": sorted({e["way"] for e in out_edges if e.get("tagged_bridge")}),
             "km": {k: round(v / 1000, 2) for k, v in sorted(by.items())}}
 
 
-def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None):
+def bridges_on_the_ground(edges, mnt, mns, p, blockers, water=None):
+    """OSM's bridge tag where the models show no span (rule 0d; the owner, 1 Dec 2026, of a footway at the Bock:
+    "this is floating bridge?"). A bridge (its edges that share nodes, taken together, when they make one line) is
+    a way on the ground when
+      the straight line between the ground at its two ends stands nowhere more than max_clear_m over the ground
+        under it (nothing to span: no dip, no drop),
+      that line is no steeper than a way of its kind may be (a footway down a 12 m face is a bridge off a cliff),
+      the surface model, wherever it sees the way (min_seen_share of its samples at the least), stands nowhere
+        more than max_clear_m over the ground model (no deck over the ground either),
+      and nothing passes under it: no water, no other way in the open that crosses it.
+    Such edges become structure "ground" and keep `tagged_bridge`. Returns their way ids."""
+    q = p["bridge_on_ground"]
+    br = [ed for ed in edges if ed["structure"] == "bridge" and ed["mode"] != "elevator"]
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for i, ed in enumerate(br):
+        for end in ("a", "b"):
+            parent[find(("n", ed[end]))] = find(("e", i))
+    chains = defaultdict(list)
+    for i in range(len(br)):
+        chains[find(("e", i))].append(i)
+    prof = {}
+    for i, ed in enumerate(br):
+        wd = width_lanes(ed["el"].get("tags", {}), ed["cls"], ed["mode"], p)[0]
+        pts, s = resample(ed["en"], p["sample_m"])
+        nrm = normals(pts)
+        lat = np.array(p["lateral_samples"]) * wd
+        g = np.nanmedian(np.stack([mnt.sample(pts[:, 0] + nrm[:, 0] * o, pts[:, 1] + nrm[:, 1] * o) for o in lat]), axis=0)
+        sf = np.nanmedian(np.stack([mns.sample(pts[:, 0] + nrm[:, 0] * o, pts[:, 1] + nrm[:, 1] * o) for o in lat]), axis=0)
+        prof[i] = (s, g, sf, np.isfinite(g) & np.isfinite(sf) & ~blockers.mask(pts))
+    open_ways = [(ed, shapely.linestrings(np.asarray(ed["en"], float))) for ed in edges
+                 if ed["structure"] in ("ground", "bridge", "passage") and ed["mode"] != "elevator"]
+    tree = shapely.STRtree([ln for _, ln in open_ways]) if open_ways else None
+    out = []
+    for members in chains.values():
+        # the chain as one line from one of its ends to the other (one that forks is left a bridge)
+        deg = defaultdict(int)
+        for i in members:
+            deg[br[i]["a"]] += 1; deg[br[i]["b"]] += 1
+        ends = [n for n, d in deg.items() if d == 1]
+        if len(ends) != 2 or any(d > 2 for d in deg.values()):
+            continue
+        at, left, S, G, SF, OK, s_off = ends[0], set(members), [], [], [], [], 0.0
+        while left:
+            i = next((j for j in left if at in (br[j]["a"], br[j]["b"])), None)
+            if i is None:
+                break
+            s, g, sf, ok = prof[i]
+            if br[i]["b"] == at:
+                s, g, sf, ok = s[-1] - s[::-1], g[::-1], sf[::-1], ok[::-1]
+            S.append(s + s_off); G.append(g); SF.append(sf); OK.append(ok)
+            s_off += float(s[-1])
+            at = br[i]["b"] if br[i]["a"] == at else br[i]["a"]
+            left.discard(i)
+        if left or not S:
+            continue
+        S, G, SF, OK = (np.concatenate(v) for v in (S, G, SF, OK))
+        if not (np.isfinite(G[0]) and np.isfinite(G[-1])) or S[-1] <= 0:
+            continue
+        chord = G[0] + (G[-1] - G[0]) * S / S[-1]
+        if np.nanmax(chord - G) > q["max_clear_m"] or abs(G[-1] - G[0]) / S[-1] > p["max_grade"][grade_key(br[members[0]]["mode"])]:
+            continue
+        if OK.sum() < q["min_seen_share"] * len(S) or float((SF - G)[OK].max()) > q["max_clear_m"]:
+            continue
+        own = {n for i in members for n in (br[i]["a"], br[i]["b"])}
+        under = False
+        for i in members:
+            ln = shapely.linestrings(np.asarray(br[i]["en"], float))
+            if water is not None and not water.is_empty and ln.intersects(water):
+                under = True
+            for j in (tree.query(ln, predicate="intersects") if tree is not None else []):
+                e2 = open_ways[int(j)][0]
+                if e2["a"] in own or e2["b"] in own:
+                    continue                                # it joins the bridge: it does not pass under it
+                under = True
+        if not under:
+            out += members
+    for i in out:
+        br[i]["structure"] = "ground"
+        br[i]["tagged_bridge"] = True
+    return sorted({br[i]["el"]["id"] for i in out})
+
+
+def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, water=None):
     """Heights for a list of edges (from ways_to_edges): node heights, then each edge's profile, then portals.
-    crowns: (e, n, radius) of the tree survey, to know where the surface model sees a crown, not a deck."""
+    crowns: (e, n, radius) of the tree survey, to know where the surface model sees a crown, not a deck.
+    water: the water's outline (one geometry), for the bridges that lie on the ground (bridges_on_the_ground)."""
     for ed in edges:
         tg = ed["el"].get("tags", {})
         ed["structure"] = structure(tg, p)
         if ed["mode"] == "elevator":
             ed["structure"] = "elevator"
         ed["L"] = float(np.hypot(*np.diff(ed["en"], axis=0).T).sum())
+    bridges_on_the_ground(edges, mnt, mns, p, Blockers(footprints_, crowns), water)
     sts = defaultdict(set)
     for ed in edges:
         sts[ed["a"]].add(ed["structure"]); sts[ed["b"]].add(ed["structure"])
@@ -685,6 +808,10 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None):
             rec["crossing"] = crossing_marking(tg)
         if ed.get("on_structure_m"):
             rec["on_structure_m"] = round(ed["on_structure_m"], 1)
+        if ed.get("span_m"):
+            rec["span_m"] = round(ed["span_m"], 1)
+        if ed.get("tagged_bridge"):
+            rec["tagged_bridge"] = True
         if "deck_obs" in rec_extra:
             rec["deck_obs"] = r2(rec_extra["deck_obs"])
             rec["deck_raw"] = r2(ed["deck_raw"])

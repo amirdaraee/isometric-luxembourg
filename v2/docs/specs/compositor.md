@@ -63,6 +63,17 @@ test parameters `?hour`, `?season`, `?seed`, screenshot and speed harness).
    61 MB of textures, whole after 0.25 s, the stand-ins on screen after 0.1 s. The frame is the layers' own, pixel
    for pixel (C9).
 
+10. **Models.** A vehicle (layer 12) and an event's object (layer 13) are meshes (`models.bin`, ten floats a
+   vertex: place, normal, paint, part's class) drawn where their instances stand, into the same buffers as the
+   tiles: paint, normal and class, depth-tested per pixel. Nothing of the light is in a model; the light pass
+   lights it. The day's objects are drawn before the shadow pass (they are part of the map that day: the kept
+   shadows fall on them, and what stands that day is part of the shadows' key); the vehicles after it, marched
+   in the light pass as before. Lamps (classes head, tail, blue, glow) and the lit windows of trams and trains
+   shine by their own paint once the sun is under 6 degrees. A model has an ink outline wherever its pixel's
+   neighbour is of another layer and not nearer: a car is lower than the depth a silhouette asks for and would
+   have none. Vehicles are drawn in runs of one model (the instances are sorted by model each frame, one draw a
+   model); a release without `models` draws them as boxes, as before.
+
 **Checks.**
 - C1 (gate) Switching any layer off leaves no trace of it (pixel diff against the composite rendered without it).
 - C2 (gate) Speed: first view < 0.5 s on a mid phone; pan ≥ 60 fps desktop, ≥ 30 fps mid phone, all layers on.
@@ -80,6 +91,11 @@ test parameters `?hour`, `?season`, `?seed`, screenshot and speed harness).
   pixels that differ in the frame, its depth, normals, layers and classes, shadows and colours = 0.
 - C10 (gate) That screen's first view: tile files asked for and their megabytes, within limits set from the
   measurement.
+- C11 (gate) Vehicles are drawn as their models: the first view holds pixels of a model's glass or lamps.
+- C12, C13 (gate) A picked event's objects are in the frame at its place; with `?off=events` none of their pixels
+  is left, and that frame is the frame of a day of no event, pixel for pixel: an event is objects, never a change
+  to the map.
+- C14 (gate) No event shows on a day of none; on a day of its rule an event shows by the date alone.
 - C6 (gate) Review notes and the address: a note's pin stands on the place clicked (within 1 px) and moves with
   the map; the note is kept over a reload; the address follows the view and, opened anew, gives the same view;
   without `?review` a right-click asks for no note and no pin or panel shows.

@@ -93,3 +93,68 @@ def test_a_mapped_crossing_is_striped_unless_osm_says_it_is_unmarked():
     assert crossing_marking(dict(foot, crossing="unmarked")) == ""
     assert crossing_marking(dict(foot, crossing="informal")) == ""
     assert crossing_marking({"highway": "footway", "crossing": "marked"}) == ""          # not a crossing way
+
+
+def _solve(ways, mnt, mns, **kw):
+    import shapely
+    edges, boundary = ways_to_edges(ways, mnt, shapely.geometry.box(E0, N0, E0 + 800, N0 + 400), P)
+    return solve_graph(edges, boundary, mnt, mns, P, C, **kw)
+
+
+def test_a_span_osm_does_not_tag_is_driven_at_the_surface():
+    """A ground road over a 45 m gap the ground model has cut out, the surface model showing the road across it:
+    the road keeps its level (it sank into the gap and climbed out again)."""
+    e = E0 + (np.arange(800) + 0.5); n = N0 + (np.arange(400) + 0.5)
+    E, N = np.meshgrid(e - E0, n - N0)
+    road = 300.0 - 0.08 * (E - 100)                              # the road falls 8 in 100 eastwards
+    mnt = road.copy()
+    gap = (E > 200) & (E < 245)
+    mnt[gap] = road[gap] - 10.0
+    mns = mnt.copy()
+    mns[gap & (np.abs(N - 200) < 5)] = road[gap & (np.abs(N - 200) < 5)]
+    y = N0 + 200
+    ways = [way(1, [1, 2], [(E0 + 100, y), (E0 + 350, y)], highway="primary")]
+    _, edges, _, _ = _solve(ways, Grid(mnt.astype(np.float32), E0, N0, 1.0), Grid(mns.astype(np.float32), E0, N0, 1.0))
+    ed = edges[0]
+    x = np.array(ed["en"])[:, 0] - E0
+    assert ed["structure"] == "ground" and 40 <= ed["span_m"] <= 48
+    assert np.abs(np.array(ed["z"]) - (300.0 - 0.08 * (x - 100))).max() < 0.6
+    # a hedge or a wall beside the street (the surface jumps up and down along it) is no span
+    mns2 = mnt.copy()
+    mns2[gap & (np.abs(N - 200) < 5) & ((E.astype(int) // 4) % 2 == 0)] += 10.0
+    _, edges, _, _ = _solve(ways, Grid(mnt.astype(np.float32), E0, N0, 1.0), Grid(mns2.astype(np.float32), E0, N0, 1.0))
+    assert "span_m" not in edges[0]
+
+
+def test_a_bridge_that_lies_on_the_ground_is_ground():
+    """OSM's bridge tag on a footway the models show lying on the ground, with nothing passing under it: a way on
+    the ground. With a stream under it, or standing clear of the ground, it stays a bridge."""
+    import shapely
+    e = E0 + (np.arange(800) + 0.5); n = N0 + (np.arange(400) + 0.5)
+    E, N = np.meshgrid(e - E0, n - N0)
+    mnt = np.full(E.shape, 300.0)
+    flat = Grid(mnt.astype(np.float32), E0, N0, 1.0)
+    y = N0 + 200
+    ways = [way(1, [1, 2], [(E0 + 100, y), (E0 + 200, y)], highway="footway"),
+            way(2, [2, 3], [(E0 + 200, y), (E0 + 226, y)], highway="footway", bridge="yes", layer="1"),
+            way(3, [3, 4], [(E0 + 226, y), (E0 + 300, y)], highway="footway")]
+    _, edges, _, _ = _solve(ways, flat, flat)
+    br = next(e for e in edges if e["way"] == 2)
+    assert br["structure"] == "ground" and br["tagged_bridge"] and np.abs(np.array(br["z"]) - 300.0).max() < 0.05
+    stream = shapely.geometry.box(E0 + 210, N0 + 100, E0 + 215, N0 + 300)
+    _, edges, _, _ = _solve(ways, flat, flat, water=stream)
+    assert next(e for e in edges if e["way"] == 2)["structure"] == "bridge"
+    mnt2 = mnt.copy(); mnt2[(E > 203) & (E < 223)] = 296.0        # a real one: 4 m clear of a ditch
+    _, edges, _, _ = _solve(ways, Grid(mnt2.astype(np.float32), E0, N0, 1.0), flat)
+    assert next(e for e in edges if e["way"] == 2)["structure"] == "bridge"
+    # a footbridge the surface model does not see, over a ditch or off a face, stays a bridge: the ground says so
+    mns3 = mnt2.copy()
+    _, edges, _, _ = _solve(ways, Grid(mnt2.astype(np.float32), E0, N0, 1.0), Grid(mns3.astype(np.float32), E0, N0, 1.0))
+    assert next(e for e in edges if e["way"] == 2)["structure"] == "bridge"
+    mnt4 = mnt.copy(); mnt4[E > 212] = 280.0
+    _, edges, _, _ = _solve(ways[:2], Grid(mnt4.astype(np.float32), E0, N0, 1.0), Grid(mnt4.astype(np.float32), E0, N0, 1.0))
+    assert next(e for e in edges if e["way"] == 2)["structure"] == "bridge"
+    # another way passing under it in the open keeps it a bridge too
+    ways2 = ways + [way(4, [5, 6], [(E0 + 213, y - 50), (E0 + 213, y + 50)], highway="path")]
+    _, edges, _, _ = _solve(ways2, flat, flat)
+    assert next(e for e in edges if e["way"] == 2)["structure"] == "bridge"

@@ -413,6 +413,8 @@ def build(ctx):
                                       "windows": kinds, "towers": sum(1 for w in ws if w.get("tower")),
                                       "buttresses": sum(len(w.get("buttresses", [])) for w in ws),
                                       **fronts.get(j, {"main_eave": None, "front": {"how": "no wall to lay out", "portal": False, "rose": False}})}
+    # a way through a building has a gateway in the walls it crosses (rule 37)
+    n_gates, n_gate_lost = gateways(out, fps, graph, p)
     for w in out:
         w.pop("b", None)
     # openings stand on ground (rule 36): no window the ground covers; the doors and shop fronts were placed where
@@ -438,7 +440,70 @@ def build(ctx):
             "house_windows_replaced": n_church["house_windows"], "shopfronts_removed_from_churches": n_church["shopfronts"],
             "landmark_walls": sum(v["walls"] for v in landmark_out.values()),
             "landmark_openings": sum(sum(v["openings"].values()) for v in landmark_out.values()),
-            "left_out_for_the_ground": grounded}
+            "left_out_for_the_ground": grounded, "gateways": n_gates, "openings_left_out_for_a_gateway": n_gate_lost}
+
+
+def gateways(walls, fps, graph, p):
+    """A way through a building has a gateway in each wall it crosses (params facades.gateway; the owner, 1 Dec
+    2026, of the gate tower over the Rue du Rham: "building on the road"). The 3D model's buildings are whole
+    blocks; OSM says where a street or a path runs through one at ground level (structure "passage"). Each wall of
+    that building the way's line crosses (the line run on reach_m past its ends: mappers end a passage at the wall)
+    gets a gate: centred where the line crosses, as wide along the wall as the way (its width over the cosine of
+    the crossing's angle, at most the wall less margin_m at each end), its foot at the way's level, as high as the
+    way's clearance and no higher than under_eave_m below the wall's top. A wall with no room for one min_width_m
+    wide and min_height_m high gets none. The wall's windows, doors and shop fronts that touch the gate (clear_m
+    round it) are left out. `walls` are the wall records with "b" (the building's index into `fps`).
+    Returns the number of gates and of openings left out."""
+    g = p["gateway"]
+    by_b = {}
+    for w in walls:
+        if w.get("dormer") or w.get("party") or w.get("worship") or w.get("landmark") or "b" not in w:
+            continue
+        by_b.setdefault(w["b"], []).append(w)
+    tree = STRtree(list(fps)) if len(fps) else None
+    made, lost = 0, 0
+    for e in graph["edges"]:
+        if tree is None or e["structure"] != "passage" or e["mode"] not in ("road", "path") or float(e["width"]) < g["min_width_m"]:
+            continue
+        en = np.array(e["en"], float)
+        if len(en) < 2:
+            continue
+        line = LineString(en)
+        d0, d1 = en[0] - en[1], en[-1] - en[-2]
+        d0, d1 = d0 / (np.hypot(*d0) or 1.0), d1 / (np.hypot(*d1) or 1.0)
+        long = LineString([en[0] + d0 * g["reach_m"], *en, en[-1] + d1 * g["reach_m"]])
+        s0 = np.asarray(e["s"], float) if e.get("s") else np.r_[0, np.cumsum(np.hypot(*np.diff(en, axis=0).T))]
+        for b in tree.query(line, predicate="intersects"):
+            if fps[b].intersection(line).length < min(g["min_inside_m"], 0.5 * line.length):
+                continue
+            for w in by_b.get(int(b), []):
+                (e0, n0, z0), (e1, n1, _) = w["base"]
+                L = float(w["length"])
+                x = long.intersection(LineString([(e0, n0), (e1, n1)]))
+                if x.is_empty or L < g["min_width_m"] + 2 * g["margin_m"]:
+                    continue
+                x = x if x.geom_type == "Point" else x.representative_point()
+                u = float(np.hypot(x.x - e0, x.y - n0))
+                s = float(np.clip(line.project(x), 0.0, line.length))
+                a, c = line.interpolate(max(s - 0.5, 0.0)), line.interpolate(min(s + 0.5, line.length))
+                dirn = np.array([c.x - a.x, c.y - a.y]); dirn = dirn / (np.hypot(*dirn) or 1.0)
+                cos = abs(float(dirn[0] * w["normal"][0] + dirn[1] * w["normal"][1]))
+                width = min(float(e["width"]) / max(cos, 0.5), L - 2 * g["margin_m"])
+                u = float(np.clip(u, g["margin_m"] + width / 2, L - g["margin_m"] - width / 2))
+                foot = float(np.interp(s, s0, np.asarray(e["z"], float))) - z0
+                height = min(float(e.get("clearance_m", 4.5)), float(w["height"]) - g["under_eave_m"] - max(foot, 0.0))
+                if width < g["min_width_m"] or height < g["min_height_m"]:
+                    continue
+                gate = {"u": round(u, 3), "width": round(width, 3), "foot": round(foot, 3), "height": round(height, 3), "edge": e["id"]}
+                w.setdefault("gates", []).append(gate)
+                made += 1
+                box_ = (u - width / 2 - g["clear_m"], u + width / 2 + g["clear_m"], foot + height + g["clear_m"])
+                for kind in ("windows", "doors", "shopfronts"):
+                    keep = [r for r in w.get(kind, []) if float(r[2]) <= box_[0] or float(r[0]) >= box_[1] or float(r[1]) >= box_[2]]
+                    lost += len(w.get(kind, [])) - len(keep)
+                    if kind in w:
+                        w[kind] = keep
+    return made, lost
 
 
 def stands(w, r, terrain, p):

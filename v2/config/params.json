@@ -43,7 +43,16 @@
    "min_gap_m": 0.1, "sample_m": 0.5, "outside_m": 0.5, "below_m": 0.5
   }
  },
+ "works": {
+  "about": "Construction sites (v2/layers/works.py; owner, 1 Dec 2026: \"construction sites and work, can we add that?\"). OSM maps a site as an area and says what is built; nothing says what stands on it, so each is drawn by one rule: a fence of panels every panel_m along its outline; inside, inset_m from the outline, on the points of a grid of grid_m tried in an order that is a hash of the site's id: a cabin on sites of cabin_min_m2 or more, an excavator, a heap of earth and pallets on sites of machine_min_m2 or more, a tower crane on sites of crane_min_m2 or more where a building is built (construction one of crane_for, or not given). A piece that cannot stand by the rules an event's objects stand by is left out.",
+  "panel_m": 2.5, "inset_m": 1.2, "grid_m": 2.0, "cabin_min_m2": 150, "machine_min_m2": 300, "crane_min_m2": 800,
+  "crane_for": ["building", "residential", "commercial", "apartments", "office", "retail", "industrial", "house", "hotel", "school", "yes"]
+ },
  "facades": {
+  "gateway": {
+   "about": "A way through a building has a gateway in each wall it crosses (owner, 1 Dec 2026, of the gate tower over the Rue du Rham: \"building on the road\"). OSM's passages (tunnel=building_passage, covered=yes) of roads and paths min_width_m wide or more, at least min_inside_m (or half their length) inside the building; the way's line is run on reach_m past its ends to meet the wall. The gate is as wide as the way, margin_m from the wall's ends at the least, as high as the way's clearance, under_eave_m under the wall's top at the most, min_height_m high at the least; openings within clear_m of it are left out. Drawn as a tunnel's mouth is (geometry.portal_mesh).",
+   "min_width_m": 1.5, "reach_m": 1.5, "min_inside_m": 2.0, "margin_m": 0.4, "under_eave_m": 1.0, "min_height_m": 2.0, "clear_m": 0.3
+  },
   "on_ground": {
    "about": "Openings stand on ground (owner, 28 Nov 2026, of a door opening onto a cliff and windows half under rock). A window is left out where the ground near_m outside its wall covers more than buried_share of its height. A door or shop front has ground where that ground is no more than hang_m under its foot (else it hangs) and the ground front_m before it no more than drop_m under it (else it opens onto a drop); one the ground partly covers has. The house rule places none without ground: the windows it would have replaced stay, and the door goes to the next bay or wall that has ground (a first build left the door out after the windows had made way for it: blank walls). Doors of places of worship and landmarks stay as described.",
    "near_m": 0.6, "buried_share": 0.5, "hang_m": 1.0, "front_m": 2.0, "drop_m": 1.5
@@ -199,8 +208,12 @@
    "about": "A trunk does not stand against a building's wall (owner, 27 Nov 2026: \"tree in the building\", a 12 m birch 0.4 m from a low building's wall, its crown over the roof). A tree nearer than clear_m to a building's outline is put straight out from the wall, clear_m from it; where that place is nearer than clear_m to any building, or in water, the tree is left out. Before: 81 trees of the test area stood within 1 m of a wall, 18 within 0.25 m.",
    "clear_m": 1.5
   },
+  "way_clear": {
+   "about": "A trunk does not stand on a way (owner, 1 Dec 2026: a trunk through a footbridge at the Bock; 167 of the test area's 11,943 trunks stood on a carriageway or a track, 404 on a path or a stair). The survey's point is the crown's top, and a street tree's crown hangs over the street. Such a tree is put straight out from the way's line to clear_m beyond its edge; where that place is on another way, against a building, in water or on a face, the tree is left out. A tree whose top stays under_deck_m or more under a bridge's deck stands under the bridge and stays.",
+   "clear_m": 0.4, "under_deck_m": 1.0
+  },
   "off_faces": {
-   "about": "A trunk cannot stand on the face of a wall or a cliff (owner, 25 Nov 2026: trees where they should not be). The survey's point is the crown's top, which can hang over a face. Such a tree's trunk is put on the nearest ground that is not a face (terrain class cliff), within its measured crown's radius plus margin_m (min_reach_m at least, max_reach_m at most): above the point if there is such ground (a tree leans out over a drop from its top), else below it. The crown's top stays at its measured height above the sea, so the tree's own height is its top above its new foot; a tree with no such ground in reach, or whose height would leave the survey's range, is left out.",
+   "about": "A trunk cannot stand on the face of a wall or a cliff (owner, 25 Nov 2026: trees where they should not be). The survey's point is the crown's top, which can hang over a face. Such a tree's trunk is put on the nearest ground that is not a face and not lower than the point, within its measured crown's radius plus margin_m (min_reach_m at least, max_reach_m at most): a tree leans out over a drop from its top. The crown's top stays at its measured height above the sea, so the tree's own height is its top above its new foot; a tree with no such ground in reach, or too low to be a tree there, is left out. A face is what is drawn as rock (the cliff cells, the steep cells beside them, the small gaps between them) and the cells that touch it; and no tree is put at a face's foot (owner, 30 Nov 2026, of trees on a cliff over the railway whose trunks stood up the rock: 'there are trees in places they should not be for example cliffs'. Until then a face was the cliff cells only, and a tree with no ground above went to the foot).",
    "margin_m": 1.0, "min_reach_m": 1.5, "max_reach_m": 4.0
   },
   "crown_shape": {
@@ -243,6 +256,14 @@
   "approach_structure_min_m": 1.0,
   "crown_block_margin_m": 0.5,
   "approach_deck_tol_m": 1.0,
+  "untagged_span": {
+   "about": "A span OSM does not tag (owner, 1 Dec 2026, of the Montée de Clausen below the Bock: \"not good\"; the road dipped 5 m into a 45 m gap of the ground model and rose again). A stretch of a ground road or track, min_m long or more, where the surface model stands approach_structure_min_m clear of the ground model, nothing covers it, the surface runs on within the grade cap from sample to sample, and the ground one sample before and after is within the cap + end_tol_m of the surface: the road is the surface model there.",
+   "min_m": 8.0, "end_tol_m": 1.0
+  },
+  "bridge_on_ground": {
+   "about": "OSM's bridge tag where the models show no span (owner, 1 Dec 2026, of a footway at the Bock: \"this is floating bridge?\"). A bridge (its edges that share nodes, as one line) is a way on the ground when the straight line between the ground at its two ends stands nowhere more than max_clear_m over the ground under it and is no steeper than a way of its kind may be, the surface model stands nowhere more than max_clear_m over the ground model where it sees the way (min_seen_share of its samples at the least), and nothing passes under it (no water, no other way in the open). Of the test area's 70 bridges, one: the footway of the note.",
+   "max_clear_m": 1.0, "min_seen_share": 0.5
+  },
   "deck_lateral_m": 0.35,
   "deck_outlier_m": 2.0,
   "node_search_m": 3.0,
@@ -260,7 +281,18 @@
   "side_m": 2.0,
   "max_cand": 8,
   "gap_samples": 5,
-  "running_side": {"tram": "right", "train": "left"},
+  "running_side": {"tram": "right", "train": "right", "bus": "right"},
+  "wrong_way_cost": 3.0,
+  "back_cost": 4.0,
+  "city_bus_agencies": ["6"],
+  "funicular": {
+   "about": "transports.public.lu, 'Funiculaire' (page of 10 Apr 2024): a run of 63 seconds, 140 seconds of waiting between runs, one installation of two cabins off peak, both at peak. Its hours and what counts as peak are not published: it runs while trains call at Pfaffenthal-Kirchberg, and the peak hours here are an assumption.",
+   "run_s": 63, "wait_s": 140, "margin_s": 600, "cabin_m": 14.0,
+   "station_stops": ["000200417051"],
+   "peak_hours": [[6.5, 9.5], [16.0, 19.0]]
+  },
+  "twin_min_m": 1.5,
+  "twin_m": 8.0,
   "covered_within_m": 15.0
  },
  "checks": {
@@ -272,6 +304,8 @@
   "deck_min_clearance_m": 2.0,
   "graph_min_component_share": 0.97,
   "transit_min_match_share": 0.99,
+  "transit_min_bus_share": 0.97,
+  "transit_both_ways_min_m": 3.0,
   "building_max_overlap_m2": 1.0,
   "building_max_overlap_share": 0.02,
   "facade_window_min_gap_m": 0.3,
@@ -318,6 +352,10 @@
   "vehicles_on_road_share": 0.995,
   "transit_on_track_share": 0.995,
   "vehicle_jump_m": 0.5,
+  "vehicle_overlap_s_per_h": 0.25,
+  "bus_missed_share": 0.01,
+  "bus_late_p90_s": 60,
+  "stuck_in_area_per_h": 10,
   "vehicle_frame_s": 0.0333,
   "fade_guard_share": 0.001,
   "sim_day_sample_s": 20,
@@ -333,6 +371,20 @@
   "first_view_files": 130,
   "first_view_mb": 24,
   "speed_pan_fps_phone": 30
+ },
+ "water_flow": {
+  "about": "The water's flow for the viewer's moving water (v2/layers/flow.py; the owner, 1 Dec 2026: 'water effect and current?'). A grid of step_m over the drawn water: a cell flows the way the nearest OSM waterway line is drawn (downstream), smoothed over smooth_m, at the line's kind's speed (1: the fastest the viewer shows), slower within bank_m of the water's edge (down to bank_speed of it); water further than still_m from any line stands still. A weir has white water on it (weir_m either side) and for foam_m downstream, fading.",
+  "step_m": 1.0, "still_m": 40.0, "smooth_m": 3.0, "bank_m": 3.0, "bank_speed": 0.3, "weir_m": 1.5, "foam_m": 12.0,
+  "speed": {"river": 1.0, "stream": 0.8, "canal": 0.35, "ditch": 0.3, "drain": 0.3}
+ },
+ "lamps": {
+  "about": "Where street lamps stand (v2/layers/lamps.py; the owner, 1 Dec 2026: 'street lights are not good'). OSM has 108 in the test area; a lamp stands where it is mapped and, where none is, along every lit street and path: one every spacing_m of the way's kind, on alternate sides (both from both_sides_width_m), kerb_m beyond the carriageway (path_kerb_m beside a path, deck_inset_m inside a bridge deck's edge). Lit: tagged lit=yes or the like; untagged, the kinds in lit_by_default. Not within min_gap of its spacing of another lamp, not where the ground at the kerb is more than max_drop_m off the street's. tall: the kinds with a mast and an arm (a lamp of the map within 14 m of one is tall too). wall_lamps: a house at the kerb gets a lantern on its wall.",
+  "spacing_m": {"default": 30.0, "primary": 34.0, "secondary": 34.0, "tertiary": 32.0, "primary_link": 34.0, "residential": 28.0, "living_street": 26.0,
+                "unclassified": 30.0, "pedestrian": 24.0, "footway": 28.0, "path": 32.0, "cycleway": 32.0, "steps": 20.0, "service": 30.0},
+  "tall": ["primary", "secondary", "tertiary", "primary_link", "secondary_link", "tertiary_link"],
+  "lit_by_default": ["primary", "secondary", "tertiary", "primary_link", "secondary_link", "tertiary_link", "residential", "living_street",
+                     "unclassified", "pedestrian"],
+  "both_sides_width_m": 9.0, "kerb_m": 0.8, "path_kerb_m": 0.4, "deck_inset_m": 0.4, "min_gap": 0.55, "max_drop_m": 1.5, "wall_lamps": true
  },
  "tunnels": {
   "about": "The tunnel tubes of the tunnel view (v2/layers/tunnels.py). sample_m: spacing of the casemate galleries' samples (the graph's edges keep their own). An indoor or passage edge is underground, and drawn, when at least underground_share of its samples lie a clearance or more under the ground. portal_face_m: how far out of a tunnel's end layer 4 draws its portal (geometry.portal_mesh); a tube ends there. junction: where tubes join at a node, a wall is left out as far as it runs inside another of them (looked for every step_m, up to max_m along the wall, against the other tube's first `segments` segments, slack_m inside its edge).",

@@ -51,8 +51,9 @@ def colour_layer(name):
         idx0 = run_tiles(sc_folder, g, t, tiles, layer_writer(name, name in LOSSLESS), folder / "0", q=QUALITY,
                          workers=ctx.workers)
         lv = levels_for(tiles)
-        idx = pyramid(folder, idx0, lv, lossless=name in LOSSLESS, q=QUALITY, has_ids=name in ("transport", "buildings", "structures", "trees"))
-        write_index(folder, name, idx, ["k.bin"] + (["i.bin"] if name in ("transport", "buildings", "structures", "trees") else []))
+        ids = name in ("transport", "buildings", "structures", "trees", "trees_bare")
+        idx = pyramid(folder, idx0, lv, lossless=name in LOSSLESS, q=QUALITY, has_ids=ids)
+        write_index(folder, name, idx, ["k.bin"] + (["i.bin"] if ids else []))
         return {"layer": name, "tiles_z0": len(idx0), "levels": lv, "note": OUT_OF_SCOPE_NOTE.get(name, ""),
                 "bytes_z0": sum(p.stat().st_size for p in (folder / "0").iterdir())}
     build.__name__ = f"layer_{name}"
@@ -134,28 +135,46 @@ def layer_light(ctx):
     return {"shape": list(hm.shape), "bytes": (ctx.out / "shadow_a.bin").stat().st_size + (ctx.out / "shadow_b.bin").stat().st_size}
 
 
-# ------------------------------------------------------------------------------------------------ layers 10, 12, 15
-def layer_night(ctx):
-    from v2.layers.data import night_data
+def layer_flow(ctx):
+    """Layer 3's flow: which way the water runs and how fast, for the viewer's moving water (flow.bin)."""
+    from v2.layers import flow
     from v2.layers.render import Renderer
     sc = Scene(ctx.dep("scene"))
     g, t = _osm(ctx)
-    win, lamps = night_data(Renderer(sc, g, t))
+    A, meta = flow.build(Renderer(sc, g, t), ctx.params["water_flow"], json.loads(g.read_text())["elements"])
+    (ctx.out / "flow.bin").write_bytes(pack_bin(A))
+    ctx.write_json("flow.json", meta, indent=1)
+    return {k: meta[k] for k in ("width", "height", "cells", "flowing", "white", "lines", "weirs") if k in meta}
+
+
+# ------------------------------------------------------------------------------------------------ layers 10, 12, 15
+def layer_night(ctx):
+    from v2.layers.data import lamp_data, night_data
+    from v2.layers.render import Renderer
+    sc = Scene(ctx.dep("scene"))
+    g, t = _osm(ctx)
+    R = Renderer(sc, g, t)
+    win, _ = night_data(R)
+    lamps, count = lamp_data(R, ctx.params["lamps"])
     (ctx.out / "windows.bin").write_bytes(win.tobytes())
     (ctx.out / "lamps.bin").write_bytes(lamps.tobytes())
-    ctx.write_json("night.json", {"windows": len(win), "lamps": len(lamps), "window_floats": 8, "lamp_floats": 3})
-    return {"windows": int(len(win)), "lamps": int(len(lamps))}
+    # a lamp: local E, N, z of the ground at its foot, the way its arm points, its kind (lamps.py POST, TALL, WALL)
+    ctx.write_json("night.json", {"windows": len(win), "lamps": len(lamps), "window_floats": 8, "lamp_floats": 5,
+                                  "lamp_kinds": ["lamp_post", "lamp_tall", "lamp_wall"], "lamps_by": count})
+    return {"windows": int(len(win)), "lamps": int(len(lamps)), "lamps_by": count}
 
 
 def layer_vehicles(ctx):
     from v2.layers.data import transit_data, vehicles_data
+    from v2.data.scene.access import way_tags
     sc = Scene(ctx.dep("scene"))
-    v = vehicles_data(sc)
+    v = vehicles_data(sc, way_tags(json.loads((ctx.dep("fetch_osm_transport") / "transport.json").read_text())["elements"]))
     ctx.write_json("vehicles.json", v)
     tr = transit_data(sc, ctx.params["transit"])
     ctx.write_json("transit.json", tr)
     return {"roads": len(v["roads"]), "edges": len(v["edges"]), "transit_paths": len(tr["shapes"]),
-            "trips": len(tr["trips"]), "by_kind": {k: sum(1 for t in tr["trips"] if t["k"] == k) for k in ("tram", "train", "funicular")}}
+            "trips": len(tr["trips"]),
+            "by_kind": {k: sum(1 for t in tr["trips"] if t["k"] == k) for k in ("tram", "train", "bus", "funicular")}}
 
 
 def layer_labels(ctx):
@@ -229,14 +248,20 @@ def _merged_tile(job):
                       q=90 if z >= FAR_LOSSY_FROM_ZOOM else 101)
 
 
-def layer_far(ctx):
+def layer_far_bare(ctx):
+    """The merged set of the leafless months (layer-07-trees.md, "Bare trees"): as layer_far, with the bare trees in
+    the trees' place."""
+    return layer_far(ctx, {"trees": "trees_bare"}, "far_bare")
+
+
+def layer_far(ctx, swap=None, name="far"):
     """The merged set (tiles-hosting.md "The merged set", PLAN_V2 section 5): the colour layers merged into one tile set
     by depth (the nearest surface per pixel, ties to the later layer, the relief multiplied onto the ground under
     it: _merged_tile), so a view loads one set of tiles instead of seven. k = layer * FAR_K + the layer's class. The viewer draws
     this set while every colour layer is on and no cutaway is, and the layers themselves otherwise; the frame is
     the same either way (check C9)."""
     from concurrent.futures import ProcessPoolExecutor
-    src = {L: str(ctx.dep(f"layer_{L}") / "tiles") for L in COLOUR_LAYERS}
+    src = {L: str(ctx.dep(f"layer_{(swap or {}).get(L, L)}") / "tiles") for L in COLOUR_LAYERS}
     idx = {L: json.loads((Path(src[L]) / "index.json").read_text())["tiles"] for L in COLOUR_LAYERS}
     out = ctx.out / "tiles"
     jobs = []
@@ -252,13 +277,13 @@ def layer_far(ctx):
         res.setdefault(z, {})
         if dm is not None:
             res[z][name] = dm
-    d = {"layer": "far", "tile_px": TILE, "levels": max(res), "from_zoom": FAR_FROM_ZOOM, "k_step": FAR_K,
+    d = {"layer": name, "tile_px": TILE, "levels": max(res), "from_zoom": FAR_FROM_ZOOM, "k_step": FAR_K,
          "tiles": {str(z): v for z, v in res.items()}, "files": ["c.webp", "g.bin", "k.bin"]}
     (out / "index.json").write_text(json.dumps(d, separators=(",", ":")))
     return {"from_zoom": FAR_FROM_ZOOM, "tiles": {z: len(v) for z, v in res.items()}}
 
 
-RELEASE_LAYERS = COLOUR_LAYERS + ["buffers", "far"]
+RELEASE_LAYERS = COLOUR_LAYERS + ["buffers", "far", "trees_bare", "far_bare"]
 
 
 def release(ctx):
@@ -291,18 +316,25 @@ def release(ctx):
     idx["extent_px"] = [v * TILE // LINE for v in (min(tx), min(ty), max(tx) + 1, max(ty) + 1)]       # map pixels
     for name, files in (("layer_light", ["light.json", "shadow_a.bin", "shadow_b.bin"]),
                         ("layer_night", ["night.json", "windows.bin", "lamps.bin"]),
+                        ("layer_flow", ["flow.bin"]),
                         ("layer_vehicles", ["vehicles.json", "transit.json"]),
                         ("layer_labels", ["labels.json"]),
+                        ("layer_models", ["models.json", "models.bin"]),
+                        ("layer_events", ["events.json"]),
                         ("layer_tunnels", ["tunnels.json"])):
         for f in files:
             os.symlink(ctx.dep(name) / f, ctx.out / f)
     idx["tunnels"] = json.loads((ctx.dep("layer_tunnels") / "meta.json").read_text())
+    # the vehicles' and the events' models (layers 12 and 13), and the events' list
+    idx["models"] = {"file": "models.json", "mesh": "models.bin"}
+    idx["events"] = {"file": "events.json"}
     # the landmark cutaways: a small layer of its own above layer 5 (its tiles under cutaways/<landmark>/), shown
     # only while the viewer's cutaway toggle is on
     os.symlink(ctx.dep("layer_cutaways") / "tiles", ctx.out / "cutaways")
     idx["cutaways"] = json.loads((ctx.dep("layer_cutaways") / "tiles" / "index.json").read_text())
     idx["light"] = json.loads((ctx.dep("layer_light") / "light.json").read_text())
     idx["night"] = json.loads((ctx.dep("layer_night") / "night.json").read_text())
+    idx["flow"] = json.loads((ctx.dep("layer_flow") / "flow.json").read_text())
     from v2.config import CONFIG
     idx["config"] = json.loads((CONFIG / "light.json").read_text())
     idx["palette"] = json.loads((CONFIG / "palette.json").read_text())

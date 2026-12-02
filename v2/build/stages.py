@@ -76,8 +76,8 @@ def graph() -> Graph:
               doc="facade layout per wall: floors, windows, doors and shop fronts; the church rule on places of worship; "
                   "the openings of landmarks as they are"),
         Stage("scene_trees", trees.build, deps=("fetch_trees", "scene_buildings", "scene_water", "scene_terrain",
-                                                "fetch_osm_ground", "fetch_osm_transport", "fetch_city_trees"),
-              params=_p("trees"), code=GEO + ("v2.data.scene.tree_species",),
+                                                "fetch_osm_ground", "fetch_osm_transport", "fetch_city_trees", "scene_transport"),
+              params=_p("trees", "terrain"), code=GEO + ("v2.data.scene.tree_species", "v2.layers.cliffs"),
               raw=lambda area: [REPO / "v2/config/tree_species.json"],
               doc="LiDAR trees, each given a species by rule, thinned over buildings, never to a pole"),
         Stage("scene_groundcover", groundcover.build, deps=("scene_buildings", "scene_trees"), params=_p("groundcover"),
@@ -90,15 +90,15 @@ def graph() -> Graph:
               raw=lambda area: [REPO / "web/public/data/landmarks.json", REPO / "web/public/data/places.json",
                                 v1_work() / "terrain.npz"],
               doc="v1's landmarks and places, back in LUREF metres"),
-        Stage("scene_transport", transport.build, deps=("fetch_osm_transport", "scene_terrain", "scene_buildings", "fetch_trees"),
+        Stage("scene_transport", transport.build, deps=("fetch_osm_transport", "scene_terrain", "scene_buildings", "fetch_trees", "scene_water"),
               params=_p("transport"), code=GEO + ("v2.data.scene.profile",),
               doc="roads, rail and tram graph with height profiles, bridges and tunnels"),
         Stage("scene_structures", structures.build, deps=("scene_transport", "scene_terrain", "fetch_osm_transport"),
               raw=lambda area: [REPO / "v2/data/structures/viaducts.json", REPO / "v2/data/structures/bridges.json"], code=GEO,
               doc="the modelled viaducts (piers, arches, deck) and the other bridges' supports as data"),
-        Stage("scene_transit", transit.build, deps=("scene_transport",), params=_p("transit"),
-              raw=lambda area: [raw_dir() / params()["transit"]["gtfs_dir"]], code=GEO,
-              doc="GTFS trams and trains matched onto the rail graph"),
+        Stage("scene_transit", transit.build, deps=("scene_transport", "fetch_osm_transport"), params=_p("transit"),
+              raw=lambda area: [raw_dir() / params()["transit"]["gtfs_dir"]], code=GEO + ("v2.data.scene.access",),
+              doc="GTFS trams and trains matched onto the rail graph, buses onto the roads"),
         Stage("scene", scene.build, deps=("scene_terrain", "scene_water", "scene_buildings", "scene_facades", "scene_trees",
                                           "scene_places", "scene_transport", "scene_structures", "scene_transit",
                                           "scene_groundcover", "scene_roofs"),
@@ -115,7 +115,7 @@ def graph() -> Graph:
               doc="terrain complete; buildings sit on it"),
         Stage("check_buildings", dc.check_buildings, deps=("scene_buildings",), **chk, doc="closed, valid, non-overlapping footprints"),
         Stage("check_facades", dc.check_facades, deps=("scene_facades", "scene_buildings", "scene_terrain"), **chk, doc="facade layout sanity"),
-        Stage("check_trees", dc.check_trees, deps=("scene_trees", "scene_buildings", "scene_water", "scene_terrain"), **chk,
+        Stage("check_trees", dc.check_trees, deps=("scene_trees", "scene_buildings", "scene_water", "scene_terrain", "scene_transport"), **chk,
               doc="no trees inside buildings or water or on a cliff's face; crowns, heights and species by their rules"),
         Stage("check_groundcover", dc.check_groundcover, deps=("scene_groundcover", "scene_buildings", "fetch_osm_ground"),
               **{**chk, "code": chk["code"] + ("v2.data.scene.groundcover",)},
@@ -129,7 +129,8 @@ def graph() -> Graph:
         Stage("check_structures", dc.check_structures, deps=("scene_structures", "scene_transport", "scene_terrain"),
               **dict(chk, raw=lambda area: [REPO / "v2/data/exceptions.json", REPO / "v2/data/structures/bridges.json"]),
               doc="viaducts: piers reach the ground, deck on the graph"),
-        Stage("check_transit", dc.check_transit, deps=("scene_transit",), **chk, doc="trams and trains matched to rails"),
+        Stage("check_transit", dc.check_transit, deps=("scene_transit", "scene_transport"), **chk,
+              doc="trams and trains matched to rails, each direction on its own track; buses to roads"),
         Stage("check_places", dc.check_places, deps=("scene_places",), **chk, doc="places round-trip to v1 pixels"),
         Stage("check_no_patching", rc.check_no_patching, kind="check", params=_p("checks"), code=("v2.checks.framework", "v2.build.stages"),
               raw=lambda area: sorted((REPO / "v2").rglob("*.py")), doc="brief 1: no stage edits finished art (grep gate)"),
@@ -152,7 +153,8 @@ def graph() -> Graph:
 
 LAYER_CODE = GEO + CAM + ("v2.layers.common", "v2.layers.raster", "v2.layers.geometry", "v2.layers.render", "v2.layers.detail",
                           "v2.layers.tiles", "v2.layers.light", "v2.layers.data", "v2.data.scene.facades",
-                          "v2.layers.art_a", "v2.layers.bakeoff", "v2.config.art", "v2.layers.tree_forms", "v2.layers.cliffs")
+                          "v2.layers.art_a", "v2.layers.bakeoff", "v2.config.art", "v2.layers.tree_forms", "v2.layers.cliffs",
+                          "v2.layers.bare")
 
 
 def _art(area):
@@ -193,8 +195,10 @@ def _art_raw(area):
 def phase1(g0_checks) -> list:
     """Phase 1 (PLAN_V2 section 10): the code layers on the test area, the viewer's data and the gate G1 checks."""
     from v2.layers import stages as L
-    from v2.checks import layer_checks as lc, g1_checks as gc, light_checks as hc, line_checks as lic
+    from v2.checks import layer_checks as lc, g1_checks as gc, light_checks as hc, line_checks as lic, event_checks as ec
+    from v2.checks import lamp_checks as lpc, tree_checks as tc2
     from v2.build import report1
+    from v2.layers import events, models
     base = ("scene", "fetch_osm_ground", "fetch_osm_transport")
     lay = dict(code=LAYER_CODE, raw=_layer_raw, params=_detail)
     art = dict(lay, params=_art, raw=_art_raw)
@@ -202,15 +206,30 @@ def phase1(g0_checks) -> list:
                **(art if i >= 4 else lay))
          for i, n in enumerate(L.COLOUR_LAYERS)]
     S += [
+        Stage("layer_trees_bare", L.colour_layer("trees_bare"), deps=base, **art,
+              doc="layer 7 from mid November to the end of March: the broadleaved trees without their leaves"),
         Stage("layer_buffers", L.layer_buffers, deps=base, doc="layer 8: depth, normal, height, ids of the nearest surface", **art),
         Stage("layer_light", L.layer_light, deps=base, doc="layer 9: the shadow height map", **art),
-        Stage("layer_night", L.layer_night, deps=base, doc="layer 10: windows, doors, shop fronts, street lamps", **art),
-        Stage("layer_vehicles", L.layer_vehicles, deps=("scene",), params=_p("transit"), code=LAYER_CODE,
+        Stage("layer_night", L.layer_night, deps=base, doc="layer 10: windows, doors, shop fronts, street lamps",
+              **{**art, "params": _with(_art, "lamps"), "code": art["code"] + ("v2.layers.lamps", "v2.data.scene.access")}),
+        Stage("layer_vehicles", L.layer_vehicles, deps=("scene", "fetch_osm_transport"), params=_p("transit"),
+              code=LAYER_CODE + ("v2.data.scene.access",),
               raw=lambda area: _layer_raw(area) + [raw_dir() / params()["transit"]["gtfs_dir"]],
               doc="layer 12: roads and profiles for the simulation; trams and trains on the graph"),
+        Stage("layer_flow", L.layer_flow, deps=base, doc="layer 3: which way the water flows, for the viewer's moving water",
+              **{**lay, "params": _with(_detail, "water_flow"), "code": lay["code"] + ("v2.layers.flow",)}),
         Stage("layer_labels", L.layer_labels, deps=base, doc="layer 15: labels and pins", **art),
         Stage("layer_far", L.layer_far, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS), code=LAYER_CODE, params=_detail,
               doc="the merged set: the colour layers merged by depth, at every zoom"),
+        Stage("layer_far_bare", L.layer_far_bare, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS if n != "trees") + ("layer_trees_bare",),
+              code=LAYER_CODE, params=_detail, doc="the merged set of the leafless months: with the bare trees"),
+        Stage("layer_models", models.build, deps=(), raw=lambda area: [_layer_raw(area)[0]],         # their paints: palette.json
+              doc="layers 12 and 13: the vehicles and the events' objects as models"),
+        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport",
+                                                  "fetch_osm_ground"), params=_p("works"),
+              code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
+              raw=lambda area: [events.SOURCE],
+              doc="layer 13: the events of the area and where their objects can stand"),
     ]
     layers = tuple(s.name for s in S)
     S.append(Stage("release", L.release, deps=("scene",) + layers + ("layer_tunnels", "layer_cutaways"), code=LAYER_CODE, raw=_layer_raw,
@@ -230,6 +249,16 @@ def phase1(g0_checks) -> list:
         Stage("check_heightmap", hc.check_heightmap, deps=("release",) + base, kind="check", params=_detail, raw=_layer_raw,
               code=LAYER_CODE + ("v2.checks.framework", "v2.checks.light_checks"),
               doc="the shadow height map: nothing in it stands over, hangs under or is taller than the map can hold"),
+        Stage("check_events", ec.check_events, deps=("layer_events", "layer_models", "scene_buildings", "scene_trees", "scene_water",
+                                                      "scene_terrain", "layer_light"), kind="check",
+              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works"), raw=lambda area: [events.SOURCE],
+              doc="layers 12 and 13: the models are sound, every event's objects stand where an object may"),
+        Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "fetch_osm_transport"), kind="check", params=_p("lamps"),
+              code=GEO + ("v2.checks.framework", "v2.layers.lamps", "v2.data.scene.access", "v2.layers.common"),
+              doc="layer 10: every street lamp stands where one can, and the lit streets have them"),
+        Stage("check_bare", tc2.check_bare, deps=("layer_trees", "layer_trees_bare"), kind="check",
+              code=("v2.checks.framework", "v2.layers.common"),
+              doc="layer 7 without leaves: no broadleaved crown, the boughs show, conifers keep their needles"),
         Stage("check_seams", gc.check_seams, deps=("release",) + base, **chk, doc="no edge or tone step at tile borders"),
         Stage("check_vehicles", gc.check_vehicles, deps=("release",) + base,
               **{**chk, "raw": lambda area: chk["raw"](area) + web(area) + [REPO / "v2/web/scripts/audit.ts"]},

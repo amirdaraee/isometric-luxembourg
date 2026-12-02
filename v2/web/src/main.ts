@@ -6,12 +6,14 @@ import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, 
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
-import { luxDate, params, seasonOf, today, type Season } from "./params.ts";
+import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
 import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
 import { luxDayMask, luxSeconds } from "./sim/transit.ts";
 import { TunnelIndex, type TunnelsData } from "./tunnels.ts";
-import { Vehicles, type VehiclesData } from "./vehicles.ts";
+import { Vehicles, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
+import { day, type Day } from "./calendar.ts";
+import { eventSparks, eventsMove, eventsOn, instances, SPARK_FLOATS, type EventInfo } from "./events.ts";
 
 const t0 = performance.now();
 const canvas = document.getElementById("map") as HTMLCanvasElement;
@@ -63,6 +65,7 @@ async function main() {
     cutReplaced = new Set(cutOn.flatMap((n) => idx.cutaways!.landmarks[n].replaces_index));
     dirty = true;
   };
+  let dayChanged: () => void = () => {};
   const now = () => {
     if (hourOverride === null) return params.date ? today() : new Date();
     const d = params.date ?? (() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; })();
@@ -74,6 +77,9 @@ async function main() {
     st.az = p.az; st.el = p.el; st.sun = sunVector(p.az, p.el);
     st.hour = luxSeconds(t) / 3600;
     st.season = season ?? seasonOf(t);
+    // leafless by the day; a season chosen by hand: in winter, and in no other
+    st.bare = season ? season === "winter" : bareOf(t);
+    dayChanged();                             // the events are the day's
   };
   updateSun();
   comp.zTop = idx.config ? 0 : 0;
@@ -113,19 +119,77 @@ async function main() {
       dirty = true;
     }
   };
+  let flowing = false;
   // ------------------------------------------------------------------ night data
   const loadNight = async () => {
     const [w, l] = await Promise.all([fetchBytes("windows.bin"), fetchBytes("lamps.bin")]);
     comp.setWindows(new Float32Array(w));
-    comp.setLamps(new Float32Array(l));
+    comp.setLamps(new Float32Array(l), idx.night.lamp_floats ?? 3, idx.night.lamp_kinds ?? []);
+    // the water's flow, in a release that has it: the water moves while the simulation runs
+    if (idx.flow) {
+      const F = await fetchBin(idx.flow.file, idx.flow.height, 4);
+      if (F) { comp.setFlow(F); flowing = !params.nosim; }
+    }
     dirty = true;
+  };
+  // ------------------------------------------------------------------ models (vehicles, events' objects)
+  let models: ModelInfo[] | null = null;
+  const loadModels = async () => {
+    if (!idx.models) return;                                   // a release built before the models: vehicles are boxes
+    const [info, bytes] = await Promise.all([fetchJSON<{ models: ModelInfo[] }>(idx.models.file), fetchBytes(idx.models.mesh)]);
+    for (const f of modelFaults(info.models)) console.error(`models: ${f}`);
+    models = info.models;
+    comp.setModels(new Float32Array(bytes), models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind));
+    if (veh) { veh.setModels(models); veh.update(luxSeconds(now()), luxDayMask(now())); }
+    hooks.models = models;
+    showEvents();
+    dirty = true;
+  };
+  // ------------------------------------------------------------------ events (layer 13)
+  let events: EventInfo[] = [];
+  let pickedEvent: string | null = params.event;
+  let eventsShown = "?";                       // the day and the pick the objects on the map are for
+  let eventsNow: EventInfo[] = [];             // the events on, for their points of light (events.ts eventSparks)
+  let works: EventInfo | null = null;          // the construction sites' objects
+  const sparkData = new Float32Array(SPARK_FLOATS * 2048);
+  const luxDay = (t: Date): Day => {
+    const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number);
+    return day(y, m, d);
+  };
+  let eventsChanged: () => void = () => {};
+  const showEvents = () => {
+    if (!models || (!events.length && !works)) return;
+    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${off.has("events") ? 0 : 1} ${works && !off.has("works") ? 1 : 0}`;
+    if (key === eventsShown) return;
+    eventsShown = key;
+    const on = eventsOn(events, d, pickedEvent);
+    eventsNow = on;
+    // what stands on the map: the day's events' objects and the construction sites', each with its own switch
+    const shown = off.has("events") ? [] : on;
+    const o = instances(works && !off.has("works") ? [...shown, works] : shown, models, idx.camera.origin_en);
+    comp.setObjects(o.inst, o.runs, o.key);
+    hooks.events = on.map((e) => e.id);
+    eventsChanged();
+    dirty = true;
+  };
+  dayChanged = showEvents;
+  const loadEvents = async () => {
+    if (!idx.events) { hooks.eventsReady = true; return; }     // a release built before the events: none
+    const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] } }>(idx.events.file);
+    events = file.events;
+    // the construction sites (v2/layers/works.py): objects that are always on the map
+    if (file.works?.objects.length) works = { id: "works", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.works.objects };
+    hooks.eventList = events;
+    showEvents();
+    hooks.eventsReady = true;
   };
   // ------------------------------------------------------------------ vehicles
   let veh: Vehicles | null = null;
   const loadVehicles = async () => {
     const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json")]);
-    veh = new Vehicles(vd, td, params.seed ?? 20240607);
-    veh.ring = idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]);
+    veh = new Vehicles(vd, td, params.seed ?? 20240607,
+      idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]));
+    if (models) veh.setModels(models);
     veh.tunnels = tunnels;
     // fill the streets: run the simulation for a while first
     const warm = params.nosim ? Math.min(params.simtime, 600) : params.simtime;
@@ -244,7 +308,8 @@ async function main() {
   // ------------------------------------------------------------------ drawing
   const draw = () => {
     const t = performance.now();
-    comp.render(view, st, probes ?? (veh && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep } : null));
+    comp.render(view, st, probes ?? (veh && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps, tilt: veh.tilt,
+      ...(models ? { model: veh.model, tint: veh.tint } : {}) } : null));
     hooks.lastFrameMs = performance.now() - t;
     hooks.xrayDrawn = !!st.xray;
     hooks.cutawayDrawn = (st.cut ?? []).join(",");
@@ -281,11 +346,19 @@ async function main() {
     lastT = t;
     if (veh && !params.nosim && !off.has("vehicles")) {
       if (hourOverride === null && t - sunAt >= SUN_MS) { sunAt = t; updateSun(); }
-      veh.step(dt, st.hour);
       const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (t - t0) / 1000) % 86400;
+      veh.step(dt, st.hour, sec, luxDayMask(now()));
       veh.update(sec, luxDayMask(now()));
       simDirty = true;
     }
+    // an event's points of light: lights in trees, torches, fireworks (those that move ask for frame after frame)
+    if (eventsNow.length && !off.has("events")) {
+      const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (params.nosim ? 0 : (t - t0) / 1000)) % 86400;
+      comp.setSparks(sparkData, eventSparks(eventsNow, sec, idx.camera.origin_en, sparkData));
+      if (!params.nosim && eventsMove(eventsNow, sec)) simDirty = true;
+    } else comp.setSparks(null);
+    // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
+    if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
     if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {
       dirty = false; simDirty = false; drawnAt = t;
       draw();
@@ -296,6 +369,8 @@ async function main() {
         loadShadows().then(() => { hooks.shadowsMs = performance.now() - t0; });
         loadNight();
         loadLabels();
+        loadModels();
+        loadEvents();
         loadVehicles();
         loadTunnels();
       }
@@ -386,11 +461,40 @@ async function main() {
   const seasonIn = document.getElementById("season") as HTMLSelectElement;
   seasonIn.value = season ?? "auto";
   seasonIn.addEventListener("change", () => { season = seasonIn.value === "auto" ? null : seasonIn.value as Season; updateSun(); dirty = true; });
+  // the events: those of the date, or one picked (the map then takes its season and its hour)
+  const eventRow = document.getElementById("eventRow") as HTMLDivElement;
+  const eventIn = document.getElementById("event") as HTMLSelectElement;
+  const eventOut = document.getElementById("eventOut") as HTMLElement;
+  eventsChanged = () => {
+    if (!events.length) return;
+    eventRow.hidden = false;
+    if (eventIn.options.length === 1) for (const e of events) eventIn.add(new Option(e.name, e.id));
+    eventIn.value = pickedEvent ?? "";
+    const on = (hooks.events as string[] | undefined) ?? [];
+    eventOut.textContent = pickedEvent ? "" : on.length ? events.filter((e) => on.includes(e.id)).map((e) => e.name).join(", ") : "none today";
+  };
+  eventIn.addEventListener("change", () => {
+    pickedEvent = eventIn.value || null;
+    const e = events.find((x) => x.id === pickedEvent);
+    if (e?.season) { season = e.season as Season; seasonIn.value = season; }
+    if (e && e.hour !== null) { hourOverride = e.hour; hourIn.value = String(e.hour); }
+    updateSun(); showHour(); dirty = true;
+  });
+  eventsChanged();
+  // review notes are behind ?review: a link to this view with it
+  const reviewRow = document.getElementById("reviewRow") as HTMLDivElement;
+  reviewRow.hidden = params.review;
+  (document.getElementById("reviewLink") as HTMLAnchorElement).addEventListener("click", (ev) => {
+    ev.preventDefault();
+    const u = new URL(location.href);
+    u.searchParams.set("review", "");
+    location.href = u.toString().replace("review=", "review");
+  });
   const snowIn = document.getElementById("snow") as HTMLInputElement;
   snowIn.checked = st.snow;
   snowIn.addEventListener("change", () => { st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "look", "labels"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "events", "works", "look", "labels"];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");
@@ -438,6 +542,7 @@ async function main() {
   toggles.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement;
     if (t.checked) off.delete(t.dataset.l!); else off.add(t.dataset.l!);
+    if (t.dataset.l === "works" || t.dataset.l === "events") showEvents();
     dirty = true;
   });
   // ------------------------------------------------------------------ review notes (?review, notes.ts)

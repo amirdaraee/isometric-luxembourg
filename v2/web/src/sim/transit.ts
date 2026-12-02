@@ -22,7 +22,9 @@ export interface TransitData {
   /** The ids of the ways in `runs` that are tunnels. */
   tunnels?: number[];
   /** d: day types the trip runs on (1 weekday, 2 Saturday, 4 Sunday and public holidays). */
-  trips: { s: number; k: "tram" | "train" | "funicular"; n: string; t: [number, number, number][]; d?: number }[];
+  /** v2: k "bus": driven by the traffic simulation along the shape's roads (vehicles.ts), not placed by the clock;
+   * v: which of the model's liveries. */
+  trips: { s: number; k: "tram" | "train" | "funicular" | "bus"; n: string; t: [number, number, number][]; d?: number; v?: number }[];
 }
 /** One stretch of a shape along one way: shape distance d0..d1 maps onto way distance s0 + (d - d0) * k. */
 interface Run { d0: number; d1: number; id: number; s0: number; k: number; tunnel: boolean }
@@ -81,13 +83,13 @@ export function at(s: Shape, d: number): [number, number, number] {
 
 /** The lines.json way at distance d along a shape and the distance along that way (map px), or null for a shape
  * without runs. */
-export function wayAt(s: Shape, d: number): { id: number; s: number; tunnel: boolean } | null {
+export function wayAt(s: Shape, d: number): { id: number; s: number; tunnel: boolean; k: number } | null {
   const R = s.runs;
   if (!R.length) return null;
   let lo = 0, hi = R.length - 1;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (R[mid].d1 < d) lo = mid + 1; else hi = mid; }
   const r = R[lo];
-  return { id: r.id, s: r.s0 + (Math.min(Math.max(d, r.d0), r.d1) - r.d0) * r.k, tunnel: r.tunnel };
+  return { id: r.id, s: r.s0 + (Math.min(Math.max(d, r.d0), r.d1) - r.d0) * r.k, tunnel: r.tunnel, k: r.k };
 }
 
 /** The shape between distances d0 and d1 as map px points [x, y, x, y, ...]. */
@@ -157,6 +159,8 @@ export interface Section {
   end: number;
   /** lines.json way under the centre and the distance along it (map px); way -1 for a shape without runs. */
   way: number; s: number;
+  /** v2: 1 where the section's heading runs with its way's distances, -1 against them. */
+  along: number;
   /** The section reaches into a tunnel: draw it, then clip it at the portal. */
   portal: boolean;
   shape: number;
@@ -175,7 +179,7 @@ export function transitSections(d: TransitData, shapes: Shape[], sec: number, ma
   box: [number, number, number, number], lengthPx: (type: string) => number = () => 0): Section[] {
   const out: Section[] = [];
   for (const tr of d.trips) {
-    if (tr.d !== undefined && !(tr.d & mask)) continue;
+    if (tr.k === "bus" || (tr.d !== undefined && !(tr.d & mask))) continue;
     const t = tr.t;
     for (const s2 of [sec, sec + 86400]) {   // trips after midnight are stored with times > 24 h
       if (s2 < t[0][0] || s2 > t[t.length - 1][1]) continue;
@@ -193,7 +197,7 @@ export function transitSections(d: TransitData, shapes: Shape[], sec: number, ma
       const sh = shapes[tr.s];
       if (sh.box[2] < box[0] - 400 || sh.box[0] > box[2] + 400 || sh.box[3] < box[1] - 400 || sh.box[1] > box[3] + 400) continue;
       const dir = t[t.length - 1][2] >= t[0][2] ? 1 : -1;
-      const types = TYPES[tr.k];
+      const types = TYPES[tr.k as "tram" | "train" | "funicular"];
       let back = 0;
       types.forEach((type, i) => {
         // lengths along the track are on-screen map px, so a section takes its foreshortened length
@@ -215,9 +219,11 @@ export function transitSections(d: TransitData, shapes: Shape[], sec: number, ma
         const forward = ang + (dir < 0 ? Math.PI : 0);
         const last = i === types.length - 1;
         const w = wayAt(sh, centre);
+        const turned = tr.k === "tram" && last;
         out.push({
-          kind: tr.k, type, x, y, h: tr.k === "tram" && last ? forward + Math.PI : forward,
-          end: i === 0 ? 1 : last ? -1 : 0, way: w ? w.id : -1, s: w ? w.s : 0, portal, shape: tr.s, d0: lo, d1: hi, idx: i,
+          kind: tr.k as "tram" | "train" | "funicular", type, x, y, h: turned ? forward + Math.PI : forward,
+          end: i === 0 ? 1 : last ? -1 : 0, way: w ? w.id : -1, s: w ? w.s : 0, along: w ? dir * (w.k < 0 ? -1 : 1) * (turned ? -1 : 1) : 1,
+          portal, shape: tr.s, d0: lo, d1: hi, idx: i,
         });
       });
     }

@@ -10,13 +10,17 @@ surfaces; rain and fog as screen effects with depth.
 
 **Rules.**
 1. Seasons change only trees and green ground: spring fresh green and blossom, autumn colours by tree type
-   (deciduous_red redder), winter bare (crowns thinned to branches) — positions never change.
+   (deciduous_red redder), winter bare — positions never change. From 15 November to 31 March the broadleaved
+   trees are drawn from their own leafless tiles (trunk, boughs and twigs: layer 7), and no crown casts a shadow
+   then; so in those months a season also changes what the trees shade.
 2. Snow on surfaces whose normal is within 40° of up, not under crowns or decks (depth).
 3. Fog by depth (nearer is clearer).
 
 **Checks.**
 - L11.1 (gate) For every season, pixels outside the tree, green-ground and snow masks are identical to summer
-  (diff = 0).
+  (diff = 0). Checked in three parts (V5, V5b): the map without its trees, in every season; summer against
+  autumn with the trees in leaf; and winter with the trees bare, where beside the trees (past the 2 px that the
+  scaling of the tiles to the screen blends) the frame is the frame without trees.
 - L11.2 (gate) Canopy hue and saturation stay within the per-season bounds (spring ≤ +10% saturation over summer:
   v1's "acid green").
 - L11.3 (gate) No snow on walls (normal > 40° from up) or under decks.
