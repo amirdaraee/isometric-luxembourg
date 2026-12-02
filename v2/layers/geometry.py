@@ -359,11 +359,35 @@ def deck_mesh(scene, edge_ok=lambda e: True, masks=None, edges=None):
     return M.done()
 
 
+def portal_shown(e, p, out, area=None):
+    """Whether layer 4 draws a tunnel's mouth at p, its end node, `out` pointing out of the tunnel: the way is a
+    tunnel wide enough to have one, the mouth faces the camera, and it stands inside the area (the graph goes on
+    past the area's edge and the ground does not: a mouth out there hung in the blank beyond the map)."""
+    if e["structure"] != "tunnel" or (e["mode"] in ("path", "steps") and float(e["width"]) < 1.5):
+        return False
+    if out[0] * VIEW[0] + out[1] * VIEW[1] > 0:
+        return False                                      # a mouth facing away from the camera is never seen
+    if area is None:
+        return True
+    import shapely
+    return bool(shapely.contains_xy(area, float(p[0]), float(p[1])))
+
+
+def scene_area(scene):
+    """The scene's area as a polygon (None for a scene with no area: a test's)."""
+    name = getattr(scene, "area", None)
+    if not name:
+        return None
+    from v2.data.geo import area_polygon
+    return area_polygon(name)
+
+
 def portal_mesh(scene, edge_ok=lambda e: True, ceiling=None):
-    """A dark arch face where each tunnel leaves the open: at the tunnel's end node, across the way, facing out.
-    `ceiling(e, n, z, r)`, if given, is the lowest underside of a deck within r m above z: a portal under a bridge
-    is cut to it (its arch never rises through the deck over it)."""
+    """A dark arch face where each tunnel leaves the open: at the tunnel's end node, across the way, facing out
+    (portal_shown). `ceiling(e, n, z, r)`, if given, is the lowest underside of a deck within r m above z: a portal
+    under a bridge is cut to it (its arch never rises through the deck over it)."""
     g = scene.graph
+    area = scene_area(scene)
     nodes = {n["id"]: n for n in g["nodes"]}
     by_node = {}
     for i, e in enumerate(g["edges"]):
@@ -371,7 +395,7 @@ def portal_mesh(scene, edge_ok=lambda e: True, ceiling=None):
             by_node.setdefault(int(e[end]), []).append((i, end))
     M = Mesh()
     for i, e in enumerate(g["edges"]):
-        if e["structure"] != "tunnel" or not edge_ok(e) or e["mode"] in ("path", "steps") and float(e["width"]) < 1.5:
+        if e["structure"] != "tunnel" or not edge_ok(e):
             continue
         en = np.array(e["en"], float)
         z = np.array(e["z"], float)
@@ -389,8 +413,8 @@ def portal_mesh(scene, edge_ok=lambda e: True, ceiling=None):
             if Ld < 1e-6:
                 continue
             out = d / Ld                                  # pointing out of the tunnel
-            if out[0] * VIEW[0] + out[1] * VIEW[1] > 0:
-                continue                                  # a mouth facing away from the camera is never seen
+            if not portal_shown(e, p, out, area):
+                continue
             left = np.array([-out[1], out[0]])
             w = float(e["width"]) + 1.0
             h = float(e.get("clearance_m", 4.5))

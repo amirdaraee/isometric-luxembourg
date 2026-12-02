@@ -226,9 +226,10 @@ def portal_ends(sc, data):
     `portal_face_m` out; base: the middle of the face's foot), whether layer 4 draws a portal there
     (geometry.portal_mesh's rule), and whether another tunnel edge joins at that node (then the tunnel goes on
     there: it has a side way out, not an end)."""
-    from v2.layers.common import VIEW
+    from v2.layers import geometry
     face = data["portal_face_m"]
     edges = sc.graph["edges"]
+    area = geometry.scene_area(sc)
     tunnels_at = {}
     for i, e in enumerate(edges):
         if e["structure"] == "tunnel":
@@ -245,8 +246,7 @@ def portal_ends(sc, data):
                 continue
             p, q = (en[0], en[1]) if end == 0 else (en[-1], en[-2])
             u = (p - q) / np.linalg.norm(p - q)
-            drawn = (e["structure"] == "tunnel" and not (e["mode"] in ("path", "steps") and float(e["width"]) < 1.5)
-                     and u[0] * VIEW[0] + u[1] * VIEW[1] <= 0)
+            drawn = geometry.portal_shown(e, p, u, area)
             out.append({"tube": i, "edge": t["edge"], "id": t["id"], "base": (p + u * face).tolist(), "z": float(z[0] if end == 0 else z[-1]),
                         "out": u.tolist(), "w": t["w"], "h": t["h"], "drawn": bool(drawn),
                         "joined": len(tunnels_at.get(int(e["a" if end == 0 else "b"]), set()) - {t["edge"]}) > 0})

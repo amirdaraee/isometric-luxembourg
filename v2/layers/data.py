@@ -116,10 +116,12 @@ def plan_xy(e, n):
     return (np.asarray(e) - oe) / UNIT, -(np.asarray(n) - on) / UNIT
 
 
-def vehicles_data(sc, tags=None):
-    """tags: OSM way id -> tags (v2.data.scene.access.way_tags), for who may drive each road."""
+def vehicles_data(sc, tags=None, closed=()):
+    """tags: OSM way id -> tags (v2.data.scene.access.way_tags), for who may drive each road. closed: the ids of
+    the edges closed for road works (v2/layers/works.py): no one may drive them."""
     from v2.data.scene.access import access_flags
     g = sc.graph
+    closed = set(closed)
     edges, roads = [], []
     lane_w = params()["transport"]["lane_width_m"]
     for i, e in enumerate(g["edges"]):
@@ -140,9 +142,9 @@ def vehicles_data(sc, tags=None):
         if e.get("name"):
             r["n"] = e["name"]
         if tags is not None:
-            r["a"] = access_flags(tags.get(e.get("way"), {}))
+            r["a"] = 0 if e["id"] in closed else access_flags(tags.get(e.get("way"), {}))
         roads.append(r)
-    return {"unit_m": UNIT, "origin_en": list(cam_origin()), "edges": edges, "roads": roads}
+    return {"unit_m": UNIT, "origin_en": list(cam_origin()), "edges": edges, "roads": roads, "closed": sorted(closed)}
 
 
 def _rows(path):

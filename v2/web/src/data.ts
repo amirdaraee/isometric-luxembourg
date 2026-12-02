@@ -52,8 +52,8 @@ export interface LightConfig {
      * sun's elevation under which none is drawn, and the models that cast a cone's shadow. */
     cast?: { reach_m: number; min_el_deg: number; cones: string[] } };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
-    toon: { bands: number[]; mid: number; floor: number; pale: number } };
-  grade: { golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;
+    toon: { bands: number[]; mid: number; floor: number; pale: number; ground_edge?: number; ground_lying?: [number, number] } };
+  grade: { low_deg?: [number, number]; low_share?: number; golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;
     day_tint: number[]; golden_tint: number[]; golden_sun_gain: number; golden_amb_tint: number[]; golden_amb_gain: number;
     golden_shadow_soft: number; golden_fill: number; golden_fill_tint: number[]; golden_fill_el_deg: number; shadow_soft_m: [number, number]; blue_tint: number[]; blue_level: number;
     night_tint: number[]; night_level: number; night_desaturate: number; moon_az_el_deg: [number, number];

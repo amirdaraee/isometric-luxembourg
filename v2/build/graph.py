@@ -2,7 +2,8 @@
 
 A stage is a function that writes files into an output folder. Its **key** is a hash of everything that can change
 its output: the stage's code (the source of its module and of the helper modules it declares), its parameters, the
-keys of the stages it depends on, and the fingerprints of the raw files it reads. Outputs live in
+keys of the stages it depends on, the fingerprints of the raw files it reads, and the outline of its area (a stage
+shared by every area names its extent in its parameters). Outputs live in
 
     <data>/v2/<area>/<stage>/<key[:12]>/        (or <data>/v2/_shared/<stage>/... for shared fetches)
         manifest.json                           stage, area, key, code hash, params, deps, raw inputs, status, summary
@@ -94,6 +95,14 @@ def module_source_hash(mods) -> str:
     return h.hexdigest()
 
 
+def area_outline(area: str) -> str:
+    """The area's outline as a stage sees it: the geometry of its file, not the words about it."""
+    from v2.config import area_geojson
+    gj = area_geojson(area)
+    geoms = [f["geometry"] for f in gj["features"]] if gj.get("type") == "FeatureCollection" else [gj]
+    return _sha(json.dumps(geoms, sort_keys=True).encode())
+
+
 def _where(p: Path) -> str:
     """A raw input's path for its fingerprint: relative to the repository when it is in it, so two checkouts (a
     worktree, CI) of the same files share their stage keys."""
@@ -173,6 +182,8 @@ class Graph:
         raw = [fingerprint(p) for p in (s.raw(area) if s.raw else [])]
         spec = {"stage": name, "scope": self.scope(name, area), "params": s.params_for(area),
                 "code": module_source_hash(mods), "deps": {d: self.key(d, area)[0] for d in s.deps}, "raw": raw}
+        if not s.shared:
+            spec["outline"] = area_outline(area)
         k = _sha(json.dumps(spec, sort_keys=True, default=str).encode())
         self._keys[ck] = (k, spec)
         return k, spec

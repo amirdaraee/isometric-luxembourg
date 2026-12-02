@@ -1207,6 +1207,7 @@ export class Compositor {
       p.f("uShade", ...(cfg.sun.shade as [number, number, number]));
       p.f("uWallShade", ...(cfg.sun.wall_shade as [number, number, number]));
       p.f("uToon", cfg.sun.toon.bands[0], cfg.sun.toon.bands[1], cfg.sun.toon.mid, cfg.sun.toon.floor);
+      p.f("uToonEdge", cfg.sun.toon.ground_edge ?? 0, ...(cfg.sun.toon.ground_lying ?? [0.5, 0.8]));
       p.f("uPale", cfg.sun.toon.pale);
       p.f("uLightOn", lightOn ? 1 : 0);
       const seasonsOn = !st.off.has("seasons");

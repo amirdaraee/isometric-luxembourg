@@ -33,7 +33,7 @@ def _with(base, *keys):
 
 def graph() -> Graph:
     from v2.data.scene import buildings, entrances, facades, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
-    from v2.data.fetch import city_trees, worship as fetch_worship
+    from v2.data.fetch import city_trees, city_works, worship as fetch_worship
     from v2.checks import data_checks as dc, repo_checks as rc
     from v2.build import report
 
@@ -48,6 +48,8 @@ def graph() -> Graph:
               kind="fetch", shared=True, doc="ACT LiDAR 2024 tree survey, streamed and cut to the commune"),
         Stage("fetch_city_trees", city_trees.fetch_city_trees, params=city_trees.city_trees_params, code=("v2.data.geo", "v2.data.fetch.http"),
               kind="fetch", shared=True, doc="the city's tree register: species, cultivar, height and crown of each tree"),
+        Stage("fetch_city_works", city_works.fetch_city_works, params=city_works.city_works_params, code=("v2.data.fetch.http",),
+              kind="fetch", shared=True, doc="the city's road works and digs in progress: outlines, streets, dates"),
         Stage("fetch_osm_pois", entrances.fetch_osm_pois, params=fetch.extent_params,
               code=GEO + ("v2.data.fetch.overpass", "v2.data.fetch.http"), kind="fetch", shared=True,
               doc="OSM entrances, shops, crafts and amenities (Overpass)"),
@@ -212,7 +214,7 @@ def phase1(g0_checks) -> list:
         Stage("layer_light", L.layer_light, deps=base, doc="layer 9: the shadow height map", **art),
         Stage("layer_night", L.layer_night, deps=base, doc="layer 10: windows, doors, shop fronts, street lamps",
               **{**art, "params": _with(_art, "lamps"), "code": art["code"] + ("v2.layers.lamps", "v2.data.scene.access")}),
-        Stage("layer_vehicles", L.layer_vehicles, deps=("scene", "fetch_osm_transport"), params=_p("transit"),
+        Stage("layer_vehicles", L.layer_vehicles, deps=("scene", "fetch_osm_transport", "layer_events"), params=_p("transit"),
               code=LAYER_CODE + ("v2.data.scene.access",),
               raw=lambda area: _layer_raw(area) + [raw_dir() / params()["transit"]["gtfs_dir"]],
               doc="layer 12: roads and profiles for the simulation; trams and trains on the graph"),
@@ -226,7 +228,7 @@ def phase1(g0_checks) -> list:
         Stage("layer_models", models.build, deps=(), raw=lambda area: [_layer_raw(area)[0]],         # their paints: palette.json
               doc="layers 12 and 13: the vehicles and the events' objects as models"),
         Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport",
-                                                  "fetch_osm_ground"), params=_p("works"),
+                                                  "scene_transit", "fetch_osm_ground", "fetch_city_works"), params=_p("works"),
               code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
               raw=lambda area: [events.SOURCE],
               doc="layer 13: the events of the area and where their objects can stand"),
@@ -250,7 +252,8 @@ def phase1(g0_checks) -> list:
               code=LAYER_CODE + ("v2.checks.framework", "v2.checks.light_checks"),
               doc="the shadow height map: nothing in it stands over, hangs under or is taller than the map can hold"),
         Stage("check_events", ec.check_events, deps=("layer_events", "layer_models", "scene_buildings", "scene_trees", "scene_water",
-                                                      "scene_terrain", "layer_light"), kind="check",
+                                                      "scene_terrain", "layer_light", "scene_transport", "layer_vehicles"), kind="check",
+              params=_p("works"),
               code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works"), raw=lambda area: [events.SOURCE],
               doc="layers 12 and 13: the models are sound, every event's objects stand where an object may"),
         Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "fetch_osm_transport"), kind="check", params=_p("lamps"),

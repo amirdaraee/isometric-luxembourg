@@ -99,3 +99,18 @@ def test_error_is_recorded(data):
     assert g.build("test", ["boom"]) == 1
     m = json.loads((g.folder("boom", "test") / "manifest.json").read_text())
     assert m["status"] == "error" and "nope" in m["error"]
+
+
+def test_the_areas_outline_is_part_of_a_key(data, monkeypatch):
+    """Redrawing an area rebuilds its stages; the words about it do not."""
+    import v2.config as config
+    from v2.build import graph as G
+    gj = {"type": "FeatureCollection", "about": "one", "features": [
+        {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}}]}
+    monkeypatch.setattr(config, "area_geojson", lambda name: gj)
+    k0 = graph(1).key("make", "test")[0]
+    gj["about"] = "two"
+    assert graph(1).key("make", "test")[0] == k0
+    gj["features"][0]["geometry"]["coordinates"][0][1] = [2, 0]
+    assert graph(1).key("make", "test")[0] != k0
+    assert G.area_outline("test") == G.area_outline("test")

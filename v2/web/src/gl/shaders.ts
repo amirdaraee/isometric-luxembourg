@@ -468,6 +468,7 @@ uniform vec3 uAmbTint;
 uniform vec3 uShade;           // the sky's light where the sun does not reach, as a share of the ambient: ground, roofs, trees
 uniform vec3 uWallShade;       // the same on an upright face of a building or a structure (light off the ground reaches it)
 uniform vec4 uToon;            // the sun's light in steps: lit above .y, half lit (.z) above .x, else none; .w the least on a roof or a tree
+uniform vec3 uToonEdge;        // on lying ground a step is spread .x either side of it (0: a step there too); lying: the normal's upward part from .y (not at all) to .z (wholly)
 uniform float uPale;           // how fast a colour brighter than the screen's white turns pale
 uniform vec4 uMoon;            // the night's moon: vector (E, N, up), strength (0 with the sun up)
 uniform vec4 uMoonTint;        // colour, and how much of the moon's light its cast shadows take away
@@ -593,7 +594,14 @@ void main() {
   if (far >= 0.0) sh = 1.0 - uSoft.x * smoothstep(uSoft.y, uSoft.z, far);
   vec3 sv = uSun.xyz;
   float L = clamp((dot(n, sv) + uLightK.x) / (1.0 + uLightK.x), 0.0, 1.0);
-  L = L > uToon.y ? 1.0 : (L > uToon.x ? uToon.z : 0.0);     // a cartoon's light: a face is lit, half lit or not
+  // a cartoon's light: a face is lit, half lit or not. A face has one tilt; ground that lies has a tilt of its own at
+  // every pixel, and a step there is a contour round every hollow (blotches, whenever the sun stands near a step:
+  // all day in winter). On lying ground (layers 1 to 4, the less the steeper: a cliff is a face) each step is spread
+  // uToonEdge.x either side of it.
+  float edge = layer >= 1 && layer <= 4 ? uToonEdge.x * smoothstep(uToonEdge.y, uToonEdge.z, n.z) : 0.0;
+  if (edge > 0.001)
+    L = uToon.z * smoothstep(uToon.x - edge, uToon.x + edge, L) + (1.0 - uToon.z) * smoothstep(uToon.y - edge, uToon.y + edge, L);
+  else L = L > uToon.y ? 1.0 : (L > uToon.x ? uToon.z : 0.0);
   float up = clamp(uSun.w / 2.0, 0.0, 1.0);          // the sun's own light is gone at the horizon
   bool upright = abs(n.z) < 0.5 && (layer == 5 || layer == 6 || layer == 9);
   float t = L * (1.0 - sh);

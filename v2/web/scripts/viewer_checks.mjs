@@ -435,6 +435,27 @@ async function shot(q) { await go(`nosim&date=${DATE}&x=${x0 + W / 2}&y=${y0 + H
   }
 }
 
+// ---------------------------------------------------------------- a low sun (winter's midday): no blotches, no black
+{
+  // Place Guillaume II at 12:30 on 21 December, the sun 17 degrees up: the light on the ground (the frame over the
+  // ground's own colour, by brightness), where the sun reaches it and where it does not. The light pass alone, on
+  // ground that is not green (a season changes the green ground's own colour).
+  const at = `nosim&date=2026-12-21&hour=12.5&x=60721&y=32696&z=1&off=look,labels,vehicles,night,events,works,lamps,seasons`;
+  const frame = async (q) => { await go(at + q, { vehicles: false }); return pixels(); };
+  const lit = await frame(""), alb = await frame("&debug=albedo"), sh = await frame("&debug=shadow"), cls = await frame("&debug=layer");
+  const lum = (a, k) => (0.2126 * a[k] + 0.7152 * a[k + 1] + 0.0722 * a[k + 2]) / 255;
+  const sun = [], shade = [];
+  for (let k = 0; k < lit.length; k += 4) {
+    const layer = Math.round(cls[k] / 255 * 8), kk = Math.round(cls[k + 1] / 255 * 16);
+    if (!(layer === 1 || layer === 4) || (layer === 1 && kk >= 6 && kk <= 12) || lum(alb, k) < 0.2) continue;
+    const r = lum(lit, k) / lum(alb, k);
+    if (sh[k] > 250) sun.push(r); else if (sh[k] < 5) shade.push(r);
+  }
+  const q = (a, f) => { const b = Float64Array.from(a).sort(); return b.length ? +b[Math.min(b.length - 1, Math.floor(f * b.length))].toFixed(4) : null; };
+  res.low_sun = { sunlit: sun.length, shaded: shade.length, sun_p5: q(sun, 0.05), sun_p50: q(sun, 0.5), sun_p95: q(sun, 0.95),
+    shade_p50: q(shade, 0.5) };
+}
+
 // ---------------------------------------------------------------- labels never overlap
 {
   let overlaps = 0;

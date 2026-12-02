@@ -260,8 +260,19 @@ def build(ctx):
     ground_osm = json.loads((ctx.dep("fetch_osm_ground") / "ground.json").read_text())
     site_rows, site_list, site_left = works.build(ground_osm["elements"] if isinstance(ground_osm, dict) else ground_osm, area, boxes, index,
                                                   STRtree(fps) if fps else None, trunks, water, terrain.sample, stands, ctx.params["works"])
-    (ctx.out / "events.json").write_text(json.dumps({"events": out, "works": {"sites": site_list, "objects": site_rows}}, ensure_ascii=False))
+    # the city's road works and digs of its list's day (works.roads): the stretches closed, and what stands for them
+    city = json.loads((ctx.dep("fetch_city_works") / "city_works.json").read_text())
+    graph = json.loads((ctx.dep("scene_transport") / "graph.json").read_text())
+    lines = {r[0] for s in json.loads((ctx.dep("scene_transit") / "transit.json").read_text())["shapes"] for run in s["runs"] for r in run}
+    Wc, Dc = works.city(city, area)
+    kept, road_list, dig_list, road_left, shut = works.roads(graph["edges"], Wc, Dc, lines, boxes, STRtree(fps) if fps else None, trunks, water,
+                                                              area, terrain.sample, stands, ctx.params["works"])
+    site_rows += works.release_rows(kept, index)
+    (ctx.out / "events.json").write_text(json.dumps({"events": out, "works": {
+        "sites": site_list, "roads": road_list, "digs": dig_list, "closed": sorted(shut), "snapshot": city["snapshot"], "objects": site_rows}}, ensure_ascii=False))
     return {"events": {e["id"]: len(e["objects"]) for e in out}, "left_out": left,
-            "works": {"sites": len(site_list), "objects": len(site_rows), "left_out": site_left},
+            "works": {"sites": len(site_list), "objects": len(site_rows), "left_out": site_left,
+                      "roads": len(road_list), "roads_drawn": sum(1 for w in road_list if w["closed"]), "closed_m": sum(w["closed_m"] for w in road_list),
+                      "digs": len(dig_list), "digs_drawn": sum(1 for d in dig_list if d["at"]), "roads_left_out": road_left},
             "lights": {e["id"]: {k: (len(e[k]["at"]) if k == "sparks" else len(e[k].get("route", [])) or 1) for k in ("sparks", "torches", "fireworks") if k in e}
                        for e in out if any(k in e for k in ("sparks", "torches", "fireworks"))}}

@@ -95,7 +95,10 @@ async function main() {
   hooks.view = view; hooks.state = st; hooks.comp = comp; hooks.idx = idx;
   hooks.setView = (cx: number, cy: number, scale: number) => { view.cx = cx; view.cy = cy; view.scale = scale; dirty = true; };
   hooks.setHour = (h: number) => { hourOverride = h; updateSun(); dirty = true; };
-  hooks.setOff = (names: string[]) => { off.clear(); names.forEach((n) => off.add(n)); dirty = true; };
+  // a switch changed, by the panel or by a test's hook: what stands on the map (the events' objects and the sites',
+  // each with its own switch) is made anew, in one place
+  const offChanged = () => { showEvents(); dirty = true; };
+  hooks.setOff = (names: string[]) => { off.clear(); names.forEach((n) => off.add(n)); offChanged(); };
   hooks.setDebug = (d: string) => { st.debug = DEBUG[d] ?? 0; dirty = true; };
   hooks.missing = () => comp.missing(view, off, cutOn) + comp.pending;
   hooks.renderNow = () => { draw(); };
@@ -542,8 +545,7 @@ async function main() {
   toggles.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement;
     if (t.checked) off.delete(t.dataset.l!); else off.add(t.dataset.l!);
-    if (t.dataset.l === "works" || t.dataset.l === "events") showEvents();
-    dirty = true;
+    offChanged();
   });
   // ------------------------------------------------------------------ review notes (?review, notes.ts)
   let askNote = (_x: number, _y: number) => {};

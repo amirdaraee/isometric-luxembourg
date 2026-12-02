@@ -60,8 +60,9 @@ times the draft's time and bytes.
 
 `python -m v2.build <area> [stage ...]` builds the stages and everything they need, in order (default target:
 `g0`). Each stage's output folder is `<data>/v2/<area>/<stage>/<key>/` (shared downloads: `<data>/v2/_shared/`),
-where the key hashes the stage's code, its parameters (from `config/params.json`), its dependencies' keys and the
-fingerprints of the raw files it reads. So:
+where the key hashes the stage's code, its parameters (from `config/params.json`), its dependencies' keys, the
+fingerprints of the raw files it reads and the outline of its area (redraw `config/areas/<area>.geojson` and the
+area is built anew; the words in that file are no part of the key). So:
 - **versioned:** a changed input makes a new folder; old versions stay until cleaned;
 - **resumable:** a stage whose folder holds a manifest with status "ok" is skipped; work happens in a temporary
   folder renamed when complete;

@@ -83,6 +83,20 @@ def test_the_portal_face_is_where_layer_4_draws_it():
     assert np.allclose((M["V"][:, :2] - south_end) @ out, P["portal_face_m"])
 
 
+def test_a_tunnels_mouth_is_drawn_only_inside_the_area():
+    """The graph goes on past the area's edge; a mouth out there would hang in the blank beyond the map."""
+    import shapely
+    from v2.layers.geometry import portal_shown
+    area = shapely.box(77000, 74900, 77300, 75100)
+    e = {"structure": "tunnel", "mode": "road", "width": 6.0}
+    out = np.array([0.0, -1.0])                                # towards the camera
+    assert portal_shown(e, [77150.0, 74950.0], out) and portal_shown(e, [77150.0, 74950.0], out, area)
+    assert not portal_shown(e, [77150.0, 74890.0], out, area)             # 10 m past the edge
+    assert not portal_shown(e, [77150.0, 74950.0], -out, area)            # facing away
+    assert not portal_shown({**e, "mode": "path", "width": 1.2}, [77150.0, 74950.0], out, area)
+    assert not portal_shown({**e, "structure": "ground"}, [77150.0, 74950.0], out, area)
+
+
 def test_a_corner_is_mitred():
     rec = {"p": [0, 0, 10, 0, 10, 10], "z": [0, 0, 0], "c": [5, 5, 5], "w": 6.0, "h": 3.0, "ends": [0, 0]}
     f = T.tube_frame(rec, 0.3)
