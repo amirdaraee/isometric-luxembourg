@@ -912,6 +912,13 @@ def check_viewer(ctx):
     if V.get("season_bare"):
         B = V["season_bare"]
         rep.at_most("V5b", f"winter, the trees bare ({B['tree_pixels']} pixels of trees): pixels beside the trees (past the 2 px the scaling blends) that are not the frame without trees (a bare tree changes nothing but its own pixels)", B["beside"], 0)
+    if V.get("low_sun"):
+        Ls = V["low_sun"]
+        rep.at_most("V5c", f"a low sun (Place Guillaume II, 21 December 12:30, {Ls['sunlit']} sunlit pixels of ground): the light on sunlit level ground, "
+                    "its 95th percentile over its 5th (no blotches: a step of the light is not a contour on the ground, L9.11)",
+                    round(Ls["sun_p95"] / Ls["sun_p5"], 3), 1.12)
+        rep.at_least("V5d", f"... the light on the ground in shadow ({Ls['shaded']} pixels) over the light on it in the sun, by their medians "
+                     "(a low sun's long shadows are not noon's, L9.12)", round(Ls["shade_p50"] / Ls["sun_p50"], 3), 0.28)
     rep.at_most("V6", "overlapping labels at the reference views (L15.2)", V["label_overlaps"], 0)
     day = np.frombuffer((out / "day_13.bin").read_bytes(), np.uint8).reshape(-1, 4)[:, :3].astype(float) / 255
     once = look_grade(day)

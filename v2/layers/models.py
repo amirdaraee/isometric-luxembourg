@@ -692,6 +692,34 @@ def pallets():
             box(0, 0.75, 0.65, 1.2, 1.0, 0.15, PALLET), box(0, 0.75, 0.8, 1.1, 0.9, 0.45, BAR_RED)]
 
 
+def barrier(cx=0.0, cy=0.0, length=2.0, along="y"):
+    """A road barrier: a red and white plank on two posts, each on a foot. `along`: the axis it runs along."""
+    n = max(int(round(length / 0.4)), 2)
+    seg = length / n
+
+    def b(u, v, z0, lu, lv, lz, col):            # u along the barrier, v across it
+        return box(cx + v, cy + u, z0, lv, lu, lz, col) if along == "y" else box(cx + u, cy + v, z0, lu, lv, lz, col)
+    p = [b(s * (length / 2 - 0.15), 0, 0.0, 0.16, 0.5, 0.1, FENCE_FOOT) for s in (-1, 1)]
+    p += [b(s * (length / 2 - 0.15), 0, 0.1, 0.07, 0.07, 0.9, FENCE) for s in (-1, 1)]
+    p += [b(-length / 2 + seg * (i + 0.5), 0, 0.72, seg, 0.06, 0.24, BAR_RED if i % 2 == 0 else BAR_WHITE) for i in range(n)]
+    return p
+
+
+def road_barrier():
+    """One road barrier, 2 m along y: what stands across a street closed for works."""
+    return barrier()
+
+
+def dig_pen():
+    """A dig in a pavement: a pen of barriers 3 m (along y) by 2 m, the hole in it and the earth beside the hole."""
+    W, D = 3.0, 2.0
+    p = [box(0, 0.45, 0.0, D - 0.7, W - 1.6, 0.05, MACHINE_DARK)]
+    p += frustum(0, -0.85, 0.0, 0.65, 0.6, 0.12, EARTH, n=6, turn=0.3)
+    for s in (-1, 1):
+        p += barrier(s * D / 2, 0.0, W, "y") + barrier(0.0, s * W / 2, D, "x")
+    return p
+
+
 def tower_crane():
     """A tower crane: a foot of ballast, a lattice mast of 30 m drawn as a slender tower, the cab, a jib of 28 m
     forward (+x) and a counter-jib of 9 m with its ballast, the tie's two rods over the tower's top."""
@@ -710,7 +738,8 @@ def tower_crane():
 def site_objects():
     """kind -> (parts, colours): what stands on a construction site."""
     return {"site_fence": (site_fence(), []), "site_cabin": (site_cabin(), []), "excavator": (excavator(), []),
-            "earth_heap": (earth_heap(), []), "pallets": (pallets(), []), "tower_crane": (tower_crane(), [])}
+            "earth_heap": (earth_heap(), []), "pallets": (pallets(), []), "tower_crane": (tower_crane(), []),
+            "road_barrier": (road_barrier(), []), "dig_pen": (dig_pen(), [])}
 
 
 # ---- street furniture (layer 10) ---------------------------------------------------------------------------------

@@ -30,8 +30,8 @@ the vehicles' (layer 12).
 
 **The events of the test area** (30 Nov 2026): the Christmas market (Winterlights) and the Octave fair on Place
 Guillaume II, the Eimaischen on the Marche-aux-Poissons, the Fete de la Musique's stages, the Blues'n Jazz
-Rallye's stage on the abbey's forecourt, the abbey's Halloween weekend. Place d'Armes and Place de la Constitution
-lie across the test area's western edge; their markets come with the whole city.
+Rallye's stage on the abbey's forecourt, the abbey's Halloween weekend. Since 2 Dec 2026 the area holds Place
+d'Armes and Place de la Constitution (the owner: "do it"), and the Christmas market stands on them too.
 
 **Not drawn yet.** Light strung across lanes. The marathon's runners and New Year's sparkles are not drawn (see
 "What flares and moves" below).
@@ -43,11 +43,16 @@ Christmas market: "this is not like the actuall christmas market in this place")
   house; from 19 December a village of chalets. Those are the models now (`slide`, `reindeer_ride`, `trampolines`,
   `advent_house`), in place of the rows of chalets round a fir that were drawn from photographs of other years.
   The page does not say how they are arranged, nor how many chalets the village has: both are the map's.
-- *The other squares.* Place d'Armes, Place de la Constitution and the Kinnekswiss lie outside the test area. What
-  stands there by the same pages is recorded with the event (`elsewhere`), and the big wheel and the pyramid are
-  made as models; a layout is written when the area holds the square.
+- *The other squares.* By the same pages. On Place d'Armes the Lëtzebuerger Chrëschtmaart, "de nombreux chalets"
+  round the bandstand: two rings of chalets round it and a row before the Cercle. The square is planted, and a
+  chalet stands on no trunk: the rings hold what the trees leave room for. On Place de la Constitution the
+  Wantermaart: the big wheel of 32 m, the golden fir of 13 m, the giant pyramid, three rides (of kinds the page
+  does not name: drawn as roundabouts) and chalets along the terrace's two walls, all clear of the monument and
+  of the terrace's service road (keep-out circles along it: an event's object stands on no way a vehicle
+  drives). The arrangement is the map's. The Kinnekswiss lies outside the test area: what stands there is
+  recorded with the event (`elsewhere`); a layout is written when the area holds it.
 - *Points of light* (`events.py`, `events.ts` eventSparks, `SPARK_VS`). An event may have lights in the trees
-  within 60 m of its places (Winterlights: 488 on the Knuedler's trees), from dusk; a procession's torches, one
+  within 60 m of its places (Winterlights: 2,841 on the trees of its three squares; 488 on the Knuedler's alone), from dusk; a procession's torches, one
   every 1.3 m, walking the named streets from their far end and on to the given places (National Day's eve, 22
   June from 21:30: Côte d'Eich, Rue du Fossé, Place Guillaume II, Place Clairefontaine; no marchers, by the
   brief); and fireworks: a shell every 1.7 s that climbs 2.2 s and bursts into 56 sparks (22 June at 23:00 for 17
@@ -73,11 +78,46 @@ work, can we add that?"). OSM maps a site as an area (`landuse=construction`) an
   to `events.json` as `works` (the sites with their outlines, and the objects' rows) and always on the map; the
   viewer's `?off=works` takes them off. The tiles do not change: the ground inside a site is what layer 1 draws.
 - Not drawn: a way under construction (`highway=construction`: the map draws no way there, by the transport
-  graph's rule), and works the map does not know. The city's list of road works is not in the data.
+  graph's rule), and works neither the map nor the city's list knows.
 - The test area has 3 sites (206, 1,004 and 1,133 m²: a small one, a miniature golf and a footway being built);
   the commune's data 59.
 - Checks: L13.5 (every object of a site stands where it is, on or in its site), L13.5a (every site has its fence),
   L13.5b (numbers); unit test `test_works.py`.
+
+**Road works and digs** (`v2/layers/works.py`, `v2/data/fetch/city_works.py`, `params.json` works.road; the owner,
+2 Dec 2026: "do it"). The city publishes its works in progress (the service "Trafic info" behind its map:
+"Chantiers en cours", each work's outline over its streets with its firm and dates; "Fouilles", each dig's address,
+purpose and dates). The list does not say where on a street a work is, nor which lanes stay open, and its notices
+say so only in words ("route barrée: à la rue du Nord, entre la côte d'Eich et l'immeuble 17B"). So one rule,
+simple on purpose:
+- **A closed stretch.** A stretch of street (an edge of the graph) is closed for a work when 80% of it or more
+  lies in the work's outline, it lies on the ground, it is no main road (primary, secondary, tertiary and their
+  links: a main road is kept open through its works), no line of the timetable runs on it and no rail lies within
+  4 m of it. No vehicle drives a closed stretch: its access flags are 0 in `vehicles.json`, as a footpath's, so the
+  simulation's own rule keeps every car, bus and siren off it. The two streets of the area the city's notices
+  call barred (Rue du Nord, Rue Mohrfels) are closed by this rule; that it holds for every other street is an
+  assumption.
+- **Barriers.** Across each end of a closed stretch that meets a street still open stands a row of road barriers
+  (`road_barrier`, 2 m each, as many as the street is wide), 2 m in from the edge of the widest open street
+  there, or as much further in (30 m at most) as the row needs where the two meet at a sharp angle. A stretch
+  with an end inside the area that can hold no barrier is opened again: a street is closed only where it is seen
+  to be.
+- **Machines.** Along the closed stretches, on their centre line, one excavator, one heap of earth (at half its
+  size) and one stack of pallets for every 150 m of them (at least one of each), each along its street, at places
+  tried in an order that is a hash of the work's id, by the rules any site's pieces stand by and 0.6 m clear of
+  every way that stays open.
+- **A work on streets that all stay open** (a main road's) is listed and not drawn: the list does not say where
+  on the road it is.
+- **A dig** is one pen of barriers (`dig_pen`, 3 m by 2 m, the hole and its earth in it) at its address, its long
+  side along the nearest street or path, on the nearest place within 10 m where it can stand, off every way that
+  stays open. One with no such place is left out and counted.
+- **Of the list's day.** Only what is in progress on the day the list was fetched (`fetch.city_works.snapshot`,
+  2 Dec 2026) is taken, and it stands on every date, as the sites do and as the map's own data is of its day. The
+  dates are kept in `events.json` (`works.roads`, `works.digs`, `works.closed`).
+- Checks: L13.5 (as the sites': every object stands where it is, on its closed stretch or at its address), L13.6
+  (none stands on a way that stays open or nearer one than it may), L13.6a (no closed stretch may be driven),
+  L13.6b (every end of a closed stretch that meets an open street has a barrier near it), L13.6c (numbers); unit
+  tests `test_works.py`.
 
 **Checks.**
 - L13.1 (gate) The tiles are the same with an event on or off: an event is objects only (rule 1).
@@ -85,5 +125,7 @@ work, can we add that?"). OSM maps a site as an area (`landuse=construction`) an
   ground (rule 2); every event of the list has at least one object, or something that flares or moves.
 - L13.3 (gate) With `?off=events` no pixel of an object is left; with an event on, its objects are in the frame.
 - L13.4 (gate) An event's lights in trees hang inside the area; a procession has at least 100 m of way.
-- L13.5 (gate) Every object of a construction site stands where it is, on or in its site; L13.5a every site of
-  the area has its fence.
+- L13.5 (gate) Every object of a construction site, a road work or a dig stands where it is, on or in its site;
+  L13.5a every site of the area has its fence.
+- L13.6 (gate) No object of a road work or a dig stands on a way that stays open; L13.6a no vehicle may drive a
+  stretch closed for works; L13.6b every end of a closed stretch that meets an open street has its barrier.

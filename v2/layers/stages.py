@@ -168,11 +168,12 @@ def layer_vehicles(ctx):
     from v2.layers.data import transit_data, vehicles_data
     from v2.data.scene.access import way_tags
     sc = Scene(ctx.dep("scene"))
-    v = vehicles_data(sc, way_tags(json.loads((ctx.dep("fetch_osm_transport") / "transport.json").read_text())["elements"]))
+    shut = json.loads((ctx.dep("layer_events") / "events.json").read_text()).get("works", {}).get("closed", [])     # for road works
+    v = vehicles_data(sc, way_tags(json.loads((ctx.dep("fetch_osm_transport") / "transport.json").read_text())["elements"]), shut)
     ctx.write_json("vehicles.json", v)
     tr = transit_data(sc, ctx.params["transit"])
     ctx.write_json("transit.json", tr)
-    return {"roads": len(v["roads"]), "edges": len(v["edges"]), "transit_paths": len(tr["shapes"]),
+    return {"roads": len(v["roads"]), "closed_for_works": len(shut), "edges": len(v["edges"]), "transit_paths": len(tr["shapes"]),
             "trips": len(tr["trips"]),
             "by_kind": {k: sum(1 for t in tr["trips"] if t["k"] == k) for k in ("tram", "train", "bus", "funicular")}}
 

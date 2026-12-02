@@ -88,19 +88,61 @@ def check_events(ctx):
     # the construction sites: every object stands (the same test, the fence's panels each on their own), on or in
     # its site; a site of the area has its fence
     W = J.get("works", {"sites": [], "objects": []})
+    R = ctx.params["works"]["road"]
     tree = shapely.STRtree(fps) if fps else None
     sites_ = [shapely.Polygon(s["outline"]) for s in W["sites"]]
-    reach = shapely.union_all([g.buffer(1.5) for g in sites_]) if sites_ else None
-    off_site, taken = [], []
+    # a road work's objects stand on its closed stretches (a barrier across one, a machine along it), a dig's pen
+    # within its reach of its address
+    edges = json.loads((ctx.dep("scene_transport") / "graph.json").read_text())["edges"]
+    by_id = {e["id"]: e for e in edges}
+    shut = set(W.get("closed", []))
+    streets = [shapely.LineString(by_id[i]["en"]).buffer(float(by_id[i]["width"]) / 2 + R["verge_m"]) for i in sorted(shut)]
+    digs = [shapely.Point(d["at"]).buffer(0.01) for d in W.get("digs", []) if d["at"]]
+    reach = shapely.union_all([g.buffer(1.5) for g in sites_] + streets + digs) if sites_ or streets or digs else None
+    open_ = [(shapely.LineString(e["en"]), float(e["width"]) / 2) for e in edges if (e["mode"] == "road" and e["id"] not in shut) or e["mode"] in works.RAIL]
+    off_site, taken, on_open = [], [], []
     for o in W["objects"]:
         kind = info[int(o[0])]["kind"]
         g = events.outline(works.foot(kind, boxes), o[1], o[2], math.degrees(o[4]), o[6])
-        r, _ = events.refusal(g, tree, trunks, water, area, [], [] if kind == "site_fence" else taken, terrain.sample, stands)
-        if kind != "site_fence":
+        row = kind in ("site_fence", "road_barrier")                    # each on its own: a row's pieces touch
+        r, _ = events.refusal(g, tree, trunks, water, area, [], [] if row else taken, terrain.sample, stands)
+        if not row:
             taken.append(g)
         if r is not None or reach is None or not reach.contains(g.centroid):
             off_site.append([kind, o[1], o[2], r or "off its site"])
-    rep.at_most("L13.5", "objects of a construction site that cannot stand where they are, or stand off their site", len(off_site), 0, off_site[:5])
+        if kind in ("road_barrier", "dig_pen") or (kind in R["set"] and any(st.contains(g.centroid) for st in streets) and not any(q.contains(g.centroid) for q in sites_)):
+            if any(g.distance(ln) < half + R["clear_m"] - 0.02 for ln, half in open_):
+                on_open.append([kind, o[1], o[2]])
+    rep.at_most("L13.5", "objects of a construction site, a road work or a dig that cannot stand where they are, or stand off their site", len(off_site), 0, off_site[:5])
+    rep.at_most("L13.6", "objects of a road work or a dig on a way that stays open, or nearer one than they may stand", len(on_open), 0, on_open[:5])
+    # a closed stretch is one no vehicle may drive, and is seen to be closed: a barrier stands near each of its ends
+    # that meets a street still open (one at the area's edge is let off: nothing stands outside the area)
+    V = json.loads((ctx.dep("layer_vehicles") / "vehicles.json").read_text())
+    driven = [by_id[edges[r["id"]]["id"]]["name"] or edges[r["id"]]["id"] for r in V["roads"] if edges[r["id"]]["id"] in shut and r.get("a", 1) != 0]
+    rep.at_most("L13.6a", "stretches closed for road works that a vehicle may drive", len(driven) + (sorted(V.get("closed", [])) != sorted(shut)), 0, driven[:5])
+    at_node = {}
+    for e in edges:
+        if e["mode"] == "road":
+            for nd, end in ((e["a"], e["en"][0]), (e["b"], e["en"][-1])):
+                at_node.setdefault(nd, []).append((e["id"], end))
+    bars = np.array([[o[1], o[2]] for o in W["objects"] if info[int(o[0])]["kind"] == "road_barrier"]).reshape(-1, 2)
+    bare = []
+    for i in sorted(shut):
+        e = by_id[i]
+        for nd, end in ((e["a"], e["en"][0]), (e["b"], e["en"][-1])):
+            others = [j for j, _ in at_node[nd] if j != i and j not in shut]
+            if not others or not area.buffer(-2.0).contains(shapely.Point(end)):
+                continue
+            far = max(float(by_id[j]["width"]) / 2 for j in others) + R["clear_m"] + R["barrier_in_m"] + R["barrier_try_m"] + float(e["width"])
+            if not len(bars) or float(np.hypot(*(bars - np.array(end)).T).min()) > far:
+                bare.append([e["name"] or i, [round(v, 1) for v in end]])
+    listed = {i for w in W.get("roads", []) for i in w["closed"]}
+    rep.at_most("L13.6b", "ends of a closed stretch that meet a street still open and have no barrier near them; closed stretches no work lists",
+                len(bare) + len(shut ^ listed), 0, bare[:5])
+    rep.info("L13.6c", "the city's list of its day: works touching the area, of them drawn (a street closed), metres of street closed; digs in the area, of them drawn; objects by kind",
+             [W.get("snapshot"), len(W.get("roads", [])), sum(1 for w in W.get("roads", []) if w["closed"]), sum(w["closed_m"] for w in W.get("roads", [])),
+              len(W.get("digs", [])), sum(1 for d in W.get("digs", []) if d["at"]),
+              {k: sum(w["objects"].get(k, 0) for w in W.get("roads", [])) for k in sorted({k for w in W.get("roads", []) for k in w["objects"]})}])
     bare = [s["id"] for s in W["sites"] if not s["objects"].get("site_fence")]
     rep.at_most("L13.5a", "construction sites of the area with no fence", len(bare), 0, bare)
     rep.info("L13.5b", "construction sites: their number, their objects by kind, the pieces left out by reason",

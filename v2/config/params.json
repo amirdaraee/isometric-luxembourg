@@ -14,6 +14,13 @@
    "fields": ["BAUMART", "SORTE", "BAUMART_GROUP", "GA_NAME", "BAUMHOEHE", "KRONENDURCHMESSER"],
    "page": 2000,
    "snapshot": "2026-11-25"
+  },
+  "city_works": {
+   "about": "The city's road works and digs (Ville de Luxembourg, Service Topographie et géomatique: the service \"Trafic info\" behind the city's map of works in progress, its layers \"Chantiers en cours\" and \"Fouilles\"): each work's outline, streets, firm and dates; each dig's address, purpose and dates. Published for consultation with no licence stated; used by the owner's decision (2 Dec 2026). The list is the city's of the snapshot day.",
+   "url": "https://maps.vdl.lu/arcgis/rest/services/DYNDATA/TRAFIC_INFO/FeatureServer",
+   "works_layer": 1,
+   "digs_layer": 5,
+   "snapshot": "2026-12-02"
   }
  },
  "areas": {
@@ -46,7 +53,21 @@
  "works": {
   "about": "Construction sites (v2/layers/works.py; owner, 1 Dec 2026: \"construction sites and work, can we add that?\"). OSM maps a site as an area and says what is built; nothing says what stands on it, so each is drawn by one rule: a fence of panels every panel_m along its outline; inside, inset_m from the outline, on the points of a grid of grid_m tried in an order that is a hash of the site's id: a cabin on sites of cabin_min_m2 or more, an excavator, a heap of earth and pallets on sites of machine_min_m2 or more, a tower crane on sites of crane_min_m2 or more where a building is built (construction one of crane_for, or not given). A piece that cannot stand by the rules an event's objects stand by is left out.",
   "panel_m": 2.5, "inset_m": 1.2, "grid_m": 2.0, "cabin_min_m2": 150, "machine_min_m2": 300, "crane_min_m2": 800,
-  "crane_for": ["building", "residential", "commercial", "apartments", "office", "retail", "industrial", "house", "hotel", "school", "yes"]
+  "crane_for": ["building", "residential", "commercial", "apartments", "office", "retail", "industrial", "house", "hotel", "school", "yes"],
+  "road": {
+   "about": "The city's road works and digs (v2/layers/works.py; the owner, 2 Dec 2026). The city's list gives a work's outline over its streets and its dates, a dig's address; it does not say where on a street the work is, nor which lanes stay open. One rule, simple on purpose. A stretch of street is closed for a work when inside_share of it or more lies in the work's outline, it lies on the ground, it is none of open_classes (a main road is kept open through its works), no line of the timetable runs on it and no rail lies within rail_m of it: no vehicle drives it. Across each end of a closed stretch that meets a street still open stands a row of barriers, barrier_in_m in from the edge of the widest street still open there, or as much further in (barrier_try_m at most) as the row needs to stand clear of the open street where the two meet at a sharp angle. Along the closed stretches, within verge_m of the carriageway, stands one set of `set` for every set_every_m of them (at least one), each piece along its street, the heap at heap_scale of its size, by the rules any site's pieces stand by and clear_m clear of every way that stays open. A dig is one pen at its address, on the nearest place within dig_reach_m where it can stand. Only what is in progress on the list's day (fetch.city_works.snapshot) is drawn, and it stands on every date, as the map's own data is of its day.",
+   "open_classes": ["motorway", "trunk", "primary", "secondary", "tertiary", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link", "busway"],
+   "inside_share": 0.8,
+   "rail_m": 4.0,
+   "barrier_in_m": 2.0,
+   "barrier_try_m": 30.0,
+   "verge_m": 1.5,
+   "clear_m": 0.6,
+   "set": ["excavator", "earth_heap", "pallets"],
+   "set_every_m": 150.0,
+   "heap_scale": 0.5,
+   "dig_reach_m": 10.0
+  }
  },
  "facades": {
   "gateway": {

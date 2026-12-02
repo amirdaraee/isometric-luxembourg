@@ -2,10 +2,8 @@
  "about": "A stage's front is turned to the south-east, towards the map's eye, wherever the square lets it. The events drawn in the test area (layer-13-events.md): which, when (a rule of the viewer's calendar, v2/web/src/calendar.ts), and where their objects stand. Places are LUREF metres. A layout is a list of pieces: a row of one kind of object along a line (from, to, every so many metres, the way their fronts face in degrees from east, counter-clockwise), a ring of them round a point, or one object (with within: put on the nearest ground that can hold it, at most so many metres from its place). v2/layers/events.py leaves out every object that would stand in a building, on a tree's trunk, in water, on a slope, in a keep_out circle or in another object. Sources: v1's research (research/05-events, on the main branch), photographs of each event at its place, looked at on 30 Nov 2026, and the city's pages for the season (vdl.lu), read on 1 Dec 2026. An event may also have what flares or moves, drawn by the viewer as points of light at dusk and by night: tree_lights (lights in the trees within within_m of its places), torches (a procession's, along named streets and on to the given places), fireworks (bursts over a place).",
  "events": [
   {"id": "winterlights", "name": "Christmas market", "rule": "winterlights", "season": "winter", "hour": 17.5,
-   "note": "Winterlights. On Place Guillaume II it is 'Winterkids' (vdl.lu, the season of 20 Nov 2026 to 3 Jan 2027: 'une manege des rennes volants', 'un toboggan geant qui peut etre descendu assis sur une bouee', trampolines, and the Adventskalennerhaus, 'un chalet unique au monde avec facade impressionnante sous forme de calendrier de l'Avent'); the owner, 1 Dec 2026, of the chalets and the fir first drawn there: 'this is not like the actuall christmas market in this place'. The page does not say how they are arranged: the arrangement here is the map's. The trees round the square carry lights.",
-   "elsewhere": {"about": "The season's other squares lie outside the test area and are not laid out: a layout is written with the square's own map in front of one. What stands there, by the same pages, for when the area holds them; the models big_wheel and pyramid are made.",
-                 "Place d'Armes": "Letzebuerger Chreschtmaart: 'de nombreux chalets' round the bandstand",
-                 "Place de la Constitution": "Wantermaart: 'de nombreux chalets', a golden fir of 13 m, 'une pyramide geante', 'une grande roue de 32 metres', three rides",
+   "note": "Winterlights. On Place Guillaume II it is 'Winterkids' (vdl.lu, the season of 20 Nov 2026 to 3 Jan 2027: 'une manege des rennes volants', 'un toboggan geant qui peut etre descendu assis sur une bouee', trampolines, and the Adventskalennerhaus, 'un chalet unique au monde avec facade impressionnante sous forme de calendrier de l'Avent'); the owner, 1 Dec 2026, of the chalets and the fir first drawn there: 'this is not like the actuall christmas market in this place'. The page does not say how they are arranged: the arrangement here is the map's. The trees round the square carry lights. Place d'Armes and Place de la Constitution, since the area holds them (the owner, 2 Dec 2026: 'do it'), by the same pages: on Place d'Armes the Letzebuerger Chreschtmaart, 'de nombreux chalets' round the bandstand (two rings of chalets round it and a row before the Cercle; the square's trees leave room for 19); on Place de la Constitution the Wantermaart, 'de nombreux chalets', a golden fir of 13 m, 'une pyramide geante', 'une grande roue de 32 metres' and three rides (of kinds the page does not name: drawn as roundabouts), the chalets along the terrace's two walls, all clear of the terrace's service road and of the monument.",
+   "elsewhere": {"about": "The season's other square lies outside the test area and is not laid out: a layout is written with the square's own map in front of one. What stands there, by the same pages, for when the area holds it.",
                  "Kinnekswiss": "Wanterpark: an open-air ice rink, five chalets, a heart of lights 12 m wide"},
    "tree_lights": {"within_m": 60.0, "least_height_m": 4.0, "colour": "tree_light"},
    "places": [{"name": "Place Guillaume II", "at": [77338, 75117], "keep_out": [[77338, 75117, 7.0]], "layout": [
@@ -13,6 +11,22 @@
      {"one": "reindeer_ride", "at": [77310, 75104], "within": 10},
      {"one": "advent_house", "at": [77360, 75124], "face": -45, "within": 10},
      {"one": "trampolines", "at": [77360, 75098], "face": 45, "within": 10}
+   ]},
+   {"name": "Place d'Armes", "at": [77181.5, 75183], "layout": [
+     {"ring": "chalet", "at": [77181.5, 75183], "radius": 12.5, "count": 10, "face": "in"},
+     {"ring": "chalet", "at": [77181.5, 75183], "radius": 23.0, "count": 18, "face": "in"},
+     {"row": "chalet", "from": [77217, 75172], "to": [77217, 75196], "every": 4.4, "face": 180}
+   ]},
+   {"name": "Place de la Constitution", "at": [77196, 74960], "keep_out": [[77196, 74960, 13.0], [77149, 74990, 4.0], [77149, 74984, 4.0], [77152, 74980.5, 4.0], [77158, 74981, 4.0], [77164, 74981, 4.0], [77170, 74981, 4.0], [77176, 74981, 4.0], [77181, 74982, 4.0], [77187, 74982, 4.0], [77190, 74986, 4.0], [77192, 74992, 4.0]], "layout": [
+     {"one": "big_wheel", "at": [77156, 74960], "face": -35, "within": 20},
+     {"one": "pyramid", "at": [77222, 74960], "within": 10},
+     {"one": "fir", "at": [77196, 74980], "scale": 1.083, "within": 8},
+     {"row": "chalet", "from": [77147, 74957.2], "to": [77194.8, 74923], "every": 4.4, "face": 54.5},
+     {"row": "chalet", "from": [77201.3, 74924.8], "to": [77233.2, 74942.9], "every": 4.4, "face": 119.6},
+     {"one": "roundabout", "at": [77180, 74944], "within": 10},
+     {"one": "roundabout", "at": [77212, 74942], "within": 10},
+     {"one": "roundabout", "at": [77178, 74968], "within": 10},
+     {"one": "roundabout", "at": [77213, 74976], "within": 8}
    ]}]},
   {"id": "winterkidsVillage", "name": "Winterkids Village", "rule": "winterkidsVillage", "season": "winter", "hour": 15.0,
    "note": "From 19 December the Winterkids have their village on the same square (workshops, shows and readings, 11 to 18 h): a row of chalets. Their number is not published.",
