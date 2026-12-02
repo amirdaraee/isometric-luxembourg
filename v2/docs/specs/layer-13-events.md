@@ -52,7 +52,7 @@ Christmas market: "this is not like the actuall christmas market in this place")
   drives). The arrangement is the map's. The Kinnekswiss lies outside the test area: what stands there is
   recorded with the event (`elsewhere`); a layout is written when the area holds it.
 - *Points of light* (`events.py`, `events.ts` eventSparks, `SPARK_VS`). An event may have lights in the trees
-  within 60 m of its places (Winterlights: 488 on the Knuedler's trees), from dusk; a procession's torches, one
+  within 60 m of its places (Winterlights: 2,841 on the trees of its three squares; 488 on the Knuedler's alone), from dusk; a procession's torches, one
   every 1.3 m, walking the named streets from their far end and on to the given places (National Day's eve, 22
   June from 21:30: Côte d'Eich, Rue du Fossé, Place Guillaume II, Place Clairefontaine; no marchers, by the
   brief); and fireworks: a shell every 1.7 s that climbs 2.2 s and bursts into 56 sparks (22 June at 23:00 for 17

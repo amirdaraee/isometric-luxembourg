@@ -5023,3 +5023,182 @@ that winter is a season one looks at.
 70. Widen the test area to take in Place d'Armes and Place de la Constitution (a new download of height data)?
 71. Construction beyond the sites the map knows: the city's list of road works (a new download)?
 72. Winter midday light (49.13): give the ground a light that does not sit on a band's edge under a low sun?
+
+## 50. A low sun's light, the two squares, the city's road works (2 December, $0)
+
+Shown section 49's result, the owner answered on 2 December 2026: it "looks good"; "merge it" (pull request #41);
+"fix it" (the winter midday light, question 72); "do it" (the wider test area, question 70); "do it" (the city's
+road works, question 71); "yes" (delete the superseded test builds). All on the laptop, at $0. Two downloads, both
+approved: the height data for the wider area (98 MB) and the city's list of works (0.1 MB).
+
+### 50.1 A low sun's light (question 72)
+
+Seen in section 49 on a winter's midday: paving blotched like camouflage, shadows near black. It was not winter's:
+the same frame came on 24 June at 19:30. Two causes, each of the sun's height, and one rule for each
+(`layer-09-light.md` rules 1 and 5; `light.json` sun.toon, grade).
+
+- **The blotches.** The light is a cartoon's, in steps: a face is lit, half lit or not. A face has one tilt, so a
+  step is the face's edge. The ground has a tilt of its own at every pixel, and a step there is a contour round
+  every hollow. Level ground passes from half lit to lit when the sun is 19° up: for half an hour on a summer
+  evening, and all day from late November to late January. On ground that lies (layers 1 to 4), each step is now
+  spread 0.2 either side of it; a cliff is a face and keeps its steps (the first trial spread them there too and
+  the cliffs went flat).
+- **The black shadows.** The owner's finding of 26 November was that a low sun's long shadows must not be as dark
+  as noon's; the golden hour was made to begin at 14° for it. Above 14° nothing had changed, and on 21 December
+  the sun never climbs past 17°. What the golden hour does for long shadows (more light from the sky, light back
+  from the sky opposite the sun, a shadow fading with the distance to what casts it) now begins at 30° and has
+  grown to half its full measure at 14°; the golden hour takes it on from where its own is more. Its colours stay
+  its own: a winter's noon is not orange.
+
+What did not change: with the sun above 30° not a pixel (the reference view at 13:30 on 24 June); the golden
+hour under 10°, which holds the hour the owner approved on 26 November (20:30 on 24 June). Between 10° and 14°
+the golden hour's shadows are a little lighter than they were.
+
+Measured on Place Guillaume II at 12:30 on 21 December, the light on the ground as the frame over the ground's own
+colour:
+
+| | Before | After | Gate |
+|---|---|---|---|
+| Sunlit ground: the light's 95th percentile over its 5th | 1.335 | 1.074 | at most 1.12 (V5c) |
+| Ground in shadow over ground in the sun, by their medians | 0.229 | 0.317 | at least 0.28 (V5d) |
+
+![Place Guillaume II at 12:30 on 21 December, before and after](img/test_a_g1_low_sun_winter.jpg)
+
+![The Grund at 19:30 on 24 June, before and after](img/test_a_g1_low_sun_evening.jpg)
+
+### 50.2 The wider area (question 70)
+
+The area's west edge ran across Place d'Armes and left Place de la Constitution out. It now runs through the block
+between the Rue Philippe II and Place d'Armes, and south to the Pétrusse: both squares, the bastion wall under the
+terrace and the valley's corner at its foot, 0.07 km² more. It stops short of the Pont Adolphe and of the tram on
+the Boulevard Royal: half a bridge is no bridge.
+
+**Redrawing an area rebuilt nothing.** A stage's key held its code, its parameters, its inputs' keys and the files
+it reads, and not the outline of its area: with a new outline every stage was "up to date". The outline (the
+geometry of the area's file, not the words about it) is now part of the key of every stage that is not shared by
+all areas (`v2/build/graph.py`, unit test).
+
+**The Christmas market on the two squares** (`events.json`, by the city's pages for the season, read on 1 December).
+On Place d'Armes the Lëtzebuerger Chrëschtmaart, "de nombreux chalets" round the bandstand: two rings of chalets
+round it and a row before the Cercle. The square is planted and a chalet stands on no trunk: 19 chalets
+stand. On Place de la Constitution the Wantermaart: the big wheel of 32 m, the golden fir of 13 m, the giant
+pyramid, three rides (the page does not name their kinds: roundabouts) and chalets along the terrace's two walls,
+clear of the monument and of the terrace's service road. The arrangement is the map's. The trees round both carry
+lights from dusk (2,841 in all, 488 before).
+
+![Place de la Constitution on 5 December, by day and at dusk](img/test_a_g1_constitution_xmas.jpg)
+
+![Place d'Armes on 5 December, at dusk](img/test_a_g1_armes_xmas.jpg)
+
+### 50.3 The city's road works (question 71)
+
+The city publishes its works in progress on its own map (the service "Trafic info": "Chantiers en cours", each
+work's outline over its streets with its firm and dates; "Fouilles", each dig's address, purpose and dates). It
+states no licence; it is used by the owner's decision, as the city's tree register is. On 2 December the list
+held 21 works and 22 digs in the city; 4 works and 3 digs touch the area.
+
+The list does not say where on a street a work is, nor which lanes stay open. Its notices say it in words only
+("route barrée: à la rue du Nord, entre la côte d'Eich et l'immeuble 17B"). So one rule, simple on purpose
+(`layer-13-events.md`, Road works and digs):
+
+- A stretch of street is **closed** for a work when 80% of it or more lies in the work's outline, it lies on the
+  ground, it is no main road, no line of the timetable runs on it and no rail lies along it. No vehicle drives it:
+  its access flags are 0, as a footpath's, and the simulation's own rule does the rest.
+- **Barriers** stand across each end of a closed stretch that meets a street still open. A stretch with an end
+  that can hold none is opened again: a street is closed only where it is seen to be.
+- **Machines** stand along the closed stretches: an excavator, a heap of earth and pallets for every 150 m.
+- A work whose streets all stay open (a main road's) is listed and not drawn.
+- A **dig** is a pen of barriers at its address, with its hole and its earth.
+- The list is of its day, as the map's own data is: what was in progress on 2 December stands on every date.
+
+| The city's work | Streets in its outline (m) | Closed (m) | What stands |
+|---|---|---|---|
+| Grand-Rue; Rue du Nord; Rue du Palais de Justice (15 Mar 2026 to 30 Mar 2027) | 187 | 188 | 7 barriers, an excavator, a heap, pallets |
+| Brandgässel; Rue Mohrfels; Rue du Pont (14 Apr 2026 to 17 Apr 2027) | 481 | 465 | 6 barriers, 3 excavators, 3 heaps, 3 pallets |
+| Boulevard Royal; Rue Laurent Menager; Rue des Glacis (27 Sep 2026 to 16 Dec 2027) | 1,499 | 217 (the Boulevard Paul Eyschen's side lane) | 5 barriers, an excavator, a heap, pallets |
+| Pont Adolphe; Rue Paul Séjourné; Rue d'Anvers (4 May 2025 to 14 Oct 2027) | 261 | 34 (a service road) | 8 barriers, a heap, pallets |
+
+The two streets of the area that the city's notices call barred, Rue du Nord and Rue Mohrfels, are closed by the
+rule. That it holds elsewhere (the side lane of the Boulevard Paul Eyschen) is an assumption. Of the 3 digs,
+2 stand (two in the Rue Louvigny); the one at 25, Beim Beinchen has no place off the lane.
+
+![Rue Mohrfels: barriers and an excavator](img/test_a_g1_road_works.jpg)
+
+### 50.4 What the gate found
+
+- **A test's switch did not take the sites' objects off.** The first gate on the wider area failed at the Grand
+  Ducal Palace's cutaway: 206 pixels of the view were an object's and not the tiles'. A heap of earth of the Rue
+  du Nord's works stood in the view, and the check had switched the works off: by its hook, which changed the
+  switch and did not make the list of what stands anew, as the panel's switch does. One function now does both
+  for both (`main.ts` offChanged).
+- **Tunnel mouths in the blank.** Looking over the wider area: two dark arches hung beyond the west edge (and one
+  had hung west of Place Guillaume II before). The graph goes on past the area's edge and the ground does not; a
+  tunnel's mouth is now drawn only inside the area, by one rule the tunnel view's check shares
+  (`geometry.portal_shown`, unit test).
+
+### 50.5 The gate
+
+The fine build of the wider area and the whole gate, on the laptop: 72 of 72 stages, 265 checks passed, none
+failed (178 minutes). The draft build passed the same gate first, on its second run (50.4). Tests: 278 in Python,
+63 in the viewer.
+
+| Check | Result | Limit |
+|---|---|---|
+| V5c a low sun: the light on sunlit level ground, 95th percentile over 5th | 1.074 | at most 1.12 |
+| V5d a low sun: the ground in shadow over the ground in the sun | 0.317 | at least 0.28 |
+| L13.5 objects of a site, a road work or a dig that cannot stand where they are | 0 | 0 |
+| L13.6 objects of a road work or a dig on a way that stays open | 0 | 0 |
+| L13.6a closed stretches a vehicle may drive | 0 | 0 |
+| L13.6b ends of a closed stretch with no barrier | 0 | 0 |
+| L13.2 events with an object that cannot stand where it is | 0 | 0 |
+| L12.5 seconds two drawn vehicles overlap, per vehicle-hour (a simulated weekday) | 0.122 | at most 0.25 |
+| L12.8 stuck vehicles taken off the streets, per hour | 6.67 | at most 10 |
+| L4.2 car samples on drawn road | 0.9993 | at least 0.995 |
+| L12.6 timetable buses with no room to be put on the streets (of 5,278) | 0.0 | at most 0.01 |
+| L12.7a buses that left a stop early (of 5,609 departures) | 0 | 0 |
+| L12.7b seconds late leaving a stop, nine buses in ten | 24.7 | at most 60 |
+| LP5 lit streets' length with a lamp within 1.5 spacings (22,130 m) | 0.9993 | at least 0.9 |
+| V5, V5b pixels a season changes outside the trees and the green ground | 0 | 0 |
+| C13 an event's objects left with events off | 0 | 0 |
+| C16 pixels the street lamps light (23:00); vehicles with lamps at night | 158,921; 54 of 54 | at least 200; 48 |
+| C2b panning, frames per second | 110.1 | at least 60 |
+| C8 a frame at rest or of a drag (ms) | 5.8 | at most 16.7 |
+
+The release is 3.0 GB on disk at the fine detail (2.9 GB in section 49). The area holds 3 construction sites, 4 road
+works with 904 m of street closed, and 2 digs; 39 objects of the Christmas market on three squares.
+
+### 50.6 Known limits
+
+- A street closed for works is closed whole (an edge of the graph): the list does not say which part.
+- Works on a main road are not drawn: of the Boulevard Royal's work 217 m of 1,499 m are closed and drawn, of the
+  Pont Adolphe's 34 m of 261 m.
+- The works stand on every date, also after their end.
+- In a narrow street of the old town the camera sees little of what stands in it: the Rue du Nord's excavator and
+  the Rue Louvigny's digs are behind roofs from most of the way round.
+- The golden hour between 10° and 14° has lighter shadows than the build the owner approved (50.1).
+- Place de la Constitution's ground is drawn as grass under its trees: the ground cover's class there. The Gëlle
+  Fra's obelisk is not in the building data and is not drawn.
+- The Kinnekswiss (the Wanterpark) lies outside the area.
+
+### 50.7 Looked over before showing
+
+The two squares on 5 December by day and at dusk; the road works of the Rue Mohrfels, the Rue du Nord and the
+Boulevard Paul Eyschen; the digs; the new west edge and the Pétrusse corner; winter's midday on Place Guillaume II
+and in the Grund; a summer evening at 19:30; summer noon and the golden hour at 20:30 against the build before.
+Seen and left: at dusk a lit shop front's glow at the very edge of the area spills a little onto the blank beyond
+it (it was so before).
+
+### 50.8 Housekeeping
+
+Pull request #41 merged into `v2` (the owner's word). The superseded test builds deleted (the owner's word): 387
+build folders that no stage's current build names, 11.4 GB; the test data went from 18 GB to 6.1 GB. Kept: every
+current build, and the bake-off's folders (2.9 GB), which are not builds of this kind.
+
+### 50.9 Open questions
+
+44, 46, 65, 66, 67 and 69 stand; 70, 71 and 72 are closed. New:
+
+73. The closed streets: is one rule from the outlines right (the Boulevard Paul Eyschen's side lane is closed by
+    it), or only the streets the city's notices call barred, written out by hand?
+74. The works of the list's day stand on every date: keep, or show each only between its dates?
+75. The bake-off's folders (2.9 GB, the three art methods of gate G2): delete?
