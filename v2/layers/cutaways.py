@@ -167,7 +167,8 @@ def cut_params(P: dict | None = None) -> dict:
 
 
 def stage_params(area):
-    return dict(cut_params(), detail=LINE)
+    from v2.config.camera import heading
+    return dict(cut_params(), detail=LINE, **({"heading": heading()} if heading() else {}))
 
 
 # ------------------------------------------------------------------------------------------------ convex clipping

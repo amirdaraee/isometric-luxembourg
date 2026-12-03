@@ -26,6 +26,7 @@ from shapely.strtree import STRtree
 from v2.layers import detail
 from v2.layers import geometry as G
 from v2.layers import tree_forms
+from v2.config.camera import from_uf, to_uf
 from v2.layers.common import (C30, CLASS, LINE, R2, S30, VIEW, cam, grain, ink_mask, pal, project)
 from v2.layers.raster import HeightField, bary, raster_ellipsoids, raster_tris, terrain_scan
 
@@ -116,11 +117,12 @@ class Canvas:
         u = [self.u0, self.u0 + self.W * DU]
         f = [self.f0, self.f0 + self.H * DU]
         pts = [(uu, ff) for uu, ff in ((u[0], f[0]), (u[1], f[0]), (u[1], f[1]), (u[0], f[1]))]
-        return Polygon([(self.oe + (uu - ff) * R2, self.on + (uu + ff) * R2) for uu, ff in pts])
+        return Polygon([(self.oe + float(a), self.on + float(b)) for a, b in (from_uf(uu, ff) for uu, ff in pts)])
 
     def xy(self, e, n):
         le, ln = np.asarray(e) - self.oe, np.asarray(n) - self.on
-        return ((le + ln) * R2 - self.u0) / DU, ((ln - le) * R2 - self.f0) / DU
+        u, f = to_uf(le, ln)
+        return (u - self.u0) / DU, (f - self.f0) / DU
 
     def geom(self, g):
         return shapely.transform(g, lambda a: np.column_stack(self.xy(a[:, 0], a[:, 1])))
@@ -1002,7 +1004,7 @@ class Renderer:
                     wp = (wts[..., None] * Vt).sum(1)
                     c = cam()
                     le, ln = wp[:, 0] - c["origin_en"][0], wp[:, 1] - c["origin_en"][1]
-                    u, f = (le + ln) * R2, (ln - le) * R2
+                    u, f = to_uf(le, ln)
                     inarea = shapely.contains_xy(self.scene.polygon, wp[:, 0], wp[:, 1])
                     cv2 = Canvas(tile, float(f.min()), float(f.max()))
                     drgb, dids, dhas = self._draw_transport(cv2, bridge=True)

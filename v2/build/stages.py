@@ -169,11 +169,20 @@ def _art(area):
     return {"art": art_method(), **_detail(area)}
 
 
+def _heading():
+    """The camera's heading for the stages that do not draw tiles but hold what the camera sees (the tunnels'
+    depth range, which faces are drawn): nothing at heading 0."""
+    from v2.config.camera import heading
+    return {"heading": heading()} if heading() else {}
+
+
 def _detail(area):
     """The art's detail (camera.py: art pixels per map pixel) is part of every stage that draws or reads tiles, so
     the draft and the fine build keep their own folders (V2_DETAIL=1 python -m v2.build test g3)."""
-    from v2.config.camera import detail
-    return {"detail": detail()}
+    from v2.config.camera import detail, heading
+    # and the camera's heading (camera.py "Heading"): each of the four views builds into its own folders; heading 0
+    # adds nothing, so the view as it was keeps its builds
+    return {"detail": detail(), **({"heading": heading()} if heading() else {})}
 
 
 # The palette's groups that only the models paint with (v2/layers/models.py; "events" also names an event's lights),
@@ -343,7 +352,7 @@ def phase3() -> list:
                         + sorted((REPO / "v2/web/scripts").glob("xray_*")) + [REPO / "v2/web/scripts/shot.mjs"])
     return [
         Stage("layer_tunnels", T.layer_tunnels, deps=("scene",), code=GEO + CAM + ("v2.layers.common", "v2.layers.raster"),
-              params=lambda area: {"tunnels": params()["tunnels"], "portal_max_from_end_m": params()["checks"]["portal_max_from_end_m"]},
+              params=lambda area: {"tunnels": params()["tunnels"], "portal_max_from_end_m": params()["checks"]["portal_max_from_end_m"], **_heading()},
               raw=lambda area: [T.CASEMATES], doc="tunnel view: the tunnels of the graph and the casemates as tubes"),
         Stage("check_tunnel_view", tc.check_tunnel_view, deps=("release", "scene"), kind="check",
               params=lambda area: {**_art(area), "g3": params()["g3"], "tunnels": params()["tunnels"],

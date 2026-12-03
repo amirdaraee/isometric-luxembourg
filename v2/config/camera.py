@@ -18,6 +18,13 @@ the viewer's address (?x, ?y, ?z) and the owner's notes are in map pixels and ne
 tile, and everything the layer stages and their checks measure in pixels) is drawn at `detail()` art pixels per map
 pixel along each axis: `art_camera()` is the same camera with mpp = 0.125 / detail. Detail 1 is the quick draft,
 detail 2 the fine build (camera.json "detail", or V2_DETAIL).
+
+**Heading.** The owner, 3 Dec 2026, asked for a map that turns, as the Rio map does, in four directions. The camera
+can stand in the south-east (heading 0, v1's and the formulas above), the north-east (1), the north-west (2) or the
+south-west (3): `heading()`, V2_HEADING, a quarter turn counter-clockwise each. Only the screen frame (u across the
+screen, f into it) turns with it: `to_uf`, `from_uf` (exact for each heading: sums of le and ln times 1/sqrt(2)), and
+the frame of map pixels, `frame()` (heading 0: camera.json's; the others: the commune's extent seen that way, whole
+512 m frames from the origin). Places stay in LUREF; the viewer's address keeps the heading.
 """
 from __future__ import annotations
 
@@ -53,9 +60,76 @@ def detail() -> int:
 def art_camera() -> dict:
     """The camera of the art: `camera()` with detail() art pixels per map pixel (mpp, and the frame's size in pixels)."""
     c, d = camera(), detail()
-    f = c["frame"]
-    return {**c, "detail": d, "map_mpp": c["mpp"], "mpp": c["mpp"] / d,
+    f = frame()
+    return {**c, "detail": d, "map_mpp": c["mpp"], "mpp": c["mpp"] / d, "heading": heading(),
             "frame": {**f, "width_px": f["width_px"] * d, "height_px": f["height_px"] * d}}
+
+
+HEADINGS = (0, 1, 2, 3)
+
+
+def heading() -> int:
+    """The camera's heading in quarter turns counter-clockwise from the south-east: V2_HEADING, else 0."""
+    h = int(os.environ.get("V2_HEADING") or camera().get("heading", 0))
+    if h not in HEADINGS:
+        raise SystemExit(f"unknown heading {h!r}; known: 0 1 2 3")
+    return h
+
+
+def to_uf(le, ln, h=None):
+    """Plan offsets from the origin (m) to the screen frame: u across the screen (right), f into it (forward)."""
+    h = heading() if h is None else h
+    le, ln = np.asarray(le, float), np.asarray(ln, float)
+    if h == 0:
+        return (le + ln) * R, (ln - le) * R
+    if h == 1:
+        return (ln - le) * R, -(le + ln) * R
+    if h == 2:
+        return -(le + ln) * R, (le - ln) * R
+    return (le - ln) * R, (le + ln) * R
+
+
+def from_uf(u, f, h=None):
+    """The inverse of to_uf: (le, ln)."""
+    h = heading() if h is None else h
+    u, f = np.asarray(u, float), np.asarray(f, float)
+    if h == 0:
+        return (u - f) * R, (u + f) * R
+    if h == 1:
+        return -(u + f) * R, (u - f) * R
+    if h == 2:
+        return (f - u) * R, -(u + f) * R
+    return (u + f) * R, (f - u) * R
+
+
+def axes(h=None):
+    """The screen's right and the view's forward (into the screen) as horizontal unit vectors (E, N)."""
+    r = from_uf(1.0, 0.0, h)
+    f = from_uf(0.0, 1.0, h)
+    return np.array([float(r[0]), float(r[1])]), np.array([float(f[0]), float(f[1])])
+
+
+@lru_cache(maxsize=None)
+def frame(h=None) -> dict:
+    """The frame of map pixels for a heading: camera.json's for heading 0; for another, the commune's extent with
+    300 m round it, from 150 to 480 m high, seen that way, its corner on whole 512 m steps from the origin."""
+    h = heading() if h is None else h
+    c = camera()
+    if h == 0:
+        return dict(c["frame"])
+    from v2.data.geo import area_polygon
+    e0, n0, e1, n1 = area_polygon("commune").buffer(300).bounds
+    oe, on = c["origin_en"]
+    E = np.array([e0, e1, e0, e1] * 2) - oe; N = np.array([n0, n0, n1, n1] * 2) - on
+    Z = np.r_[[150.0] * 4, [480.0] * 4]
+    el = math.radians(c["elevation_deg"])
+    u, f = to_uf(E, N, h)
+    sy = f * math.sin(el) + Z * math.cos(el)
+    step = 512.0
+    sx0, sy1 = math.floor(u.min() / step) * step, math.ceil(sy.max() / step) * step
+    tile = c["tile_px"]
+    return {"sx0": sx0, "sy1": sy1, "width_px": math.ceil((u.max() - sx0) / c["mpp"] / tile) * tile,
+            "height_px": math.ceil((sy1 - sy.min()) / c["mpp"] / tile) * tile, "heading": h}
 
 
 def _c():
@@ -66,34 +140,35 @@ def _c():
 def to_screen(e, n, z):
     """LUREF metres and height (m) to screen metres (sx, sy), y up."""
     oe, on, el, _ = _c()
-    le, ln = np.asarray(e, float) - oe, np.asarray(n, float) - on
-    sx = (le + ln) * R
-    sy = (ln - le) * R * math.sin(el) + np.asarray(z, float) * math.cos(el)
+    sx, f = to_uf(np.asarray(e, float) - oe, np.asarray(n, float) - on)
+    sy = f * math.sin(el) + np.asarray(z, float) * math.cos(el)
     return sx, sy
 
 
 def depth(e, n, z):
     """Distance along the view ray, in metres: smaller is nearer the camera."""
     oe, on, el, _ = _c()
-    le, ln = np.asarray(e, float) - oe, np.asarray(n, float) - on
-    return (ln - le) * R * math.cos(el) - np.asarray(z, float) * math.sin(el)
+    _, f = to_uf(np.asarray(e, float) - oe, np.asarray(n, float) - on)
+    return f * math.cos(el) - np.asarray(z, float) * math.sin(el)
 
 
 def en_to_px(e, n, z, mpp: float | None = None):
     """LUREF metres and height to v2 map pixels (float)."""
-    c = camera()
+    c, fr = camera(), frame()
     mpp = mpp or c["mpp"]
     sx, sy = to_screen(e, n, z)
-    return (sx - c["frame"]["sx0"]) / mpp, (c["frame"]["sy1"] - sy) / mpp
+    return (sx - fr["sx0"]) / mpp, (fr["sy1"] - sy) / mpp
 
 
 def px_to_en(px, py, z):
     """Inverse of en_to_px for a known height."""
     oe, on, el, c = _c()
-    sx = c["frame"]["sx0"] + np.asarray(px, float) * c["mpp"]
-    sy = c["frame"]["sy1"] - np.asarray(py, float) * c["mpp"]
-    f = (sy - np.asarray(z, float) * math.cos(el)) / math.sin(el)       # (ln - le) / sqrt(2)
-    return (sx - f) * R + oe, (sx + f) * R + on
+    fr = frame()
+    sx = fr["sx0"] + np.asarray(px, float) * c["mpp"]
+    sy = fr["sy1"] - np.asarray(py, float) * c["mpp"]
+    f = (sy - np.asarray(z, float) * math.cos(el)) / math.sin(el)
+    le, ln = from_uf(sx, f)
+    return le + oe, ln + on
 
 
 def v2_to_v1_px(px, py):

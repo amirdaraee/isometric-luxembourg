@@ -31,6 +31,7 @@ import numpy as np
 from PIL import Image
 
 from v2.config import camera as cam_mod
+from v2.config.camera import from_uf, to_uf
 from v2.config import palette as palette_cfg
 
 TILE = 512
@@ -85,8 +86,7 @@ def project(e, n, z):
     oe, on = c["origin_en"]
     le, ln = np.asarray(e, float) - oe, np.asarray(n, float) - on
     z = np.asarray(z, float)
-    u = (le + ln) * R2
-    f = (ln - le) * R2
+    u, f = to_uf(le, ln)
     sy = f * S30 + z * C30
     return (u - c["frame"]["sx0"]) / c["mpp"], (c["frame"]["sy1"] - sy) / c["mpp"], f * C30 - z * S30
 
@@ -94,8 +94,7 @@ def project(e, n, z):
 def project_local(le, ln, z):
     """As project, for coordinates already relative to the camera origin (the mesh's)."""
     c = cam()
-    u = (le + ln) * R2
-    f = (ln - le) * R2
+    u, f = to_uf(le, ln)
     sy = f * S30 + z * C30
     return (u - c["frame"]["sx0"]) / c["mpp"], (c["frame"]["sy1"] - sy) / c["mpp"], f * C30 - z * S30
 
@@ -109,13 +108,16 @@ def unproject(px, py, depth):
     d = np.asarray(depth, float)
     f = sy * S30 + d * C30
     z = sy * C30 - d * S30
-    return oe + (u - f) * R2, on + (u + f) * R2, z
+    le, ln = from_uf(u, f)
+    return oe + le, on + ln, z
 
 
 # view direction (from the camera into the scene) and the screen axes, in world (E, N, up)
-RIGHT = np.array([R2, R2, 0.0])
-UP = np.array([-R2 * S30, R2 * S30, C30])
-VIEW = np.array([-R2 * C30, R2 * C30, -S30])
+# (they turn with the heading, camera.py: at heading 0 [R2, R2, 0], [-R2 S30, R2 S30, C30], [-R2 C30, R2 C30, -S30])
+_RX, _FX = cam_mod.axes()
+RIGHT = np.array([_RX[0], _RX[1], 0.0])
+UP = np.array([_FX[0] * S30, _FX[1] * S30, C30])
+VIEW = np.array([_FX[0] * C30, _FX[1] * C30, -S30])
 
 
 # ------------------------------------------------------------------------------------------------ tiles
