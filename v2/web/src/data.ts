@@ -125,15 +125,8 @@ export function fetchBytes(name: string): Promise<ArrayBuffer> {
   });
 }
 
-/** Undo the per-byte row delta of pack_bin, in place. */
-export function undelta(b: Uint8Array, rows: number, bpp: number): Uint8Array {
-  const stride = b.length / rows;
-  for (let r = 0; r < rows; r++) {
-    const o = r * stride;
-    for (let i = o + bpp; i < o + stride; i++) b[i] = (b[i] + b[i - bpp]) & 255;
-  }
-  return b;
-}
+import { undelta } from "./delta.ts";
+export { undelta };
 
 export async function inflate(buf: ArrayBuffer): Promise<Uint8Array> {
   const ds = new DecompressionStream("deflate");
@@ -141,9 +134,25 @@ export async function inflate(buf: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await out.arrayBuffer());
 }
 
+// A few workers unpack the data tiles (unpack.worker.ts); where there are none (the tests), the page does.
+const POOL = typeof Worker === "undefined" ? [] : Array.from({ length: Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1)) },
+  () => new Worker(new URL("./unpack.worker.ts", import.meta.url), { type: "module" }));
+const waiting = new Map<number, [(u: Uint8Array) => void, (e: Error) => void]>();
+let nextId = 0;
+for (const w of POOL) w.onmessage = (e: MessageEvent<{ id: number; out?: Uint8Array; error?: string }>) => {
+  const p = waiting.get(e.data.id);
+  waiting.delete(e.data.id);
+  if (p) e.data.out ? p[0](e.data.out) : p[1](new Error(e.data.error));
+};
+function unpack(buf: ArrayBuffer, rows: number, bpp: number): Promise<Uint8Array> {
+  if (!POOL.length) return inflate(buf).then((u) => undelta(u, rows, bpp));
+  const id = nextId++;
+  return new Promise((res, rej) => { waiting.set(id, [res, rej]); POOL[id % POOL.length].postMessage({ id, buf, rows, bpp }, [buf]); });
+}
+
 /** A data tile: rows x (cols * bpp) bytes. Null if the release has no such file. */
 export function fetchBin(name: string, rows: number, bpp: number, wanted?: () => boolean, rank = 0): Promise<Uint8Array | null> {
-  return get(name, async (r) => (r.ok ? undelta(await inflate(await r.arrayBuffer()), rows, bpp) : null), wanted, rank);
+  return get(name, async (r) => (r.ok ? unpack(await r.arrayBuffer(), rows, bpp) : null), wanted, rank);
 }
 
 export function fetchImage(name: string, wanted?: () => boolean, rank = 0): Promise<ImageBitmap | null> {

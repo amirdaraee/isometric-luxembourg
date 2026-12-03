@@ -37,6 +37,8 @@ const DRAW_ORDER = ["water", "transport", "buildings", "structures", "trees"];
 const STALE_FRAMES = 8;      // a waiting tile no frame has asked for in this many frames is not loaded
 const STAND_IN = 3;          // while a tile loads, the tile this many zooms coarser is asked for too and drawn in its place
 const TILES_MB = 384;        // the tiles' textures kept beyond those the frame uses (a tile of the merged set is 2.25 MB)
+const UPLOAD_MS = 4;
+const TEX_POOL = 96;          // textures of a kind kept for the next tiles         // the GPU uploads of tiles a frame may take (at least two tiles a frame)
 const REST_MS = 150;         // a view that has not changed for this long is at rest (the kept shadows are then made exact)
 
 export interface View { cx: number; cy: number; scale: number }
@@ -170,7 +172,24 @@ export class Compositor {
   pending = 0;
   private failures = new Map<string, number>();     // tile key -> loads the network failed in a row
   onTile: () => void = () => {};
-  stats = { tilesDrawn: 0, tilesMissing: 0, tunnelVehicles: 0, shadowKeep: 0, tilesMB: 0 };
+  /** Tiles loaded and waiting to go to the GPU: a few each frame, the coarse first (all at once, many tiles
+   * arriving together stopped a frame for up to 80 ms while panning). */
+  private uploads: { rank: number; run: () => void }[] = [];
+  /** Tiles still to go to the GPU (a frame is owed while there are). */
+  get uploading() { return this.uploads.length; }
+  private upload() {
+    if (!this.uploads.length) return;
+    this.uploads.sort((a, b) => b.rank - a.rank);
+    const s = performance.now();
+    let n = 0;
+    while (this.uploads.length && (n < 2 || performance.now() - s < UPLOAD_MS)) {
+      const u0 = performance.now();
+      this.uploads.shift()!.run(); n++;
+      this.stats.uploadMax = Math.max(this.stats.uploadMax, performance.now() - u0);
+    }
+    if (this.uploads.length) this.onTile();
+  }
+  stats = { tilesDrawn: 0, tilesMissing: 0, tunnelVehicles: 0, shadowKeep: 0, tilesMB: 0, uploadMax: 0 };
 
   constructor(public canvas: HTMLCanvasElement, public idx: ReleaseIndex) {
     const gl = canvas.getContext("webgl2", { antialias: false, depth: false, alpha: false, preserveDrawingBuffer: true,
@@ -650,21 +669,33 @@ export class Compositor {
     return n;
   }
 
+  // A tile's textures come from a pool and go back to it when the tile is evicted: making and deleting a texture
+  // for every tile that arrives stalled a frame for up to 60 ms while panning. Each is made once, at its size, and
+  // filled again (texSubImage2D).
+  private texPool = new Map<string, WebGLTexture[]>();
+  private texKind = new Map<WebGLTexture, string>();
   private texFrom(data: Uint8Array | ImageBitmap, fmt: "rgba" | "r", linear: boolean) {
-    const gl = this.gl;
-    const t = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    if (data instanceof Uint8Array) {
-      if (fmt === "rgba") gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 512, 0, gl.RED, gl.UNSIGNED_BYTE, data);
-    } else {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    }
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear ? gl.LINEAR : gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const gl = this.gl, kind = `${fmt} ${linear ? 1 : 0}`;
+    let t = this.texPool.get(kind)?.pop();
+    if (!t) {
+      t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, fmt === "rgba" ? gl.RGBA8 : gl.R8, 512, 512);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.texKind.set(t, kind);
+    } else gl.bindTexture(gl.TEXTURE_2D, t);
+    if (data instanceof Uint8Array) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 512, fmt === "rgba" ? gl.RGBA : gl.RED, gl.UNSIGNED_BYTE, data);
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
     return t;
+  }
+  private texFree(t: WebGLTexture) {
+    const kind = this.texKind.get(t);
+    const pool = kind ? (this.texPool.get(kind) ?? this.texPool.set(kind, []).get(kind)!) : null;
+    if (pool && pool.length < TEX_POOL) pool.push(t);
+    else { this.texKind.delete(t); this.gl.deleteTexture(t); }
   }
 
   /** A layer's tile: loaded on first request; undefined until ready, null if the layer has no such tile.
@@ -700,12 +731,15 @@ export class Compositor {
       Promise.all([layer === "buffers" ? Promise.resolve(null) : fetchImage(`${base}.c.webp`, wanted, rank),
         fetchBin(`${base}.g.bin`, 512, 4, wanted, rank), hasK ? fetchBin(`${base}.k.bin`, 512, 1, wanted, rank) : Promise.resolve(null)])
         .then(([c, g, k]) => {
-          if (c) tt.c = this.texFrom(c, "rgba", true);
-          if (g) tt.g = this.texFrom(g, "rgba", false);
-          if (k) tt.k = this.texFrom(k, "r", false);
-          tt.ready = true;
+          // uploaded to the GPU in a frame's own time, a few at a time (render: UPLOAD_MS a frame)
+          this.uploads.push({ rank, run: () => {
+            if (c) tt.c = this.texFrom(c, "rgba", true);
+            if (g) tt.g = this.texFrom(g, "rgba", false);
+            if (k) tt.k = this.texFrom(k, "r", false);
+            tt.ready = true;
+            if (c) c.close();
+          } });
           this.failures.delete(key);
-          if (c) c.close();
         })
         .catch((e) => {
           // Not loaded. The tile is forgotten, so that the next frame that needs it asks for it again: at once if
@@ -736,7 +770,7 @@ export class Compositor {
       const old = [...this.tiles.entries()].filter(([, t]) => t.ready && this.frameNo - t.used > 2).sort((a, b) => a[1].used - b[1].used);
       for (const [k, t] of old) {
         if (held <= TILES_MB) break;
-        for (const x of [t.c, t.g, t.k]) if (x) gl.deleteTexture(x);
+        for (const x of [t.c, t.g, t.k]) if (x) this.texFree(x);
         this.tiles.delete(k);
         held -= size(t);
       }
@@ -1021,6 +1055,7 @@ export class Compositor {
     this.bare = !!st.bare && !!this.idx.layers.trees_bare && !!this.idx.layers.far_bare && !st.off.has("bare");
     this.clock = st.clock ?? 0;
     this.frameNo++;
+    this.upload();
     const z = this.level(view);
     const size = 512 * levelScale(this.idx, z);
     const tiles = this.visibleTiles(view, z);

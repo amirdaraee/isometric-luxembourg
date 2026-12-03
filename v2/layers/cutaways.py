@@ -56,10 +56,10 @@ from v2.layers.common import LINE, TILE, VIEW, Scene, Tile, cam, pal, project, w
 CUTS = REPO / "v2" / "data" / "structures" / "cutaways.json"
 PAINTINGS = REPO / "v2" / "data" / "structures" / "cutaway_paintings"
 # classes of the cut and inside faces in the cutaway's id tiles (id << 8 | class); common.CLASS ends at 30
-CUT_CLASS = {"cut": 40, "inside_wall": 41, "inside_roof": 42, "floor": 43, "slab": 44}
+CUT_CLASS = {"cut": 40, "inside_wall": 41, "inside_roof": 42, "floor": 43, "slab": 44, "furniture": 45}
 # the k tile: what each pixel is. The opening mask is OPENING (the section and the inside faces)
-KIND = {"none": 0, "outside": 1, "cut": 2, "inside_wall": 3, "inside_roof": 4, "floor": 5, "slab": 6, "other": 7}
-OPENING = tuple(KIND[k] for k in ("cut", "inside_wall", "inside_roof", "floor", "slab"))
+KIND = {"none": 0, "outside": 1, "cut": 2, "inside_wall": 3, "inside_roof": 4, "floor": 5, "slab": 6, "other": 7, "furniture": 8}
+OPENING = tuple(KIND[k] for k in ("cut", "inside_wall", "inside_roof", "floor", "slab", "furniture"))
 COLOUR = {"cut": "cutaway.section", "inside_wall": "cutaway.inside_wall", "inside_roof": "cutaway.inside_roof",
           "floor": "cutaway.floor", "slab": "cutaway.slab"}
 TO_CAMERA = -VIEW
@@ -738,8 +738,38 @@ class Cutaways:
                 info = self.scene.buildings[bi]
                 rows = (shell["obj"] == bi) & (shell["kind"] == 1)
                 solids[bi] = Solid(footprint(info), shell["V"][shell["T"][rows]], info["ground_z"])
-            m = cut_model(solids, shell, openings, Region(lm["planes"], lm["floor_z"]), self.P,
+            region = Region(lm["planes"], lm["floor_z"])
+            m = cut_model(solids, shell, openings, region, self.P,
                           floors=lm.get("floors", True), open_areas=lm.get("open_to_roof"))
+            # furnished rooms (interiors.py), where cutaways.json gives the landmark a theme and no painting holds it
+            m["rooms"], m["furniture"] = None, None
+            theme = (lm.get("interior") or {}).get("theme")
+            if theme and not (self.paintings and self.painting(name)):
+                from v2.layers import interiors as I
+                bi = m["own"][0]
+                levels = m["stats"][bi]["slab_levels"] if lm.get("floors", True) else []
+                S = solids[bi]
+                Fin = S.F.buffer(-self.P["cutaway_wall_m"], join_style="mitre")
+                opn = shapely.unary_union([Polygon(r) for r in lm.get("open_to_roof", [])]) if lm.get("open_to_roof") else None
+                if opn is not None:
+                    opn = opn.intersection(Fin)
+                    Fin = Fin.difference(opn)
+                rooms = I.Rooms(region, levels, lm["floor_z"], theme, church=opn)
+                rooms.inside = Fin
+                tops = rooms.floors[1:]
+
+                def ceiling(zf, at, tops=tops, S=S):
+                    """The ceiling over a storey's floor zf at the point `at`: the next slab, or the roof there (a
+                    storey above the roof there is none: -inf)."""
+                    above = [h - self.P["cutaway_slab_m"] for h in tops if h > zf + 0.5]
+                    roof = float(S.top(np.array([at[0]]), np.array([at[1]]))[0]) - self.P["cutaway_roof_m"]
+                    return min(above[0], roof) if above else roof
+                fm, nf = I.furnish(Fin, region, rooms, bi, CUT_CLASS["furniture"], ceiling, CUT_CLASS["inside_wall"])
+                if len(fm["T"]):
+                    fm["parent"] = np.zeros(len(fm["T"]), np.int64)
+                    m["furniture"] = fm
+                m["rooms"] = rooms
+                m["stats"][bi]["furniture_faces"] = nf
             own = np.isin(shell["obj"], m["own"])
             m["whole"] = [take(shell, np.flatnonzero(own)), take(openings, m["open_rows"])]
             # the landmark's cut model among the scene's other buildings
@@ -751,9 +781,10 @@ class Cutaways:
             self._models[name] = m
         return self._models[name]
 
-    def _shader(self, parents):
+    def _shader(self, parents, rooms=None):
         """Method A's shading for clipped meshes (each pixel from its place on the surface it came from); the cut
-        and inside faces (the third mesh) keep their flat placeholder colour."""
+        and inside faces (the third mesh on) keep their flat placeholder colour, or with furnished rooms
+        (interiors.py) take their room's wallpaper and floor."""
         def shade(mi, ti, P, nrm, base, px, py, cls, obj):
             rgb, pc = base.copy(), cls.copy()
             for k, par in enumerate(parents):
@@ -761,6 +792,12 @@ class Cutaways:
                 if on.any():
                     rgb[on], pc[on] = self.R._shade_buildings_a(mi[on], par[ti[on]], P[on], nrm[on], base[on], px[on],
                                                                  py[on], cls[on], obj[on])
+            if rooms is not None:
+                from v2.layers import interiors as I
+                for k, windows in ((len(parents), True), (len(parents) + 1, False)):      # the faces; the partitions
+                    on = mi == k
+                    if on.any():
+                        rgb[on] = I.shade_inside(P[on], nrm[on], base[on], cls[on], rooms, lambda n: pal("cutaway", n), CUT_CLASS, windows)
             return rgb, pc
         return shade
 
@@ -789,7 +826,8 @@ class Cutaways:
         m = self.model(name)
         shell, opn = m["scene"] if others else (m["shell"], m["openings"])
         faces = m["faces"]
-        L = draw([shell, opn, faces], frame, shader=self._shader([shell["parent"], opn["parent"]]))
+        meshes = [shell, opn, faces] + ([m["furniture"]] if m.get("furniture") is not None else [])
+        L = draw(meshes, frame, shader=self._shader([shell["parent"], opn["parent"]], m.get("rooms")))
         sil = np.isfinite(draw(m["whole"], frame, outline=False).depth)
         keep = sil & np.isfinite(L.depth)
         k = kinds_of(L.ids, L.depth, m["own"])
