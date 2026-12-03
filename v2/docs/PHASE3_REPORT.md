@@ -5477,3 +5477,74 @@ event's object stands on one): 0. P-1 (colour literals in the layer code): 0. 51
 
 80. Which of the other 31 monuments should be drawn as they stand (the Monument de la Solidarité, the Kaddish,
     the Saltimbanques, the Fontaine aux colombes)?
+
+## 54. The statues face as they stand; four more; the advent house; what moves casts less (3 December, $0)
+
+Shown section 53, the owner answered on 3 December 2026: "orientation of the status are not correct"; "after fix yes"
+(merge pull request #43); "yes" (draw the other monuments as they stand); "fix it for me" (the advent house's
+front); "yes" (delete the superseded builds and the paid paintings); "the shadows of cars and other moving things are
+too mauch". (Their other points, live weather, rotation, the cutaways and the loading, are the next pull request's.)
+On the laptop, at $0, no paid run. One look at the state's aerial photograph of 2023 (geoportail.lu, in the
+browser, as for section 50) and at photographs found by image search.
+
+### 54.1 Which way each faces
+
+Nothing in the data says it, and no page found does. Each named monument's facing is read from the aerial photograph
+(its own axis, its forecourt, its shadow) and from photographs with a known building behind it
+(`monuments.json`; `layer-13-events.md`, "Which way a monument faces"):
+
+| Monument | Faces | From |
+|---|---|---|
+| Gëlle Fra | north by east, to the Boulevard Roosevelt (the soldiers and the lady above them) | the plinth's shadow; the savings bank's tower behind it |
+| William II | east, to the Rue de la Reine and the palace | the town hall behind his left side |
+| Grand Duchess Charlotte | north by east | the cathedral's spires behind her |
+| Dicks and Lentz | its back to the houses of the square's west side | the square's photographs |
+| The Renert, the town hall's lions | north, onto the square | the cathedral behind the Renert |
+| Melusina | over the Alzette, her back to the path | photographs from the path |
+
+So the map's eye, in the south-east, sees the back of some, as one standing there does. Any other monument has its
+back to the nearest wall within 12 m, and in the open faces the map's eye. Check L13.7d (gate): 0 that face
+otherwise.
+
+### 54.2 Four more as they stand
+
+The Monument national de la Solidarité (its three curved concrete walls where the photograph has them, the masts,
+the flame in its turquoise dish), the Kaddish (pink granite rising like a flame), the Saltimbanques (five bronze
+players about a white block) and the Fontaine aux colombes (a basin, a bowl running over, a flight of doves).
+Their materials are in the palette. 27 monuments are still of the common kinds.
+
+### 54.3 The advent house
+
+Its calendar is under a chalet's gable now, as in the newspaper's photographs, and its front is to the west with its
+own left side to the cathedral; the map's eye sees its back and its eaves' lights.
+
+### 54.4 What moves casts less
+
+Every car dragged its box's shadow, as dark as a house's and up to 40 m long. A vehicle's shadow is 0.45 of a full
+one, at most two of its heights long, fading over its last half (`light.json` moving). A thing of rods and air (the
+big wheel, a crane's mast, the trampolines) casts 0.3 of a shadow (its box's was a slab 32 m wide over the market);
+a model of several things apart casts each thing's (a string of bulbs its posts', the Solidarité its walls')
+(`layer-09-light.md`, C15).
+
+![The Gëlle Fra facing the boulevard; William II riding east; Charlotte; the Solidarité; the Kaddish behind its roofs; the Saltimbanques; the advent house from behind at dusk; the cars' shadows at 18:30](img/test_a_g1_monuments_facing.jpg)
+
+### 54.5 Faster rebuilds
+
+A stage that draws tiles now takes the palette without the paints only the models use, and the light without the
+groups only the viewer reads (`build/stages.py` MODEL_PAINTS, VIEWER_LIGHT; unit tests). A statue's colour or a
+shadow's strength is a new release, not 165 minutes of tiles.
+
+### 54.6 The gate
+
+The fine build and the whole gate, on the laptop: 73 of 73 stages, none failed, 274 checks passed. Tests: 286 in
+Python, 64 in the viewer. 55 models, 73,362 vertices.
+
+### 54.7 Housekeeping
+
+Deleted (the owner's word): the builds that section 53's work superseded, 137 folders, and the bake-off's folders
+with the paid paintings (0.6 GB). The test data went from about 12 GB to 3.3 GB.
+
+### 54.8 Open questions
+
+44, 46, 65, 66, 67 and 69 stand; 76 to 80 are closed (the paintings deleted; live weather; facing fixed; four more
+monuments). The rest of the owner's points of 3 December are the next section's.
