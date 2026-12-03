@@ -176,11 +176,25 @@ def _detail(area):
     return {"detail": detail()}
 
 
+# The palette's groups that only the models paint with (v2/layers/models.py; "events" also names an event's lights),
+# and the light's groups that only the viewer reads (out of the release's index). No stage that draws tiles reads
+# them, so none is built again when one changes (graph.JsonPart; tested in v2/build/tests/test_graph.py).
+MODEL_PAINTS = ("vehicles", "events", "monuments", "furniture", "works")
+VIEWER_LIGHT = ("night", "water", "cutaway", "seasons", "xray", "moving", "airy", "weather")
+
+
 def _layer_raw(area):
     from v2.config import CONFIG
+    from v2.build.graph import JsonPart
     from v2.layers.tunnels import CASEMATES
-    return [CONFIG / "palette.json", CONFIG / "light.json", CONFIG / "camera.json", CONFIG / "tree_species.json",
-            CASEMATES]                          # the casemates' model: its gun branches' openings are drawn on the rock
+    return [JsonPart(CONFIG / "palette.json", MODEL_PAINTS), JsonPart(CONFIG / "light.json", VIEWER_LIGHT), CONFIG / "camera.json",
+            CONFIG / "tree_species.json", CASEMATES]   # the casemates' model: its gun branches' openings are drawn on the rock
+
+
+def _whole_raw(area):
+    """The whole palette and the whole light, for the stages that pass them on: the models and the release."""
+    from v2.config import CONFIG
+    return [CONFIG / "palette.json", CONFIG / "light.json"]
 
 
 def _art_raw(area):
@@ -228,7 +242,7 @@ def phase1(g0_checks) -> list:
               doc="the merged set: the colour layers merged by depth, at every zoom"),
         Stage("layer_far_bare", L.layer_far_bare, deps=tuple(f"layer_{n}" for n in L.COLOUR_LAYERS if n != "trees") + ("layer_trees_bare",),
               code=LAYER_CODE, params=_detail, doc="the merged set of the leafless months: with the bare trees"),
-        Stage("layer_models", models.build, deps=(), raw=lambda area: [_layer_raw(area)[0]],         # their paints: palette.json
+        Stage("layer_models", models.build, deps=(), raw=lambda area: [_whole_raw(area)[0]],         # their paints: palette.json
               doc="layers 12 and 13: the vehicles and the events' objects as models"),
         Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport",
                                                   "scene_transit", "fetch_osm_ground", "fetch_city_works", "fetch_osm_monuments"), params=_p("works"),
@@ -237,8 +251,8 @@ def phase1(g0_checks) -> list:
               doc="layer 13: the events of the area and where their objects can stand; the sites, the road works, the monuments"),
     ]
     layers = tuple(s.name for s in S)
-    S.append(Stage("release", L.release, deps=("scene",) + layers + ("layer_tunnels", "layer_cutaways"), code=LAYER_CODE, raw=_layer_raw,
-                   params=_detail,
+    S.append(Stage("release", L.release, deps=("scene",) + layers + ("layer_tunnels", "layer_cutaways"), code=LAYER_CODE,
+                   raw=lambda area: _layer_raw(area) + _whole_raw(area), params=_detail,
                    doc="the viewer's folder: every layer behind one index.json"))
     web = lambda area: sorted(p for p in (REPO / "v2/web/src").rglob("*.ts")) + [REPO / "v2/web/index.html"]  # noqa: E731
     chk = dict(kind="check", params=_with(_art, "checks", "g1"), code=LAYER_CODE + ("v2.checks.framework", "v2.checks.layer_checks",

@@ -1,15 +1,19 @@
 {
- "about": "The monuments that have a model of their own (v2/layers/monuments.py, v2/layers/models.py). OSM gives a monument's place, its kind and often its name; never what it looks like, nor the way it faces. Each model is drawn from photographs of the monument, looked at on 3 Dec 2026 (the owner: 'make the statues more real to reality'). by_wikidata and by_name: the model, a scale of it, and the way its front faces (degrees from east, counter-clockwise; none: towards the map's eye, -45). The Gelle Fra (Monument du Souvenir): a granite obelisk of 21 m, the gilded lady on its top holding a wreath over her head, two bronze soldiers at its foot. William II on Place Guillaume II: a horseman in green bronze, his hat held out, on a tall grey plinth; side on to the map's eye. Grand Duchess Charlotte on Place de Clairefontaine: a slender figure of 2.75 m in dark bronze on two round steps, her right hand held out. The monument to Dicks and Lentz on Place d'Armes: a basin, a pedestal with figures, a slim column, a lion sitting on it. The Hammelsmarsch: the players and their sheep in green bronze over a six-sided basin of red stone. The monument to Michel Rodange: a tapering pillar of pale stone, a medallion, Renert the fox on its top. Melusina: the magenta mermaid on her white block by the Alzette. The two lions before the town hall, in green bronze on their plinths, side on to the map's eye.",
+ "about": "The monuments that have a model of their own (v2/layers/monuments.py, v2/layers/models.py). OSM gives a monument's place, its kind and often its name; never what it looks like, nor the way it faces. Each model is drawn from photographs of the monument, looked at on 3 Dec 2026 (the owner: 'make the statues more real to reality'). by_wikidata and by_name: the model, a scale of it, and the way its front faces (degrees from east, counter-clockwise; none: by the layer's rule). The owner, 3 Dec 2026: 'orientation of the statues are not correct'. Each facing here is read from the state's aerial photograph of 2023 (the monument's own axis, its forecourt) and from photographs with a known building behind it: the Gelle Fra's front (the two soldiers, the lady above them) is to the Boulevard Roosevelt, a little east of north (the savings bank's tower across the valley is behind it in photographs of its front); William II rides east, to the Rue de la Reine and the palace (the town hall is behind his left side); Grand Duchess Charlotte looks north by east, the cathedral's spires behind her; the monument to Dicks and Lentz has the houses of the square's west side at its back; the Renert's front, the medallion and the fox, is to the square, the cathedral behind it; the town hall's lions look out from its front; Melusina looks over the Alzette, her back to the path; the Monument national de la Solidarite's flame is south-west of its walls; the Kaddish faces the boulevard, the cathedral behind it; the Saltimbanques' block and the dove fountain's basin lie as the photograph shows them. What each is: the Gelle Fra (Monument du Souvenir): a granite obelisk of 21 m, the gilded lady on its top holding a wreath over her head, two bronze soldiers at its foot. William II on Place Guillaume II: a horseman in green bronze, his hat held out, on a tall grey plinth. Grand Duchess Charlotte on Place de Clairefontaine: a slender figure of 2.75 m in dark bronze on two round steps, her right hand held out. The monument to Dicks and Lentz on Place d'Armes: a basin, a pedestal with figures, a slim column, a lion sitting on it. The Hammelsmarsch: the players and their sheep in green bronze over a six-sided basin of red stone. The monument to Michel Rodange: a tapering pillar of pale stone, a medallion, Renert the fox on its top. Melusina: the magenta mermaid on her white block by the Alzette. The two lions before the town hall, in green bronze on their plinths. The Monument national de la Solidarite (Kanounenhiwwel): three tall curved walls of pale concrete, three masts, and before them the flame in its turquoise dish. The Kaddish: a figure of pink granite like a flame, on its block. The Saltimbanques (Place du Theatre): five players in dark bronze about a white block. The Fontaine aux colombes (Plateau du Saint-Esprit): a stone basin, a raised bowl running over, a flight of bronze doves rising from it.",
  "by_wikidata": {
-  "Q1102519": {"model": "gelle_fra", "name": "Gëlle Fra"},
-  "Q1187974": {"model": "charlotte"},
-  "Q16763432": {"model": "dicks_lentz"},
+  "Q1102519": {"model": "gelle_fra", "name": "Gëlle Fra", "face": 80},
+  "Q1187974": {"model": "charlotte", "face": 75},
+  "Q16763432": {"model": "dicks_lentz", "face": 12},
   "Q81908630": {"model": "haemmelsmarsch"},
-  "Q84505901": {"model": "melusina", "face": 45}
+  "Q84505901": {"model": "melusina", "face": -45},
+  "Q13104205": {"model": "solidarite", "face": -139},
+  "Q55521088": {"model": "kaddish", "face": -135},
+  "Q81439239": {"model": "saltimbanques", "face": -50},
+  "Q81825255": {"model": "colombes", "face": -28}
  },
  "by_name": {
-  "Guillaume II": {"model": "horseman", "face": 45},
-  "Renert": {"model": "renert"},
-  "Deux Lions": {"model": "lion", "face": 45}
+  "Guillaume II": {"model": "horseman", "face": 8},
+  "Renert": {"model": "renert", "face": 92},
+  "Deux Lions": {"model": "lion", "face": 92}
  }
 }

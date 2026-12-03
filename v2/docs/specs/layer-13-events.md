@@ -170,7 +170,7 @@ looks like, nor which way it faces, so each is drawn by its kind, one rule:
     one sitting by him. She is lit by night;
   - **William II on his horse** (Place Guillaume II): green with age, the horse striding with a fore leg lifted,
     the king's hat held out in his right hand, on a tall plinth of grey granite with a bronze coat of arms on each
-    side; side on to the map's eye;
+    side;
   - **Grand Duchess Charlotte** (Place de Clairefontaine): a slender figure of 2.75 m in dark bronze, in a long
     dress and a cape, her right hand held out, on two wide round steps;
   - the monument to **Dicks and Lentz** (Place d'Armes): a round basin, a pedestal with figures of pale stone, a
@@ -180,8 +180,29 @@ looks like, nor which way it faces, so each is drawn by its kind, one rule:
   - the monument to **Michel Rodange**: a tapering pillar of pale stone, a basin at its foot, his medallion, and
     Renert the fox sitting on top;
   - **Melusina** by the Alzette: the magenta mermaid, all flat faces, on her white block, her tail to the ground;
-  - the **two lions** before the town hall: green bronze, maned, on their plinths.
+  - the **two lions** before the town hall: green bronze, maned, on their plinths;
+  - the **Monument national de la Solidarité** (Kanounenhiwwel): three tall curved walls of pale concrete, the
+    tallest 8 m, three masts before them, and down three wide steps the flame that always burns, in its dish of
+    bronze gone turquoise. The map has the flame; the walls stand 10 to 17 m behind it, where the aerial photograph
+    has them;
+  - the **Kaddish** (Boulevard Roosevelt): a figure of pink granite rising like a flame, on its block;
+  - the **Saltimbanques** (Place du Théâtre): five players in dark bronze about a white block with a bronze cloth;
+  - the **Fontaine aux colombes** (Plateau du Saint-Esprit): a long basin, a raised bowl running over, a flight
+    of bronze doves rising from it
+    (these four: the owner, 3 Dec 2026, "yes" to drawing them as they stand).
   The others are drawn by their kind as above, the figure of a statue now a body of limbs too.
+- **Which way a monument faces** (the owner, 3 Dec 2026: "orientation of the statues are not correct"; they had
+  faced the map's eye, or stood side on to it where that showed them best). Nothing in the data says it, and no
+  description found does. A named one faces as `monuments.json` says, each facing read from the state's aerial
+  photograph of 2023 (the monument's own axis, its forecourt, its shadow) and from photographs with a known
+  building behind it: the Gëlle Fra's front, its soldiers and the lady above them, is to the Boulevard Roosevelt,
+  a little east of north; William II rides east, towards the palace; Grand Duchess Charlotte looks north by east,
+  the cathedral behind her; the Renert's medallion and fox, and the lions, look north onto the square; Dicks and
+  Lentz have the houses at their back; Melusina looks over the Alzette. So the map's eye, in the south-east, sees
+  the back of some, as one standing there does. Any other monument has its back to the nearest wall within 12 m (a
+  statue before a house looks out from it), and in the open faces the map's eye (`monuments.facing`).
+  - L13.7d (gate, `check_events`) Monuments that do not face as the list says, or (the others) with their back not
+    to the nearest wall: 0. Unit tests `test_monuments.py`.
 - Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a Stolperstein), and an installation.
   Two entries of one monument (the same Wikidata item, or the same model within 8 m) are one.
 - A monument stands where the map has it, facing the map's eye unless the list says otherwise. One that would

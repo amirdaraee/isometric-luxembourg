@@ -51,6 +51,11 @@ export interface LightConfig {
     /** The shadows of the vehicles and of an event's objects (CAST_FS): the longest drawn (m along the ground), the
      * sun's elevation under which none is drawn, and the models that cast a cone's shadow. */
     cast?: { reach_m: number; min_el_deg: number; cones: string[] } };
+  /** what moves (a vehicle): its shadow's share of a standing thing's, its length in its own heights, and from
+   * which share of that length it fades */
+  moving?: { shadow_share: number; shadow_reach_h: number; shadow_fade: number };
+  /** a thing of rods and air (a big wheel, a crane's mast): its shadow's share of a solid thing's */
+  airy?: { shadow_share: number };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
     toon: { bands: number[]; mid: number; floor: number; pale: number; ground_edge?: number; ground_lying?: [number, number] } };
   grade: { low_deg?: [number, number]; low_share?: number; golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;

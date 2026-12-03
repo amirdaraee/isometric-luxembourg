@@ -168,6 +168,14 @@ def check_events(ctx):
     special = {v["model"] for v in list(own["by_wikidata"].values()) + list(own["by_name"].values())} - {"statue", "obelisk", "sculpture", "stele"}
     missing = [m["name"] or m["id"] for m in Mn["list"] if m["model"] in special and not m.get("stands")]
     rep.at_most("L13.7a", "monuments with a model of their own (the Gëlle Fra, the horseman) that the area holds and the map does not", len(missing), 0, missing)
+    # which way each faces: as the list says for a named one, else its back to the nearest wall (monuments.facing)
+    turned = []
+    for m in drawn:
+        want = (own["by_wikidata"].get(m.get("wikidata", "")) or own["by_name"].get(m["name"]) or {}).get("face")
+        want = monuments.facing(m["e"], m["n"], tree) if want is None else float(want)
+        if abs((m["face"] - want + 180.0) % 360.0 - 180.0) > 0.5:
+            turned.append([m["name"] or m["id"], m["face"], want])
+    rep.at_most("L13.7d", "monuments that do not face as the list says, or (the others) with their back not to the nearest wall", len(turned), 0, turned[:5])
     on_m = []
     for e in J["events"]:
         for o in e["objects"]:

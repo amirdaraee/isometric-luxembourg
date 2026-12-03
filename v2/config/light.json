@@ -96,6 +96,8 @@
   "axis_min_px": 10.0,
   "vehicle_side": 0.8
  },
+ "moving": {"about": "What moves, a vehicle (the owner, 3 Dec 2026: 'the shadows of cars and other moving things are too much'). Each had its box's shadow, as dark as a house's and up to march.cast.reach_m long: under a low sun every car dragged a black bar across the street and up the walls. A moving thing's shadow is shadow_share of a full one, at most shadow_reach_h of its own heights long along the ground, and fades out from shadow_fade of that length. What stands (a chalet, a monument, a lamp's post) keeps its full shadow. Read by the viewer only.", "shadow_share": 0.45, "shadow_reach_h": 2.0, "shadow_fade": 0.45},
+ "airy": {"about": "A thing of rods and air: the big wheel, a tower crane's mast, the trampolines' frames (v2/layers/models.py CASTS, shape 3). Its box is mostly air, and its box's shadow was a slab (the big wheel's 32 m wide). Its shadow is shadow_share of a solid thing's. Read by the viewer only.", "shadow_share": 0.3},
  "vehicles": {"depth_eps_m": 0.25, "car": [4.4, 1.8, 1.45], "van": [5.4, 2.0, 2.2], "bus": [12.0, 2.55, 3.1],
               "tram_end": [9.5, 2.65, 3.6], "tram_mid": [8.7, 2.65, 3.6], "train_cab": [26.8, 2.9, 4.6],
               "train_coach": [26.8, 2.9, 4.6], "train_loco": [19.0, 2.9, 4.6], "funicular": [14.0, 2.6, 3.4]}

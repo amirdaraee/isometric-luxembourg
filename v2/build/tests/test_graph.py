@@ -114,3 +114,37 @@ def test_the_areas_outline_is_part_of_a_key(data, monkeypatch):
     gj["features"][0]["geometry"]["coordinates"][0][1] = [2, 0]
     assert graph(1).key("make", "test")[0] != k0
     assert G.area_outline("test") == G.area_outline("test")
+
+
+def test_a_part_of_a_file_is_a_key_of_its_part_only(data, tmp_path):
+    from v2.build.graph import JsonPart
+    f = tmp_path / "paints.json"
+    g = lambda: Graph([Stage("make", make, params={"n": 1}, raw=lambda area: [JsonPart(f, ("models",))])])     # noqa: E731
+    f.write_text(json.dumps({"about": "words", "walls": {"a": 1}, "models": {"b": 2}}))
+    k0 = g().key("make", "test")[0]
+    f.write_text(json.dumps({"about": "other words", "walls": {"a": 1}, "models": {"b": 3}, }))
+    assert g().key("make", "test")[0] == k0                    # a dropped group, and the words about the file
+    f.write_text(json.dumps({"about": "words", "walls": {"a": 2}, "models": {"b": 2}}))
+    assert g().key("make", "test")[0] != k0                    # a group the stage reads
+
+
+def test_what_the_tile_stages_leave_out_of_their_keys_no_tile_code_reads():
+    """stages.MODEL_PAINTS and stages.VIEWER_LIGHT are left out of the tile stages' keys: no Python but the models'
+    may read those paints, and none at all those groups of the light."""
+    import re
+    from v2.build import stages
+    from v2.config import REPO
+    paints = re.compile(r'(?:\bpal|\b_c|palette_cfg\(\)\s*\[)\(?\s*"(%s)"' % "|".join(stages.MODEL_PAINTS))
+    light = re.compile(r'LIGHT(?:\.get\(|\[)\s*"(%s)"' % "|".join(stages.VIEWER_LIGHT))
+    models = {"v2/layers/models.py", "v2/layers/events.py"}
+    bad = []
+    for p in sorted((REPO / "v2").rglob("*.py")):
+        rel = str(p.relative_to(REPO))
+        if "/tests/" in rel or "/web/" in rel:
+            continue
+        src = p.read_text()
+        if rel not in models and paints.search(src):
+            bad.append((rel, "paints", paints.search(src).group(1)))
+        if light.search(src):
+            bad.append((rel, "light", light.search(src).group(1)))
+    assert not bad, bad

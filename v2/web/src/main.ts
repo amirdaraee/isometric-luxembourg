@@ -148,7 +148,7 @@ async function main() {
     for (const f of modelFaults(info.models)) console.error(`models: ${f}`);
     models = info.models;
     comp.setModels(new Float32Array(bytes), models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind),
-      models.map((m) => m.turns ?? []), models.map((m) => !!m.cone));
+      models.map((m) => m.turns ?? []), models.map((m) => !!m.cone), models.map((m) => m.cast ?? null));
     if (veh) { veh.setModels(models); veh.update(luxSeconds(now()), luxDayMask(now())); }
     hooks.models = models;
     showEvents();

@@ -28,6 +28,8 @@ export function busyAt(hr: number): number {
 export interface ModelInfo { kind: string; first: number; count: number; size: [number, number, number]; colours: number[][];
   /** it tapers to a point: its shadow is a cone's (an obelisk) */
   cone?: boolean;
+  /** several things apart: each casts its own shadow (rows of middle x, y, length, width, height, and 0 a box, 1 a cone, 3 rods and air) */
+  cast?: number[][] | null;
   /** its turning parts (gl/compositor.ts ModelTurn); a model of a release before them has none */
   turns?: { pivot: number[]; axis: number[]; rad_s: number; anchor: number[] | null }[] }
 

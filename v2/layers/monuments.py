@@ -12,11 +12,15 @@ kind, one rule:
 
 and those that have a model of their own, drawn from photographs of them, are named in
 v2/data/structures/monuments.json (the Gëlle Fra, William II on his horse, Grand Duchess Charlotte, Dicks and Lentz,
-the Hämmelsmarsch, the Renert, Melusina, the town hall's two lions). Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a painting, a Stolperstein),
+the Hämmelsmarsch, the Renert, Melusina, the town hall's two lions, the Monument national de la Solidarité, the Kaddish,
+the Saltimbanques, the Fontaine aux colombes). Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a painting, a Stolperstein),
 and an installation. Two entries of one monument (the same Wikidata item, or the same model within NEAR_M) are one.
 
-A monument stands where the map has it, facing the map's eye unless the list says otherwise; one that would stand in
-a building or in water, or outside the area, is left out and counted. They are models (v2/layers/models.py), always
+A monument stands where the map has it. Nothing in the data says which way one faces (the owner, 3 Dec 2026:
+"orientation of the statues are not correct"): a named one faces as the list says, read from the aerial photograph
+and from photographs of it; any other has its back to the nearest wall within WALL_M (a statue before a house looks
+out from it), and in the open faces the map's eye. One that would stand in a building or in water, or outside the
+area, is left out and counted. They are models (v2/layers/models.py), always
 on the map (the viewer's ?off=monuments takes them off), no part of the tiles.
 """
 from __future__ import annotations
@@ -35,6 +39,7 @@ OWN = REPO / "v2/data/structures/monuments.json"
 FLAT = {"memorial": {"plaque", "stolperstein", "ghost_bike"}, "artwork_type": {"mural", "painting", "graffiti", "installation", "relief", "mosaic", "street_art"}}
 NEAR_M = 8.0                      # two entries of one model nearer than this are one monument
 FACE = -45.0                      # towards the map's eye
+WALL_M = 12.0                     # a monument this near a wall has its back to it
 
 
 def kind(tags, own):
@@ -79,8 +84,20 @@ def listed(elements, area, own):
             skipped["a second entry of one monument"] = skipped.get("a second entry of one monument", 0) + 1
             continue
         out.append({"id": f"{el['type']}/{el['id']}", "name": o.get("name") or tg.get("name", ""), "wikidata": tg.get("wikidata", ""), "model": model,
-                    "e": round(e, 2), "n": round(n, 2), "face": float(o.get("face", FACE)), "scale": float(o.get("scale", 1.0))})
+                    "e": round(e, 2), "n": round(n, 2), "face": float(o["face"]) if "face" in o else None, "scale": float(o.get("scale", 1.0))})
     return out, skipped
+
+
+def facing(e, n, blockers):
+    """The way a monument faces that the list says nothing of (degrees from east, counter-clockwise): away from the
+    nearest wall within WALL_M, else towards the map's eye."""
+    if blockers is None or not len(blockers.geometries):
+        return FACE
+    p = shapely.Point(e, n)
+    g = blockers.geometries[blockers.nearest(p)]
+    q = shapely.shortest_line(g, p).coords[0]
+    d = math.hypot(e - q[0], n - q[1])
+    return round(math.degrees(math.atan2(n - q[1], e - q[0])), 1) if 0.2 < d <= WALL_M else FACE
 
 
 def build(elements, area, boxes, index, blockers, water, ground, own=None):
@@ -90,6 +107,8 @@ def build(elements, area, boxes, index, blockers, water, ground, own=None):
     L, left = listed(elements, area, own)
     rows, shapes = [], []
     for m in L:
+        if m["face"] is None:
+            m["face"] = facing(m["e"], m["n"], blockers)
         g = outline(boxes[m["model"]], m["e"], m["n"], m["face"], m["scale"])
         r, z = refusal(g, blockers, np.zeros((0, 2)), water, area, [], [], ground, None)
         # a monument stands where it stands: on its middle's ground where the ground slopes, and on a bank where

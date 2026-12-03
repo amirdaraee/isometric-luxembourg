@@ -306,7 +306,11 @@
   "basin_water": {"rgb": [70, 190, 196], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the water in a fountain's basin"},
   "gilt": {"rgb": [240, 198, 64], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): gilding: the Gëlle Fra"},
   "melusina": {"rgb": [198, 62, 158], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the Melusina's magenta"},
-  "block_white": {"rgb": [240, 240, 236], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the white block the Melusina sits on"}
+  "block_white": {"rgb": [240, 240, 236], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the white block the Melusina sits on"},
+  "concrete": {"rgb": [206, 198, 182], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'yes' to the others as they stand): pale board-marked concrete: the walls of the Monument national de la Solidarité"},
+  "granite_pink": {"rgb": [202, 166, 152], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'yes' to the others as they stand): pink granite: the Kaddish"},
+  "patina": {"rgb": [110, 188, 178], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'yes' to the others as they stand): bronze gone turquoise: the dish of the Solidarité's flame"},
+  "flame": {"rgb": [255, 176, 64], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'yes' to the others as they stand): the flame that burns in it"}
  },
  "furniture": {
   "note": "Street furniture drawn as models (v2/layers/models.py): the street lamps of layer 10. v2's own.",

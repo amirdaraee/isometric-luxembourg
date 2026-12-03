@@ -31,7 +31,23 @@ from v2.config import palette as palette_cfg
 
 CLASSES = {"paint": 0, "glass": 1, "head": 2, "tail": 3, "lit_glass": 4, "blue": 5, "glow": 6, "twinkle": 7}
 MAX_TURNS = 16         # the turning parts a model may have (the viewer's MODEL_VS holds as many)
-CONE_SHADOW = {"obelisk", "gelle_fra", "dicks_lentz", "renert"}       # models that taper to a point: their shadow is a cone's, not their box's
+CONE_SHADOW = {"obelisk", "gelle_fra", "dicks_lentz", "renert", "kaddish"}       # models that taper to a point: their shadow is a cone's, not their box's
+# A model's shadow is its box's (a cone's for those above). One that is several things apart casts each thing's
+# shadow, not the shadow of the box round them all: rows of the thing's middle x, y, its length, width and height
+# (m), and its shape: 0 a box, 1 a cone, 3 a thing of rods and air (a wheel, a mast: light.json "airy"). (The
+# Monument de la Solidarité is three walls and a flame 14 m before them; the big wheel's box was a slab of shadow
+# 32 m wide and 33 m high, a tower crane's 34 m; a string of bulbs cast a wall's.)
+CASTS = {
+    "big_wheel": [[0, 0, 6.0, 31.6, 33.0, 3]],
+    "tower_crane": [[0, 0, 2.2, 2.2, 36.0, 3]],
+    "trampolines": [[0, 0, 3.4, 13.2, 6.0, 3]],
+    "light_string": [[0, -4.1, 0.2, 0.2, 4.9, 0], [0, 4.1, 0.2, 0.2, 4.9, 0]],
+    "arch": [[0.1, -4.3, 0.5, 0.5, 5.3, 0], [0.1, 4.3, 0.5, 0.5, 5.3, 0]],
+    "solidarite": [[-9.6, -3.0, 4.2, 4.6, 4.1, 0], [-16.5, -4.1, 6.2, 6.4, 8.5, 0], [-13.4, 5.5, 6.6, 7.2, 6.9, 0], [0, 0, 2.5, 2.5, 0.6, 0]],
+    "colombes": [[0, 0, 7.6, 4.4, 0.55, 0], [0, 0, 2.9, 2.9, 2.3, 0], [0.3, 0.2, 2.2, 1.2, 5.9, 1]],
+    "saltimbanques": [[0, 0, 2.6, 1.2, 0.8, 0], [-2.3, 1.3, 0.8, 0.8, 2.4, 0], [-0.3, 2.1, 0.8, 0.8, 2.3, 0], [2.2, 1.4, 0.8, 0.8, 2.4, 0],
+                      [2.5, -1.3, 0.8, 0.8, 2.3, 0], [-1.2, -1.9, 0.8, 0.8, 2.3, 0]],
+}
 TINT = "tint"          # a part's colour (TINT, factor): the instance's colour times factor
 
 
@@ -652,7 +668,8 @@ def trampolines():
 def advent_house():
     """The advent-calendar house (the owner, 3 Dec 2026: "it's bigger"; the city: 12 m high): a house of three
     storeys in honey boards with dark timbers, its front 24 lit windows in four rows, red, green and gold, a counter
-    at its foot, a wide roof with white boards and warm lights along its eaves and up its gables, a lit star."""
+    at its foot, a chalet's wide roof over the front's gable with white boards and warm lights up its edges and
+    along its eaves, a lit star. Its front is +x."""
     D, W, Hw, Ht = 8.0, 12.0, 8.4, 12.0
     p = [box(0, 0, 0.0, D + 0.2, W + 0.2, 0.4, WOOD_DARK), box(0, 0, 0.4, D, W, Hw - 0.4, WOOD_PALE)]
     p += [box(sx * (D / 2 - 0.02), sy * (W / 2 - 0.02), 0.4, 0.3, 0.3, Hw - 0.4, WOOD_DARK) for sx in (-1, 1) for sy in (-1, 1)]
@@ -663,12 +680,19 @@ def advent_house():
     for r in range(4):
         for c in range(6):
             p.append(box(D / 2 + 0.05, (c - 2.5) * 1.8, 2.85 + r * 1.42 - (0.2 if r == 0 else 0), 0.08, 1.25, 1.05, cols[(r * 6 + c * 5 + r) % 3], part=GLOW))
-    p += [hexa(-D / 2 - 1.0, D / 2 + 1.0, -W / 2 - 0.8, W / 2 + 0.8, Hw, Ht, ADVENT_RED, front=D / 2 + 1.0, back=D / 2 + 1.0),
-          box(D / 2 + 1.03, 0, Hw - 0.08, 0.1, W + 1.7, 0.24, CREAM), box(-D / 2 - 1.03, 0, Hw - 0.08, 0.1, W + 1.7, 0.24, CREAM),
-          box(0, 0, Ht - 0.02, 0.24, W + 1.7, 0.12, CREAM)]
-    p += bulbs([(D / 2 + 1.12, y, Hw - 0.3) for y in np.arange(-W / 2 - 0.6, W / 2 + 0.61, 0.5)], size=0.26, colour=BULB)
-    p += bulbs([(x, s * (W / 2 + 0.86), Hw + 0.1 + (D / 2 + 1.0 - abs(x)) * (Ht - Hw) / (D / 2 + 1.0)) for x in np.arange(-4.5, 4.51, 0.75) for s in (-1, 1)],
-               size=0.26, colour=BULB)
+    # the roof: a chalet's, its ridge from front to back, wide over the walls; the calendar is under its front gable
+    # (photographs of the house on the Knuedler, looked at on 3 Dec 2026), warm lights up the gable's edges
+    E, X, ze, th = W / 2 + 0.8, D / 2 + 1.0, Hw - 0.2, 0.3
+    for s in (-1, 1):
+        p.append(faces([[(-X, s * E, ze), (X, s * E, ze), (X, 0, Ht), (-X, 0, Ht)], [(-X, s * E, ze - th), (X, s * E, ze - th), (X, 0, Ht - th), (-X, 0, Ht - th)],
+                        [(X, s * E, ze - th), (X, s * E, ze), (X, 0, Ht), (X, 0, Ht - th)], [(-X, s * E, ze - th), (-X, s * E, ze), (-X, 0, Ht), (-X, 0, Ht - th)],
+                        [(-X, s * E, ze - th), (X, s * E, ze - th), (X, s * E, ze), (-X, s * E, ze)]], ADVENT_RED))
+        p += [limb((x, s * E, ze - 0.12), (x, 0, Ht - 0.12), 0.13, 0.13, CREAM, 4) for x in (X + 0.04, -X - 0.04)]
+    gz = Ht - th - 0.05
+    p += [faces([[(D / 2, -W / 2, Hw - 0.05), (D / 2, W / 2, Hw - 0.05), (D / 2, 0, gz), (D / 2, 0, gz)]], WOOD_PALE),
+          faces([[(-D / 2, W / 2, Hw - 0.05), (-D / 2, -W / 2, Hw - 0.05), (-D / 2, 0, gz), (-D / 2, 0, gz)]], WOOD_PALE)]
+    p += bulbs([(X + 0.16, y, ze - 0.3 + (1 - abs(y) / E) * (Ht - ze)) for y in np.arange(-E + 0.2, E - 0.19, 0.5)], size=0.26, colour=BULB)
+    p += bulbs([(x, s * (E + 0.06), ze - 0.25) for x in np.arange(-4.5, 4.51, 0.75) for s in (-1, 1)], size=0.26, colour=BULB)
     p += bulbs([(D / 2 + 0.1, s * (W / 2 - 0.1), z) for z in np.arange(0.8, Hw - 0.3, 0.6) for s in (-1, 1)], size=0.22, colour=FAIRY)
     p += [box(0, 0, Ht + 0.1, 0.1, 0.1, 0.7, WOOD_DARK), box(0, 0, Ht + 0.8, 0.9, 0.16, 0.9, GOLD, part=GLOW)]
     return p
@@ -1106,11 +1130,93 @@ def lion():
     return p
 
 
+def shell(cx, cy, z0, h, R, a0, a1, colour, t=0.45, n=10):
+    """A curved wall: the arc of radius R about (cx, cy) from the angle a0 round to a1 (radians), h high and t
+    thick, as n flat lengths (each a part of its own: a face's outside is told from its own part's middle)."""
+    A = np.linspace(a0, a1, n + 1)
+    P = lambda r, a, z: (cx + r * np.cos(a), cy + r * np.sin(a), z)      # noqa: E731
+    out = []
+    for a, b in zip(A[:-1], A[1:]):
+        out.append(faces([[P(R, a, z0), P(R, b, z0), P(R, b, z0 + h), P(R, a, z0 + h)], [P(R - t, b, z0), P(R - t, a, z0), P(R - t, a, z0 + h), P(R - t, b, z0 + h)],
+                          [P(R, a, z0 + h), P(R, b, z0 + h), P(R - t, b, z0 + h), P(R - t, a, z0 + h)],
+                          [P(R - t, a, z0), P(R, a, z0), P(R, a, z0 + h), P(R - t, a, z0 + h)], [P(R, b, z0), P(R - t, b, z0), P(R - t, b, z0 + h), P(R, b, z0 + h)]], colour))
+    return out
+
+
+def spun(parts, x, y, a):
+    """The parts turned by a (radians) about the upright through (x, y)."""
+    c, s_ = np.cos(a), np.sin(a)
+    out = []
+    for q in parts:
+        V = np.array(q[0], float).copy()
+        dx, dy = V[..., 0] - x, V[..., 1] - y
+        V[..., 0], V[..., 1] = x + dx * c - dy * s_, y + dx * s_ + dy * c
+        out.append((V,) + tuple(q[1:]))
+    return out
+
+
+def solidarite():
+    """The Monument national de la Solidarité luxembourgeoise (Kanounenhiwwel): three curved walls of pale concrete
+    on their mound, the tallest 8 m, three masts before them, and down three wide steps the flame that always burns,
+    in its dish of bronze gone turquoise. Its middle is the flame (where the map has it); its front is +x. The walls
+    stand where the aerial photograph of 2023 has them, 10 to 17 m behind the flame."""
+    r = np.radians
+    p = [box(-3.0 - 1.1 * i, 0.6, 0.18 * i, 1.1, 8.0, 0.18, GRANITE) for i in range(3)]
+    p += frustum(0, 0, 0.0, 0.3, 0.75, 0.75, GRANITE_DARK, n=10) + frustum(0, 0, 0.3, 0.55, 0.45, 1.25, _m("patina"), n=10)
+    p += [limb((0, 0, 0.5), (0.05, 0, 1.2), 0.22, 0.03, _m("flame"), 5, GLOW)]
+    C = _m("concrete")
+    p += shell(-9.6, -3.0, 0.5, 3.6, 2.5, r(-110), r(120), C) + shell(-16.5, -4.1, 0.5, 8.0, 3.3, r(-150), r(150), C, n=12)
+    p += shell(-13.4, 5.5, 0.5, 6.4, 3.7, r(-120), r(140), C, n=12)
+    p += [limb((-8.2, y, 0.5), (-8.2, y, 9.5), 0.07, 0.05, GRANITE_DARK, 5) for y in (0.6, 1.8, 3.0)]
+    return p
+
+
+def kaddish():
+    """The Kaddish (Boulevard Roosevelt), to the victims of the Shoah: on a block of pink granite a figure of the same
+    stone, 3 m, rising and turning like a flame. Its front is +x. 4.2 m."""
+    G = _m("granite_pink")
+    p = [box(0, 0, 0.0, 1.9, 1.9, 0.15, GRANITE), box(0, 0, 0.15, 1.25, 1.25, 1.15, G)]
+    p += [limb((0, 0, 1.3), (0.08, 0.14, 2.5), 0.5, 0.44, G, 7), limb((0.08, 0.14, 2.5), (-0.06, -0.1, 3.5), 0.44, 0.36, G, 7),
+          limb((-0.06, -0.1, 3.5), (0.1, 0.05, 4.2), 0.36, 0.16, G, 6)]
+    p += [limb((0.2, -0.3, 2.2), (0.45, -0.42, 3.3), 0.2, 0.12, G, 5), limb((0.1, 0.35, 2.8), (-0.2, 0.5, 3.8), 0.18, 0.1, G, 5)]
+    return p
+
+
+def saltimbanques():
+    """The Saltimbanques (Place du Théâtre): five players of a travelling troupe in dark bronze, stout and in
+    motion, about a white block with a bronze cloth thrown over it. The block's long side is along x. 2.4 m."""
+    p = [box(0, 0, 0.0, 2.6, 1.1, 0.75, _m("block_white")), box(0.35, 0, 0.75, 1.5, 1.2, 0.07, BRONZE), box(0.35, 0.58, 0.3, 1.5, 0.06, 0.5, BRONZE)]
+    for x, y, a, kw in ((-2.3, 1.3, 0.4, dict(arms_up=True)), (-0.3, 2.1, -1.2, dict(arm_out=1)), (2.2, 1.4, 2.6, dict(arms_up=True)),
+                        (2.5, -1.3, 2.2, dict(arm_out=-1)), (-1.2, -1.9, 0.9, dict(skirt=True))):
+        p += frustum(x, y, 0.0, 0.08, 0.45, 0.45, BRONZE, n=8) + spun(standing(x, y, 0.08, 2.1, BRONZE, **kw), x, y, a)
+    return p
+
+
+def colombes():
+    """The Fontaine aux colombes (Plateau du Saint-Esprit): a long basin of pale stone, a raised square bowl in it
+    running over on two sides, and a flight of bronze doves rising from the bowl in an arc. Its long side is along
+    x. 6 m."""
+    W = _m("basin_water")
+    p = [box(0, 0, 0.0, 7.6, 4.4, 0.55, LIMESTONE), box(0, 0, 0.5, 7.0, 3.8, 0.08, W), box(0, 0, 0.5, 2.3, 2.3, 1.5, LIMESTONE),
+         box(0, 0, 2.0, 2.9, 2.9, 0.3, LIMESTONE), box(0, 0, 2.26, 2.5, 2.5, 0.07, W)]
+    p += [box(s_ * 1.47, 0, 0.56, 0.05, 2.0, 1.46, W) for s_ in (-1, 1)]
+    for i in range(6):
+        t = i / 5
+        c = np.array([-1.3 + 2.6 * t, 0.5 * np.sin(3 * t), 2.6 + 3.3 * t ** 0.8])
+        d = np.array([0.5, 0.1, 0.42])
+        p.append(limb(c - d * 0.5, c + d * 0.5, 0.11, 0.07, BRONZE, 5))
+        for s_ in (-1, 1):
+            tip = c + np.array([-0.15, s_ * 0.62, 0.3])
+            p.append(faces([[c - d * 0.3, c + d * 0.3, tip, tip], [c + d * 0.3, c - d * 0.3, tip, tip]], BRONZE))
+    return p
+
+
 def monument_objects():
     """kind -> (parts, colours): the monuments that stand the year round."""
     return {"statue": (statue(), []), "sculpture": (sculpture(), []), "stele": (stele(), []), "obelisk": (obelisk(), []),
             "gelle_fra": (gelle_fra(), []), "horseman": (horseman(), []), "charlotte": (charlotte(), []), "dicks_lentz": (dicks_lentz(), []),
-            "haemmelsmarsch": (haemmelsmarsch(), []), "renert": (renert(), []), "melusina": (melusina(), []), "lion": (lion(), [])}
+            "haemmelsmarsch": (haemmelsmarsch(), []), "renert": (renert(), []), "melusina": (melusina(), []), "lion": (lion(), []),
+            "solidarite": (solidarite(), []), "kaddish": (kaddish(), []), "saltimbanques": (saltimbanques(), []), "colombes": (colombes(), [])}
 
 
 # ---- street furniture (layer 10) ---------------------------------------------------------------------------------
@@ -1206,7 +1312,7 @@ def build_all():
             raise ValueError(f"{kind}: {len(turns)} turning parts, and a part of number {int((M[:, 9] // 32).max())}")
         info.append({"kind": kind, "first": first, "count": len(M), "size": size, "colours": colours,
                      "box": [[round(float(v), 3) for v in lo], [round(float(v), 3) for v in hi]], "turns": turns,
-                     "cone": kind in CONE_SHADOW})
+                     "cone": kind in CONE_SHADOW, "cast": CASTS.get(kind)})
         out.append(M)
         first += len(M)
     return np.concatenate(out), info

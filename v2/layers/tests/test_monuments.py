@@ -77,3 +77,38 @@ def test_the_named_monuments_are_as_they_stand():
     for kind in ("charlotte", "dicks_lentz", "haemmelsmarsch", "renert", "melusina", "lion"):
         assert kind in by and by[kind][0][:, 2].min() >= -1e-6
     assert 2.6 <= by["charlotte"][1]["box"][1][2] - 0.52 <= 2.9      # 2.75 m, by the city's word
+
+
+def test_a_monument_faces_as_the_list_says_or_has_its_back_to_the_nearest_wall():
+    """Nothing in the data says which way a monument faces (the owner, 3 Dec 2026: "orientation of the statues are
+    not correct"): the list's facing for a named one; any other has its back to a wall within WALL_M, and in the
+    open faces the map's eye."""
+    area = shapely.box(77000, 74900, 77400, 75300)
+    own = {"by_wikidata": {}, "by_name": {"Guillaume II": {"model": "horseman", "face": 8}}}
+    els = [_way(1, 77338.5, 75118.0, historic="memorial", memorial="statue", name="Guillaume II"),
+           _node(2, 77100.0, 75006.0, historic="memorial", memorial="statue"),            # 6 m north of a wall
+           _node(3, 77200.0, 75100.0, historic="memorial", memorial="statue"),            # in the open
+           _node(4, 77066.0, 75050.0, historic="memorial", memorial="statue")]            # 6 m east of another
+    _, info = models.build_all()
+    boxes = {m["kind"]: m["box"] for m in info}
+    index = {m["kind"]: i for i, m in enumerate(info)}
+    flat = lambda e, n: np.full(np.shape(e), 300.0)  # noqa: E731
+    walls = shapely.STRtree([shapely.box(77090, 74990, 77110, 75000), shapely.box(77040, 75040, 77060, 75060)])
+    _, L, _, _ = monuments.build(els, area, boxes, index, walls, None, flat, own)
+    face = {m["id"]: m["face"] for m in L}
+    assert face == {"way/1": 8.0, "node/2": 90.0, "node/3": monuments.FACE, "node/4": 0.0}
+    assert monuments.facing(77200.0, 75100.0, None) == monuments.FACE
+
+
+def test_the_list_of_named_monuments_holds_models_that_are_made_and_a_facing_for_each_seen():
+    import json
+    own = json.loads(monuments.OWN.read_text())
+    _, info = models.build_all()
+    kinds = {m["kind"] for m in info}
+    rows = list(own["by_wikidata"].values()) + list(own["by_name"].values())
+    assert {r["model"] for r in rows} <= kinds
+    assert all(-180 <= r["face"] <= 180 for r in rows if "face" in r)
+    # each of the four drawn on 3 Dec 2026 ("yes" to the others as they stand) is its own things, in its own stone
+    by = {x["kind"]: x for x in info}
+    assert len(by["solidarite"]["cast"]) == 4 and by["solidarite"]["box"][1][2] >= 8.0 and by["kaddish"]["cone"]
+    assert by["big_wheel"]["cast"][0][5] == 3 and by["chalet"]["cast"] is None       # a wheel is rods and air; a chalet casts its box
