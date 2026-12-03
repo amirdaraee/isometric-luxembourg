@@ -297,3 +297,24 @@ viewer before it, on the same release, at the three landmarks at 13:00 and 23:00
 
 **Known limits.** The opening's light is flat by rule (above): no sun patch on its floor, no shade under its vault. The inside is a hollow shell with nominal walls: no rooms, vaults or columns until it is painted. A painting's windows are colour, not night windows: they do not glow.
 Walls on lower roofs have no thickness. Windows are not openings in the inside faces.
+
+
+## Furnished rooms (3 Dec 2026, $0)
+
+The owner, 3 Dec 2026: "the cutaways are not that good"; asked how far to go: "Furnished rooms". The palace and the
+abbey opened onto empty beige floors and blank walls. Cutaways that work (isometric pixel-art rooms, Stephen Biesty's
+cross-sections, looked at that day) fill every room, each in its own colours, and cut the walls down so the rooms
+show. `v2/layers/interiors.py`, by one rule from what the building is (cutaways.json `interior.theme`):
+- **What is furnished:** the kept rooms behind the cut faces, `SEEN_M` (7 m) deep, and the slice's ground floor,
+  which keeps its floor. (The first trial furnished the removed slice: furniture in the air.) A storey only where
+  the roof over the room's middle leaves it at least 1.9 m.
+- **Rooms:** a 9 m grid along and across the slice's first plane; walls between neighbouring rooms cut down to
+  1.1 m (`STUB_M`), each with a doorway (whole, they hid the rooms behind them from the camera).
+- **Surfaces:** each room's wallpaper over a wooden dado and a gilt rail (faint stripes along the wall), a window
+  every 3.4 m on the outside walls, its floor: parquet, marble squares, carpet, stone flags or boards; the cut
+  through a wall a deep brick red, hatched. Not in a court open to the sky.
+- **Themes:** the palace's storeys are state rooms (red damask, blue and green salons, a gilt hall: a carpet, a
+  table with gilt chairs or two settees, a chandelier, a portrait), the attics plain rooms (a desk, bookcases);
+  the abbey's are exhibition rooms (panels, a display case, benches), and its church has pews and an altar.
+- New paints in the palette's `cutaway` group; a new class `furniture` (45, KIND 8), part of the opening.
+Nothing of it is the buildings' real plan. The cathedral keeps its painted interior.
