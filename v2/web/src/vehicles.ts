@@ -26,6 +26,8 @@ export function busyAt(hr: number): number {
 /** A model of the release (models.json, v2/layers/models.py): where its vertices are in the mesh, the size the
  * simulation moves it by, and the colours an instance may have (none: one livery). */
 export interface ModelInfo { kind: string; first: number; count: number; size: [number, number, number]; colours: number[][];
+  /** it tapers to a point: its shadow is a cone's (an obelisk) */
+  cone?: boolean;
   /** its turning parts (gl/compositor.ts ModelTurn); a model of a release before them has none */
   turns?: { pivot: number[]; axis: number[]; rad_s: number; anchor: number[] | null }[] }
 

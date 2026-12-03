@@ -147,6 +147,36 @@ def check_events(ctx):
     rep.at_most("L13.5a", "construction sites of the area with no fence", len(bare), 0, bare)
     rep.info("L13.5b", "construction sites: their number, their objects by kind, the pieces left out by reason",
              [len(W["sites"]), {k: sum(s["objects"].get(k, 0) for s in W["sites"]) for k in sorted({k for s in W["sites"] for k in s["objects"]})}])
+    # the monuments: every one drawn stands in the area, off the buildings and the water, on its ground; the two that
+    # have a model of their own are there; nothing of an event stands on one
+    from v2.layers import monuments
+    Mn = J.get("monuments", {"list": [], "objects": []})
+    own = json.loads(monuments.OWN.read_text())
+    bad_m, shapes = [], []
+    for o in Mn["objects"]:
+        kind = info[int(o[0])]["kind"]
+        g = events.outline(boxes[kind], o[1], o[2], math.degrees(o[4]), o[6])
+        shapes.append(g)
+        z0 = float(terrain.sample(np.array([o[1]]), np.array([o[2]]))[0])
+        why = ("outside the area" if not area.contains(g) else "in a building" if tree is not None and len(tree.query(g, predicate="intersects"))
+               else "in water" if water is not None and g.intersects(water) else "off its ground" if not abs(o[3] - z0) <= 1.5 else None)
+        if why:
+            bad_m.append([kind, o[1], o[2], why])
+    rep.at_most("L13.7", "monuments that stand outside the area, in a building, in water or off their ground", len(bad_m), 0, bad_m[:5])
+    drawn = [m for m in Mn["list"] if m.get("stands")]
+    named = {m["model"] for m in drawn}
+    special = {v["model"] for v in list(own["by_wikidata"].values()) + list(own["by_name"].values())} - {"statue", "obelisk", "sculpture", "stele"}
+    missing = [m["name"] or m["id"] for m in Mn["list"] if m["model"] in special and not m.get("stands")]
+    rep.at_most("L13.7a", "monuments with a model of their own (the Gëlle Fra, the horseman) that the area holds and the map does not", len(missing), 0, missing)
+    on_m = []
+    for e in J["events"]:
+        for o in e["objects"]:
+            g = events.outline(boxes[info[int(o[0])]["kind"]], o[1], o[2], math.degrees(o[4]), o[6])
+            if any(g.intersects(m) for m in shapes):
+                on_m.append([e["id"], info[int(o[0])]["kind"], o[1], o[2]])
+    rep.at_most("L13.7b", "objects of an event that stand on a monument", len(on_m), 0, on_m[:5])
+    rep.info("L13.7c", "monuments: listed for drawing in the area, drawn, by model",
+             [len(Mn["list"]), len(drawn), {k: sum(1 for m in drawn if m["model"] == k) for k in sorted(named)}])
     man = ctx.dep("layer_events") / "manifest.json"
     if man.exists():
         left = json.loads(man.read_text()).get("summary", {}).get("left_out")

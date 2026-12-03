@@ -514,8 +514,8 @@
      "title": "models, vertices",
      "passed": true,
      "value": [
-      39,
-      39708
+      45,
+      43548
      ],
      "threshold": null,
      "severity": "report",
@@ -545,7 +545,7 @@
      "passed": true,
      "value": {
       "winterlights": {
-       "tree lights": 2841,
+       "tree lights": 2833,
        "way_m": 0,
        "fireworks": false
       },
@@ -587,7 +587,7 @@
      "title": "objects standing, by event",
      "passed": true,
      "value": {
-      "winterlights": 64,
+      "winterlights": 94,
       "winterkidsVillage": 6,
       "octave": 30,
       "emaischen": 25,
@@ -687,13 +687,61 @@
      "examples": []
     },
     {
+     "id": "L13.7",
+     "title": "monuments that stand outside the area, in a building, in water or off their ground",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "L13.7a",
+     "title": "monuments with a model of their own (the G\u00eblle Fra, the horseman) that the area holds and the map does not",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "L13.7b",
+     "title": "objects of an event that stand on a monument",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "L13.7c",
+     "title": "monuments: listed for drawing in the area, drawn, by model",
+     "passed": true,
+     "value": [
+      47,
+      40,
+      {
+       "gelle_fra": 1,
+       "horseman": 1,
+       "obelisk": 2,
+       "sculpture": 20,
+       "statue": 7,
+       "stele": 9
+      }
+     ],
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
      "id": "L13.2d",
      "title": "objects of the layouts left out because they could not stand, by reason",
      "passed": true,
      "value": {
-      "winterlights: on a tree's trunk": 26,
+      "winterlights: on a tree's trunk": 41,
       "winterlights: in or against a building": 1,
-      "winterlights: in another object": 2,
+      "winterlights: in another object": 31,
+      "winterlights: in a keep-out circle": 6,
       "octave: in a keep-out circle": 1,
       "octave: on something the map draws standing": 2,
       "emaischen: on a slope": 2,
@@ -1057,7 +1105,7 @@
       "car_samples": 466987,
       "transit_samples": 26354,
       "every_s": 20,
-      "audit_s": 393.0
+      "audit_s": 393.8
      },
      "threshold": null,
      "severity": "report",
@@ -1357,7 +1405,7 @@
      "id": "V9",
      "title": "seconds",
      "passed": true,
-     "value": 855.2,
+     "value": 852.0,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1578,7 +1626,7 @@
       "model": "google/owlv2-base-patch16-ensemble",
       "device": "mps",
       "images": 986,
-      "seconds": 322.9,
+      "seconds": 323.1,
       "queries": [
        "a car",
        "a parked car",
@@ -1896,24 +1944,24 @@
      "title": "speed (desktop, this machine's GPU)",
      "passed": true,
      "value": {
-      "first_view_cold_s": 0.16,
-      "first_view_warm_s": 0.09329999995231629,
+      "first_view_cold_s": 0.15739999985694886,
+      "first_view_warm_s": 0.09520000004768371,
       "pan_whole_area": {
-       "fps": 110.95561775554317,
-       "frame_ms_median": 0.10000014305114746,
+       "fps": 110.40615476581677,
+       "frame_ms_median": 0.19999980926513672,
        "tiles_missing": 0
       },
       "pan_zoom1": {
-       "fps": 119.82026959560659,
+       "fps": 120.2079272226061,
        "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0
       },
-      "pan_fps": 110.95561775554317,
+      "pan_fps": 110.40615476581677,
       "throttled": {
        "cpu_slowdown": 4,
        "pan_zoom1": {
-        "fps": 118.45557915781582,
-        "frame_ms_median": 0.5,
+        "fps": 117.93218899273504,
+        "frame_ms_median": 0.6000001430511475,
         "tiles_missing": 0
        }
       },
@@ -1927,7 +1975,7 @@
      "id": "C2a",
      "title": "first view, warm (s)",
      "passed": true,
-     "value": 0.093,
+     "value": 0.095,
      "threshold": "<= 0.5",
      "severity": "gate",
      "examples": []
@@ -1936,7 +1984,7 @@
      "id": "C2b",
      "title": "panning, desktop (frames per second, all layers on, vehicles moving)",
      "passed": true,
-     "value": 111.0,
+     "value": 110.4,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -1948,8 +1996,8 @@
      "value": {
       "cpu_slowdown": 4,
       "pan_zoom1": {
-       "fps": 118.45557915781582,
-       "frame_ms_median": 0.5,
+       "fps": 117.93218899273504,
+       "frame_ms_median": 0.6000001430511475,
        "tiles_missing": 0
       }
      },
@@ -1982,7 +2030,7 @@
      "value": {
       "requests": 306,
       "tiles": 70,
-      "first_view_s": 0.5203999998569488
+      "first_view_s": 0.5272000000476837
      },
      "threshold": null,
      "severity": "report",
@@ -2013,7 +2061,7 @@
      "id": "C8",
      "title": "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
      "passed": true,
-     "value": 7.8,
+     "value": 9.1,
      "threshold": "<= 16.7",
      "severity": "gate",
      "examples": []
@@ -2023,9 +2071,9 @@
      "title": "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' textures held (MB)",
      "passed": true,
      "value": [
-      7.8,
+      9.1,
       5.9,
-      8.4,
+      8.9,
       41.9,
       88
      ],
@@ -2069,7 +2117,7 @@
        "buffers",
        "far"
       ],
-      "first_view_s": 0.241
+      "first_view_s": 0.242
      },
      "threshold": null,
      "severity": "report",
@@ -2079,7 +2127,7 @@
      "id": "C11",
      "title": "vehicles drawn as their models: pixels of a model's glass or lamps in the first view (a box has none)",
      "passed": true,
-     "value": 78,
+     "value": 76,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -2089,8 +2137,8 @@
      "title": "the models of the release; pixels of vehicles in that view",
      "passed": true,
      "value": {
-      "models": 39,
-      "pixels": 413
+      "models": 45,
+      "pixels": 424
      },
      "threshold": null,
      "severity": "report",
@@ -2111,8 +2159,8 @@
      "passed": true,
      "value": {
       "winterlights": [
-       64,
-       7154
+       94,
+       8208
       ],
       "winterkidsVillage": [
        6,
@@ -2186,7 +2234,7 @@
      "id": "C13c",
      "title": "the same frame with the event on (pixels it changes)",
      "passed": true,
-     "value": 8987,
+     "value": 10065,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -2204,7 +2252,7 @@
      "id": "C15",
      "title": "an event's objects cast shadows: pixels darker with them than with ?off=cast (10:00)",
      "passed": true,
-     "value": 3516,
+     "value": 3893,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2222,7 +2270,7 @@
      "id": "C17",
      "title": "the water moves: pixels that differ between two frames 1.5 s apart at a weir, the vehicles off",
      "passed": true,
-     "value": 12450,
+     "value": 13222,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2240,7 +2288,7 @@
      "id": "C18",
      "title": "what turns, turns: pixels that differ between two frames 1.5 s apart on Place de la Constitution in December (the big wheel, the roundabouts), by day, the vehicles off",
      "passed": true,
-     "value": 21622,
+     "value": 19845,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2249,7 +2297,7 @@
      "id": "C18a",
      "title": "the festive bulbs twinkle: the same at 18:30",
      "passed": true,
-     "value": 26338,
+     "value": 25388,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2267,7 +2315,7 @@
      "id": "C16",
      "title": "street lamps light what is round them: pixels brighter with them than with ?off=lamplight (23:00)",
      "passed": true,
-     "value": 159127,
+     "value": 159087,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2294,7 +2342,7 @@
      "id": "C14b",
      "title": "an event's objects in the frame on a day of its rule, by the date alone (5 December: pixels)",
      "passed": true,
-     "value": 10729,
+     "value": 11783,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -4208,7 +4256,7 @@
      "id": "N3",
      "title": "stages in the build graph",
      "passed": true,
-     "value": 74,
+     "value": 75,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -4249,24 +4297,24 @@
   }
  },
  "speed": {
-  "first_view_cold_s": 0.16,
-  "first_view_warm_s": 0.09329999995231629,
+  "first_view_cold_s": 0.15739999985694886,
+  "first_view_warm_s": 0.09520000004768371,
   "pan_whole_area": {
-   "fps": 110.95561775554317,
-   "frame_ms_median": 0.10000014305114746,
+   "fps": 110.40615476581677,
+   "frame_ms_median": 0.19999980926513672,
    "tiles_missing": 0
   },
   "pan_zoom1": {
-   "fps": 119.82026959560659,
+   "fps": 120.2079272226061,
    "frame_ms_median": 0.20000004768371582,
    "tiles_missing": 0
   },
-  "pan_fps": 110.95561775554317,
+  "pan_fps": 110.40615476581677,
   "throttled": {
    "cpu_slowdown": 4,
    "pan_zoom1": {
-    "fps": 118.45557915781582,
-    "frame_ms_median": 0.5,
+    "fps": 117.93218899273504,
+    "frame_ms_median": 0.6000001430511475,
     "tiles_missing": 0
    }
   },
@@ -4400,5 +4448,5 @@
    }
   }
  },
- "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/2056d9441899"
+ "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/ffce0b6e5bc1"
 }

@@ -59,6 +59,16 @@ Christmas market: "this is not like the actuall christmas market in this place")
   - *More on the squares:* strings of coloured bulbs between posts (`light_string`), small firs with their lights,
     an arch at the way in (Place d'Armes, Place de la Constitution), a fir before the Cercle. The tall fir has
     gold garlands and coloured lights. 64 objects on the three squares (39 before).
+  - *The Gëlle Fra's market has its stalls, and the advent-calendar house its size and place (the owner, 3 Dec
+    2026: "the christmas markets at gella ferra has stalls, also the advent calendar thing in place guilmmui is in
+    the wrong place and it's bigger").* The city's page for the Wantermaart: 40 chalets round the Gëlle Fra, two
+    children's rides and trampolines. Rows of chalets along both walls and back to back behind them, a row along
+    the north side and two rings round the monument: the terrace's trees leave room for 30 (10 before). The
+    advent-calendar house is 12 m high by the city's word: a house of three storeys, 8 m by 12 m, with a wide
+    roof (6 m by 8.4 m and 9 m high before). Asked where it stands, the owner: "kind of in the middle and it's
+    left is facing the church". It stands west of the horseman with its front to the east along the square, the
+    cathedral's side on the left of one who looks at it; the reindeer ride west of it, the slide along the
+    north-east side, chalets along the north side. 94 objects on the three squares.
   - *What turns* (`models.py`, "What turns"; `MODEL_VS`). A model may have turning parts, each a pivot, an axis
     and a speed; a vertex's code says which it is of. The roundabout and the reindeer ride go round their mast
     (0.5 and 0.42 radians a second); the big wheel's two rims, twelve spokes and lamps turn on its axle (0.1: a
@@ -141,6 +151,35 @@ simple on purpose:
   (none stands on a way that stays open or nearer one than it may), L13.6a (no closed stretch may be driven),
   L13.6b (every end of a closed stretch that meets an open street has a barrier near it), L13.6c (numbers); unit
   tests `test_works.py`.
+
+**Monuments** (`v2/layers/monuments.py`, `v2/data/fetch/monuments.py`, `v2/data/structures/monuments.json`; the
+owner, 3 Dec 2026: "the golden lady is missing", "the statues in luxembourg city are missing"). The map's data held
+ways, buildings and shops; of what stands in a square it had nothing. OSM maps the statues, memorials and obelisks
+(a new shared fetch: 183 in the city, 59 in the test area): a place, a kind, often a name. Nothing says what one
+looks like, nor which way it faces, so each is drawn by its kind, one rule:
+- a statue (`memorial=statue`, `artwork_type=statue` or `bust`): a stone plinth and a bronze figure, 3.9 m;
+- a work of art that stands (`artwork_type=sculpture`, or none given): a form on a low base;
+- an obelisk (`memorial=obelisk`, `man_made=obelisk`): an obelisk of 8 m;
+- any other memorial or monument (a war memorial, a stone): a slab of pale stone on a base, a bronze plate on it.
+- Two have a model of their own (`monuments.json`): the **Gëlle Fra** (the Monument du Souvenir: a granite obelisk
+  of 21 m on a stepped base, the gilded lady on its top holding her wreath out, two bronze figures at its foot; she
+  is lit by night) and **William II on his horse** on Place Guillaume II (a tall plinth, horse and rider, side on to
+  the map's eye). Grand Duchess Charlotte's statue and the monument to Dicks and Lentz are the kinds' models at
+  their own sizes.
+- Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a Stolperstein), and an installation.
+  Two entries of one monument (the same Wikidata item, or the same model within 8 m) are one.
+- A monument stands where the map has it, facing the map's eye unless the list says otherwise. One that would
+  stand in a building (a museum's piece) or in water is left out and counted. A model that tapers to a point casts
+  a cone's shadow, not its box's.
+- Nothing of an event stands on a monument (its outline is taken before a layout is placed).
+- They are models, written to `events.json` as `monuments`, always on the map; `?off=monuments` takes them off. The
+  colours are the palette's as it is: the sites' concrete grey and the fair's cream for stone, the lamp posts'
+  dark for bronze, the fair's gold.
+- In the test area: 40 stand (the Gëlle Fra, the horseman, 7 statues, 20 sculptures, 9 memorials, 2 obelisks); 7
+  are inside buildings, 8 are flat, 4 are second entries.
+- Checks: L13.7 (every monument stands in the area, off the buildings and the water, on its ground), L13.7a (the
+  two with a model of their own are on the map), L13.7b (no object of an event stands on one), L13.7c (numbers);
+  unit test `test_monuments.py`.
 
 **Checks.**
 - L13.1 (gate) The tiles are the same with an event on or off: an event is objects only (rule 1).

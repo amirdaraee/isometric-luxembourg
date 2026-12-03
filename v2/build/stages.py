@@ -33,7 +33,7 @@ def _with(base, *keys):
 
 def graph() -> Graph:
     from v2.data.scene import buildings, entrances, facades, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
-    from v2.data.fetch import city_trees, city_works, worship as fetch_worship
+    from v2.data.fetch import city_trees, city_works, monuments as fetch_monuments, worship as fetch_worship
     from v2.checks import data_checks as dc, repo_checks as rc
     from v2.build import report
 
@@ -56,6 +56,9 @@ def graph() -> Graph:
         Stage("fetch_osm_worship", fetch_worship.fetch_osm_worship, params=fetch.extent_params,
               code=GEO + ("v2.data.fetch.overpass", "v2.data.fetch.http"), kind="fetch", shared=True,
               doc="OSM places of worship with their outlines (Overpass)"),
+        Stage("fetch_osm_monuments", fetch_monuments.fetch_osm_monuments, params=fetch.extent_params,
+              code=GEO + ("v2.data.fetch.overpass", "v2.data.fetch.http"), kind="fetch", shared=True,
+              doc="OSM statues, memorials, monuments and obelisks (Overpass)"),
         Stage("fetch_lidar", fetch.fetch_lidar, params=fetch.lidar_params, code=GEO + ("v2.data.fetch.cog", "v2.data.fetch.http"),
               kind="fetch", doc="ACT LiDAR 2024 MNT and MNS over the area (COG windows)"),
     ]
@@ -228,10 +231,10 @@ def phase1(g0_checks) -> list:
         Stage("layer_models", models.build, deps=(), raw=lambda area: [_layer_raw(area)[0]],         # their paints: palette.json
               doc="layers 12 and 13: the vehicles and the events' objects as models"),
         Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport",
-                                                  "scene_transit", "fetch_osm_ground", "fetch_city_works"), params=_p("works"),
-              code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
-              raw=lambda area: [events.SOURCE],
-              doc="layer 13: the events of the area and where their objects can stand"),
+                                                  "scene_transit", "fetch_osm_ground", "fetch_city_works", "fetch_osm_monuments"), params=_p("works"),
+              code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.monuments", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
+              raw=lambda area: [events.SOURCE, REPO / "v2/data/structures/monuments.json"],
+              doc="layer 13: the events of the area and where their objects can stand; the sites, the road works, the monuments"),
     ]
     layers = tuple(s.name for s in S)
     S.append(Stage("release", L.release, deps=("scene",) + layers + ("layer_tunnels", "layer_cutaways"), code=LAYER_CODE, raw=_layer_raw,
@@ -254,8 +257,9 @@ def phase1(g0_checks) -> list:
         Stage("check_events", ec.check_events, deps=("layer_events", "layer_models", "scene_buildings", "scene_trees", "scene_water",
                                                       "scene_terrain", "layer_light", "scene_transport", "layer_vehicles"), kind="check",
               params=_p("works"),
-              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works"), raw=lambda area: [events.SOURCE],
-              doc="layers 12 and 13: the models are sound, every event's objects stand where an object may"),
+              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works", "v2.layers.monuments"),
+              raw=lambda area: [events.SOURCE, REPO / "v2/data/structures/monuments.json"],
+              doc="layers 12 and 13: the models are sound, every event's objects, site's and monument stand where one may"),
         Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "fetch_osm_transport"), kind="check", params=_p("lamps"),
               code=GEO + ("v2.checks.framework", "v2.layers.lamps", "v2.data.scene.access", "v2.layers.common"),
               doc="layer 10: every street lamp stands where one can, and the lit streets have them"),

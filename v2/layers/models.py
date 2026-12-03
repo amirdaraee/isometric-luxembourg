@@ -31,6 +31,7 @@ from v2.config import palette as palette_cfg
 
 CLASSES = {"paint": 0, "glass": 1, "head": 2, "tail": 3, "lit_glass": 4, "blue": 5, "glow": 6, "twinkle": 7}
 MAX_TURNS = 16         # the turning parts a model may have (the viewer's MODEL_VS holds as many)
+CONE_SHADOW = {"obelisk", "gelle_fra"}       # models that taper to a point: their shadow is a cone's, not their box's
 TINT = "tint"          # a part's colour (TINT, factor): the instance's colour times factor
 
 
@@ -649,18 +650,27 @@ def trampolines():
 
 
 def advent_house():
-    """The advent-calendar house: a tall chalet whose front is 24 doors in four rows, red, green and gold, lit from
-    behind; a counter at its foot."""
-    D, W, Ht = 6.0, 8.4, 6.6
-    p = [box(0, 0, 0.0, D, W, Ht, WOOD_DARK),
-         hexa(-D / 2 - 0.5, D / 2 + 0.5, -W / 2 - 0.4, W / 2 + 0.4, Ht, Ht + 2.4, WOOD, side=W / 2 + 0.4),
-         box(D / 2 + 0.01, 0, 0.9, 0.04, W - 1.6, 1.1, _c("events", "counter_chalet"), part=903),
-         box(D / 2 + 0.25, 0, 0.82, 0.5, W - 1.2, 0.08, WOOD_PALE)]
+    """The advent-calendar house (the owner, 3 Dec 2026: "it's bigger"; the city: 12 m high): a house of three
+    storeys in honey boards with dark timbers, its front 24 lit windows in four rows, red, green and gold, a counter
+    at its foot, a wide roof with white boards and warm lights along its eaves and up its gables, a lit star."""
+    D, W, Hw, Ht = 8.0, 12.0, 8.4, 12.0
+    p = [box(0, 0, 0.0, D + 0.2, W + 0.2, 0.4, WOOD_DARK), box(0, 0, 0.4, D, W, Hw - 0.4, WOOD_PALE)]
+    p += [box(sx * (D / 2 - 0.02), sy * (W / 2 - 0.02), 0.4, 0.3, 0.3, Hw - 0.4, WOOD_DARK) for sx in (-1, 1) for sy in (-1, 1)]
+    p += [box(D / 2 + 0.02, 0, z, 0.06, W, 0.22, WOOD_DARK) for z in (2.5, 4.45, 6.4, Hw - 0.25)]          # the timbers across the front
+    p += [box(D / 2 + 0.01, 0, 0.9, 0.04, W - 3.0, 1.3, _c("events", "counter_chalet"), part=903),
+          box(D / 2 + 0.3, 0, 0.82, 0.6, W - 2.4, 0.1, WOOD)]
     cols = (ADVENT_RED, ADVENT_GREEN, GOLD)
     for r in range(4):
         for c in range(6):
-            p.append(box(D / 2 + 0.03, (c - 2.5) * 1.25, 2.3 + r * 1.05, 0.06, 0.85, 0.8, cols[(r * 6 + c * 5 + r) % 3], part=GLOW))
-    p += bulbs([(D / 2 + 0.55, y, Ht - 0.05) for y in np.arange(-W / 2, W / 2 + 0.01, 0.7)])
+            p.append(box(D / 2 + 0.05, (c - 2.5) * 1.8, 2.85 + r * 1.42 - (0.2 if r == 0 else 0), 0.08, 1.25, 1.05, cols[(r * 6 + c * 5 + r) % 3], part=GLOW))
+    p += [hexa(-D / 2 - 1.0, D / 2 + 1.0, -W / 2 - 0.8, W / 2 + 0.8, Hw, Ht, ADVENT_RED, front=D / 2 + 1.0, back=D / 2 + 1.0),
+          box(D / 2 + 1.03, 0, Hw - 0.08, 0.1, W + 1.7, 0.24, CREAM), box(-D / 2 - 1.03, 0, Hw - 0.08, 0.1, W + 1.7, 0.24, CREAM),
+          box(0, 0, Ht - 0.02, 0.24, W + 1.7, 0.12, CREAM)]
+    p += bulbs([(D / 2 + 1.12, y, Hw - 0.3) for y in np.arange(-W / 2 - 0.6, W / 2 + 0.61, 0.5)], size=0.26, colour=BULB)
+    p += bulbs([(x, s * (W / 2 + 0.86), Hw + 0.1 + (D / 2 + 1.0 - abs(x)) * (Ht - Hw) / (D / 2 + 1.0)) for x in np.arange(-4.5, 4.51, 0.75) for s in (-1, 1)],
+               size=0.26, colour=BULB)
+    p += bulbs([(D / 2 + 0.1, s * (W / 2 - 0.1), z) for z in np.arange(0.8, Hw - 0.3, 0.6) for s in (-1, 1)], size=0.22, colour=FAIRY)
+    p += [box(0, 0, Ht + 0.1, 0.1, 0.1, 0.7, WOOD_DARK), box(0, 0, Ht + 0.8, 0.9, 0.16, 0.9, GOLD, part=GLOW)]
     return p
 
 
@@ -854,6 +864,78 @@ def site_objects():
             "road_barrier": (road_barrier(), []), "dig_pen": (dig_pen(), [])}
 
 
+# ---- monuments (layer 13: what stands in a square the year round; v2/layers/monuments.py) ---------------------------
+# The owner, 3 Dec 2026: "the golden lady is missing", "the statues in luxembourg city are missing". A statue is a
+# plinth and a figure, a memorial a stone, an obelisk an obelisk; two are their own: the Monument du Souvenir with
+# its gilded lady, and William II on his horse. Stone is the sites' concrete grey and the fair's cream, bronze the
+# lamp posts' dark: the palette as it is.
+
+STONE, STONE_PALE, BRONZE = FENCE_FOOT, CREAM, _c("furniture", "lamp_pole")
+
+
+def figure(x, y, z0, h, colour, w=0.5):
+    """A standing figure of height h on z0: legs, body, head."""
+    return [box(x, y, z0, w * 0.9, w, h * 0.5, colour), box(x, y, z0 + h * 0.5, w * 1.1, w * 1.35, h * 0.34, colour),
+            box(x, y, z0 + h * 0.84, w * 0.6, w * 0.6, h * 0.16, colour)]
+
+
+def statue():
+    """A statue: a stepped stone plinth and a bronze figure on it, 3.9 m in all. Its front is +x."""
+    return [box(0, 0, 0.0, 1.7, 1.7, 0.25, STONE), box(0, 0, 0.25, 1.2, 1.2, 1.45, STONE_PALE), box(0, 0, 1.7, 1.35, 1.35, 0.12, STONE)] + figure(0, 0, 1.82, 2.1, BRONZE)
+
+
+def sculpture():
+    """A work of art on a low base: an upright form, a second leaning from it, a third across them."""
+    return [box(0, 0, 0.0, 1.8, 1.8, 0.2, STONE), box(-0.2, -0.1, 0.2, 0.5, 0.6, 2.3, BRONZE),
+            wedge(0.05, 0.75, -0.35, 0.25, 0.2, 1.9, 0.9, BRONZE), box(-0.05, 0.0, 2.5, 0.35, 1.1, 0.3, BRONZE)]
+
+
+def stele():
+    """A memorial: a slab of pale stone on a base, a bronze plate on its front (+x)."""
+    return [box(0, 0, 0.0, 1.2, 2.0, 0.25, STONE), box(0, 0, 0.25, 0.45, 1.5, 1.9, STONE_PALE), box(0.24, 0, 0.9, 0.04, 0.9, 0.7, BRONZE)]
+
+
+def obelisk(height=8.0):
+    """An obelisk on two steps, four-sided, tapering to its point."""
+    k = height / 8.0
+    p = [box(0, 0, 0.0, 2.6 * k, 2.6 * k, 0.3 * k, STONE), box(0, 0, 0.3 * k, 1.8 * k, 1.8 * k, 0.9 * k, STONE_PALE)]
+    p += frustum(0, 0, 1.2 * k, 7.3 * k, 0.78 * k, 0.42 * k, STONE_PALE, n=4, turn=np.pi / 4)
+    p += frustum(0, 0, 7.3 * k, 8.0 * k, 0.42 * k, 0.0, STONE, n=4, turn=np.pi / 4)
+    return p
+
+
+def gelle_fra():
+    """The Monument du Souvenir, the Gëlle Fra: a granite obelisk of 21 m on a stepped base, the gilded lady on its
+    top holding a wreath out over the city, two bronze figures at its foot (one fallen, one by him). Its front is +x."""
+    p = [box(0, 0, 0.0, 8.0, 8.0, 0.4, STONE), box(0, 0, 0.4, 6.2, 6.2, 0.4, STONE), box(0, 0, 0.8, 3.8, 3.8, 1.8, STONE_PALE),
+         box(0, 0, 2.6, 4.1, 4.1, 0.2, STONE)]
+    p += frustum(0, 0, 2.8, 21.0, 1.2, 0.72, STONE_PALE, n=4, turn=np.pi / 4)
+    p += [box(0, 0, 21.0, 1.35, 1.35, 0.3, STONE)]
+    lady = figure(0, 0, 21.3, 3.1, GOLD, w=0.62) + [box(0.55, 0, 23.25, 0.9, 0.2, 0.2, GOLD), box(1.0, 0, 23.0, 0.14, 0.62, 0.62, GOLD)]   # her arms out, the wreath
+    p += [(v, c, GLOW) for v, c, _ in lady]                    # gilded: lit by night, as she is
+    p += figure(2.45, -0.8, 0.8, 1.9, BRONZE, w=0.5) + [box(2.5, 0.75, 0.8, 0.6, 1.8, 0.5, BRONZE)]      # the two at its foot
+    return p
+
+
+def horseman():
+    """An equestrian statue (William II's on Place Guillaume II): a tall stone plinth, a bronze horse striding and
+    its rider, his hat held out. Its front is +x. 7.6 m in all."""
+    p = [box(0, 0, 0.0, 5.0, 3.0, 0.4, STONE), box(0, 0, 0.4, 4.0, 2.1, 3.1, STONE_PALE), box(0, 0, 3.5, 4.3, 2.4, 0.25, STONE)]
+    z = 3.75
+    p += [box(sx, sy, z, 0.26, 0.26, 1.25, BRONZE) for sx in (-1.0, 1.0) for sy in (-0.3, 0.3)]
+    p += [box(0, 0, z + 1.2, 2.7, 0.85, 0.95, BRONZE), box(1.35, 0, z + 1.75, 0.5, 0.45, 1.05, BRONZE), box(1.8, 0, z + 2.45, 0.75, 0.36, 0.42, BRONZE),
+          box(-1.45, 0, z + 1.25, 0.2, 0.2, 0.85, BRONZE)]
+    p += [box(-0.1, 0, z + 2.1, 0.55, 0.62, 1.15, BRONZE), box(-0.1, 0, z + 3.25, 0.36, 0.36, 0.36, BRONZE), box(0.25, -0.5, z + 2.75, 0.2, 0.2, 0.75, BRONZE),
+          box(0.25, -0.5, z + 3.5, 0.4, 0.4, 0.14, BRONZE)]
+    return p
+
+
+def monument_objects():
+    """kind -> (parts, colours): the monuments that stand the year round."""
+    return {"statue": (statue(), []), "sculpture": (sculpture(), []), "stele": (stele(), []), "obelisk": (obelisk(), []),
+            "gelle_fra": (gelle_fra(), []), "horseman": (horseman(), [])}
+
+
 # ---- street furniture (layer 10) ---------------------------------------------------------------------------------
 # A street lamp is a thing that stands in the street, not a point of light in the air (the owner, 1 Dec 2026:
 # "street lights are not good"). Three kinds, as the city has them: a lantern on a post in a street or on a path,
@@ -938,7 +1020,7 @@ def build_all():
     """Every model: (the mesh of all, their list). A vehicle is stretched to the simulation's length; an object's
     size is its own box."""
     out, info, first = [], [], 0
-    for kind, (parts, colours, *more) in {**vehicles(), **objects(), **furniture(), **site_objects()}.items():
+    for kind, (parts, colours, *more) in {**vehicles(), **objects(), **furniture(), **site_objects(), **monument_objects()}.items():
         M = mesh(parts, SIZES[kind][0] if kind in SIZES else None)
         lo, hi = extent(M)
         size = list(SIZES[kind]) if kind in SIZES else [round(float(v), 3) for v in hi - lo]
@@ -946,7 +1028,8 @@ def build_all():
         if len(turns) > MAX_TURNS or int((M[:, 9] // 32).max()) > len(turns):
             raise ValueError(f"{kind}: {len(turns)} turning parts, and a part of number {int((M[:, 9] // 32).max())}")
         info.append({"kind": kind, "first": first, "count": len(M), "size": size, "colours": colours,
-                     "box": [[round(float(v), 3) for v in lo], [round(float(v), 3) for v in hi]], "turns": turns})
+                     "box": [[round(float(v), 3) for v in lo], [round(float(v), 3) for v in hi]], "turns": turns,
+                     "cone": kind in CONE_SHADOW})
         out.append(M)
         first += len(M)
     return np.concatenate(out), info

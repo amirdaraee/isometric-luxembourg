@@ -222,9 +222,9 @@ const pixels = () => page.evaluate(() => {
     }
     const q = `nosim&hour=13&date=${DATE}&x=${at[0].toFixed(0)}&y=${at[1].toFixed(0)}&z=1`;
     // the lamps and the sites' objects are things of the same pass: off, so that what is counted is the event's
-    await go(`${q}&event=${id}&off=lamps,works&debug=layer`, { vehicles: false });
+    await go(`${q}&event=${id}&off=lamps,works,monuments&debug=layer`, { vehicles: false });
     const on = pick(await pixels(), (r, g, b) => b === 255);
-    await go(`${q}&event=${id}&off=events,lamps,works&debug=layer`, { vehicles: false });
+    await go(`${q}&event=${id}&off=events,lamps,works,monuments&debug=layer`, { vehicles: false });
     const off = pick(await pixels(), (r, g, b) => b === 255);
     res.models.events[id] = { objects: at[2], pixels: on, pixels_off: off };
   }
@@ -246,7 +246,7 @@ const pixels = () => page.evaluate(() => {
     for (let k = 0; k < plain.length; k += 4) if (plain[k] !== with_[k] || plain[k + 1] !== with_[k + 1] || plain[k + 2] !== with_[k + 2]) d++;
     res.models.event_changes = d;
     // by the date alone: a day of the first event's rule
-    await go(`${q}&date=2026-12-05&off=lamps,works&debug=layer`, { vehicles: false });
+    await go(`${q}&date=2026-12-05&off=lamps,works,monuments&debug=layer`, { vehicles: false });
     res.models.by_date = { on: await page.evaluate(() => window.__v2.events ?? []), pixels: pick(await pixels(), (r, g, b) => b === 255) };
     // C15: an event's objects cast shadows (and a shadow only takes light away): the frame with them against the
     // frame with ?off=cast, at 10:00, the sun to one side
@@ -447,7 +447,7 @@ async function shot(q) { await go(`nosim&date=${DATE}&x=${x0 + W / 2}&y=${y0 + H
   // Place Guillaume II at 12:30 on 21 December, the sun 17 degrees up: the light on the ground (the frame over the
   // ground's own colour, by brightness), where the sun reaches it and where it does not. The light pass alone, on
   // ground that is not green (a season changes the green ground's own colour).
-  const at = `nosim&snow=0&date=2026-12-21&hour=12.5&x=60721&y=32696&z=1&off=look,labels,vehicles,night,events,works,lamps,seasons`;
+  const at = `nosim&snow=0&date=2026-12-21&hour=12.5&x=60721&y=32696&z=1&off=look,labels,vehicles,night,events,works,monuments,lamps,seasons`;
   const frame = async (q) => { await go(at + q, { vehicles: false }); return pixels(); };
   const lit = await frame(""), alb = await frame("&debug=albedo"), sh = await frame("&debug=shadow"), cls = await frame("&debug=layer");
   const lum = (a, k) => (0.2126 * a[k] + 0.7152 * a[k + 1] + 0.0722 * a[k + 2]) / 255;

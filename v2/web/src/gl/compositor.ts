@@ -135,6 +135,7 @@ export class Compositor {
   private objects: { buf: WebGLBuffer; runs: ModelRun[]; key: string; inst: Float32Array } | null = null;
   private modelTurns: ({ P: Float32Array; A: Float32Array; Q: Float32Array } | null)[] = [];
   private clock = 0;       // what turns and twinkles: its seconds (LightState.clock)
+  private modelCone: boolean[] = [];       // a model that tapers to a point casts a cone's shadow
   private gbuf!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
   private litbuf!: { fb: WebGLFramebuffer; fbDepth: WebGLFramebuffer; color: WebGLTexture };
   // the kept shadows: two targets (one is read while the other is written), which holds the last frame's, the view
@@ -565,7 +566,7 @@ export class Compositor {
       for (let i = first; i < first + count; i++) {
         const k = objs.inst[i * 8 + 7] > 0 ? objs.inst[i * 8 + 7] : 1;
         this.castData.set(objs.inst.subarray(i * 8, i * 8 + 4), n * 8);
-        this.castData.set([size[0] * k, size[1] * k, size[2] * k, C.cones.includes(this.modelKind[m]) ? 1 : 0], n * 8 + 4);
+        this.castData.set([size[0] * k, size[1] * k, size[2] * k, C.cones.includes(this.modelKind[m]) || this.modelCone[m] ? 1 : 0], n * 8 + 4);
         n++;
       }
     }
@@ -820,8 +821,8 @@ export class Compositor {
   }
 
   /** The models' mesh: ten floats a vertex, and each model's first vertex and count. */
-  setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = [], turns: ModelTurn[][] = []) {
-    this.modelSize = sizes; this.modelKind = kinds;
+  setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = [], turns: ModelTurn[][] = [], cones: boolean[] = []) {
+    this.modelSize = sizes; this.modelKind = kinds; this.modelCone = cones;
     // a model's turning parts as MODEL_VS takes them: sixteen pivots (w: 1 turns, 2 carried), axes (w: speed), anchors
     this.modelTurns = turns.map((T) => {
       if (!T || !T.length) return null;

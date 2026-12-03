@@ -5346,3 +5346,83 @@ paintings. New:
 
 76. The paid paintings of the bake-off (0.6 GB): delete too?
 77. Snow from December to February by default: right, or only with the switch?
+
+## 52. The golden lady, the city's statues, the Gëlle Fra's stalls, the advent-calendar house (3 December, $0)
+
+Shown section 51's result, the owner on 3 December 2026: "the christmas markets at gella ferra has stalls, also the
+advent calendar thing in place guilmmui is in the wrong place and it's bigger"; "also the golden lady is missing";
+"and the status in luxembourg city are missing". Asked two things, the owner: the house stands "kind of in the
+middle and it's left is facing the church"; and "yes, fetch it" to OpenStreetMap's statues (one download, 0.04 MB).
+On the laptop, at $0.
+
+### 52.1 Monuments
+
+The map's data held ways, buildings and shops; of what stands in a square it had nothing (section 50 listed the
+Gëlle Fra's obelisk as a known limit). OSM maps the statues, memorials and obelisks: 183 in the city, 59 in the
+test area, each a place, a kind and often a name. Nothing says what one looks like, so each is drawn by its kind
+(`layer-13-events.md`, Monuments): a statue is a plinth and a bronze figure, a work of art a form on a low base, an
+obelisk an obelisk, any other memorial a slab of stone. Two have a model of their own:
+
+- **The Gëlle Fra**: a granite obelisk of 21 m on a stepped base, the gilded lady on its top holding her wreath
+  out, two bronze figures at its foot. She is lit by night. Its shadow is a cone's, not a box's.
+- **William II on his horse** on Place Guillaume II, side on to the map's eye.
+
+40 stand in the area (the two, 7 statues, 20 sculptures, 9 memorials, 2 obelisks). Left out: 8 that hang on a wall
+or lie in the ground (plaques, murals), 7 inside buildings (a museum's pieces), 4 second entries of one monument.
+They are always on the map, with a switch of their own, and nothing of an event stands on one.
+
+![The Gëlle Fra, and William II on Place Guillaume II](img/test_a_g1_monuments.jpg)
+
+### 52.2 The two squares
+
+- **The Gëlle Fra's market.** The city's page for the Wantermaart: 40 chalets round the Gëlle Fra, two children's
+  rides and trampolines. There were 10 chalets along the walls. Now rows along both walls and back to back behind
+  them, a row along the north side and two rings round the monument: the terrace's trees leave room for 30.
+- **The advent-calendar house** is 12 m high by the city's word. It was 9 m, and stood at the square's east end.
+  It is a house of three storeys, 8 m by 12 m, under a wide roof with lights along its eaves, and stands west of
+  the horseman with its front to the east along the square: the cathedral's side is on the left of one who looks
+  at it. The reindeer ride is west of it, the slide along the north-east side, chalets along the north side.
+- 94 objects on the three squares (64 in section 51).
+
+![Place de la Constitution on 5 December: by day and at dusk](img/test_a_g1_market_constitution.jpg)
+
+![Place Guillaume II at dusk](img/test_a_g1_market_knuedler.jpg)
+
+### 52.3 What the gate found
+
+A statue before the cathedral stood in 2 pixels of its cutaway's opening, in the frames that measure the opening's
+light. A landmark's views are compared with the tiles and with the opening's own light: they are now all taken
+without what stands on the map as models, by one list in the check's script.
+
+### 52.4 The gate
+
+The fine build and the whole gate, on the laptop: 73 of 73 stages, none failed (104 minutes; the tiles are those of
+section 51, only the models, the events and the checks ran). Over all check stages 371 checks pass. Tests: 282 in
+Python, 64 in the viewer.
+
+| Check | Result | Limit |
+|---|---|---|
+| L13.7 monuments outside the area, in a building, in water or off their ground | 0 | 0 |
+| L13.7a monuments with a model of their own that the map does not have | 0 | 0 |
+| L13.7b objects of an event that stand on a monument | 0 | 0 |
+| L13.2 events with an object that cannot stand where it is | 0 | 0 |
+| C13 an event's objects left with events off | 0 | 0 |
+| C18, C18a the rides turn; the bulbs twinkle (pixels that differ in 1.5 s) | 19,845; 25,388 | at least 200 |
+| C18b the same with the simulation off | 0 | 0 |
+| K3v the cutaways' openings lit by the sky only (pixels that are not) | 0 | 0 |
+| L12.5 seconds two drawn vehicles overlap, per vehicle-hour | 0.119 | at most 0.25 |
+
+### 52.5 Known limits
+
+- A monument's look is its kind's, but for the two named: Grand Duchess Charlotte, the Dicks-Lentz monument, the
+  Hämmelsmarsch and the Renert are a statue, an obelisk and sculptures of the common kind.
+- Which way a monument faces is not in the data: towards the map's eye, but for the horseman.
+- The house's place is from the owner's words, not from a plan: which way its front faces is my reading of them.
+- 30 chalets stand at the Gëlle Fra, not 40: the survey's trees on the terrace leave no room for more.
+
+### 52.6 Open questions
+
+44, 46, 65, 66, 67, 69, 76 and 77 stand. New:
+
+78. The advent-calendar house: is its front to the east right, or the other way?
+79. Which other monuments should have a model of their own?

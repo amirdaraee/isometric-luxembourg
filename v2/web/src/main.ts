@@ -148,7 +148,7 @@ async function main() {
     for (const f of modelFaults(info.models)) console.error(`models: ${f}`);
     models = info.models;
     comp.setModels(new Float32Array(bytes), models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind),
-      models.map((m) => m.turns ?? []));
+      models.map((m) => m.turns ?? []), models.map((m) => !!m.cone));
     if (veh) { veh.setModels(models); veh.update(luxSeconds(now()), luxDayMask(now())); }
     hooks.models = models;
     showEvents();
@@ -160,6 +160,7 @@ async function main() {
   let eventsShown = "?";                       // the day and the pick the objects on the map are for
   let eventsNow: EventInfo[] = [];             // the events on, for their points of light (events.ts eventSparks)
   let works: EventInfo | null = null;          // the construction sites' objects
+  let monuments: EventInfo | null = null;      // the statues and memorials: always on the map, with their own switch
   const sparkData = new Float32Array(SPARK_FLOATS * 2048);
   const luxDay = (t: Date): Day => {
     const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number);
@@ -168,15 +169,17 @@ async function main() {
   let eventsChanged: () => void = () => {};
   let objectsMove = false;
   const showEvents = () => {
-    if (!models || (!events.length && !works)) return;
-    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${off.has("events") ? 0 : 1} ${works && !off.has("works") ? 1 : 0}`;
+    if (!models || (!events.length && !works && !monuments)) return;
+    // what always stands, each kind with its own switch
+    const always = [works && !off.has("works") ? works : null, monuments && !off.has("monuments") ? monuments : null].filter((g): g is EventInfo => !!g);
+    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${off.has("events") ? 0 : 1} ${always.map((g) => g.id).join(",")}`;
     if (key === eventsShown) return;
     eventsShown = key;
     const on = eventsOn(events, d, pickedEvent);
     eventsNow = on;
     // what stands on the map: the day's events' objects and the construction sites', each with its own switch
     const shown = off.has("events") ? [] : on;
-    const o = instances(works && !off.has("works") ? [...shown, works] : shown, models, idx.camera.origin_en);
+    const o = instances([...shown, ...always], models, idx.camera.origin_en);
     comp.setObjects(o.inst, o.runs, o.key);
     // an event's objects turn and twinkle (a ride, a string of bulbs): they ask for frame after frame
     objectsMove = shown.some((e) => e.objects.length > 0);
@@ -187,10 +190,12 @@ async function main() {
   dayChanged = showEvents;
   const loadEvents = async () => {
     if (!idx.events) { hooks.eventsReady = true; return; }     // a release built before the events: none
-    const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] } }>(idx.events.file);
+    const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] }; monuments?: { objects: number[][] } }>(idx.events.file);
     events = file.events;
     // the construction sites (v2/layers/works.py): objects that are always on the map
     if (file.works?.objects.length) works = { id: "works", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.works.objects };
+    // the monuments (v2/layers/monuments.py): the same
+    if (file.monuments?.objects.length) monuments = { id: "monuments", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.monuments.objects };
     hooks.eventList = events;
     showEvents();
     hooks.eventsReady = true;
@@ -509,7 +514,7 @@ async function main() {
   snowShown = (on) => { snowIn.checked = on; };
   snowIn.addEventListener("change", () => { snowPicked = snowIn.checked; st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "events", "works", "look", "labels"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "events", "works", "monuments", "look", "labels"];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");
