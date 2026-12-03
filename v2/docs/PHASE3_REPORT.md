@@ -5426,3 +5426,54 @@ Python, 64 in the viewer.
 
 78. The advent-calendar house: is its front to the east right, or the other way?
 79. Which other monuments should have a model of their own?
+
+## 53. The statues as they stand (3 December, $0)
+
+Shown section 52's monuments, the owner on 3 December 2026: "make the status more real to reality". They were a
+plinth and three blocks for a figure, in the lamp posts' dark and the fair's cream. On the laptop, at $0, no
+download.
+
+### 53.1 What was done
+
+Photographs of each named monument were looked at first (the Gëlle Fra, William II, Grand Duchess Charlotte, Dicks
+and Lentz, the Hämmelsmarsch, the Renert, Melusina, the town hall's lions), and each was then drawn as it stands
+(`layer-13-events.md`, Monuments; `models.py`; `monuments.json`):
+
+| Monument | Before | Now, from its photographs |
+|---|---|---|
+| Gëlle Fra | an obelisk, a block figure holding a box out | the lady in her long dress, both arms raised, a laurel wreath over her head; two bronze soldiers at the foot; lit by night |
+| William II | dark blocks on a cream plinth | green bronze: the horse striding, a fore leg lifted, his hat held out; a grey granite plinth with a bronze coat of arms |
+| Grand Duchess Charlotte | the common statue, scaled | a slender figure of 2.75 m in dark bronze, dress and cape, her hand held out, on two wide round steps |
+| Dicks and Lentz | the common obelisk | a basin, a pedestal with figures, a slim column, a dark lion sitting on it |
+| Hämmelsmarsch | the common sculpture | the players in their hats and their sheep, green bronze, over a six-sided basin of red stone |
+| Renert | the common statue | a tapering pillar of pale stone, a basin, the medallion, the fox on top |
+| Melusina | left out (her edge was over the water) | the magenta mermaid on her white block, her tail to the ground |
+| The town hall's lions | two common statues | two maned lions in green bronze on their plinths |
+
+- A body is round limbs between points now, not blocks; the common statue's figure too.
+- The palette has the monuments' materials: green bronze, dark bronze, granite, pale stone, gilding, a basin's
+  water, the Melusina's magenta. (A colour comes from the palette, check P-1, so every tile was built again.)
+- A monument on a bank stands where only its edge is over the water.
+
+![The Gëlle Fra by day and by night, William II, Grand Duchess Charlotte; the Renert, Dicks and Lentz, Place Guillaume II, Place de la Constitution in December](img/test_a_g1_monuments.jpg)
+
+### 53.2 The gate
+
+The fine build and the whole gate, on the laptop: 73 of 73 stages, none failed (166 minutes). Tests: 282 in
+Python, 64 in the viewer. L13.7, L13.7a, L13.7b (the monuments stand where they may, the named are there, no
+event's object stands on one): 0. P-1 (colour literals in the layer code): 0. 51 models, 64,554 vertices (39 and
+39,708 in section 51).
+
+### 53.3 Known limits
+
+- Three of the named stand where the map's eye does not reach them: the Hämmelsmarsch in its lane, the lions and
+  Melusina behind a building. They were looked at on a copy in the open.
+- 31 monuments are still of the common kinds (a statue, a sculpture, a memorial stone, an obelisk).
+- Which way a monument faces is not in the data: towards the map's eye, or side on where that shows it best.
+
+### 53.4 Open questions
+
+44, 46, 65, 66, 67, 69, 76, 77 and 78 stand; 79 is answered in part. New:
+
+80. Which of the other 31 monuments should be drawn as they stand (the Monument de la Solidarité, the Kaddish,
+    the Saltimbanques, the Fontaine aux colombes)?
