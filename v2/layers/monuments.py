@@ -10,8 +10,9 @@ kind, one rule:
   an obelisk        (memorial=obelisk, man_made=obelisk)                             an obelisk
   a memorial        (any other memorial or monument: a war memorial, a stone)        a slab of stone on a base
 
-and the few that have a model of their own are named in v2/data/structures/monuments.json (the Gëlle Fra, William II
-on his horse). Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a painting, a Stolperstein),
+and those that have a model of their own, drawn from photographs of them, are named in
+v2/data/structures/monuments.json (the Gëlle Fra, William II on his horse, Grand Duchess Charlotte, Dicks and Lentz,
+the Hämmelsmarsch, the Renert, Melusina, the town hall's two lions). Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a painting, a Stolperstein),
 and an installation. Two entries of one monument (the same Wikidata item, or the same model within NEAR_M) are one.
 
 A monument stands where the map has it, facing the map's eye unless the list says otherwise; one that would stand in
@@ -91,7 +92,9 @@ def build(elements, area, boxes, index, blockers, water, ground, own=None):
     for m in L:
         g = outline(boxes[m["model"]], m["e"], m["n"], m["face"], m["scale"])
         r, z = refusal(g, blockers, np.zeros((0, 2)), water, area, [], [], ground, None)
-        if r == "on a slope":                                  # a monument stands where it stands: on its middle's ground
+        # a monument stands where it stands: on its middle's ground where the ground slopes, and on a bank where
+        # only its edge is over the water (Melusina sits by the Alzette)
+        if r == "on a slope" or (r == "in water" and not water.contains(shapely.Point(m["e"], m["n"]))):
             r, z = None, np.asarray(ground(np.array([m["e"]]), np.array([m["n"]])), float)
         m["stands"] = r is None and bool(np.isfinite(z).all())
         if not m["stands"]:

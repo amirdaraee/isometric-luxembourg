@@ -57,12 +57,23 @@ def test_one_entry_a_monument_and_none_in_a_building_or_outside():
     assert monuments.build(els, area, boxes, index, house, None, flat, OWN)[0] == rows
 
 
-def test_the_golden_lady_stands_on_her_obelisk():
+def test_the_named_monuments_are_as_they_stand():
+    """The Gëlle Fra: the gilded lady on an obelisk some 21 m high, lit by night; the horseman on his tall plinth,
+    green with age; each named monument has its model and its own materials."""
     M, info = models.build_all()
-    m = next(x for x in info if x["kind"] == "gelle_fra")
-    V = M[m["first"]:m["first"] + m["count"]]
-    gold = np.allclose(V[:, 6:9], np.array(models.GOLD) / 255, atol=1e-6)
-    lady = V[np.all(np.isclose(V[:, 6:9], np.array(models.GOLD) / 255, atol=1e-6), axis=1)]
-    assert len(lady) and lady[:, 2].min() >= 21.0 and 24.0 <= V[:, 2].max() <= 25.0 and not gold
-    h = next(x for x in info if x["kind"] == "horseman")
-    assert 7.0 <= h["box"][1][2] <= 8.0
+    by = {x["kind"]: (M[x["first"]:x["first"] + x["count"]], x) for x in info}
+    rgb = lambda name: np.array(models._c("monuments", name)) / 255     # noqa: E731
+    of = lambda V, name: V[np.all(np.isclose(V[:, 6:9], rgb(name), atol=1e-6), axis=1)]     # noqa: E731
+    V, m = by["gelle_fra"]
+    lady = of(V, "gilt")
+    assert len(lady) and lady[:, 2].min() >= 24.0 and 27.0 <= V[:, 2].max() <= 29.0
+    assert (np.mod(lady[:, 9], 16) == models.CLASSES["glow"]).all() and m["cone"]
+    stone = of(V, "limestone")
+    assert 20.0 <= stone[:, 2].max() - 3.8 <= 21.5                    # the obelisk on its block
+    V, m = by["horseman"]
+    green = of(V, "verdigris")
+    assert len(green) and green[:, 2].min() >= 4.0 and 7.0 <= m["box"][1][2] <= 8.5 and not m["cone"]
+    assert len(of(by["melusina"][0], "melusina")) and len(of(by["haemmelsmarsch"][0], "basin_water")) and len(of(by["charlotte"][0], "bronze"))
+    for kind in ("charlotte", "dicks_lentz", "haemmelsmarsch", "renert", "melusina", "lion"):
+        assert kind in by and by[kind][0][:, 2].min() >= -1e-6
+    assert 2.6 <= by["charlotte"][1]["box"][1][2] - 0.52 <= 2.9      # 2.75 m, by the city's word

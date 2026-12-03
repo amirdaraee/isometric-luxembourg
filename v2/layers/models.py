@@ -31,7 +31,7 @@ from v2.config import palette as palette_cfg
 
 CLASSES = {"paint": 0, "glass": 1, "head": 2, "tail": 3, "lit_glass": 4, "blue": 5, "glow": 6, "twinkle": 7}
 MAX_TURNS = 16         # the turning parts a model may have (the viewer's MODEL_VS holds as many)
-CONE_SHADOW = {"obelisk", "gelle_fra"}       # models that taper to a point: their shadow is a cone's, not their box's
+CONE_SHADOW = {"obelisk", "gelle_fra", "dicks_lentz", "renert"}       # models that taper to a point: their shadow is a cone's, not their box's
 TINT = "tint"          # a part's colour (TINT, factor): the instance's colour times factor
 
 
@@ -865,75 +865,252 @@ def site_objects():
 
 
 # ---- monuments (layer 13: what stands in a square the year round; v2/layers/monuments.py) ---------------------------
-# The owner, 3 Dec 2026: "the golden lady is missing", "the statues in luxembourg city are missing". A statue is a
-# plinth and a figure, a memorial a stone, an obelisk an obelisk; two are their own: the Monument du Souvenir with
-# its gilded lady, and William II on his horse. Stone is the sites' concrete grey and the fair's cream, bronze the
-# lamp posts' dark: the palette as it is.
+# The owner, 3 Dec 2026: "the golden lady is missing", "the statues in luxembourg city are missing"; then, of the
+# first ones, a plinth and three blocks for a figure: "make the statues more real to reality". Each named monument is
+# drawn from photographs of it (looked at on 3 Dec 2026): what it is made of, how it stands, what it holds. A body
+# is round limbs between points (limb(), ball()), not blocks. The others are drawn by their kind.
 
-STONE, STONE_PALE, BRONZE = FENCE_FOOT, CREAM, _c("furniture", "lamp_pole")
+_m = lambda name: _c("monuments", name)      # noqa: E731
+VERDIGRIS, VERDIGRIS_DARK, BRONZE = _m("verdigris"), _m("verdigris_dark"), _m("bronze")
+GRANITE, GRANITE_DARK, LIMESTONE = _m("granite"), _m("granite_dark"), _m("limestone")
+GILT = _m("gilt")
+STONE, STONE_PALE = GRANITE, LIMESTONE
 
 
-def figure(x, y, z0, h, colour, w=0.5):
-    """A standing figure of height h on z0: legs, body, head."""
-    return [box(x, y, z0, w * 0.9, w, h * 0.5, colour), box(x, y, z0 + h * 0.5, w * 1.1, w * 1.35, h * 0.34, colour),
-            box(x, y, z0 + h * 0.84, w * 0.6, w * 0.6, h * 0.16, colour)]
+def limb(p0, p1, r0, r1, colour, n=6, part=None):
+    """A round limb from p0 to p1 (points x, y, z), r0 thick at p0 and r1 at p1, with n flat sides and both ends."""
+    p0, p1 = np.array(p0, float), np.array(p1, float)
+    a = p1 - p0
+    L = np.linalg.norm(a)
+    a = a / L if L > 1e-9 else np.array([0.0, 0.0, 1.0])
+    u = np.cross(a, [0.0, 0.0, 1.0])
+    u = u / np.linalg.norm(u) if np.linalg.norm(u) > 1e-6 else np.array([1.0, 0.0, 0.0])
+    v = np.cross(a, u)
+    ang = np.arange(n + 1) * 2 * np.pi / n
+    lo = [p0 + (u * np.cos(t) + v * np.sin(t)) * r0 for t in ang]
+    hi = [p1 + (u * np.cos(t) + v * np.sin(t)) * r1 for t in ang]
+    q = [[lo[k], lo[k + 1], hi[k + 1], hi[k]] for k in range(n)]
+    q += [[lo[k + 1], lo[k], p0, p0] for k in range(n)] + [[hi[k], hi[k + 1], p1, p1] for k in range(n)]
+    return faces(q, colour, part)
+
+
+def ball(c, r, colour, n=6, part=None, tall=1.0):
+    """A round head or body about c: three bands of n sides (tall: its height over its width)."""
+    c = np.array(c, float)
+    z = np.array([0.0, 0.0, r * tall])
+    return [limb(c - z, c - z * 0.45, r * 0.5, r * 0.95, colour, n, part), limb(c - z * 0.45, c + z * 0.45, r * 0.95, r * 0.95, colour, n, part),
+            limb(c + z * 0.45, c + z, r * 0.95, r * 0.5, colour, n, part)]
+
+
+def round_step(z0, h, r, colour, n=12):
+    return frustum(0, 0, z0, z0 + h, r, r, colour, n=n)
+
+
+def standing(x, y, z0, h, colour, part=None, skirt=False, arm_out=None, arms_up=False):
+    """A standing figure of height h on z0, its front to +x: legs or a long skirt, a body, shoulders, a head, arms
+    (down; one held out forward: arm_out = -1 the right, 1 the left; or both raised over the head)."""
+    k = h / 1.8
+    P = lambda a, b, c: (x + a * k, y + b * k, z0 + c * k)      # noqa: E731
+    p = []
+    if skirt:
+        p.append(limb(P(0, 0, 0), P(0, 0, 1.0), 0.34 * k, 0.17 * k, colour, 8, part))
+    else:
+        p += [limb(P(0, s * 0.1, 0), P(0, s * 0.09, 0.95), 0.085 * k, 0.1 * k, colour, 6, part) for s in (-1, 1)]
+    p.append(limb(P(0, 0, 0.92), P(0, 0, 1.45), 0.16 * k, 0.19 * k, colour, 8, part))
+    p += ball(P(0, 0, 1.66), 0.12 * k, colour, 6, part, tall=1.15)
+    for s in (-1, 1):
+        sh = P(0, s * 0.2, 1.42)
+        if arms_up:
+            p += [limb(sh, P(0.1, s * 0.2, 1.75), 0.055 * k, 0.05 * k, colour, 5, part), limb(P(0.1, s * 0.2, 1.75), P(0.16, s * 0.13, 2.05), 0.05 * k, 0.04 * k, colour, 5, part)]
+        elif arm_out == s:
+            p += [limb(sh, P(0.28, s * 0.24, 1.25), 0.055 * k, 0.05 * k, colour, 5, part), limb(P(0.28, s * 0.24, 1.25), P(0.6, s * 0.26, 1.3), 0.05 * k, 0.04 * k, colour, 5, part)]
+        else:
+            p.append(limb(sh, P(0.03, s * 0.24, 0.85), 0.055 * k, 0.045 * k, colour, 5, part))
+    return p
+
+
+def beast(x, y, z0, k, colour, mane=False, lifted=True, tail=1.0, neck_up=0.55):
+    """A horse or a lion striding to +x, its feet on z0, k times a horse's size (2.4 m long, 1.6 m at the back): a
+    body, a neck and a head, four legs (a fore leg lifted), a tail; a lion has its mane and carries its head low."""
+    P = lambda a, b, c: (x + a * k, y + b * k, z0 + c * k)      # noqa: E731
+    p = [limb(P(-0.95, 0, 1.3), P(0.15, 0, 1.28), 0.36 * k, 0.33 * k, colour, 8), limb(P(0.1, 0, 1.28), P(0.85, 0, 1.36), 0.33 * k, 0.37 * k, colour, 8)]
+    head = P(1.5, 0, 1.36 + neck_up)
+    p.append(limb(P(0.75, 0, 1.5), head, 0.27 * k, 0.17 * k, colour, 6))
+    p.append(limb(head, (head[0] + 0.42 * k, head[1], head[2] - 0.24 * k), 0.17 * k, 0.1 * k, colour, 6))
+    if mane:
+        p += ball(P(0.95, 0, 1.55), 0.46 * k, colour, 8)
+    for a, s, up in ((-0.85, -1, 0), (-0.8, 1, 0), (0.75, -1, 0), (0.8, 1, lifted)):
+        if up:
+            p += [limb(P(a, s * 0.2, 1.1), P(a + 0.4, s * 0.2, 0.72), 0.11 * k, 0.08 * k, colour, 5), limb(P(a + 0.4, s * 0.2, 0.72), P(a + 0.3, s * 0.2, 0.3), 0.08 * k, 0.06 * k, colour, 5)]
+        else:
+            p += [limb(P(a, s * 0.2, 1.1), P(a + 0.05, s * 0.2, 0.5), 0.12 * k, 0.08 * k, colour, 5), limb(P(a + 0.05, s * 0.2, 0.5), P(a, s * 0.2, 0.0), 0.08 * k, 0.07 * k, colour, 5)]
+    p += [limb(P(-0.95, 0, 1.45), P(-1.3, 0, 1.2), 0.08 * k, 0.07 * k, colour, 5), limb(P(-1.3, 0, 1.2), P(-1.4, 0, 1.2 - 0.75 * tail), 0.07 * k, 0.04 * k, colour, 5)]
+    return p
 
 
 def statue():
-    """A statue: a stepped stone plinth and a bronze figure on it, 3.9 m in all. Its front is +x."""
-    return [box(0, 0, 0.0, 1.7, 1.7, 0.25, STONE), box(0, 0, 0.25, 1.2, 1.2, 1.45, STONE_PALE), box(0, 0, 1.7, 1.35, 1.35, 0.12, STONE)] + figure(0, 0, 1.82, 2.1, BRONZE)
+    """A statue of the common kind: a stepped stone plinth and a bronze figure on it, 3.9 m in all. Its front is +x."""
+    return [box(0, 0, 0.0, 1.7, 1.7, 0.25, GRANITE_DARK), box(0, 0, 0.25, 1.2, 1.2, 1.45, LIMESTONE), box(0, 0, 1.7, 1.35, 1.35, 0.12, GRANITE)] + standing(0, 0, 1.82, 2.05, BRONZE)
 
 
 def sculpture():
-    """A work of art on a low base: an upright form, a second leaning from it, a third across them."""
-    return [box(0, 0, 0.0, 1.8, 1.8, 0.2, STONE), box(-0.2, -0.1, 0.2, 0.5, 0.6, 2.3, BRONZE),
-            wedge(0.05, 0.75, -0.35, 0.25, 0.2, 1.9, 0.9, BRONZE), box(-0.05, 0.0, 2.5, 0.35, 1.1, 0.3, BRONZE)]
+    """A work of art of the common kind, on a low base: two forms leaning to each other and a ring through them."""
+    return [box(0, 0, 0.0, 1.8, 1.8, 0.2, GRANITE), limb((-0.35, -0.15, 0.2), (-0.05, 0.0, 2.5), 0.3, 0.16, BRONZE, 5),
+            limb((0.45, 0.2, 0.2), (0.05, 0.05, 1.9), 0.26, 0.14, BRONZE, 5), limb((-0.3, -0.45, 1.5), (0.35, 0.45, 1.75), 0.12, 0.12, VERDIGRIS, 5)]
 
 
 def stele():
-    """A memorial: a slab of pale stone on a base, a bronze plate on its front (+x)."""
-    return [box(0, 0, 0.0, 1.2, 2.0, 0.25, STONE), box(0, 0, 0.25, 0.45, 1.5, 1.9, STONE_PALE), box(0.24, 0, 0.9, 0.04, 0.9, 0.7, BRONZE)]
+    """A memorial of the common kind: a slab of pale stone on a base, a bronze plate on its front (+x)."""
+    return [box(0, 0, 0.0, 1.2, 2.0, 0.25, GRANITE), box(0, 0, 0.25, 0.45, 1.5, 1.9, LIMESTONE), box(0.24, 0, 0.9, 0.04, 0.9, 0.7, BRONZE)]
 
 
 def obelisk(height=8.0):
     """An obelisk on two steps, four-sided, tapering to its point."""
     k = height / 8.0
-    p = [box(0, 0, 0.0, 2.6 * k, 2.6 * k, 0.3 * k, STONE), box(0, 0, 0.3 * k, 1.8 * k, 1.8 * k, 0.9 * k, STONE_PALE)]
-    p += frustum(0, 0, 1.2 * k, 7.3 * k, 0.78 * k, 0.42 * k, STONE_PALE, n=4, turn=np.pi / 4)
-    p += frustum(0, 0, 7.3 * k, 8.0 * k, 0.42 * k, 0.0, STONE, n=4, turn=np.pi / 4)
+    p = [box(0, 0, 0.0, 2.6 * k, 2.6 * k, 0.3 * k, GRANITE), box(0, 0, 0.3 * k, 1.8 * k, 1.8 * k, 0.9 * k, LIMESTONE)]
+    p += frustum(0, 0, 1.2 * k, 7.3 * k, 0.78 * k, 0.42 * k, LIMESTONE, n=4, turn=np.pi / 4)
+    p += frustum(0, 0, 7.3 * k, 8.0 * k, 0.42 * k, 0.0, GRANITE, n=4, turn=np.pi / 4)
     return p
 
 
 def gelle_fra():
-    """The Monument du Souvenir, the Gëlle Fra: a granite obelisk of 21 m on a stepped base, the gilded lady on its
-    top holding a wreath out over the city, two bronze figures at its foot (one fallen, one by him). Its front is +x."""
-    p = [box(0, 0, 0.0, 8.0, 8.0, 0.4, STONE), box(0, 0, 0.4, 6.2, 6.2, 0.4, STONE), box(0, 0, 0.8, 3.8, 3.8, 1.8, STONE_PALE),
-         box(0, 0, 2.6, 4.1, 4.1, 0.2, STONE)]
-    p += frustum(0, 0, 2.8, 21.0, 1.2, 0.72, STONE_PALE, n=4, turn=np.pi / 4)
-    p += [box(0, 0, 21.0, 1.35, 1.35, 0.3, STONE)]
-    lady = figure(0, 0, 21.3, 3.1, GOLD, w=0.62) + [box(0.55, 0, 23.25, 0.9, 0.2, 0.2, GOLD), box(1.0, 0, 23.0, 0.14, 0.62, 0.62, GOLD)]   # her arms out, the wreath
-    p += [(v, c, GLOW) for v, c, _ in lady]                    # gilded: lit by night, as she is
-    p += figure(2.45, -0.8, 0.8, 1.9, BRONZE, w=0.5) + [box(2.5, 0.75, 0.8, 0.6, 1.8, 0.5, BRONZE)]      # the two at its foot
+    """The Monument du Souvenir, the Gëlle Fra: three granite steps and a block, an obelisk of 21 m, and on its top
+    the gilded lady in her long dress, both arms raised, holding a laurel wreath over the city; at the obelisk's foot
+    two bronze soldiers, one fallen and one sitting by him. Its front is +x. She is lit by night."""
+    p = [box(0, 0, 0.0, 9.0, 9.0, 0.35, GRANITE_DARK), box(0, 0, 0.35, 7.4, 7.4, 0.35, GRANITE), box(0, 0, 0.7, 5.8, 5.8, 0.35, GRANITE),
+         box(0, 0, 1.05, 3.6, 3.6, 2.5, LIMESTONE), box(0, 0, 3.55, 3.9, 3.9, 0.25, GRANITE)]
+    p += frustum(0, 0, 3.8, 24.3, 1.25, 0.74, LIMESTONE, n=4, turn=np.pi / 4)
+    p += [box(0, 0, 24.3, 1.35, 1.35, 0.25, GRANITE)]
+    lady = standing(0, 0, 24.55, 2.9, GILT, skirt=True, arms_up=True)
+    # the wreath she holds up over her head and a little before her: a ring, tilted to the city
+    c, R = np.array([0.3, 0.0, 24.55 + 3.42]), 0.42
+    ring = [c + R * np.array([np.cos(t) * 0.94, np.sin(t), -np.cos(t) * 0.34]) for t in np.arange(9) * np.pi / 4]
+    lady += [limb(ring[k], ring[k + 1], 0.075, 0.075, GILT, 5) for k in range(8)]
+    p += [(v, c, GLOW) for v, c, _ in lady]
+    # the two at the foot, on the block's ledge before the obelisk: one lies, one sits at his head
+    p += [box(2.6, 0, 1.05, 1.5, 3.4, 0.5, GRANITE)]
+    p += [limb((2.6, -1.3, 1.78), (2.6, 0.5, 1.75), 0.22, 0.2, BRONZE, 6), limb((2.6, 0.5, 1.75), (2.6, 1.35, 1.72), 0.14, 0.1, BRONZE, 5)]
+    p += ball((2.6, -1.55, 1.8), 0.17, BRONZE)
+    p += [limb((2.45, -1.0, 1.55), (2.45, -1.0, 2.35), 0.24, 0.2, BRONZE, 6), limb((2.45, -1.0, 1.7), (3.1, -0.9, 1.6), 0.11, 0.09, BRONZE, 5)]
+    p += ball((2.5, -1.0, 2.55), 0.16, BRONZE)
     return p
 
 
 def horseman():
-    """An equestrian statue (William II's on Place Guillaume II): a tall stone plinth, a bronze horse striding and
-    its rider, his hat held out. Its front is +x. 7.6 m in all."""
-    p = [box(0, 0, 0.0, 5.0, 3.0, 0.4, STONE), box(0, 0, 0.4, 4.0, 2.1, 3.1, STONE_PALE), box(0, 0, 3.5, 4.3, 2.4, 0.25, STONE)]
-    z = 3.75
-    p += [box(sx, sy, z, 0.26, 0.26, 1.25, BRONZE) for sx in (-1.0, 1.0) for sy in (-0.3, 0.3)]
-    p += [box(0, 0, z + 1.2, 2.7, 0.85, 0.95, BRONZE), box(1.35, 0, z + 1.75, 0.5, 0.45, 1.05, BRONZE), box(1.8, 0, z + 2.45, 0.75, 0.36, 0.42, BRONZE),
-          box(-1.45, 0, z + 1.25, 0.2, 0.2, 0.85, BRONZE)]
-    p += [box(-0.1, 0, z + 2.1, 0.55, 0.62, 1.15, BRONZE), box(-0.1, 0, z + 3.25, 0.36, 0.36, 0.36, BRONZE), box(0.25, -0.5, z + 2.75, 0.2, 0.2, 0.75, BRONZE),
-          box(0.25, -0.5, z + 3.5, 0.4, 0.4, 0.14, BRONZE)]
+    """William II on his horse (Place Guillaume II), green with age: a tall plinth of grey granite on two steps
+    with a bronze coat of arms on each long side; the horse striding, a fore leg lifted; the king upright in the
+    saddle, his hat held out in his right hand. Its front is +x. 8.3 m in all."""
+    p = [box(0, 0, 0.0, 5.6, 3.4, 0.3, GRANITE_DARK), box(0, 0, 0.3, 4.8, 2.7, 0.3, GRANITE), box(0, 0, 0.6, 3.8, 1.9, 3.3, GRANITE),
+         box(0, 0, 3.9, 4.2, 2.3, 0.3, GRANITE_DARK)]
+    p += [box(0, s * 0.97, 1.4, 1.5, 0.06, 1.7, VERDIGRIS_DARK) for s in (-1, 1)] + [box(1.92, 0, 1.6, 0.06, 1.0, 1.3, VERDIGRIS_DARK)]
+    z = 4.2
+    p += beast(-0.15, 0, z, 1.0, VERDIGRIS)
+    P = lambda a, b, c: (a, b, z + c)      # noqa: E731
+    p += [limb(P(-0.1, 0, 1.6), P(-0.05, 0, 2.45), 0.24, 0.21, VERDIGRIS, 8)] + ball(P(-0.03, 0, 2.72), 0.15, VERDIGRIS, tall=1.15)
+    p += [limb(P(-0.1, s * 0.3, 1.65), P(0.25, s * 0.42, 1.0), 0.12, 0.09, VERDIGRIS, 5) for s in (-1, 1)]
+    p += [limb(P(-0.05, -0.24, 2.4), P(0.35, -0.5, 2.55), 0.075, 0.065, VERDIGRIS, 5), limb(P(0.35, -0.5, 2.55), P(0.75, -0.62, 2.85), 0.065, 0.055, VERDIGRIS, 5)]
+    p += frustum(0.82, -0.64, z + 2.85, z + 2.95, 0.2, 0.2, VERDIGRIS_DARK, n=6) + frustum(0.82, -0.64, z + 2.95, z + 3.08, 0.11, 0.09, VERDIGRIS_DARK, n=6)   # his hat
+    p += [limb(P(-0.05, 0.24, 2.4), P(0.45, 0.2, 1.95), 0.075, 0.06, VERDIGRIS, 5)]
+    return p
+
+
+def charlotte():
+    """Grand Duchess Charlotte (Place de Clairefontaine): on two wide round steps of pale granite, a slender figure
+    in dark bronze, 2.75 m, in a long dress and a cape, her right hand held out. Its front is +x."""
+    p = round_step(0.0, 0.2, 2.5, GRANITE) + round_step(0.2, 0.2, 1.7, GRANITE) + round_step(0.4, 0.12, 0.8, GRANITE_DARK)
+    p += standing(0, 0, 0.52, 2.75, BRONZE, skirt=True, arm_out=-1)
+    p.append(limb((-0.12, 0, 0.7), (-0.1, 0, 2.6), 0.42, 0.24, BRONZE, 8))                    # the cape down her back
+    return p
+
+
+def dicks_lentz():
+    """The monument to Dicks and Lentz (Place d'Armes): a round basin, an eight-sided pedestal with figures of pale
+    stone about it, a tall slim column, and on it a dark lion sitting with a shield before him. 10.6 m."""
+    p = round_step(0.0, 0.55, 3.3, LIMESTONE) + round_step(0.5, 0.06, 2.9, _m("basin_water")) + frustum(0, 0, 0.0, 2.7, 1.5, 1.2, LIMESTONE, n=8)
+    for a in (0.6, 2.2, 3.8, 5.3):
+        p += standing(1.45 * np.cos(a), 1.45 * np.sin(a), 0.6, 1.9, LIMESTONE)
+    p += frustum(0, 0, 2.7, 3.0, 1.3, 0.75, GRANITE, n=8) + [limb((0, 0, 3.0), (0, 0, 8.7), 0.46, 0.38, LIMESTONE, 8)]
+    p += frustum(0, 0, 8.7, 9.0, 0.7, 0.7, GRANITE, n=8)
+    p += [limb((-0.25, 0, 9.0), (0.1, 0, 9.85), 0.34, 0.24, BRONZE, 6), limb((0.25, -0.14, 9.0), (0.2, -0.14, 9.7), 0.09, 0.08, BRONZE, 5),
+          limb((0.25, 0.14, 9.0), (0.2, 0.14, 9.7), 0.09, 0.08, BRONZE, 5), box(0.45, 0, 9.0, 0.08, 0.5, 0.65, VERDIGRIS_DARK)]
+    p += ball((0.22, 0, 10.05), 0.32, BRONZE, 8) + ball((0.42, 0, 10.1), 0.19, BRONZE)
+    return p
+
+
+def haemmelsmarsch():
+    """The Hämmelsmarsch (Roude Pëtz): a six-sided basin of red stone with its water, and on a block in it, green
+    with age, the players of the fair's march, stout in their hats, one with an accordion, one with a horn, one with
+    a drum, and the sheep at their feet. 3.4 m."""
+    p = frustum(0, 0, 0.0, 0.6, 2.7, 2.7, _m("sandstone_red"), n=6) + frustum(0, 0, 0.55, 0.62, 2.35, 2.35, _m("basin_water"), n=6)
+    p += frustum(0, 0, 0.0, 1.2, 1.25, 1.1, GRANITE_DARK, n=6)
+    for i, a in enumerate((0.3, 2.4, 4.5)):
+        x, y = 0.45 * np.cos(a), 0.45 * np.sin(a)
+        p += [limb((x, y, 1.2), (x, y, 2.35), 0.36, 0.3, VERDIGRIS, 7)] + ball((x, y, 2.62), 0.24, VERDIGRIS, 7)
+        p += frustum(x, y, 2.78, 2.86, 0.4, 0.4, VERDIGRIS_DARK, n=8) + frustum(x, y, 2.86, 3.15, 0.24, 0.2, VERDIGRIS_DARK, n=8)          # a hat
+        fx, fy = x + 0.42 * np.cos(a), y + 0.42 * np.sin(a)
+        if i == 0:
+            p.append(box(fx, fy, 1.75, 0.34, 0.6, 0.45, VERDIGRIS_DARK))                                                                 # the accordion
+        elif i == 1:
+            p.append(limb((fx, fy, 2.3), (fx + 0.55 * np.cos(a), fy + 0.55 * np.sin(a), 2.7), 0.06, 0.3, VERDIGRIS_DARK, 6))             # the horn
+        else:
+            p.append(limb((fx, fy, 1.9), (fx + 0.3 * np.cos(a), fy + 0.3 * np.sin(a), 1.9), 0.34, 0.34, VERDIGRIS_DARK, 8))              # the drum
+    for a in (1.3, 3.4, 5.5):
+        x, y = 1.2 * np.cos(a), 1.2 * np.sin(a)
+        t = a + 1.4
+        p += [limb((x - 0.3 * np.cos(t), y - 0.3 * np.sin(t), 0.98), (x + 0.3 * np.cos(t), y + 0.3 * np.sin(t), 1.0), 0.24, 0.24, VERDIGRIS, 6)]
+        p += ball((x + 0.42 * np.cos(t), y + 0.42 * np.sin(t), 1.08), 0.14, VERDIGRIS_DARK)
+        p += [box(x, y, 0.62, 0.5, 0.5, 0.18, GRANITE_DARK)]
+    return p
+
+
+def renert():
+    """The monument to Michel Rodange (Place Guillaume II): a tapering pillar of pale stone on a base, a small basin
+    at its foot, the poet's bronze medallion on its front, and on its top Renert the fox, sitting. 4.6 m."""
+    p = [box(0, 0, 0.0, 2.8, 2.4, 0.3, LIMESTONE)] + frustum(1.05, 0, 0.3, 0.85, 0.75, 0.75, LIMESTONE, n=8) + frustum(1.05, 0, 0.8, 0.88, 0.6, 0.6, _m("basin_water"), n=8)
+    p += frustum(0, 0, 0.3, 1.2, 1.5, 1.3, LIMESTONE, n=4, turn=np.pi / 4) + frustum(0, 0, 1.2, 3.3, 1.2, 0.62, LIMESTONE, n=4, turn=np.pi / 4)
+    p += [box(0, 0, 3.3, 1.0, 1.0, 0.18, LIMESTONE), box(0.78, 0, 1.75, 0.06, 0.55, 0.55, BRONZE)]
+    p += [limb((-0.12, 0, 3.48), (0.05, 0, 4.1), 0.24, 0.16, LIMESTONE, 6), limb((0.14, -0.08, 3.48), (0.12, -0.08, 4.0), 0.06, 0.05, LIMESTONE, 5),
+          limb((0.14, 0.08, 3.48), (0.12, 0.08, 4.0), 0.06, 0.05, LIMESTONE, 5), limb((-0.2, 0, 3.52), (-0.5, 0.15, 3.6), 0.08, 0.05, LIMESTONE, 5)]
+    p += ball((0.14, 0, 4.25), 0.15, LIMESTONE) + [limb((0.14, 0, 4.25), (0.38, 0, 4.18), 0.09, 0.04, LIMESTONE, 5)]
+    p += [limb((0.1, s * 0.08, 4.36), (0.1, s * 0.1, 4.55), 0.05, 0.01, LIMESTONE, 4) for s in (-1, 1)]
+    return p
+
+
+def melusina():
+    """Melusina (on the Alzette, in the Grund): the mermaid in magenta, all flat faces, sitting on a white block, her
+    tail down to the ground before her. 2.1 m."""
+    M = _m("melusina")
+    p = [box(0, 0, 0.0, 0.9, 1.8, 0.75, _m("block_white"))]
+    p += [limb((0.0, 0, 0.75), (-0.05, 0, 1.5), 0.2, 0.17, M, 5)] + ball((-0.03, 0, 1.73), 0.15, M, 5, tall=1.1)
+    p += [limb((-0.05, 0, 1.75), (-0.2, 0, 1.3), 0.12, 0.08, M, 4)]                                                # her hair down her back
+    p += [limb((0.0, 0, 0.85), (0.6, 0, 0.8), 0.2, 0.15, M, 5), limb((0.6, 0, 0.8), (1.0, 0, 0.25), 0.15, 0.08, M, 5), limb((1.0, 0, 0.25), (1.5, 0, 0.06), 0.08, 0.03, M, 4)]
+    p += [faces([[(1.45, -0.35, 0.02), (1.85, -0.2, 0.04), (1.5, 0, 0.1), (1.5, 0, 0.1)], [(1.45, 0.35, 0.02), (1.5, 0, 0.1), (1.85, 0.2, 0.04), (1.85, 0.2, 0.04)]], M)]
+    p += [limb((-0.05, s * 0.2, 1.42), (0.05, s * 0.32, 0.8), 0.05, 0.04, M, 4) for s in (-1, 1)]
+    return p
+
+
+def lion():
+    """One of the two lions before the town hall (Place Guillaume II): a stone plinth, and on it a bronze lion,
+    green with age, standing: a deep chest under a great mane, a broad head, short strong legs, its tail with its
+    tuft. Its front is +x. 2.8 m."""
+    V = VERDIGRIS
+    z = 1.3
+    p = [box(0, 0, 0.0, 2.9, 1.2, 0.2, GRANITE_DARK), box(0, 0, 0.2, 2.6, 0.95, 1.1, GRANITE)]
+    p += [limb((-0.95, 0, z + 0.72), (0.0, 0, z + 0.74), 0.27, 0.3, V, 8), limb((-0.05, 0, z + 0.74), (0.55, 0, z + 0.82), 0.3, 0.36, V, 8)]
+    p += ball((0.62, 0, z + 0.95), 0.47, VERDIGRIS_DARK, 8)                                   # the mane
+    p += ball((0.98, 0, z + 0.98), 0.26, V, 7) + [limb((1.0, 0, z + 0.9), (1.3, 0, z + 0.8), 0.17, 0.12, V, 6)]      # head and muzzle
+    for a, s_ in ((-0.85, -1), (-0.8, 1), (0.45, -1), (0.55, 1)):
+        p += [limb((a, s_ * 0.2, z + 0.62), (a + 0.04, s_ * 0.2, z + 0.28), 0.13, 0.1, V, 5), limb((a + 0.04, s_ * 0.2, z + 0.28), (a + 0.08, s_ * 0.2, z + 0.0), 0.1, 0.11, V, 5)]
+    p += [limb((-0.95, 0, z + 0.8), (-1.3, 0, z + 0.5), 0.06, 0.05, V, 5), limb((-1.3, 0, z + 0.5), (-1.38, 0, z + 0.15), 0.05, 0.04, V, 5)]
+    p += ball((-1.38, 0, z + 0.1), 0.09, VERDIGRIS_DARK, 5)
     return p
 
 
 def monument_objects():
     """kind -> (parts, colours): the monuments that stand the year round."""
     return {"statue": (statue(), []), "sculpture": (sculpture(), []), "stele": (stele(), []), "obelisk": (obelisk(), []),
-            "gelle_fra": (gelle_fra(), []), "horseman": (horseman(), [])}
+            "gelle_fra": (gelle_fra(), []), "horseman": (horseman(), []), "charlotte": (charlotte(), []), "dicks_lentz": (dicks_lentz(), []),
+            "haemmelsmarsch": (haemmelsmarsch(), []), "renert": (renert(), []), "melusina": (melusina(), []), "lion": (lion(), [])}
 
 
 # ---- street furniture (layer 10) ---------------------------------------------------------------------------------

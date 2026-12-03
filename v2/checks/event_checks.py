@@ -159,7 +159,7 @@ def check_events(ctx):
         shapes.append(g)
         z0 = float(terrain.sample(np.array([o[1]]), np.array([o[2]]))[0])
         why = ("outside the area" if not area.contains(g) else "in a building" if tree is not None and len(tree.query(g, predicate="intersects"))
-               else "in water" if water is not None and g.intersects(water) else "off its ground" if not abs(o[3] - z0) <= 1.5 else None)
+               else "in water" if water is not None and water.contains(g.centroid) else "off its ground" if not abs(o[3] - z0) <= 1.5 else None)
         if why:
             bad_m.append([kind, o[1], o[2], why])
     rep.at_most("L13.7", "monuments that stand outside the area, in a building, in water or off their ground", len(bad_m), 0, bad_m[:5])

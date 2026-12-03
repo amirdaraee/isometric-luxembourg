@@ -1,11 +1,15 @@
 {
- "about": "The monuments that have a model of their own, and what is known of the others' size (v2/layers/monuments.py). OSM gives a monument's place, its kind and often its name; almost never its size, and never the way it faces. by_wikidata and by_name: the model, a scale of it, and the way its front faces (degrees from east, counter-clockwise; none: towards the map's eye, -45). The Monument du Souvenir: a granite obelisk of 21 m with the gilded lady on its top (the model's own size); William II on his horse on Place Guillaume II; Grand Duchess Charlotte's statue on Place de Clairefontaine, a figure of 2.75 m on a low base (the model's 2.1 m figure, scaled); the monument to Dicks and Lentz on Place d'Armes, a stone pillar some 9 m high with figures on and round it, drawn as an obelisk of that height.",
+ "about": "The monuments that have a model of their own (v2/layers/monuments.py, v2/layers/models.py). OSM gives a monument's place, its kind and often its name; never what it looks like, nor the way it faces. Each model is drawn from photographs of the monument, looked at on 3 Dec 2026 (the owner: 'make the statues more real to reality'). by_wikidata and by_name: the model, a scale of it, and the way its front faces (degrees from east, counter-clockwise; none: towards the map's eye, -45). The Gelle Fra (Monument du Souvenir): a granite obelisk of 21 m, the gilded lady on its top holding a wreath over her head, two bronze soldiers at its foot. William II on Place Guillaume II: a horseman in green bronze, his hat held out, on a tall grey plinth; side on to the map's eye. Grand Duchess Charlotte on Place de Clairefontaine: a slender figure of 2.75 m in dark bronze on two round steps, her right hand held out. The monument to Dicks and Lentz on Place d'Armes: a basin, a pedestal with figures, a slim column, a lion sitting on it. The Hammelsmarsch: the players and their sheep in green bronze over a six-sided basin of red stone. The monument to Michel Rodange: a tapering pillar of pale stone, a medallion, Renert the fox on its top. Melusina: the magenta mermaid on her white block by the Alzette. The two lions before the town hall, in green bronze on their plinths, side on to the map's eye.",
  "by_wikidata": {
   "Q1102519": {"model": "gelle_fra", "name": "Gëlle Fra"},
-  "Q1187974": {"model": "statue", "scale": 1.3},
-  "Q16763432": {"model": "obelisk", "scale": 1.1}
+  "Q1187974": {"model": "charlotte"},
+  "Q16763432": {"model": "dicks_lentz"},
+  "Q81908630": {"model": "haemmelsmarsch"},
+  "Q84505901": {"model": "melusina", "face": 45}
  },
  "by_name": {
-  "Guillaume II": {"model": "horseman", "face": 45}
+  "Guillaume II": {"model": "horseman", "face": 45},
+  "Renert": {"model": "renert"},
+  "Deux Lions": {"model": "lion", "face": 45}
  }
 }

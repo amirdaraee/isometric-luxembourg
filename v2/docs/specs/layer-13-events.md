@@ -161,11 +161,27 @@ looks like, nor which way it faces, so each is drawn by its kind, one rule:
 - a work of art that stands (`artwork_type=sculpture`, or none given): a form on a low base;
 - an obelisk (`memorial=obelisk`, `man_made=obelisk`): an obelisk of 8 m;
 - any other memorial or monument (a war memorial, a stone): a slab of pale stone on a base, a bronze plate on it.
-- Two have a model of their own (`monuments.json`): the **Gëlle Fra** (the Monument du Souvenir: a granite obelisk
-  of 21 m on a stepped base, the gilded lady on its top holding her wreath out, two bronze figures at its foot; she
-  is lit by night) and **William II on his horse** on Place Guillaume II (a tall plinth, horse and rider, side on to
-  the map's eye). Grand Duchess Charlotte's statue and the monument to Dicks and Lentz are the kinds' models at
-  their own sizes.
+- **The named monuments are drawn as they stand** (the owner, 3 Dec 2026, of the first, a plinth and three blocks
+  for a figure: "make the statues more real to reality"). Each has a model of its own, drawn from photographs of it
+  (`monuments.json`, `models.py`); a body is round limbs between points, not blocks, and what it is made of has its
+  colour in the palette (`monuments`: green bronze, dark bronze, granite, pale stone, gilding):
+  - the **Gëlle Fra**: three granite steps and a block, an obelisk of 21 m, the gilded lady in her long dress with
+    both arms raised, holding a laurel wreath over her head; two bronze soldiers at the obelisk's foot, one fallen,
+    one sitting by him. She is lit by night;
+  - **William II on his horse** (Place Guillaume II): green with age, the horse striding with a fore leg lifted,
+    the king's hat held out in his right hand, on a tall plinth of grey granite with a bronze coat of arms on each
+    side; side on to the map's eye;
+  - **Grand Duchess Charlotte** (Place de Clairefontaine): a slender figure of 2.75 m in dark bronze, in a long
+    dress and a cape, her right hand held out, on two wide round steps;
+  - the monument to **Dicks and Lentz** (Place d'Armes): a round basin, a pedestal with figures of pale stone, a
+    slim column, a dark lion sitting on it with a shield;
+  - the **Hämmelsmarsch**: the fair's players in their hats, with accordion, horn and drum, and their sheep, green
+    with age, over a six-sided basin of red stone;
+  - the monument to **Michel Rodange**: a tapering pillar of pale stone, a basin at its foot, his medallion, and
+    Renert the fox sitting on top;
+  - **Melusina** by the Alzette: the magenta mermaid, all flat faces, on her white block, her tail to the ground;
+  - the **two lions** before the town hall: green bronze, maned, on their plinths.
+  The others are drawn by their kind as above, the figure of a statue now a body of limbs too.
 - Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a Stolperstein), and an installation.
   Two entries of one monument (the same Wikidata item, or the same model within 8 m) are one.
 - A monument stands where the map has it, facing the map's eye unless the list says otherwise. One that would
@@ -175,8 +191,10 @@ looks like, nor which way it faces, so each is drawn by its kind, one rule:
 - They are models, written to `events.json` as `monuments`, always on the map; `?off=monuments` takes them off. The
   colours are the palette's as it is: the sites' concrete grey and the fair's cream for stone, the lamp posts'
   dark for bronze, the fair's gold.
-- In the test area: 40 stand (the Gëlle Fra, the horseman, 7 statues, 20 sculptures, 9 memorials, 2 obelisks); 7
-  are inside buildings, 8 are flat, 4 are second entries.
+- In the test area: 40 stand (the eight named, with two lions; 3 statues, 18 sculptures, 9 memorials and an obelisk
+  of the common kinds); 7 are inside buildings, 8 are flat, 4 are second entries. Three of the named stand where
+  the map's eye does not reach them (the Hämmelsmarsch in its lane, the lions and Melusina behind a building).
+- A monument on a bank stands where only its edge is over the water (Melusina).
 - Checks: L13.7 (every monument stands in the area, off the buildings and the water, on its ground), L13.7a (the
   two with a model of their own are on the map), L13.7b (no object of an event stands on one), L13.7c (numbers);
   unit test `test_monuments.py`.
