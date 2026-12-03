@@ -6,7 +6,8 @@ import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, 
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
-import { bareOf, luxDate, params, seasonOf, snowOf, today, type Season } from "./params.ts";
+import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
+import { KINDS, LIVE_MS, live, parseWeather, picked, type Weather, type WeatherKind } from "./weather.ts";
 import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
 import { luxDayMask, luxSeconds } from "./sim/transit.ts";
@@ -48,7 +49,14 @@ async function main() {
   const off = new Set(params.off);
   let hourOverride: number | null = params.hour;
   let season: Season | null = params.season;
-  let snowPicked: boolean | null = params.snow;        // the snow switch, once it is used (or ?snow): else snow lies by the day
+  let snowPicked: boolean | null = params.snow;        // the snow switch, once it is used (or ?snow): else as the weather has it
+  // the weather (weather.ts): picked (?weather=rain, or the panel), or live: the city's own now, on today's map only.
+  // A test's browser and ?nosim never ask for it, so the checks see the same map every time.
+  const wq = parseWeather(params.weather);
+  let weatherPick: WeatherKind | "live" = wq ?? "live";
+  const mayAsk = wq === "live" || (!params.nosim && !navigator.webdriver);
+  let liveWeather: Weather | null = null;
+  let weatherShown: () => void = () => {};
   let snowShown: (on: boolean) => void = () => {};
   const st: LightState = { sun: [0, 0, 1], el: 45, az: 180, season: "summer", snow: params.snow ?? false, hour: 12,
     debug: DEBUG[params.debug] ?? 0, off, xray: false };
@@ -81,8 +89,11 @@ async function main() {
     st.season = season ?? seasonOf(t);
     // leafless by the day; a season chosen by hand: in winter, and in no other
     st.bare = season ? season === "winter" : bareOf(t);
-    // snow by the day too (December to February), and in a winter chosen by hand; the switch has the last word
-    st.snow = snowPicked ?? (season ? season === "winter" : snowOf(t));
+    // the weather: picked, or live while the map shows today (a date picked is drawn clear)
+    st.weather = weatherPick !== "live" ? picked(weatherPick) : (params.date === null && mayAsk ? liveWeather : null);
+    // snow lies as the weather has it, and in a winter chosen by hand; the switch has the last word
+    st.snow = snowPicked ?? (st.weather?.snowLies || season === "winter");
+    weatherShown();
     snowShown(st.snow);
     dayChanged();                             // the events are the day's
   };
@@ -376,6 +387,10 @@ async function main() {
     } else comp.setSparks(null);
     // what turns and twinkles goes by the page's own clock too; with ?nosim it stands
     if (objectsMove && !params.nosim) { st.clock = (t - t0) / 1000; simDirty = true; }
+    // what falls (rain, snow) goes by it too
+    if (st.weather && (st.weather.rain > 0 || st.weather.snowfall > 0) && !off.has("weather") && !params.nosim) {
+      st.weatherClock = (t - t0) / 1000; simDirty = true;
+    } else st.weatherClock = undefined;
     // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
     if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
     if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {
@@ -509,12 +524,37 @@ async function main() {
     u.searchParams.set("review", "");
     location.href = u.toString().replace("review=", "review");
   });
+  // the weather switch: live, or one of the kinds; the live reading beside it
+  const weatherIn = document.getElementById("weather") as HTMLSelectElement;
+  const weatherOut = document.getElementById("weatherOut") as HTMLElement;
+  for (const k of KINDS) weatherIn.add(new Option(k, k));
+  weatherIn.value = weatherPick;
+  weatherShown = () => {
+    weatherOut.textContent = weatherPick !== "live" ? "" : !mayAsk || params.date !== null ? "(today only)" : liveWeather ? `now: ${liveWeather.label}` : "…";
+  };
+  weatherShown();
+  weatherIn.addEventListener("change", () => {
+    weatherPick = weatherIn.value as WeatherKind | "live";
+    const u = new URL(location.href);
+    if (weatherPick === "live") u.searchParams.delete("weather"); else u.searchParams.set("weather", weatherPick);
+    history.replaceState(null, "", u.pathname + u.search.replace(/=(?=&|$)/g, "") + u.hash);
+    updateSun(); dirty = true;
+  });
+  const askWeather = async () => {
+    if (!mayAsk) return;
+    const w = await live();
+    if (w) { liveWeather = w; updateSun(); dirty = true; }
+    else weatherShown();
+  };
+  askWeather();
+  setInterval(askWeather, LIVE_MS);
+  hooks.setWeather = (k: WeatherKind | "live", w?: Weather) => { weatherPick = k; if (w) liveWeather = w; weatherIn.value = k; updateSun(); dirty = true; };
   const snowIn = document.getElementById("snow") as HTMLInputElement;
   snowIn.checked = st.snow;
   snowShown = (on) => { snowIn.checked = on; };
   snowIn.addEventListener("change", () => { snowPicked = snowIn.checked; st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "events", "works", "monuments", "look", "labels"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "look", "labels"];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");

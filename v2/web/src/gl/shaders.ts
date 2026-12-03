@@ -496,6 +496,7 @@ uniform vec3 uFillTint;
 uniform vec4 uSoft;            // long shadows fade with the distance to what casts them: strength (0 by day), from m,
                                // to m; w: how much the night takes out of the colours
 uniform float uLightOn;
+uniform vec4 uWeather;         // weather.ts: clouds (0 to 1), wet ground, fog, and how light the day is (0 night, 1 day)
 uniform vec3 uSeasonTree;
 uniform vec3 uSeasonGreen;
 uniform float uSeasonSat;
@@ -602,8 +603,11 @@ void main() {
   c = clamp(c, 0.0, 1.0);
   // snow lies on what faces up and has nothing over it; not on a vehicle nor on water; thinly on what stands for a
   // season (a chalet's roof keeps its colour under it) and on the ways, which are cleared (a street stays a street)
-  if (uSnow > 0.5 && n.z > uSnowCos && layer != 8 && layer != 3 && !covered(P))
-    c = mix(c, vec3(0.96, 0.97, 1.0), 0.85 * (layer == 9 ? uBare.y : layer == 4 ? uBare.z : 1.0));
+  bool snowy = uSnow > 0.5 && n.z > uSnowCos && layer != 8 && layer != 3 && !covered(P);
+  if (snowy) c = mix(c, vec3(0.96, 0.97, 1.0), 0.85 * (layer == 9 ? uBare.y : layer == 4 ? uBare.z : 1.0));
+  // after rain the ground that lies is wet: darker and a little cooler (what has a roof over it stays dry)
+  if (uWeather.y > 0.0 && !snowy && layer >= 1 && layer <= 4 && n.z > 0.5 && !covered(P))
+    c *= mix(vec3(1.0), vec3(0.72, 0.76, 0.84), uWeather.y);
   float sh = 0.0;        // in the sun's cast shadow (1) or not (0): the mask the checks compare (debug 3)
   float far = -1.0;      // how far away the thing casting it is (m along the ground)
   if (uLightOn > 0.5 || uDebug == 3) {
@@ -633,8 +637,11 @@ void main() {
   bool upright = abs(n.z) < 0.5 && (layer == 5 || layer == 6 || layer == 9);
   float t = L * (1.0 - sh);
   if (((layer == 5 || layer == 9) && !upright) || layer == 7) t = max(t, uToon.w);     // a roof or a crown in shadow keeps its colour
-  float direct = uLightK.z * t * up;
-  vec3 amb = uLightK.y * uAmbTint * mix(vec3(1.0), upright ? uWallShade : uShade, (1.0 - t) * up);
+  // under clouds the sun's own light is mostly gone, and with it its shadows: the sky lights everything evenly
+  float direct = uLightK.z * t * up * (1.0 - 0.8 * uWeather.x);
+  vec3 amb = uLightK.y * uAmbTint * mix(vec3(1.0), upright ? uWallShade : uShade, (1.0 - t) * up * (1.0 - 0.85 * uWeather.x))
+           * (1.0 + 0.22 * uWeather.x * up);
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 - 0.3 * uWeather.x);
   vec3 light = amb + uSunTint * direct;
   if (uFill.w > 0.0)                         // golden hour: the faces turned away from the sun are not left flat
     light += uFillTint * (uFill.w * clamp((dot(n, uFill.xyz) + uLightK.x) / (1.0 + uLightK.x), 0.0, 1.0));
@@ -1054,7 +1061,21 @@ uniform vec3 uInk;
 uniform float uLookOn;
 uniform float uLimbInk;    // a leafless tree's outline: this share of the limb's own colour (0: the ink's, as everything's)
 uniform int uDebug;
+uniform vec4 uFog;         // weather.ts: fog (0 to 1), how light the day is, thick below .z and thin above .w (m)
+uniform vec2 uFogGrey;     // its grey by day and by night
+${VIEW_GLSL}
+${WORLD_GLSL}
 out vec4 oColor;
+// fog: a haze over everything, and thick where the ground is low (the Alzette's and the Pétrusse's valleys fill
+// first). After the outline, which is in the fog too.
+vec3 fogged(vec3 c, ivec2 p) {
+  if (uFog.x <= 0.0) return c;
+  float d01 = texelFetch(uDepth, p, 0).r;
+  if (d01 >= 1.0) return c;
+  float z = worldAt(gl_FragCoord.xy, d01).z;
+  float f = uFog.x * (0.25 + 0.65 * (1.0 - smoothstep(uFog.z, uFog.w, z)));
+  return mix(c, vec3(mix(uFogGrey.y, uFogGrey.x, uFog.y)) * vec3(0.97, 0.99, 1.02), clamp(f, 0.0, 0.85));
+}
 // a tree's trunk or limb: layer 7, and no crown
 bool limbAt(ivec2 q) { int l = int(floor(texelFetch(uAlbedo, q, 0).a * 255.0 + 0.5)); int k = int(floor(texelFetch(uNormal, q, 0).b * 255.0 + 0.5)); return l == 7 && (k < 1 || k > 4); }
 vec3 grade(vec3 c) {
@@ -1099,8 +1120,8 @@ void main() {
   if (lay >= 8 && d < 1e8) { int kq = int(floor(texelFetch(uNormal, p, 0).b * 255.0 + 0.5)); if (kq == 6 || kq == 7) ink = false; }
   // a leafless tree: a limb is thinner than two outlines, and inked in black a wood of bare trees is a thicket of
   // black sticks (the owner, 2 Dec 2026: "so ugly"). Its outline is a darker tone of its own bark.
-  if (uLimbInk > 0.0 && d < 1e8 && limbAt(p)) { oColor = vec4(grade(ink ? c * uLimbInk : c), 1.0); return; }
-  oColor = vec4(ink ? grade(uInk) : grade(c), 1.0);
+  if (uLimbInk > 0.0 && d < 1e8 && limbAt(p)) { oColor = vec4(fogged(grade(ink ? c * uLimbInk : c), p), 1.0); return; }
+  oColor = vec4(fogged(ink ? grade(uInk) : grade(c), p), 1.0);
 }`;
 
 // ------------------------------------------------------------------------------------------------ tunnel view
@@ -1115,7 +1136,7 @@ export const LOOK_FADE_FS = swap(swap(swap(LOOK_FS,
   "out vec4 oColor;", "uniform vec4 uFade;\nout vec4 oColor;"),
   "if (uDebug != 0 || uLookOn < 0.5) { oColor = vec4(c, 1.0); return; }",
   "if (uDebug != 0) { oColor = vec4(c, 1.0); return; }\n  if (uLookOn < 0.5) { oColor = vec4(mix(uFade.rgb, c, uFade.a), 1.0); return; }"),
-  "oColor = vec4(ink ? grade(uInk) : grade(c), 1.0);", "oColor = vec4(mix(uFade.rgb, ink ? grade(uInk) : grade(c), uFade.a), 1.0);");
+  "oColor = vec4(fogged(ink ? grade(uInk) : grade(c), p), 1.0);", "oColor = vec4(mix(uFade.rgb, ink ? grade(uInk) : grade(c), uFade.a), 1.0);");
 
 // (v2/docs/specs/tunnel-view.md) The tubes of tunnels.json, drawn after the look pass over the faded city: unlit,
 // one fill per family, darker by one step per 10 m under the surface, ink on the edges of the floor and the top of
@@ -1221,4 +1242,65 @@ void main() {
   }
   vec3 c = uColours[int(vCol + 0.5)];
   oColor = vec4(vN.z > 0.5 ? c * 0.92 + 0.08 : c * uSide, 1.0);
+}`;
+
+
+// ------------------------------------------------------------------------------------------------ weather (layer 11)
+/** What falls (weather.ts): rain in thin streaks, slanting with the wind, or snow in flakes that sway as they fall,
+ * over the finished frame, in the screen's own pixels (the art's pixels: a streak is one wide). Three depths of
+ * them, the nearer bigger and faster. A storm's flash lights the whole frame for a moment. With ?nosim it stands. */
+export const PRECIP_FS = `#version 300 es
+precision highp float;
+uniform vec4 uPrecip;      // rain (0 to 1), snow (0 to 1), the clock (s), the art's pixel (screen px)
+uniform vec4 uWindS;       // the wind across the screen (screen px a second, x), the night's dimming, the flash, 0
+out vec4 oColor;
+float h21(vec2 p) { p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
+float streak(vec2 q, float t, float cw, float ch, float sp, float slant, float dens, float seed) {
+  q.x += q.y * slant;
+  float col = floor(q.x / cw);
+  float y = q.y + t * sp + h21(vec2(col, seed)) * ch * 9.0;
+  float row = floor(y / ch);
+  float r = h21(vec2(col, row + seed * 17.0));
+  if (r > dens) return 0.0;
+  float fy = fract(y / ch), dx = (fract(q.x / cw) - 0.5 - (r / dens - 0.5) * 0.7) * cw;
+  float len = 0.22 + 0.2 * r;
+  return step(fy, len) * step(abs(dx), 0.5) * (0.5 + 0.5 * fy / len);
+}
+float flake(vec2 q, float t, float cs, float sp, float dens, float seed, float px) {
+  vec2 g = q / cs; g.y += t * sp / cs;
+  vec2 cell = floor(g);
+  float r = h21(cell + seed);
+  if (r > dens) return 0.0;
+  vec2 at = vec2(0.2 + 0.6 * h21(cell + seed + 3.1), 0.2 + 0.6 * h21(cell + seed + 7.7));
+  at.x += 0.18 * sin(t * (0.8 + r) + r * 40.0);
+  vec2 d = (fract(g) - at) * cs;
+  return step(max(abs(d.x), abs(d.y)), px);
+}
+void main() {
+  vec2 q = floor(gl_FragCoord.xy / uPrecip.w);       // the art's pixels
+  float t = uPrecip.z, a = 0.0;
+  vec3 col = vec3(0.0);
+  if (uPrecip.x > 0.0) {
+    float slant = clamp(-uWindS.x / 900.0, -0.35, 0.35);
+    float r = streak(q, t, 7.0, 46.0, 520.0, slant, 0.22 * uPrecip.x, 1.0)
+            + 0.7 * streak(q + 31.0, t, 5.0, 30.0, 380.0, slant, 0.28 * uPrecip.x, 2.0)
+            + 0.45 * streak(q + 77.0, t, 4.0, 20.0, 260.0, slant, 0.34 * uPrecip.x, 3.0);
+    a = clamp(r, 0.0, 1.0) * (0.3 + 0.25 * uPrecip.x);
+    col = vec3(0.8, 0.85, 0.94);
+  }
+  if (uPrecip.y > 0.0) {
+    vec2 w = vec2(uWindS.x * t * 0.25, 0.0);
+    float f = flake(q + w, t, 26.0, 34.0, 0.5 * uPrecip.y, 1.0, 1.0)
+            + flake(q + w * 0.7 + 13.0, t, 17.0, 22.0, 0.55 * uPrecip.y, 2.0, 0.5)
+            + flake(q + w * 0.5 + 41.0, t, 11.0, 14.0, 0.6 * uPrecip.y, 3.0, 0.5);
+    float sa = clamp(f, 0.0, 1.0) * 0.9;
+    col = mix(col, vec3(0.98, 0.99, 1.0), sa / max(a + sa, 1e-3));
+    a = max(a, sa);
+  }
+  col *= uWindS.y;
+  // a flash lights everything: white over the frame
+  a = max(a, uWindS.z * 0.55);
+  col = mix(col, vec3(0.95, 0.96, 1.0), uWindS.z > 0.0 ? uWindS.z : 0.0);
+  if (a <= 0.003) discard;
+  oColor = vec4(col, a);
 }`;

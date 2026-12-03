@@ -56,6 +56,8 @@ export interface LightConfig {
   moving?: { shadow_share: number; shadow_reach_h: number; shadow_fade: number };
   /** a thing of rods and air (a big wheel, a crane's mast): its shadow's share of a solid thing's */
   airy?: { shadow_share: number };
+  /** weather.ts: fog fills the valleys first (thick below fog_low_m, thin above fog_high_m); its grey by day and by night */
+  weather?: { fog_low_m: number; fog_high_m: number; fog_day: number; fog_night: number };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
     toon: { bands: number[]; mid: number; floor: number; pale: number; ground_edge?: number; ground_lying?: [number, number] } };
   grade: { low_deg?: [number, number]; low_share?: number; golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;

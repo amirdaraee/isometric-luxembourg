@@ -3,7 +3,9 @@
 //   ?hour=13.5             the clock fixed at that hour, Luxembourg time (default: now)
 //   ?date=2026-06-21       "today" (the sun, the season, the timetable's day type)
 //   ?season=winter         spring, summer, autumn or winter (default: from the date)
-//   ?snow, ?snow=0         snow on up-facing surfaces (layer 11), or none; without it: by the day (snowOf)
+//   ?snow, ?snow=0         snow on up-facing surfaces (layer 11), or none; without it: as the weather has it
+//   ?weather=rain          the weather (weather.ts): live (the city's now; the default on today's map), clear,
+//                          cloudy, fog, drizzle, rain, snow or storm
 //   ?off=trees,buildings   layers switched off (compositor.md design 5): ground, relief, water, transport,
 //                          buildings, structures, trees, light, night, seasons, vehicles, look, labels;
 //                          cutlight: a cutaway's opening lit as any building, not by the sky only (for the checks)
@@ -45,7 +47,8 @@ export const params = {
   hour: hour !== null && hour >= 0 && hour < 24 ? hour : null,
   date: dm ? { y: +dm[1], m: +dm[2], d: +dm[3] } : null,
   season: season && SEASONS.includes(season) ? season : null,
-  snow: q.has("snow") ? q.get("snow") !== "0" : null as boolean | null,     // null: by the day
+  snow: q.has("snow") ? q.get("snow") !== "0" : null as boolean | null,     // null: as the weather has it
+  weather: q.has("weather") ? q.get("weather") : null,
   off: new Set((q.get("off") ?? "").split(",").map((s) => s.trim()).filter(Boolean)),
   seed: num("seed"),
   x: num("x"), y: num("y"), z: num("z"),
@@ -86,14 +89,6 @@ export function luxDate(y: number, m: number, d: number, hour: number): Date {
 export function bareOf(date: Date): boolean {
   const m = date.getUTCMonth() + 1, d = date.getUTCDate();
   return m === 12 || m <= 3 || (m === 11 && d >= 15);
-}
-
-/** Does snow lie on this day? From December to the end of February (the owner, 2 Dec 2026, of the leafless trees
- * on green ground, shown eight looks: "bare trees in snow"). Luxembourg's winters are seldom white for long: this is
- * the map's winter, and the snow switch takes it off. */
-export function snowOf(date: Date): boolean {
-  const m = date.getUTCMonth() + 1;
-  return m === 12 || m <= 2;
 }
 
 export function seasonOf(date: Date): Season {

@@ -58,6 +58,8 @@
     <div class="row">Time <input id="hour" type="range" min="0" max="23.99" step="0.05"> <span id="hourOut"></span></div>
     <div class="row">Season <select id="season"><option value="auto">from date</option><option>spring</option><option>summer</option>
       <option>autumn</option><option>winter</option></select> <label><input id="snow" type="checkbox"> snow</label></div>
+    <div class="row">Weather <select id="weather"><option value="live">live</option></select> <small id="weatherOut"></small></div>
+    <div class="row" id="weatherCredit"><small>Live weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</small></div>
     <div class="row" id="eventRow" hidden>Event <select id="event"><option value="">by the date</option></select> <small id="eventOut"></small></div>
     <div class="row" id="xrayRow"><button id="xray" type="button" aria-pressed="false">Tunnel view</button> <span>or hold X</span></div>
     <div class="row" id="cutawayRow"><button id="cutaway" type="button" aria-pressed="false">Cutaways</button></div>
