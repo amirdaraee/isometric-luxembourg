@@ -6,7 +6,7 @@ import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, 
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
-import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
+import { bareOf, luxDate, params, seasonOf, snowOf, today, type Season } from "./params.ts";
 import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
 import { luxDayMask, luxSeconds } from "./sim/transit.ts";
@@ -48,7 +48,9 @@ async function main() {
   const off = new Set(params.off);
   let hourOverride: number | null = params.hour;
   let season: Season | null = params.season;
-  const st: LightState = { sun: [0, 0, 1], el: 45, az: 180, season: "summer", snow: params.snow, hour: 12,
+  let snowPicked: boolean | null = params.snow;        // the snow switch, once it is used (or ?snow): else snow lies by the day
+  let snowShown: (on: boolean) => void = () => {};
+  const st: LightState = { sun: [0, 0, 1], el: 45, az: 180, season: "summer", snow: params.snow ?? false, hour: 12,
     debug: DEBUG[params.debug] ?? 0, off, xray: false };
   // tunnel view (tunnel-view.md): the button or ?xray turns it on; holding X shows the other state while held
   const xrayCan = !!idx.tunnels && !!idx.config.xray && !!idx.palette.tunnel;
@@ -79,6 +81,9 @@ async function main() {
     st.season = season ?? seasonOf(t);
     // leafless by the day; a season chosen by hand: in winter, and in no other
     st.bare = season ? season === "winter" : bareOf(t);
+    // snow by the day too (December to February), and in a winter chosen by hand; the switch has the last word
+    st.snow = snowPicked ?? (season ? season === "winter" : snowOf(t));
+    snowShown(st.snow);
     dayChanged();                             // the events are the day's
   };
   updateSun();
@@ -142,7 +147,8 @@ async function main() {
     const [info, bytes] = await Promise.all([fetchJSON<{ models: ModelInfo[] }>(idx.models.file), fetchBytes(idx.models.mesh)]);
     for (const f of modelFaults(info.models)) console.error(`models: ${f}`);
     models = info.models;
-    comp.setModels(new Float32Array(bytes), models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind));
+    comp.setModels(new Float32Array(bytes), models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind),
+      models.map((m) => m.turns ?? []), models.map((m) => !!m.cone), models.map((m) => m.cast ?? null));
     if (veh) { veh.setModels(models); veh.update(luxSeconds(now()), luxDayMask(now())); }
     hooks.models = models;
     showEvents();
@@ -154,23 +160,29 @@ async function main() {
   let eventsShown = "?";                       // the day and the pick the objects on the map are for
   let eventsNow: EventInfo[] = [];             // the events on, for their points of light (events.ts eventSparks)
   let works: EventInfo | null = null;          // the construction sites' objects
+  let monuments: EventInfo | null = null;      // the statues and memorials: always on the map, with their own switch
   const sparkData = new Float32Array(SPARK_FLOATS * 2048);
   const luxDay = (t: Date): Day => {
     const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number);
     return day(y, m, d);
   };
   let eventsChanged: () => void = () => {};
+  let objectsMove = false;
   const showEvents = () => {
-    if (!models || (!events.length && !works)) return;
-    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${off.has("events") ? 0 : 1} ${works && !off.has("works") ? 1 : 0}`;
+    if (!models || (!events.length && !works && !monuments)) return;
+    // what always stands, each kind with its own switch
+    const always = [works && !off.has("works") ? works : null, monuments && !off.has("monuments") ? monuments : null].filter((g): g is EventInfo => !!g);
+    const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${off.has("events") ? 0 : 1} ${always.map((g) => g.id).join(",")}`;
     if (key === eventsShown) return;
     eventsShown = key;
     const on = eventsOn(events, d, pickedEvent);
     eventsNow = on;
     // what stands on the map: the day's events' objects and the construction sites', each with its own switch
     const shown = off.has("events") ? [] : on;
-    const o = instances(works && !off.has("works") ? [...shown, works] : shown, models, idx.camera.origin_en);
+    const o = instances([...shown, ...always], models, idx.camera.origin_en);
     comp.setObjects(o.inst, o.runs, o.key);
+    // an event's objects turn and twinkle (a ride, a string of bulbs): they ask for frame after frame
+    objectsMove = shown.some((e) => e.objects.length > 0);
     hooks.events = on.map((e) => e.id);
     eventsChanged();
     dirty = true;
@@ -178,10 +190,12 @@ async function main() {
   dayChanged = showEvents;
   const loadEvents = async () => {
     if (!idx.events) { hooks.eventsReady = true; return; }     // a release built before the events: none
-    const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] } }>(idx.events.file);
+    const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] }; monuments?: { objects: number[][] } }>(idx.events.file);
     events = file.events;
     // the construction sites (v2/layers/works.py): objects that are always on the map
     if (file.works?.objects.length) works = { id: "works", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.works.objects };
+    // the monuments (v2/layers/monuments.py): the same
+    if (file.monuments?.objects.length) monuments = { id: "monuments", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.monuments.objects };
     hooks.eventList = events;
     showEvents();
     hooks.eventsReady = true;
@@ -360,6 +374,8 @@ async function main() {
       comp.setSparks(sparkData, eventSparks(eventsNow, sec, idx.camera.origin_en, sparkData));
       if (!params.nosim && eventsMove(eventsNow, sec)) simDirty = true;
     } else comp.setSparks(null);
+    // what turns and twinkles goes by the page's own clock too; with ?nosim it stands
+    if (objectsMove && !params.nosim) { st.clock = (t - t0) / 1000; simDirty = true; }
     // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
     if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
     if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {
@@ -495,9 +511,10 @@ async function main() {
   });
   const snowIn = document.getElementById("snow") as HTMLInputElement;
   snowIn.checked = st.snow;
-  snowIn.addEventListener("change", () => { st.snow = snowIn.checked; dirty = true; });
+  snowShown = (on) => { snowIn.checked = on; };
+  snowIn.addEventListener("change", () => { snowPicked = snowIn.checked; st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "events", "works", "look", "labels"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "vehicles", "events", "works", "monuments", "look", "labels"];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");

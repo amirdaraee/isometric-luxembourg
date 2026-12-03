@@ -26,13 +26,16 @@ def access_flags(tg):
     car_v = next((tg[t] for t in ("motorcar", "motor_vehicle", "vehicle", "access") if t in tg), None)
     bus_v = next((tg[t] for t in ("bus", "psv") if t in tg), None)
     bus_only = k == "busway" or tg.get("service") == "bus" or (k == "service" and bus_v == "designated")
-    # Cars: never on pedestrian streets, nor on bus-only roads; otherwise as tagged.
+    # Cars: never on pedestrian streets, nor on bus-only roads; otherwise as tagged. A living street (a zone de
+    # rencontre: walkers first, 20 km/h) is no way through: a car is on it to reach a place on it, as on a street
+    # tagged for its residents (the owner, 2 Dec 2026: "some parts of the city, normal cars cannot go"; the Montée
+    # du Grund and the Rue Sigefroi carry no such tag and had through traffic).
     flags = 0
     if k != "pedestrian" and not bus_only:
-        if car_v is None or car_v in YES:
-            flags |= A_CAR
-        elif car_v in ("destination", "customers"):
+        if car_v in ("destination", "customers") or (k == "living_street" and car_v is None):
             flags |= A_CAR | A_DEST
+        elif car_v is None or car_v in YES:
+            flags |= A_CAR
     # Buses: where tagged for them, else wherever motor traffic may pass through (not to a destination only).
     if bus_v is not None:
         if bus_v in YES:

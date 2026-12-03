@@ -25,9 +25,43 @@ def test_the_models_are_flat_faced_meshes_with_their_parts_classes():
     # nothing reaches under the ground, and a model's underside is not drawn
     assert M[:, 2].min() >= -1e-6
     assert not ((M[:, 5] < -0.99) & (M[:, 2] < 0.05)).any()
-    # an event's lamps are of the class the viewer lights at night
+    # an event's lamps are of the classes the viewer lights at night: a lit star, and the bulbs that twinkle
     assert (np.mod(by["chalet"][:, 9], 16) == models.CLASSES["glow"]).any()
-    assert (np.mod(by["fir"][:, 9], 16) == models.CLASSES["glow"]).sum() > 100
+    assert (np.mod(by["chalet"][:, 9], 16) == models.CLASSES["twinkle"]).sum() > 100
+    assert (np.mod(by["fir"][:, 9], 16) == models.CLASSES["twinkle"]).sum() > 1000
+
+
+def test_a_rides_turning_parts_turn_and_the_rest_stands():
+    """What turns (models.py): a roundabout about its mast, a big wheel's rim about its axle with its cabins hanging
+    level, a pyramid's sails; a model's code holds which part a vertex is of."""
+    M, info = models.build_all()
+    by = {m["kind"]: (M[m["first"]:m["first"] + m["count"]], m["turns"]) for m in info}
+    assert all(len(t) <= models.MAX_TURNS and int((v[:, 9] // 32).max()) <= len(t) for v, t in by.values())
+    assert [k for k, (_, t) in by.items() if t] == ["roundabout", "reindeer_ride", "big_wheel", "pyramid"]
+    # a roundabout: its step stands, the rest goes round its middle, a quarter turn in pi seconds at 0.5 rad/s
+    V, T = by["roundabout"]
+    P = models.turned(V, T, np.pi)
+    still = V[:, 9] < 32
+    assert still.any() and np.allclose(P[still], V[still, :3])
+    assert np.allclose(P[~still, 0], -V[~still, 1], atol=1e-5) and np.allclose(P[~still, 1], V[~still, 0], atol=1e-5)
+    assert np.allclose(P[~still, 2], V[~still, 2], atol=1e-6)
+    # the big wheel: the rim's points keep their distance from the axle; a cabin goes round and stays as it hangs
+    V, T = by["big_wheel"]
+    W = models.WHEEL
+    t = 0.25 * 2 * np.pi / W["rad_s"]                                   # a quarter of a turn
+    P = models.turned(V, T, t)
+    which = (V[:, 9] // 32).astype(int)
+    rim = which == 1
+    d0 = np.hypot(V[rim, 1], V[rim, 2] - W["cz"]); d1 = np.hypot(P[rim, 1], P[rim, 2] - W["cz"])
+    assert np.allclose(d0, d1, atol=1e-4) and np.allclose(P[rim, 0], V[rim, 0], atol=1e-6) and np.abs(P[rim] - V[rim, :3]).max() > 10
+    assert len(T) == 1 + W["cabins"] and all(x["anchor"] is not None for x in T[1:]) and T[0]["anchor"] is None
+    for j in range(W["cabins"]):
+        cab = which == 2 + j
+        moved = P[cab] - V[cab, :3]
+        assert cab.any() and np.allclose(moved, moved[0], atol=1e-5) and np.linalg.norm(moved[0]) > 10      # carried, not turned
+    assert P[:, 2].min() >= -1e-6                                       # no cabin goes through the ground
+    for t in np.linspace(0, 2 * np.pi / W["rad_s"], 13):
+        assert models.turned(V, T, t)[:, 2].min() >= -1e-6
 
 
 def test_a_vehicles_model_is_as_long_as_the_simulation_moves_it():

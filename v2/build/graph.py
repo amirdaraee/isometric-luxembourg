@@ -112,8 +112,25 @@ def _where(p: Path) -> str:
         return str(p)
 
 
-def fingerprint(p: Path) -> dict:
-    """Small files by content; big files (over 64 MB) by size and modification time."""
+@dataclass(frozen=True)
+class JsonPart:
+    """A raw input that is a part of a JSON file: its top-level groups but those in `drop`. A stage that reads the
+    palette's ground and walls is not built again for a statue's paint, nor a tile for a setting only the viewer
+    reads (the owner, 3 Dec 2026: "you have to wait for a lot of things"; a monument's colour cost 165 minutes of
+    tiles). What may be dropped for whom is tested (v2/build/tests/test_graph.py)."""
+    path: Path
+    drop: tuple = ()
+
+    def fingerprint(self) -> dict:
+        d = json.loads(Path(self.path).read_text())
+        kept = {k: v for k, v in d.items() if k not in self.drop and k != "about"}
+        return {"path": _where(self.path), "without": sorted(self.drop), "sha256": _sha(json.dumps(kept, sort_keys=True).encode())}
+
+
+def fingerprint(p) -> dict:
+    """Small files by content; big files (over 64 MB) by size and modification time; a JsonPart by its part."""
+    if isinstance(p, JsonPart):
+        return p.fingerprint()
     p = Path(p)
     if not p.exists():
         raise FileNotFoundError(f"raw input missing: {p}")

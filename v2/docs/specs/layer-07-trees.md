@@ -37,8 +37,8 @@ tree, else a rule. A tree the scene gives no species is drawn as its type's (`by
 **Bare trees (the owner, 1 Dec 2026: "trees in winter and end of automn does not have leaves").** From 15 November
 to the end of March (`params.ts` bareOf: the leaves are down by mid November, the buds open in April; a season
 chosen by hand: in winter) a broadleaved tree is drawn without its leaves: its trunk to the crown's foot, a leader
-on to its top, five to seven boughs out to the crown's radius, two branches off each half of a bough and, on a
-big tree, twigs (`v2/layers/bare.py`), in the species' bark. A narrow crown's boughs go up, a weeping crown's hang
+on to its top, four or five boughs out to the crown's radius and three branches off each bough
+(`v2/layers/bare.py`), in the species' bark. A narrow crown's boughs go up, a weeping crown's hang
 at their ends; every length and angle is a hash of the tree's own key, so it is the same tree in every build and
 fills the size it has in leaf. A conifer (the survey's type) keeps its needles and is drawn as ever. Until now
 winter was the summer's crowns turned brown.
@@ -46,6 +46,19 @@ winter was the summer's crowns turned brown.
   `far_bare` (a view still loads one set of tiles); the viewer draws them in place of `trees` and `far`.
 - A leafless tree casts no crown's shadow. The shadow height map does not say which crowns are a conifer's, so in
   the leafless months no crown casts one: a conifer is without its shadow then (known, not done).
+- **A cartoon's tree, in snow (the owner, 2 Dec 2026: "trees without leaves are so ugly, what can we do?").** A wood
+  of the first leafless trees was a thicket of black sticks on dark green. Two causes and one choice:
+  - *The outline.* The trees' own colours were their bark's; the look's black outline is as wide as a thin limb,
+    and inked every one black. In the leafless months a trunk's or a limb's outline is 0.62 of its own lit colour
+    (`look.limb_ink`, layer 14 rule 2), and nothing behind a limb is inked for it.
+  - *The limbs.* Thin boughs and twigs are scratches at the map's size. The tree is now few limbs and stout: the
+    trunk 1.5 times its species' width, four or five boughs where there were five to seven, three branches a
+    bough, no twigs, and no limb thinner than 0.24 m, so its bark shows between its outlines.
+  - *The choice.* Shown eight looks on three sheets (brown branches, branches in a haze, frosted crowns; stout
+    trees, stout trees with last leaves, golden crowns; and, after looking at how illustrated winter towns and
+    isometric games draw winter, which is against snow and almost never bare on green: bare trees in snow,
+    snow-capped crowns), the owner chose the stout bare trees in snow. Snow lies from December to February (layer
+    11 rule 2); in the second half of November and in March the same trees stand on the ground as it is.
 - Checks TB1 to TB3 (`check_bare`): no pixel of a broadleaved crown in the leafless tiles; the trunks and boughs
   cover at least 1.5 times the pixels the trunks alone do in leaf; the conifers' crowns are all there. Unit test
   `v2/layers/tests/test_bare.py`.

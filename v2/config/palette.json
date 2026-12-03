@@ -294,6 +294,24 @@
   "firework_blue": {"rgb": [120, 170, 255], "src": "v2 phase 3 (fireworks)"},
   "firework_white": {"rgb": [255, 250, 240], "src": "v2 phase 3 (fireworks)"}
  },
+ "monuments": {
+  "note": "Layer 13's monuments (v2/layers/models.py, v2/layers/monuments.py): what each is made of, from photographs. v2's own.",
+  "verdigris": {"rgb": [86, 150, 130], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): bronze gone green: William II and his horse, the town hall's lions, the Hämmelsmarsch"},
+  "verdigris_dark": {"rgb": [52, 104, 92], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the same in its hollows"},
+  "bronze": {"rgb": [84, 66, 50], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): dark bronze: Grand Duchess Charlotte, the Gëlle Fra's two soldiers, a lion on a column"},
+  "granite": {"rgb": [158, 160, 164], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): grey granite: plinths and steps"},
+  "granite_dark": {"rgb": [118, 120, 126], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the same, a base course"},
+  "limestone": {"rgb": [228, 222, 204], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): pale stone: the obelisk, the Renert's monument, the column of Dicks and Lentz"},
+  "sandstone_red": {"rgb": [178, 104, 82], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the red stone rim of a fountain's basin"},
+  "basin_water": {"rgb": [70, 190, 196], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the water in a fountain's basin"},
+  "gilt": {"rgb": [240, 198, 64], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): gilding: the Gëlle Fra"},
+  "melusina": {"rgb": [198, 62, 158], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the Melusina's magenta"},
+  "block_white": {"rgb": [240, 240, 236], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'make the statues more real to reality'): the white block the Melusina sits on"},
+  "concrete": {"rgb": [206, 198, 182], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'yes' to the others as they stand): pale board-marked concrete: the walls of the Monument national de la Solidarité"},
+  "granite_pink": {"rgb": [202, 166, 152], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'yes' to the others as they stand): pink granite: the Kaddish"},
+  "patina": {"rgb": [110, 188, 178], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'yes' to the others as they stand): bronze gone turquoise: the dish of the Solidarité's flame"},
+  "flame": {"rgb": [255, 176, 64], "src": "v2 phase 3 (monuments, from photographs of each looked at on 3 Dec 2026; owner: 'yes' to the others as they stand): the flame that burns in it"}
+ },
  "furniture": {
   "note": "Street furniture drawn as models (v2/layers/models.py): the street lamps of layer 10. v2's own.",
   "lamp_pole":     {"rgb": [62, 66, 74],    "src": "v2 phase 3 (street lamps: dark painted steel)"},

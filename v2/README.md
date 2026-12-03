@@ -62,7 +62,10 @@ times the draft's time and bytes.
 `g0`). Each stage's output folder is `<data>/v2/<area>/<stage>/<key>/` (shared downloads: `<data>/v2/_shared/`),
 where the key hashes the stage's code, its parameters (from `config/params.json`), its dependencies' keys, the
 fingerprints of the raw files it reads and the outline of its area (redraw `config/areas/<area>.geojson` and the
-area is built anew; the words in that file are no part of the key). So:
+area is built anew; the words in that file are no part of the key). A stage that draws tiles takes the palette
+without the paints only the models use, and the light without the groups only the viewer reads
+(`build/stages.py` MODEL_PAINTS, VIEWER_LIGHT): a statue's colour or a shadow's strength is a new release, not
+165 minutes of tiles. So:
 - **versioned:** a changed input makes a new folder; old versions stay until cleaned;
 - **resumable:** a stage whose folder holds a manifest with status "ok" is skipped; work happens in a temporary
   folder renamed when complete;

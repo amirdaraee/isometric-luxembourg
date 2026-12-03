@@ -140,3 +140,14 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
   march.cast). The light pass takes it with the map's own shadow: one shadow. With an event's objects in the
   frame at 10:00, at least 200 pixels are darker than with `?off=cast`, and none is brighter. (Vehicles and
   objects took the map's shadows before: a vehicle's pixels are marched, an object's are in the shadow pass.)
+  - **What moves casts a lighter and a shorter shadow** (the owner, 3 Dec 2026: "the shadows of cars and other
+    moving things are too much"). Every car dragged its box's shadow, as dark as a house's and up to 40 m long:
+    under a low sun a black bar across the street and up the walls, moving. A vehicle's shadow is 0.45 of a full
+    one, at most 2 of its own heights long along the ground, and fades out over the last 55% of that (`light.json`
+    moving). What stands keeps its full shadow; where two meet, the darker is seen.
+  - **A thing of rods and air lets the light through.** The big wheel's box is 32 m wide and 33 m high, and its
+    shadow was that slab's, over the whole market; a tower crane's box is 34 m long. Such a thing (the wheel, a
+    crane's mast, the trampolines' frames) casts 0.3 of a shadow (`light.json` airy; `models.py` CASTS, shape 3).
+  - **A model of several things apart casts each thing's shadow**, not the shadow of the box round them all: a
+    string of bulbs its two posts' (it cast a wall's), an arch its two posts', the Monument de la Solidarité its
+    three walls' (`models.py` CASTS: each thing's middle, size and shape; in the release with the model).

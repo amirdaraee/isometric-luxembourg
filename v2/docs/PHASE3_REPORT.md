@@ -5202,3 +5202,349 @@ current build, and the bake-off's folders (2.9 GB), which are not builds of this
     it), or only the streets the city's notices call barred, written out by hand?
 74. The works of the list's day stand on every date: keep, or show each only between its dates?
 75. The bake-off's folders (2.9 GB, the three art methods of gate G2): delete?
+
+## 51. Winter trees in snow, a livelier Christmas market, streets normal cars keep off (2 and 3 December, $0)
+
+Shown section 50's result, the owner answered on 2 December 2026: "christmas markets are so dull, make them better
+also add animations"; pull request #42 merged ("yes"); "some parts of the city, normal cars cannot go"; the
+superseded builds and the bake-off's folders deleted ("do it"); and, while that was being done: "also trees without
+leaves are so ugly, what can we do?", with a picture of the wood at Fort Thüngen. To questions 73 and 74 the answer
+was "do it", read as the recommended of each: the one rule for closed streets stays, the works stand on every date.
+All on the laptop, at $0, with no download.
+
+### 51.1 Winter trees
+
+**Why they were ugly.** The picture showed a thicket of black sticks on dark green. The trees' own colours were
+their bark's, brown, grey and white: the look's black outline is as wide as a thin limb, and inked every limb
+black.
+
+**Eight looks, three sheets.** Asked "what can we do?", the owner was shown, on the same wood and on Place
+Guillaume II:
+
+| Sheet | Looks | The owner |
+|---|---|---|
+| 1 | A brown branches (the outline in bark, not black); B branches in a soft haze; C frosted crowns | "don't like any of them, other options?" |
+| 2 | D stout brown trees; E stout trees with clumps of last leaves; F golden crowns | "still bad, do some research" |
+| 3 | G stout bare trees in snow; H snow-capped crowns | G |
+
+The research, between sheets 2 and 3: how illustrated winter towns and isometric games draw winter trees. Almost
+none shows a bare tree on green ground. They stand against snow, or keep a full crown under snow; a painter of ski
+maps lays the shadows on the snow first and draws a thin wood as its trunks. What was missing was the setting, not
+the tree.
+
+**What is built** (`layer-07-trees.md`, "A cartoon's tree, in snow"; `layer-11-seasons.md` rule 2; `layer-14-look.md`
+rule 2):
+
+- A leafless tree is a cartoon's, few limbs and stout: the trunk 1.5 times its species' width, four or five boughs
+  (five to seven before), three branches a bough, no twigs, no limb thinner than 0.24 m.
+- In the leafless months a trunk's or a limb's outline is a darker tone of its own bark, not the ink's black.
+- Snow lies by the day, from December to the end of February, and in a winter chosen by hand; the snow switch has
+  the last word. It lies under the bare trees (a leafless crown is no cover) and on their boughs. From 15 to 30
+  November and in March the same trees stand on the ground as it is.
+
+**Found looking over the first build with snow by the day, and fixed by rule:** the river was white and the
+boulevards were gone. Snow does not lie on water; on the ways it lies thinly (0.3 of it: they are cleared), and
+on what stands for a season, a chalet or a ride, 0.45 of it, so a roof keeps its colour. And the conifers had been
+turning gold in autumn with the rest: a conifer keeps its green the year round.
+
+![The wood at Fort Thüngen on 21 December: before, and now](img/test_a_g1_winter_wood.jpg)
+
+![The Grund on 21 December at 14:00](img/test_a_g1_winter_grund.jpg)
+
+### 51.2 The Christmas market
+
+- **The chalet** was all dark boards. It is honey boards on a dark plinth, a roof in the chalet's own colour (red,
+  green, blue or gold in turn along a row) with white boards along its eaves, a striped awning over a counter with
+  its goods, a fir garland with red bows, coloured bulbs, a lit star.
+- **More on the squares:** strings of coloured bulbs between posts, small firs with their lights, an arch at the
+  way in to Place d'Armes and to Place de la Constitution, a fir before the Cercle; gold garlands and coloured
+  lights on the tall fir. 64 objects on the three squares (39 before).
+- **What turns.** A model may now have turning parts, each a pivot, an axis and a speed. The roundabouts and the
+  reindeer ride go round their mast; the big wheel's rims and spokes turn on its axle, a turn a minute, and its
+  twelve cabins are carried round hanging level; the pyramid's sails turn and its figures go round, the middle
+  storey's the other way. Two rides of a kind do not turn as one.
+- **What twinkles.** A festive bulb glows from dusk, each between 0.45 and 1 of its light by its own place.
+- **Lit bulbs were black dots.** The look's outline covered every small bulb, by day and by night. A lamp's glass
+  and a festive bulb are light, not things with an outline: they are not inked.
+- With the simulation off everything stands. While an event's objects are on, the map is drawn frame after frame.
+
+Measured on Place de la Constitution on 5 December, two frames 1.5 seconds apart: 21,622 pixels differ by day
+(the rides), 26,338 at 18:30 (the bulbs too), none with the simulation off (checks C18, C18a, C18b).
+
+![Place de la Constitution on 5 December: by day and at dusk](img/test_a_g1_market_constitution.jpg)
+
+![Place Guillaume II at dusk](img/test_a_g1_market_knuedler.jpg)
+
+### 51.3 Streets normal cars keep off
+
+The map's data already said which streets are for their residents (4.6 km in the area), and the simulation kept
+through traffic off them, at half their kind's cars. Two changes (`layer-12-vehicles.md`, "Where normal cars cannot
+go"):
+
+- A living street (walkers first, 20 km/h) is no way through. The Montée du Grund, the Rue Sigefroi and the
+  Boulevard de l'Alzette carry no residents' tag in the data and had through traffic: 1.7 km of the area's streets.
+- A street for its residents has a quarter of its kind's cars, not a half.
+
+Not in the data, and not done: a street closed by a bollard (the data here holds ways, not the barriers on them),
+and hours of the day. Where a car still drives where it cannot, a note on the map at the place names it.
+
+### 51.4 The gate
+
+The fine build and the whole gate, on the laptop: 72 of 72 stages, 268 checks passed, none failed (168 minutes).
+The draft build passed the same gate first (282 checks, on its first run). Tests: 279 in Python, 64 in the viewer.
+
+| Check | Result | Limit |
+|---|---|---|
+| C18 the rides turn: pixels that differ between two frames 1.5 s apart, by day | 21,622 | at least 200 |
+| C18a the bulbs twinkle: the same at 18:30 | 26,338 | at least 200 |
+| C18b the same two with the simulation off | 0 | 0 |
+| TB1 crown pixels of broadleaved trees in the leafless tiles | 0 | 0 |
+| TB2 trunk and bough pixels in the leafless tiles over the trunks' in leaf | 9.8 | at least 1.5 |
+| V5, V5b pixels a season changes outside the trees and the green ground (without snow) | 0 | 0 |
+| V5c, V5d a low sun: the sunlit ground's spread; the shade over the sun | 1.073; 0.317 | at most 1.12; at least 0.28 |
+| L13.2 events with an object that cannot stand where it is | 0 | 0 |
+| C13 an event's objects left with events off | 0 | 0 |
+| L12.5 seconds two drawn vehicles overlap, per vehicle-hour (a simulated weekday) | 0.119 | at most 0.25 |
+| L12.8 stuck vehicles taken off the streets, per hour | 2.96 | at most 10 |
+| L4.2 car samples on drawn road | 0.9993 | at least 0.995 |
+| L12.6 timetable buses with no room to be put on the streets (of 5,278) | 0.0 | at most 0.01 |
+| L12.7a buses that left a stop early (of 5,619 departures) | 0 | 0 |
+| L12.7b seconds late leaving a stop, nine buses in ten | 19.9 | at most 60 |
+| C16 pixels the street lamps light (23:00); vehicles with lamps at night | 159,127; 54 of 54 | at least 200; 48 |
+| C2b panning, frames per second | 111.0 | at least 60 |
+| C8 a frame at rest or of a drag (ms) | 7.8 | at most 16.7 |
+
+With the living streets closed to through traffic and the residents' streets quieter, a simulated weekday has 2,747
+vehicle-hours in the area (3,218 in section 50) and 71 stuck vehicles taken off (160). The release is 2.9 GB at the
+fine detail (3.0 GB in section 50: the stout trees' tiles are smaller).
+
+### 51.5 Known limits
+
+- Snow is the map's winter, not Luxembourg's weather: it lies every day from December to February.
+- In the leafless months no crown casts a shadow, a conifer's neither, and snow lies under the conifers too.
+- A ride's shadow is its box's at rest: the wheel's shadow does not turn.
+- What stands in a market is the map's arrangement; the page of the city names the things, not their places.
+- Bollards and hours are not in the data (51.3).
+- The map is drawn frame after frame while an event's objects are on, also with the vehicles off.
+
+### 51.6 Looked over before showing
+
+The three squares on 5 December by day and at dusk; the big wheel at two moments; the wood at Fort Thüngen and
+the Grund on 21 December; the same wood on 20 November (bare, no snow); Place Guillaume II at dusk in snow.
+
+### 51.7 Housekeeping
+
+Pull request #42 merged into `v2` (the owner's word). Deleted (the owner's word): the builds that section 50's
+work superseded, 137 folders and 5.7 GB, and of the bake-off's folders everything that can be made again, 2.3 GB.
+Kept: the paintings paid for on the GPU (0.6 GB), which cannot be made again for nothing. The test data went from
+12 GB to 4.0 GB.
+
+### 51.8 Open questions
+
+44, 46, 65, 66, 67 and 69 stand; 73 and 74 are closed (the one rule; every date); 75 is done but for the paid
+paintings. New:
+
+76. The paid paintings of the bake-off (0.6 GB): delete too?
+77. Snow from December to February by default: right, or only with the switch?
+
+## 52. The golden lady, the city's statues, the Gëlle Fra's stalls, the advent-calendar house (3 December, $0)
+
+Shown section 51's result, the owner on 3 December 2026: "the christmas markets at gella ferra has stalls, also the
+advent calendar thing in place guilmmui is in the wrong place and it's bigger"; "also the golden lady is missing";
+"and the status in luxembourg city are missing". Asked two things, the owner: the house stands "kind of in the
+middle and it's left is facing the church"; and "yes, fetch it" to OpenStreetMap's statues (one download, 0.04 MB).
+On the laptop, at $0.
+
+### 52.1 Monuments
+
+The map's data held ways, buildings and shops; of what stands in a square it had nothing (section 50 listed the
+Gëlle Fra's obelisk as a known limit). OSM maps the statues, memorials and obelisks: 183 in the city, 59 in the
+test area, each a place, a kind and often a name. Nothing says what one looks like, so each is drawn by its kind
+(`layer-13-events.md`, Monuments): a statue is a plinth and a bronze figure, a work of art a form on a low base, an
+obelisk an obelisk, any other memorial a slab of stone. Two have a model of their own:
+
+- **The Gëlle Fra**: a granite obelisk of 21 m on a stepped base, the gilded lady on its top holding her wreath
+  out, two bronze figures at its foot. She is lit by night. Its shadow is a cone's, not a box's.
+- **William II on his horse** on Place Guillaume II, side on to the map's eye.
+
+40 stand in the area (the two, 7 statues, 20 sculptures, 9 memorials, 2 obelisks). Left out: 8 that hang on a wall
+or lie in the ground (plaques, murals), 7 inside buildings (a museum's pieces), 4 second entries of one monument.
+They are always on the map, with a switch of their own, and nothing of an event stands on one.
+
+![The Gëlle Fra, and William II on Place Guillaume II](img/test_a_g1_monuments.jpg)
+
+### 52.2 The two squares
+
+- **The Gëlle Fra's market.** The city's page for the Wantermaart: 40 chalets round the Gëlle Fra, two children's
+  rides and trampolines. There were 10 chalets along the walls. Now rows along both walls and back to back behind
+  them, a row along the north side and two rings round the monument: the terrace's trees leave room for 30.
+- **The advent-calendar house** is 12 m high by the city's word. It was 9 m, and stood at the square's east end.
+  It is a house of three storeys, 8 m by 12 m, under a wide roof with lights along its eaves, and stands west of
+  the horseman with its front to the east along the square: the cathedral's side is on the left of one who looks
+  at it. The reindeer ride is west of it, the slide along the north-east side, chalets along the north side.
+- 94 objects on the three squares (64 in section 51).
+
+![Place de la Constitution on 5 December: by day and at dusk](img/test_a_g1_market_constitution.jpg)
+
+![Place Guillaume II at dusk](img/test_a_g1_market_knuedler.jpg)
+
+### 52.3 What the gate found
+
+A statue before the cathedral stood in 2 pixels of its cutaway's opening, in the frames that measure the opening's
+light. A landmark's views are compared with the tiles and with the opening's own light: they are now all taken
+without what stands on the map as models, by one list in the check's script.
+
+### 52.4 The gate
+
+The fine build and the whole gate, on the laptop: 73 of 73 stages, none failed (104 minutes; the tiles are those of
+section 51, only the models, the events and the checks ran). Over all check stages 371 checks pass. Tests: 282 in
+Python, 64 in the viewer.
+
+| Check | Result | Limit |
+|---|---|---|
+| L13.7 monuments outside the area, in a building, in water or off their ground | 0 | 0 |
+| L13.7a monuments with a model of their own that the map does not have | 0 | 0 |
+| L13.7b objects of an event that stand on a monument | 0 | 0 |
+| L13.2 events with an object that cannot stand where it is | 0 | 0 |
+| C13 an event's objects left with events off | 0 | 0 |
+| C18, C18a the rides turn; the bulbs twinkle (pixels that differ in 1.5 s) | 19,845; 25,388 | at least 200 |
+| C18b the same with the simulation off | 0 | 0 |
+| K3v the cutaways' openings lit by the sky only (pixels that are not) | 0 | 0 |
+| L12.5 seconds two drawn vehicles overlap, per vehicle-hour | 0.119 | at most 0.25 |
+
+### 52.5 Known limits
+
+- A monument's look is its kind's, but for the two named: Grand Duchess Charlotte, the Dicks-Lentz monument, the
+  Hämmelsmarsch and the Renert are a statue, an obelisk and sculptures of the common kind.
+- Which way a monument faces is not in the data: towards the map's eye, but for the horseman.
+- The house's place is from the owner's words, not from a plan: which way its front faces is my reading of them.
+- 30 chalets stand at the Gëlle Fra, not 40: the survey's trees on the terrace leave no room for more.
+
+### 52.6 Open questions
+
+44, 46, 65, 66, 67, 69, 76 and 77 stand. New:
+
+78. The advent-calendar house: is its front to the east right, or the other way?
+79. Which other monuments should have a model of their own?
+
+## 53. The statues as they stand (3 December, $0)
+
+Shown section 52's monuments, the owner on 3 December 2026: "make the status more real to reality". They were a
+plinth and three blocks for a figure, in the lamp posts' dark and the fair's cream. On the laptop, at $0, no
+download.
+
+### 53.1 What was done
+
+Photographs of each named monument were looked at first (the Gëlle Fra, William II, Grand Duchess Charlotte, Dicks
+and Lentz, the Hämmelsmarsch, the Renert, Melusina, the town hall's lions), and each was then drawn as it stands
+(`layer-13-events.md`, Monuments; `models.py`; `monuments.json`):
+
+| Monument | Before | Now, from its photographs |
+|---|---|---|
+| Gëlle Fra | an obelisk, a block figure holding a box out | the lady in her long dress, both arms raised, a laurel wreath over her head; two bronze soldiers at the foot; lit by night |
+| William II | dark blocks on a cream plinth | green bronze: the horse striding, a fore leg lifted, his hat held out; a grey granite plinth with a bronze coat of arms |
+| Grand Duchess Charlotte | the common statue, scaled | a slender figure of 2.75 m in dark bronze, dress and cape, her hand held out, on two wide round steps |
+| Dicks and Lentz | the common obelisk | a basin, a pedestal with figures, a slim column, a dark lion sitting on it |
+| Hämmelsmarsch | the common sculpture | the players in their hats and their sheep, green bronze, over a six-sided basin of red stone |
+| Renert | the common statue | a tapering pillar of pale stone, a basin, the medallion, the fox on top |
+| Melusina | left out (her edge was over the water) | the magenta mermaid on her white block, her tail to the ground |
+| The town hall's lions | two common statues | two maned lions in green bronze on their plinths |
+
+- A body is round limbs between points now, not blocks; the common statue's figure too.
+- The palette has the monuments' materials: green bronze, dark bronze, granite, pale stone, gilding, a basin's
+  water, the Melusina's magenta. (A colour comes from the palette, check P-1, so every tile was built again.)
+- A monument on a bank stands where only its edge is over the water.
+
+![The Gëlle Fra by day and by night, William II, Grand Duchess Charlotte; the Renert, Dicks and Lentz, Place Guillaume II, Place de la Constitution in December](img/test_a_g1_monuments.jpg)
+
+### 53.2 The gate
+
+The fine build and the whole gate, on the laptop: 73 of 73 stages, none failed (166 minutes). Tests: 282 in
+Python, 64 in the viewer. L13.7, L13.7a, L13.7b (the monuments stand where they may, the named are there, no
+event's object stands on one): 0. P-1 (colour literals in the layer code): 0. 51 models, 64,554 vertices (39 and
+39,708 in section 51).
+
+### 53.3 Known limits
+
+- Three of the named stand where the map's eye does not reach them: the Hämmelsmarsch in its lane, the lions and
+  Melusina behind a building. They were looked at on a copy in the open.
+- 31 monuments are still of the common kinds (a statue, a sculpture, a memorial stone, an obelisk).
+- Which way a monument faces is not in the data: towards the map's eye, or side on where that shows it best.
+
+### 53.4 Open questions
+
+44, 46, 65, 66, 67, 69, 76, 77 and 78 stand; 79 is answered in part. New:
+
+80. Which of the other 31 monuments should be drawn as they stand (the Monument de la Solidarité, the Kaddish,
+    the Saltimbanques, the Fontaine aux colombes)?
+
+## 54. The statues face as they stand; four more; the advent house; what moves casts less (3 December, $0)
+
+Shown section 53, the owner answered on 3 December 2026: "orientation of the status are not correct"; "after fix yes"
+(merge pull request #43); "yes" (draw the other monuments as they stand); "fix it for me" (the advent house's
+front); "yes" (delete the superseded builds and the paid paintings); "the shadows of cars and other moving things are
+too mauch". (Their other points, live weather, rotation, the cutaways and the loading, are the next pull request's.)
+On the laptop, at $0, no paid run. One look at the state's aerial photograph of 2023 (geoportail.lu, in the
+browser, as for section 50) and at photographs found by image search.
+
+### 54.1 Which way each faces
+
+Nothing in the data says it, and no page found does. Each named monument's facing is read from the aerial photograph
+(its own axis, its forecourt, its shadow) and from photographs with a known building behind it
+(`monuments.json`; `layer-13-events.md`, "Which way a monument faces"):
+
+| Monument | Faces | From |
+|---|---|---|
+| Gëlle Fra | north by east, to the Boulevard Roosevelt (the soldiers and the lady above them) | the plinth's shadow; the savings bank's tower behind it |
+| William II | east, to the Rue de la Reine and the palace | the town hall behind his left side |
+| Grand Duchess Charlotte | north by east | the cathedral's spires behind her |
+| Dicks and Lentz | its back to the houses of the square's west side | the square's photographs |
+| The Renert, the town hall's lions | north, onto the square | the cathedral behind the Renert |
+| Melusina | over the Alzette, her back to the path | photographs from the path |
+
+So the map's eye, in the south-east, sees the back of some, as one standing there does. Any other monument has its
+back to the nearest wall within 12 m, and in the open faces the map's eye. Check L13.7d (gate): 0 that face
+otherwise.
+
+### 54.2 Four more as they stand
+
+The Monument national de la Solidarité (its three curved concrete walls where the photograph has them, the masts,
+the flame in its turquoise dish), the Kaddish (pink granite rising like a flame), the Saltimbanques (five bronze
+players about a white block) and the Fontaine aux colombes (a basin, a bowl running over, a flight of doves).
+Their materials are in the palette. 27 monuments are still of the common kinds.
+
+### 54.3 The advent house
+
+Its calendar is under a chalet's gable now, as in the newspaper's photographs, and its front is to the west with its
+own left side to the cathedral; the map's eye sees its back and its eaves' lights.
+
+### 54.4 What moves casts less
+
+Every car dragged its box's shadow, as dark as a house's and up to 40 m long. A vehicle's shadow is 0.45 of a full
+one, at most two of its heights long, fading over its last half (`light.json` moving). A thing of rods and air (the
+big wheel, a crane's mast, the trampolines) casts 0.3 of a shadow (its box's was a slab 32 m wide over the market);
+a model of several things apart casts each thing's (a string of bulbs its posts', the Solidarité its walls')
+(`layer-09-light.md`, C15).
+
+![The Gëlle Fra facing the boulevard; William II riding east; Charlotte; the Solidarité; the Kaddish behind its roofs; the Saltimbanques; the advent house from behind at dusk; the cars' shadows at 18:30](img/test_a_g1_monuments_facing.jpg)
+
+### 54.5 Faster rebuilds
+
+A stage that draws tiles now takes the palette without the paints only the models use, and the light without the
+groups only the viewer reads (`build/stages.py` MODEL_PAINTS, VIEWER_LIGHT; unit tests). A statue's colour or a
+shadow's strength is a new release, not 165 minutes of tiles.
+
+### 54.6 The gate
+
+The fine build and the whole gate, on the laptop: 73 of 73 stages, none failed, 274 checks passed. Tests: 286 in
+Python, 64 in the viewer. 55 models, 73,362 vertices.
+
+### 54.7 Housekeeping
+
+Deleted (the owner's word): the builds that section 53's work superseded, 137 folders, and the bake-off's folders
+with the paid paintings (0.6 GB). The test data went from about 12 GB to 3.3 GB.
+
+### 54.8 Open questions
+
+44, 46, 65, 66, 67 and 69 stand; 76 to 80 are closed (the paintings deleted; live weather; facing fixed; four more
+monuments). The rest of the owner's points of 3 December are the next section's.

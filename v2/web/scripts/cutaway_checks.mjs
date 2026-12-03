@@ -9,6 +9,10 @@ import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { open, settle } from "./shot.mjs";
 
+// What stands on the map as models and is no part of the tiles (street lamps, the sites' objects, the monuments): a
+// landmark's views are compared with the tiles and with the opening's own light, and are taken without them. (A
+// statue before the cathedral stood in 2 pixels of its opening, 3 Dec 2026.)
+const STANDING = ["lamps", "works", "monuments"];
 const [base, out] = process.argv.slice(2);
 const J = JSON.parse(readFileSync(join(out, "jobs.json"), "utf8"));
 const [W, H] = J.size;
@@ -79,12 +83,12 @@ for (const [name, L] of Object.entries(J.landmarks)) {
     if (hour !== J.hours[0]) continue;
     // K2, and the whole frame against the tiles: what is drawn, and its colour (without what is drawn as models
     // over the tiles: the vehicles, the street lamps, the construction sites)
-    await set({ cut: [name], off: ["labels", "vehicles", "lamps", "works"], debug: "layer" });
+    await set({ cut: [name], off: ["labels", "vehicles", ...STANDING], debug: "layer" });
     save(`${name}_layer`, await grab());
     await set({ debug: "albedo" });
     save(`${name}_albedo`, await grab());
     // K5: the probe vehicles against the cutaway's depth
-    await set({ off: ["labels", "lamps", "works"], debug: "layer", probes: L.probes });
+    await set({ off: ["labels", ...STANDING], debug: "layer", probes: L.probes });
     save(`${name}_probes`, await grab());
     await set({ probes: null });
     // K5: the label points
@@ -96,7 +100,7 @@ for (const [name, L] of Object.entries(J.landmarks)) {
       return pts.map((p) => (v.depthAt(p[0], p[1], z) === null ? -1 : v.labelHidden(p[0], p[1], p[2], z) ? 1 : 0));
     }, L.labels);
     // with layer 5 off the cutaway is off too
-    await set({ off: ["labels", "vehicles", "lamps", "works", "buildings"], debug: "layer" });
+    await set({ off: ["labels", "vehicles", ...STANDING, "buildings"], debug: "layer" });
     const noB = await grab();
     let n5 = 0;
     for (let i = 0; i < noB.length; i += 3) if (Math.round((noB[i] / 255) * 8) === 5) n5++;
@@ -121,10 +125,10 @@ for (const [name, L] of Object.entries(J.landmarks)) {
   r.sky = {};
   for (const hour of J.sky_hours) {
     await go(`hour=${hour}&date=${J.sky_date}&x=${view[0]}&y=${view[1]}&z=1`);
-    await set({ view, cut: [name], off: ["labels", "vehicles", "look", "night"], debug: "" });
+    await set({ view, cut: [name], off: ["labels", "vehicles", "look", "night", ...STANDING, "events"], debug: "" });
     save(`${name}_sky_${hour}_lit`, await grab());
     r.sky[hour] = await page.evaluate(() => window.__v2.openLight());
-    await set({ off: ["labels", "vehicles", "look", "night", "cutlight"] });
+    await set({ off: ["labels", "vehicles", "look", "night", "cutlight", ...STANDING, "events"] });
     save(`${name}_sky_${hour}_plain`, await grab());
   }
   res.landmarks[name] = r;

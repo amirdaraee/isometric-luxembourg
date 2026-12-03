@@ -57,7 +57,9 @@
                       "head_reach_m": 24.0, "head_cone_deg": 20.0, "head_height_m": 0.7, "head_rgb": [1.0, 0.95, 0.8], "head": 1.3,
                       "tail_reach_m": 3.5, "tail_rgb": [1.0, 0.15, 0.1], "tail": 0.55,
                       "blue_reach_m": 16.0, "blue_rgb": [0.25, 0.45, 1.0], "blue": 0.9,
-                      "dusk_deg": [-1.0, 5.0], "bands": 4.0, "banded": 0.3, "lift": 0.14},
+                      "dusk_deg": [-1.0, 5.0], "bands": 4.0, "banded": 0.3, "lift": 0.14,
+                      "twinkle_about": "A festive bulb (a model's class twinkle: a chalet's string of lights, a fir's, a ride's rim; the owner, 2 Dec 2026: 'add animations'): once the sun is low it glows as a lamp does, between twinkle[0] and 1 of its light, each bulb by its own place, at twinkle[1] radians a second and up.",
+                      "twinkle": [0.45, 2.2]},
            "window_lit_share_evening": 0.55, "window_lit_share_late": 0.18, "lamp_height_m": 5.0, "lamp_radius_px": 44,
            "depth_eps_m": 0.35, "window_gain": 1.05, "window_halo": 0.36, "window_halo_grow": 1.4, "lamp_gain": 1.5,
            "church_glow": 0.8, "church_warm": 0.22},
@@ -74,10 +76,15 @@
   "summer": {"tree": [1.0, 1.0, 1.0], "green": [1.0, 1.0, 1.0], "sat": 1.0},
   "autumn": {"tree": [1.45, 0.92, 0.55], "green": [1.12, 1.0, 0.78], "sat": 1.05},
   "winter": {"tree": [0.82, 0.72, 0.66], "green": [0.95, 0.94, 0.92], "sat": 0.55},
-  "snow_cos": 0.766
+  "snow_cos": 0.766,
+  "snow_about": "Snow lies from December to the end of February (v2/web/src/params.ts snowOf; the owner, 2 Dec 2026, shown eight looks of the leafless trees: 'bare trees in snow'), and in a winter chosen by hand; the snow switch has the last word. It lies on what faces up (within 40 degrees of it) with nothing over it; a leafless crown is no cover. Not on a vehicle, nor on water; on a thing that stands for a season (layer 9: a chalet, a ride) snow_on_models of it, so a roof keeps its colour; on the ways (layer 4: streets, paths, rails) snow_on_ways of it: they are cleared, and a street stays a street.",
+  "snow_on_models": 0.45,
+  "snow_on_ways": 0.3
  },
  "look": {"about": "ink_wide_scale: the outline (palette ink.outline) is 1 px on the nearer side of a silhouette; from the first scale (screen px per map px) up it gets 1 px on the farther side too, from the second a second px on the nearer side.",
-          "sat_max": 0.76, "lum_min": 0.035, "lum_max": 0.97, "ink_depth_m": 1.2, "ink_normal_cos": 0.86, "ink_wide_scale": [0.4, 0.75]},
+          "sat_max": 0.76, "lum_min": 0.035, "lum_max": 0.97, "ink_depth_m": 1.2, "ink_normal_cos": 0.86, "ink_wide_scale": [0.4, 0.75],
+          "limb_ink_about": "A leafless tree's limb is thinner than two outlines: inked in black, a wood of bare trees was a thicket of black sticks (the owner, 2 Dec 2026: 'so ugly'), though each tree's own colours were its bark's. In the leafless months a trunk's or a limb's outline is limb_ink of its own lit colour, and nothing behind a limb is inked for it.",
+          "limb_ink": 0.62},
  "xray": {
   "about": "Tunnel view (v2/docs/specs/tunnel-view.md). opacity: layers 1-7 over the neutral ground (rule 3). The fill of a tunnel goes one step towards palette tunnel.deep per depth_step_m under the surface, depth_steps steps at most, reaching deep_share of the way. ink_px: the width of the edge lines (screen px). The centre line of a tunnel is its profile, axis_px wide (a little over 1, so that it has no gap), on a tunnel at least axis_min_px wide on screen. vehicle_side: the tone of a vehicle's sides in a tunnel (its roof is 1; no light there).",
   "opacity": 0.35,
@@ -89,6 +96,8 @@
   "axis_min_px": 10.0,
   "vehicle_side": 0.8
  },
+ "moving": {"about": "What moves, a vehicle (the owner, 3 Dec 2026: 'the shadows of cars and other moving things are too much'). Each had its box's shadow, as dark as a house's and up to march.cast.reach_m long: under a low sun every car dragged a black bar across the street and up the walls. A moving thing's shadow is shadow_share of a full one, at most shadow_reach_h of its own heights long along the ground, and fades out from shadow_fade of that length. What stands (a chalet, a monument, a lamp's post) keeps its full shadow. Read by the viewer only.", "shadow_share": 0.45, "shadow_reach_h": 2.0, "shadow_fade": 0.45},
+ "airy": {"about": "A thing of rods and air: the big wheel, a tower crane's mast, the trampolines' frames (v2/layers/models.py CASTS, shape 3). Its box is mostly air, and its box's shadow was a slab (the big wheel's 32 m wide). Its shadow is shadow_share of a solid thing's. Read by the viewer only.", "shadow_share": 0.3},
  "vehicles": {"depth_eps_m": 0.25, "car": [4.4, 1.8, 1.45], "van": [5.4, 2.0, 2.2], "bus": [12.0, 2.55, 3.1],
               "tram_end": [9.5, 2.65, 3.6], "tram_mid": [8.7, 2.65, 3.6], "train_cab": [26.8, 2.9, 4.6],
               "train_coach": [26.8, 2.9, 4.6], "train_loco": [19.0, 2.9, 4.6], "funicular": [14.0, 2.6, 3.4]}

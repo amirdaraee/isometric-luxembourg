@@ -51,6 +51,11 @@ export interface LightConfig {
     /** The shadows of the vehicles and of an event's objects (CAST_FS): the longest drawn (m along the ground), the
      * sun's elevation under which none is drawn, and the models that cast a cone's shadow. */
     cast?: { reach_m: number; min_el_deg: number; cones: string[] } };
+  /** what moves (a vehicle): its shadow's share of a standing thing's, its length in its own heights, and from
+   * which share of that length it fades */
+  moving?: { shadow_share: number; shadow_reach_h: number; shadow_fade: number };
+  /** a thing of rods and air (a big wheel, a crane's mast): its shadow's share of a solid thing's */
+  airy?: { shadow_share: number };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
     toon: { bands: number[]; mid: number; floor: number; pale: number; ground_edge?: number; ground_lying?: [number, number] } };
   grade: { low_deg?: [number, number]; low_share?: number; golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;
@@ -74,8 +79,10 @@ export interface LightConfig {
     gone_px_m: [number, number] };
   /** The sky's light on a cutaway's opening: its level by day, at golden hour and at night (releases before it: none). */
   cutaway?: { sky_day: number; sky_golden: number; sky_night: number };
-  seasons: Record<string, { tree: number[]; green: number[]; sat: number }> & { snow_cos: number };
-  look: { sat_max: number; lum_min: number; lum_max: number; ink_depth_m: number; ink_normal_cos: number; ink_wide_scale: number[] };
+  seasons: Record<string, { tree: number[]; green: number[]; sat: number }> & { snow_cos: number; snow_on_models?: number; snow_on_ways?: number };
+  look: { sat_max: number; lum_min: number; lum_max: number; ink_depth_m: number; ink_normal_cos: number; ink_wide_scale: number[];
+    /** a leafless tree's outline: this share of the limb's own colour (none: the ink's) */
+    limb_ink?: number };
   vehicles: Record<string, number | number[]> & { depth_eps_m: number };
   xray?: { opacity: number; depth_step_m: number; depth_steps: number; deep_share: number; ink_px: number; axis_px: number;
     axis_min_px: number; vehicle_side: number };

@@ -204,27 +204,44 @@ void main() {
 export const MODEL_VS = `#version 300 es
 in vec3 aPos;           // metres in the model's frame: x forward, y left, z up
 in vec3 aNrm;
-in vec4 aCol;           // r g b, code (class + 16 * tint)
+in vec4 aCol;           // r g b, code (class + 16 * tint + 32 * turn: v2/layers/models.py)
 in vec4 aInst;          // local E, N, z of the ground under its centre, heading (radians, from east, counter-clockwise)
 in vec4 aTint;          // the instance's own colour (a tinted part's paint is this times aCol); w: its scale
 in float aTilt;         // a vehicle: the rise of its way along its heading (m per m); a thing that stands: 0
 ${CAM_GLSL}
 ${VIEW_GLSL}
 uniform float uEps;
+// What turns (models.py, "What turns"): a model's turning parts, each a pivot (w: 1 the part turns about the axis,
+// 2 it is carried round level by its anchor), an axis (w: radians a second) and an anchor. uClock: seconds.
+uniform float uClock;
+uniform vec4 uTurnP[16];
+uniform vec4 uTurnA[16];
+uniform vec4 uTurnQ[16];
 out vec3 vN;
 flat out vec3 vCol;
 flat out float vClass;
+vec3 about(vec3 v, vec3 k, float th) { return v * cos(th) + cross(k, v) * sin(th) + k * dot(k, v) * (1.0 - cos(th)); }
 void main() {
   float c = cos(aInst.w), s = sin(aInst.w);
-  vec3 l = aPos * (aTint.w > 0.0 ? aTint.w : 1.0);
+  float turn = floor(aCol.a / 32.0 + 0.001), code = aCol.a - turn * 32.0;
+  vec3 at = aPos, nr = aNrm;
+  if (turn > 0.5) {
+    int i = int(turn) - 1;
+    // each thing of a kind starts where its own place puts it: two roundabouts do not turn as one
+    float th = uTurnA[i].w * (uClock + 40.0 * fract(sin(dot(aInst.xy, vec2(12.9898, 78.233))) * 43758.5453));
+    vec3 P = uTurnP[i].xyz, k = uTurnA[i].xyz;
+    if (uTurnP[i].w < 1.5) { at = P + about(at - P, k, th); nr = about(nr, k, th); }
+    else { vec3 q = uTurnQ[i].xyz - P; at += about(q, k, th) - q; }
+  }
+  vec3 l = at * (aTint.w > 0.0 ? aTint.w : 1.0);
   // a vehicle lies along its way: every point of it rises with the way under it, and its uprights stay upright
   vec3 w = vec3(aInst.x + l.x * c - l.y * s, aInst.y + l.x * s + l.y * c, aInst.z + l.z + aTilt * l.x);
   vec3 m = projectLocal(w);
   gl_Position = vec4(mapToClip(m.xy), depth01(m.z - uEps) * 2.0 - 1.0, 1.0);
-  vec3 n = vec3(aNrm.x - aTilt * aNrm.z, aNrm.y, aNrm.z);
+  vec3 n = vec3(nr.x - aTilt * nr.z, nr.y, nr.z);
   vN = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
-  float tint = floor(aCol.a / 16.0 + 0.001);
-  vClass = aCol.a - tint * 16.0;
+  float tint = floor(code / 16.0 + 0.001);
+  vClass = code - tint * 16.0;
   vCol = tint > 0.5 ? aCol.rgb * aTint.rgb : aCol.rgb;
 }`;
 
@@ -453,7 +470,7 @@ ${VIEW_GLSL}
 ${OCT_GLSL}
 ${MARCH_GLSL}
 uniform sampler2D uShadow;     // the shadow pass's result (SHADOW_FS oCast)
-uniform sampler2D uDyn;        // the shadows of the vehicles and of an event's objects (CAST_FS): > 0.5 in one
+uniform sampler2D uDyn;        // the shadows of the vehicles and of an event's objects (CAST_FS): how dark, 0 to 1
 uniform float uDynOn;
 uniform sampler2D uFlow;       // the water's flow (v2/layers/flow.py): direction E, N; speed; 0 no water, else 1 + white water
 uniform vec4 uFlowBox;         // the grid's south-west corner (local E, N) and one over its width and height (m)
@@ -467,6 +484,8 @@ uniform vec3 uSunTint;
 uniform vec3 uAmbTint;
 uniform vec3 uShade;           // the sky's light where the sun does not reach, as a share of the ambient: ground, roofs, trees
 uniform vec3 uWallShade;       // the same on an upright face of a building or a structure (light off the ground reaches it)
+uniform vec3 uBare;            // .x: 1 while the broadleaved trees are leafless (a bare crown is no cover: snow lies under it); .y, .z: how much of the snow lies on a model, on a way
+uniform vec3 uTwinkle;         // a festive bulb: its least light, how fast it twinkles (radians a second), the clock (s)
 uniform vec4 uToon;            // the sun's light in steps: lit above .y, half lit (.z) above .x, else none; .w the least on a roof or a tree
 uniform vec3 uToonEdge;        // on lying ground a step is spread .x either side of it (0: a step there too); lying: the normal's upward part from .y (not at all) to .z (wholly)
 uniform float uPale;           // how fast a colour brighter than the screen's white turns pale
@@ -506,6 +525,7 @@ bool covered(vec3 P) {          // something above this point (a crown, a deck, 
   vec4 B = texelFetch(uHmB, c, 0);
   float T = uHm.w + (floor(A.r * 255.0 + 0.5) + floor(A.g * 255.0 + 0.5) * 256.0) / 100.0;
   float tree = B.r > A.a ? 0.0 : floor(A.a * 255.0 + 0.5) * uHmUnits.y;   // a crown's rim (bottom over top) is no cover
+  if (uBare.x > 0.5) tree = 0.0;                                         // a leafless crown is no cover
   float top = max(max(floor(A.b * 255.0 + 0.5) * uHmUnits.x, tree), floor(B.g * 255.0 + 0.5) * uHmUnits.z);
   return top > 0.0 && T + top > P.z + 1.0;
 }
@@ -571,14 +591,19 @@ void main() {
   // layer 11: seasons change only trees and green ground; snow on up-facing, uncovered surfaces
   bool crown = layer == 7 && k >= 1 && k <= 4;
   bool green = layer == 1 && k >= 6 && k <= 12;
-  if (crown) {
+  if (crown && k == 3) {
+    // a conifer keeps its needles and their green the year round (it was turned gold in autumn with the rest)
+  } else if (crown) {
     c = saturate3(c * uSeasonTree, uSeasonSat);
     if (uWinter > 0.5) c = mix(uTrunk, c, 0.3);
   } else if (green) {
     c = saturate3(c * uSeasonGreen, uSeasonSat);
   }
   c = clamp(c, 0.0, 1.0);
-  if (uSnow > 0.5 && n.z > uSnowCos && layer != 8 && !covered(P)) c = mix(c, vec3(0.96, 0.97, 1.0), 0.85);
+  // snow lies on what faces up and has nothing over it; not on a vehicle nor on water; thinly on what stands for a
+  // season (a chalet's roof keeps its colour under it) and on the ways, which are cleared (a street stays a street)
+  if (uSnow > 0.5 && n.z > uSnowCos && layer != 8 && layer != 3 && !covered(P))
+    c = mix(c, vec3(0.96, 0.97, 1.0), 0.85 * (layer == 9 ? uBare.y : layer == 4 ? uBare.z : 1.0));
   float sh = 0.0;        // in the sun's cast shadow (1) or not (0): the mask the checks compare (debug 3)
   float far = -1.0;      // how far away the thing casting it is (m along the ground)
   if (uLightOn > 0.5 || uDebug == 3) {
@@ -588,10 +613,12 @@ void main() {
   if (uDebug == 3) { oColor = vec4(vec3(1.0 - sh), 1.0); return; }
   if (uLightOn < 0.5) { oColor = vec4(c, 1.0); return; }
   // the shadow of a vehicle or of an event's object: with the map's own, one shadow (and near what casts it)
-  if (uDynOn > 0.5 && uSun.w > 0.0 && texelFetch(uDyn, fc, 0).r > 0.5) { sh = 1.0; far = far < 0.0 ? 1.0 : min(far, 1.0); }
+  // (the mask holds how dark it is: 1 a standing thing's, less a moving thing's, which is lighter and short)
+  float dyn = uDynOn > 0.5 && uSun.w > 0.0 ? texelFetch(uDyn, fc, 0).r : 0.0;
   // a low sun's long shadows are soft: the further the thing that casts one, the more light it lets round (none of
   // this by day: uSoft.x is 0 above the golden hour)
   if (far >= 0.0) sh = 1.0 - uSoft.x * smoothstep(uSoft.y, uSoft.z, far);
+  sh = max(sh, dyn);
   vec3 sv = uSun.xyz;
   float L = clamp((dot(n, sv) + uLightK.x) / (1.0 + uLightK.x), 0.0, 1.0);
   // a cartoon's light: a face is lit, half lit or not. A face has one tilt; ground that lies has a tilt of its own at
@@ -626,6 +653,11 @@ void main() {
   // their own paint once the sun is low; a tram's or a train's windows are lit from inside
   if (layer >= 8 && k >= 2) {
     float on = 1.0 - clamp((uSun.w - 1.0) / 5.0, 0.0, 1.0);
+    if (k == 7) {
+      // a festive bulb twinkles: each by its own place, between twinkle.x and 1 of its light
+      float h = fract(sin(dot(floor(P.xy * 3.0) + floor(P.z * 3.0) * 7.0, vec2(12.9898, 78.233))) * 43758.5453);
+      on *= uTwinkle.x + (1.0 - uTwinkle.x) * (0.5 + 0.5 * sin(uTwinkle.z * (uTwinkle.y + 3.0 * h) + 6.2832 * h));
+    }
     if (k == 4) lit = mix(lit, vec3(1.0, 0.87, 0.6), on * 0.9);
     else lit = mix(lit, min(alb.rgb * 1.25, vec3(1.0)), on);
   }
@@ -816,17 +848,19 @@ void main() {
 export const CAST_VS = `#version 300 es
 in vec2 aCorner;
 in vec4 aA;              // the box: local E, N of its middle, z of its foot, heading
-in vec4 aB;              // its length, width and height (m); its shape (0 a box, 1 a cone on its foot)
+in vec4 aB;              // its length, width and height (m); its shape (0 a box, 1 a cone on its foot, 2 a box that moves)
 ${CAM_GLSL}
 ${VIEW_GLSL}
 uniform vec3 uSunV;      // towards the sun
 uniform float uReach;    // the longest shadow drawn (m along the ground)
+uniform vec4 uMoving;    // what moves: its shadow's share of a full one, its length in its own heights, from which share of that it fades; w: a thing of rods and air's share
 flat out vec4 vA;
 flat out vec4 vB;
 void main() {
   float c = cos(aA.w), s = sin(aA.w);
   // how far along the sun's ray the top's shadow is thrown, on ground up to 2 m lower than the foot
-  float k = min((aB.z + 2.0) / max(uSunV.z, 1e-3), uReach / max(length(uSunV.xy), 1e-3));
+  float reach = aB.w > 1.5 && aB.w < 2.5 ? min(uReach, uMoving.y * aB.z) : uReach;
+  float k = min((aB.z + 2.0) / max(uSunV.z, 1e-3), reach / max(length(uSunV.xy), 1e-3));
   vec2 lo = vec2(1e9), hi = vec2(-1e9);
   for (int i = 0; i < 8; i++) {
     vec2 l = vec2((i & 1) == 0 ? -0.5 : 0.5, (i & 2) == 0 ? -0.5 : 0.5) * aB.xy;
@@ -845,6 +879,7 @@ flat in vec4 vA;
 flat in vec4 vB;
 uniform highp sampler2D uDepth;
 uniform vec3 uSunV;
+uniform vec4 uMoving;
 ${CAM_GLSL}
 ${VIEW_GLSL}
 ${WORLD_GLSL}
@@ -863,7 +898,7 @@ void main() {
   float tf = min(min(max(t1.x, t2.x), max(t1.y, t2.y)), max(t1.z, t2.z));
   // (a point in the box or on it is the thing itself: what it shows of itself is lit by how it is turned)
   if (tf < tn || tn < 0.12) discard;
-  if (vB.w > 0.5) {
+  if (vB.w > 0.5 && vB.w < 1.5) {
     bool hit = false;
     for (int i = 0; i < 8; i++) {
       vec3 q = ro + rd * mix(tn, tf, (float(i) + 0.5) / 8.0);
@@ -871,7 +906,19 @@ void main() {
     }
     if (!hit) discard;
   }
-  oColor = vec4(1.0);
+  // What moves casts a lighter and a shorter shadow than what stands (the owner, 3 Dec 2026: "the shadows of cars
+  // and other moving things are too much"): every car dragged a box's shadow as dark as a house's, 40 m long under
+  // a low sun, across the street and up the walls. Its shadow is uMoving.x of a full one, reaches uMoving.y of its
+  // own heights along the ground, and fades out over the last part of that.
+  // A thing of rods and air (a big wheel, a crane's mast) lets most of the light through: uMoving.w of a shadow.
+  float dark = 1.0;
+  if (vB.w > 2.5) dark = uMoving.w;
+  else if (vB.w > 1.5) {
+    float R = uMoving.y * vB.z;
+    dark = uMoving.x * (1.0 - smoothstep(uMoving.z * R, R, tn * length(uSunV.xy)));
+    if (dark <= 0.004) discard;
+  }
+  oColor = vec4(dark);
 }`;
 
 /**
@@ -1005,8 +1052,11 @@ uniform float uInkMin;     // the depth step one screen pixel can hold on steep 
 uniform float uInkCos;
 uniform vec3 uInk;
 uniform float uLookOn;
+uniform float uLimbInk;    // a leafless tree's outline: this share of the limb's own colour (0: the ink's, as everything's)
 uniform int uDebug;
 out vec4 oColor;
+// a tree's trunk or limb: layer 7, and no crown
+bool limbAt(ivec2 q) { int l = int(floor(texelFetch(uAlbedo, q, 0).a * 255.0 + 0.5)); int k = int(floor(texelFetch(uNormal, q, 0).b * 255.0 + 0.5)); return l == 7 && (k < 1 || k > 4); }
 vec3 grade(vec3 c) {
   c = clamp(c, uLook.y, uLook.z);
   float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
@@ -1033,7 +1083,8 @@ void main() {
       float dq = dAt(q);
       if (dq - d > max(uLook.w, uInkMin)) ink = true;                    // a silhouette: the line on the nearer side
       if (uInkPx.x > 1 && dAt(p + 2 * nb[i]) - d > max(uLook.w, uInkMin)) ink = true;       // ... two pixels of it
-      if (uInkPx.y > 0 && d - dq > max(uLook.w, uInkMin)) ink = true;                       // and one on the farther side
+      // ... and one on the farther side; not behind a leafless tree's limb, whose line is its own (below)
+      if (uInkPx.y > 0 && d - dq > max(uLook.w, uInkMin) && !(uLimbInk > 0.0 && limbAt(q))) ink = true;
       // a model (a vehicle, an event's object) has its outline whatever stands behind it: a car is lower than
       // the depth a silhouette asks for, and would have none
       if (lay >= 8 && dq >= d && int(floor(texelFetch(uAlbedo, q, 0).a * 255.0 + 0.5)) != lay) ink = true;
@@ -1043,6 +1094,12 @@ void main() {
       }
     }
   }
+  // a lamp's glass and a festive bulb are light, not a thing with an outline: inked, a string of bulbs is a row of
+  // black dots by day and by night
+  if (lay >= 8 && d < 1e8) { int kq = int(floor(texelFetch(uNormal, p, 0).b * 255.0 + 0.5)); if (kq == 6 || kq == 7) ink = false; }
+  // a leafless tree: a limb is thinner than two outlines, and inked in black a wood of bare trees is a thicket of
+  // black sticks (the owner, 2 Dec 2026: "so ugly"). Its outline is a darker tone of its own bark.
+  if (uLimbInk > 0.0 && d < 1e8 && limbAt(p)) { oColor = vec4(grade(ink ? c * uLimbInk : c), 1.0); return; }
   oColor = vec4(ink ? grade(uInk) : grade(c), 1.0);
 }`;
 

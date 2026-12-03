@@ -1336,7 +1336,7 @@ class Renderer:
                 G.box(M, np.array([e[i], n[i]]), np.array([1.0, 0.0]), w, w, base[i], cz[i], CLASS["trunk"], i, bark)
             if self.art != "plain":
                 # the foot: the trunk spreads to its roots and stands in a patch of earth
-                (fv, ft), (ev, et) = bare_.foot(e[i], n[i], base[i], w, self.hf.sample)
+                (fv, ft), (ev, et) = bare_.foot(e[i], n[i], base[i], w * (bare_.TRUNK if leafless[i] else 1.0), self.hf.sample)
                 M.add(fv, ft, CLASS["trunk"], i, bark)
                 M.add(ev, et, CLASS["trunk"], i, "trees.earth")
         return {"C": C, "r": r, "b": b, "type": typ, "species": sp, "tree": owner, "kind": kind, "group": group,

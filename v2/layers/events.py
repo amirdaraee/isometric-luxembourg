@@ -111,13 +111,13 @@ def standing(hm):
     return f
 
 
-def place(objs, boxes, blockers, trunks, water, area, keep_out, ground, stands=None):
+def place(objs, boxes, blockers, trunks, water, area, keep_out, ground, stands=None, taken=None):
     """The objects that can stand, with their heights, and why the others cannot. objs: wanted()'s rows; boxes: a
     model's box by kind; blockers: the buildings' outlines; trunks: (m, 2) trees; ground(e, n): the terrain's
     height; stands(outline): standing()'s test. An object with a reach (its row's sixth number) is put on the nearest place within it that can hold
     it, tried every 2 m outwards. Returns (kept rows [kind, e, n, z, face, scale], {reason: count})."""
     tree = STRtree(blockers) if len(blockers) else None
-    kept, why, taken = [], {}, []
+    kept, why, taken = [], {}, list(taken or [])              # taken: what stands there already (the monuments)
     for kind, e, n, face, scale, *more in objs:
         within = more[0] if more else 0.0
         tries = [(0.0, 0.0)]
@@ -228,10 +228,15 @@ def build(ctx):
     colours = {m["kind"]: len(m["colours"]) for m in info}
     out, left = [], {}
     rgb = lambda name: [int(v) for v in models._c("events", name)]      # noqa: E731
+    # the monuments (v2/layers/monuments.py): always on the map, and nothing of an event stands on one
+    from v2.layers import monuments
+    mon_rows, mon_list, mon_shapes, mon_left = monuments.build(
+        json.loads((ctx.dep("fetch_osm_monuments") / "monuments.json").read_text())["elements"], area, boxes, index,
+        STRtree(fps) if fps else None, water, terrain.sample)
     for ev in spec["events"]:
         rows, places = [], []
         for pl in ev["places"]:
-            kept, why = place(wanted(pl["layout"]), boxes, fps, trunks, water, area, pl.get("keep_out", []), terrain.sample, stands)
+            kept, why = place(wanted(pl["layout"]), boxes, fps, trunks, water, area, pl.get("keep_out", []), terrain.sample, stands, mon_shapes)
             for k, v in why.items():
                 left[f"{ev['id']}: {k}"] = left.get(f"{ev['id']}: {k}", 0) + v
             if kept:
@@ -269,10 +274,13 @@ def build(ctx):
                                                               area, terrain.sample, stands, ctx.params["works"])
     site_rows += works.release_rows(kept, index)
     (ctx.out / "events.json").write_text(json.dumps({"events": out, "works": {
-        "sites": site_list, "roads": road_list, "digs": dig_list, "closed": sorted(shut), "snapshot": city["snapshot"], "objects": site_rows}}, ensure_ascii=False))
+        "sites": site_list, "roads": road_list, "digs": dig_list, "closed": sorted(shut), "snapshot": city["snapshot"], "objects": site_rows},
+        "monuments": {"list": mon_list, "objects": mon_rows}}, ensure_ascii=False))
     return {"events": {e["id"]: len(e["objects"]) for e in out}, "left_out": left,
             "works": {"sites": len(site_list), "objects": len(site_rows), "left_out": site_left,
                       "roads": len(road_list), "roads_drawn": sum(1 for w in road_list if w["closed"]), "closed_m": sum(w["closed_m"] for w in road_list),
                       "digs": len(dig_list), "digs_drawn": sum(1 for d in dig_list if d["at"]), "roads_left_out": road_left},
+            "monuments": {"drawn": len(mon_rows), "by_model": {k: sum(1 for m in mon_list if m["stands"] and m["model"] == k) for k in sorted({m["model"] for m in mon_list})},
+                          "left_out": mon_left},
             "lights": {e["id"]: {k: (len(e[k]["at"]) if k == "sparks" else len(e[k].get("route", [])) or 1) for k in ("sparks", "torches", "fireworks") if k in e}
                        for e in out if any(k in e for k in ("sparks", "torches", "fireworks"))}}

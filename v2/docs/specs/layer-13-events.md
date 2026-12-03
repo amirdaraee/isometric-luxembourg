@@ -51,6 +51,39 @@ Christmas market: "this is not like the actuall christmas market in this place")
   of the terrace's service road (keep-out circles along it: an event's object stands on no way a vehicle
   drives). The arrangement is the map's. The Kinnekswiss lies outside the test area: what stands there is
   recorded with the event (`elsewhere`); a layout is written when the area holds it.
+- *A livelier market, and what turns (the owner, 2 Dec 2026: "christmas markets are so dull, make them better
+  also add animations").*
+  - *The chalet* was all dark boards. It is honey boards on a dark plinth, a roof in the chalet's own colour (red,
+    green, blue or gold in turn along a row) with white boards along its eaves, a striped awning over the counter
+    with its goods, a fir garland with red bows, coloured bulbs along the awning and up the gables, a lit star.
+  - *More on the squares:* strings of coloured bulbs between posts (`light_string`), small firs with their lights,
+    an arch at the way in (Place d'Armes, Place de la Constitution), a fir before the Cercle. The tall fir has
+    gold garlands and coloured lights. 64 objects on the three squares (39 before).
+  - *The Gëlle Fra's market has its stalls, and the advent-calendar house its size and place (the owner, 3 Dec
+    2026: "the christmas markets at gella ferra has stalls, also the advent calendar thing in place guilmmui is in
+    the wrong place and it's bigger").* The city's page for the Wantermaart: 40 chalets round the Gëlle Fra, two
+    children's rides and trampolines. Rows of chalets along both walls and back to back behind them, a row along
+    the north side and two rings round the monument: the terrace's trees leave room for 30 (10 before). The
+    advent-calendar house is 12 m high by the city's word: a house of three storeys, 8 m by 12 m, with a wide
+    roof (6 m by 8.4 m and 9 m high before). Asked where it stands, the owner: "kind of in the middle and it's
+    left is facing the church". It stands west of the horseman with its front to the east along the square, the
+    cathedral's side on the left of one who looks at it; the reindeer ride west of it, the slide along the
+    north-east side, chalets along the north side. 94 objects on the three squares.
+  - *What turns* (`models.py`, "What turns"; `MODEL_VS`). A model may have turning parts, each a pivot, an axis
+    and a speed; a vertex's code says which it is of. The roundabout and the reindeer ride go round their mast
+    (0.5 and 0.42 radians a second); the big wheel's two rims, twelve spokes and lamps turn on its axle (0.1: a
+    turn a minute) and its twelve cabins are carried round hanging level (a part with an anchor goes round and
+    does not turn); the pyramid's sails turn, and its storeys' figures go round, the middle storey's the other
+    way. Each thing of a kind starts where its own place puts it: two roundabouts do not turn as one.
+  - *What twinkles.* A festive bulb is a class of its own (`twinkle`): once the sun is low it glows as a lamp
+    does, between 0.45 and 1 of its light, each bulb by its own place (`night.lights.twinkle`). A bulb and a
+    lamp's glass are not inked (layer 14 rule 2).
+  - The clock is the page's own, as the water's; with `?nosim` everything stands. While an event's objects are
+    on, the map is drawn frame after frame.
+  - Checks: C18 (two frames 1.5 s apart on Place de la Constitution in December differ, by day: the rides turn),
+    C18a (the same at 18:30: the bulbs twinkle), C18b (with `?nosim` both are the same frame twice); unit test
+    `test_events.py` (a quarter turn of the roundabout; the wheel's rim keeps its distance from the axle and a
+    cabin is carried, not turned; no cabin goes through the ground).
 - *Points of light* (`events.py`, `events.ts` eventSparks, `SPARK_VS`). An event may have lights in the trees
   within 60 m of its places (Winterlights: 2,841 on the trees of its three squares; 488 on the Knuedler's alone), from dusk; a procession's torches, one
   every 1.3 m, walking the named streets from their far end and on to the given places (National Day's eve, 22
@@ -118,6 +151,74 @@ simple on purpose:
   (none stands on a way that stays open or nearer one than it may), L13.6a (no closed stretch may be driven),
   L13.6b (every end of a closed stretch that meets an open street has a barrier near it), L13.6c (numbers); unit
   tests `test_works.py`.
+
+**Monuments** (`v2/layers/monuments.py`, `v2/data/fetch/monuments.py`, `v2/data/structures/monuments.json`; the
+owner, 3 Dec 2026: "the golden lady is missing", "the statues in luxembourg city are missing"). The map's data held
+ways, buildings and shops; of what stands in a square it had nothing. OSM maps the statues, memorials and obelisks
+(a new shared fetch: 183 in the city, 59 in the test area): a place, a kind, often a name. Nothing says what one
+looks like, nor which way it faces, so each is drawn by its kind, one rule:
+- a statue (`memorial=statue`, `artwork_type=statue` or `bust`): a stone plinth and a bronze figure, 3.9 m;
+- a work of art that stands (`artwork_type=sculpture`, or none given): a form on a low base;
+- an obelisk (`memorial=obelisk`, `man_made=obelisk`): an obelisk of 8 m;
+- any other memorial or monument (a war memorial, a stone): a slab of pale stone on a base, a bronze plate on it.
+- **The named monuments are drawn as they stand** (the owner, 3 Dec 2026, of the first, a plinth and three blocks
+  for a figure: "make the statues more real to reality"). Each has a model of its own, drawn from photographs of it
+  (`monuments.json`, `models.py`); a body is round limbs between points, not blocks, and what it is made of has its
+  colour in the palette (`monuments`: green bronze, dark bronze, granite, pale stone, gilding):
+  - the **Gëlle Fra**: three granite steps and a block, an obelisk of 21 m, the gilded lady in her long dress with
+    both arms raised, holding a laurel wreath over her head; two bronze soldiers at the obelisk's foot, one fallen,
+    one sitting by him. She is lit by night;
+  - **William II on his horse** (Place Guillaume II): green with age, the horse striding with a fore leg lifted,
+    the king's hat held out in his right hand, on a tall plinth of grey granite with a bronze coat of arms on each
+    side;
+  - **Grand Duchess Charlotte** (Place de Clairefontaine): a slender figure of 2.75 m in dark bronze, in a long
+    dress and a cape, her right hand held out, on two wide round steps;
+  - the monument to **Dicks and Lentz** (Place d'Armes): a round basin, a pedestal with figures of pale stone, a
+    slim column, a dark lion sitting on it with a shield;
+  - the **Hämmelsmarsch**: the fair's players in their hats, with accordion, horn and drum, and their sheep, green
+    with age, over a six-sided basin of red stone;
+  - the monument to **Michel Rodange**: a tapering pillar of pale stone, a basin at its foot, his medallion, and
+    Renert the fox sitting on top;
+  - **Melusina** by the Alzette: the magenta mermaid, all flat faces, on her white block, her tail to the ground;
+  - the **two lions** before the town hall: green bronze, maned, on their plinths;
+  - the **Monument national de la Solidarité** (Kanounenhiwwel): three tall curved walls of pale concrete, the
+    tallest 8 m, three masts before them, and down three wide steps the flame that always burns, in its dish of
+    bronze gone turquoise. The map has the flame; the walls stand 10 to 17 m behind it, where the aerial photograph
+    has them;
+  - the **Kaddish** (Boulevard Roosevelt): a figure of pink granite rising like a flame, on its block;
+  - the **Saltimbanques** (Place du Théâtre): five players in dark bronze about a white block with a bronze cloth;
+  - the **Fontaine aux colombes** (Plateau du Saint-Esprit): a long basin, a raised bowl running over, a flight
+    of bronze doves rising from it
+    (these four: the owner, 3 Dec 2026, "yes" to drawing them as they stand).
+  The others are drawn by their kind as above, the figure of a statue now a body of limbs too.
+- **Which way a monument faces** (the owner, 3 Dec 2026: "orientation of the statues are not correct"; they had
+  faced the map's eye, or stood side on to it where that showed them best). Nothing in the data says it, and no
+  description found does. A named one faces as `monuments.json` says, each facing read from the state's aerial
+  photograph of 2023 (the monument's own axis, its forecourt, its shadow) and from photographs with a known
+  building behind it: the Gëlle Fra's front, its soldiers and the lady above them, is to the Boulevard Roosevelt,
+  a little east of north; William II rides east, towards the palace; Grand Duchess Charlotte looks north by east,
+  the cathedral behind her; the Renert's medallion and fox, and the lions, look north onto the square; Dicks and
+  Lentz have the houses at their back; Melusina looks over the Alzette. So the map's eye, in the south-east, sees
+  the back of some, as one standing there does. Any other monument has its back to the nearest wall within 12 m (a
+  statue before a house looks out from it), and in the open faces the map's eye (`monuments.facing`).
+  - L13.7d (gate, `check_events`) Monuments that do not face as the list says, or (the others) with their back not
+    to the nearest wall: 0. Unit tests `test_monuments.py`.
+- Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a Stolperstein), and an installation.
+  Two entries of one monument (the same Wikidata item, or the same model within 8 m) are one.
+- A monument stands where the map has it, facing the map's eye unless the list says otherwise. One that would
+  stand in a building (a museum's piece) or in water is left out and counted. A model that tapers to a point casts
+  a cone's shadow, not its box's.
+- Nothing of an event stands on a monument (its outline is taken before a layout is placed).
+- They are models, written to `events.json` as `monuments`, always on the map; `?off=monuments` takes them off. The
+  colours are the palette's as it is: the sites' concrete grey and the fair's cream for stone, the lamp posts'
+  dark for bronze, the fair's gold.
+- In the test area: 40 stand (the eight named, with two lions; 3 statues, 18 sculptures, 9 memorials and an obelisk
+  of the common kinds); 7 are inside buildings, 8 are flat, 4 are second entries. Three of the named stand where
+  the map's eye does not reach them (the Hämmelsmarsch in its lane, the lions and Melusina behind a building).
+- A monument on a bank stands where only its edge is over the water (Melusina).
+- Checks: L13.7 (every monument stands in the area, off the buildings and the water, on its ground), L13.7a (the
+  two with a model of their own are on the map), L13.7b (no object of an event stands on one), L13.7c (numbers);
+  unit test `test_monuments.py`.
 
 **Checks.**
 - L13.1 (gate) The tiles are the same with an event on or off: an event is objects only (rule 1).

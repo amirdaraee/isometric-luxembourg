@@ -100,6 +100,10 @@ const MAJOR = new Set(["trunk", "primary", "secondary", "trunk_link", "primary_l
 const V0_KMH: Record<string, number> = { motorway: 90, trunk: 70, primary: 50, secondary: 50, tertiary: 40, unclassified: 35,
   residential: 30, living_street: 15, motorway_link: 50, trunk_link: 40, primary_link: 35, secondary_link: 35, tertiary_link: 30 };
 /** Cars per km per lane at the busiest hour. */
+// The share of a street's cars that a street only its residents and their callers may drive has (v1: a half; the
+// owner, 2 Dec 2026: "some parts of the city, normal cars cannot go": a quarter, so the old town and the valley
+// quarters are quiet beside the streets round them).
+const DEST_SHARE = 0.25;
 const DENSITY: Record<string, number> = { motorway: 30, trunk: 25, primary: 15, secondary: 14, tertiary: 12, unclassified: 8,
   residential: 6, living_street: 2, motorway_link: 10, trunk_link: 10, primary_link: 10, secondary_link: 9, tertiary_link: 7 };
 const RANK: Record<string, number> = { motorway: 6, trunk: 5, primary: 4, secondary: 3, tertiary: 2, motorway_link: 4,
@@ -706,9 +710,9 @@ export class Traffic {
           const [lx, ly] = t0 || t1 ? slice(ox, oy, c0, t0, L - t1) : [ox, oy];
           const cum = cumulative(lx, ly);
           const acc = contra ? A_BUS | A_EMG : e.acc;
-          // Cars per km: as for the kind where cars may drive (half on destination-only streets), a bus now and then
-          // on bus-only lanes, none where only emergency vehicles go.
-          const dens = acc & A_CAR ? (DENSITY[e.kind] ?? 5) * (acc & A_DEST ? 0.5 : 1) : acc & A_BUS && this.chanceBuses ? 1.2 : 0;
+          // Cars per km: as for the kind where cars may drive (DEST_SHARE of it on destination-only streets), a bus
+          // now and then on bus-only lanes, none where only emergency vehicles go.
+          const dens = acc & A_CAR ? (DENSITY[e.kind] ?? 5) * (acc & A_DEST ? DEST_SHARE : 1) : acc & A_BUS && this.chanceBuses ? 1.2 : 0;
           const lane: Lane = { kind: 0, id: this.lanes.length, edge: e, fwd, idx, x: lx, y: ly, cum, len: Math.max(cum[cum.length - 1], 0.05),
             from, to, outs: [], ins: [], v0: (V0_KMH[e.kind] ?? 30) / 3.6, rank: RANK[e.kind] ?? 1, density: dens,
             hStart: 0, hEnd: 0, cars: [], phase: -1, entry: false, bx0: e.bx0, by0: e.by0, bx1: e.bx1, by1: e.by1, cut: t0, acc, off };

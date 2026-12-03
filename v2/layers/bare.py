@@ -3,7 +3,10 @@ of March is its trunk and its boughs (the owner, 1 Dec 2026: "trees in winter an
 leaves"). A conifer keeps its needles and is drawn as ever.
 
 A bare tree fills the size its crown has in leaf: the trunk to the crown's foot, a leader on to the tree's top,
-boughs out to the crown's radius, each with branches and, on a big tree, twigs. A species with a narrow crown has
+boughs out to the crown's radius, each with its branches. It is a cartoon's tree, few limbs and stout (the owner,
+2 Dec 2026, of the first, with thin boughs and twigs: "so ugly"; of eight looks shown, the stout tree in snow):
+the trunk is TRUNK of its species' width, four or five boughs, three branches a bough, no twigs, and no limb
+thinner than MIN_W, so that its bark shows between its outlines at the map's size. A species with a narrow crown has
 steep boughs, one with a hanging crown boughs that droop at their ends. Every length and angle is a hash of the
 tree's own key (render.tree_keys), so a tree is the same tree in every build. Also here: the foot every tree has,
 in leaf or not, where its trunk meets the ground (the owner: "when trees goes into ground can be better").
@@ -17,7 +20,8 @@ import numpy as np
 from v2.layers import detail
 
 GOLDEN = math.pi * (3 - math.sqrt(5))
-MIN_W = 0.1                    # the thinnest twig drawn (m): under it a twig is less than a pixel of the fine art
+MIN_W = 0.24                   # the thinnest limb drawn (m): a limb is stout enough to show its bark between its outlines
+TRUNK = 1.5                    # a leafless tree's trunk, in its species' trunk widths: a cartoon's tree, few limbs and stout
 
 
 def _prism(p0, p1, w0, w1, verts, tris):
@@ -54,10 +58,10 @@ def limbs(e, n, base, h, foot_h, r, w, key, steep=0.0, droop=0.0):
     P0 = np.array([e, n, base])
     top = P0 + np.array([(hsh(1) - 0.5) * 0.06 * h, (hsh(2) - 0.5) * 0.06 * h, h])
     fork = P0 + (top - P0) * (foot_h / h)
+    w = w * TRUNK
     _prism(P0, fork, w, w * 0.85, verts, tris)
-    _prism(fork, top, w * 0.85, max(w * 0.18, MIN_W), verts, tris)
-    big = r >= 2.5 and h >= 7.0
-    nb = 3 + int(hsh(3) * 2) if h < 6 else 5 + int(hsh(3) * 3)
+    _prism(fork, top, w * 0.85, max(w * 0.3, MIN_W), verts, tris)
+    nb = 3 + int(hsh(3) * 2) if h < 6 else 4 + int(hsh(3) * 2)
     for b in range(nb):
         t = (b + 0.3 + 0.5 * hsh(10 + b)) / nb                  # where up the crown it leaves the leader
         at = fork + (top - fork) * (0.08 + 0.74 * t)
@@ -67,32 +71,26 @@ def limbs(e, n, base, h, foot_h, r, w, key, steep=0.0, droop=0.0):
         d = np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)])
         el2 = el + math.radians(14) - droop * math.radians(70)
         d2 = np.array([math.cos(az) * math.cos(el2), math.sin(az) * math.cos(el2), math.sin(el2)])
-        wb = max(w * (0.5 - 0.22 * t), MIN_W * 1.6)
+        wb = max(w * (0.62 - 0.24 * t), MIN_W * 1.3)
         mid = at + d * (0.55 * Lb)
         end = mid + d2 * (0.45 * Lb)
         if end[2] > top[2]:
             end[2] = top[2]
-        _prism(at, mid, wb, wb * 0.7, verts, tris)
-        _prism(mid, end, wb * 0.7, max(wb * 0.3, MIN_W), verts, tris)
+        _prism(at, mid, wb, wb * 0.8, verts, tris)
+        _prism(mid, end, wb * 0.8, max(wb * 0.5, MIN_W), verts, tris)
         # two branches off each half of a bough, to either side and a little up; on a big tree a twig off each
         for s, (p, q, dd) in enumerate(((at, mid, d), (mid, end, d2))):
-            for side in (-1, 1):
+            for side in ((-1, 1) if s == 0 else ((-1,) if b % 2 else (1,))):         # two off the first half, one off the second
                 i = 100 + b * 8 + s * 2 + (side > 0)
                 o = p + (q - p) * (0.45 + 0.4 * hsh(i))
                 a2 = az + side * math.radians(38 + 30 * hsh(i + 200))
                 e2 = math.atan2(dd[2], math.hypot(dd[0], dd[1])) + math.radians(8 + 14 * hsh(i + 300))
                 Ls = Lb * (0.42 - 0.12 * s) * (0.8 + 0.4 * hsh(i + 400))
                 ds = np.array([math.cos(a2) * math.cos(e2), math.sin(a2) * math.cos(e2), math.sin(e2)])
-                ws = max(wb * 0.42, MIN_W)
+                ws = max(wb * 0.55, MIN_W)
                 se = o + ds * Ls
                 se[2] = min(se[2], top[2])
                 _prism(o, se, ws, MIN_W, verts, tris)
-                if big:
-                    for tw in (-1, 1):
-                        o2 = o + ds * Ls * (0.5 + 0.3 * hsh(i + 500 + tw))
-                        a3 = a2 + tw * math.radians(42)
-                        d3 = np.array([math.cos(a3) * math.cos(e2), math.sin(a3) * math.cos(e2), math.sin(e2) + 0.15])
-                        _prism(o2, o2 + d3 * Ls * 0.45, MIN_W, MIN_W, verts, tris)
     return np.array(verts), np.array(tris, np.int64)
 
 
