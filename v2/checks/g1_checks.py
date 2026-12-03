@@ -999,6 +999,11 @@ def check_viewer(ctx):
             rep.at_least("C17", "the water moves: pixels that differ between two frames 1.5 s apart at a weir, the vehicles off",
                          M["water"]["moving"], 200)
             rep.at_most("C17b", "the same with ?off=flow (the art's still water: the same frame twice)", M["water"]["still"], 0)
+        if "rides" in M:
+            rep.at_least("C18", "what turns, turns: pixels that differ between two frames 1.5 s apart on Place de la Constitution in December "
+                         "(the big wheel, the roundabouts), by day, the vehicles off", M["rides"]["turning"], 200)
+            rep.at_least("C18a", "the festive bulbs twinkle: the same at 18:30", M["rides"]["twinkling"], 200)
+            rep.at_most("C18b", "the same two with ?nosim (everything stands: the same frame twice)", M["rides"]["still"], 0)
         if "lamplight" in M:
             rep.at_least("C16", "street lamps light what is round them: pixels brighter with them than with ?off=lamplight (23:00)",
                          M["lamplight"]["brighter"], 200)

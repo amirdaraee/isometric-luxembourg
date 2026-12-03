@@ -11,6 +11,8 @@ export interface LightsConfig {
   head_reach_m: number; head_cone_deg: number; head_height_m: number; head_rgb: number[]; head: number;
   tail_reach_m: number; tail_rgb: number[]; tail: number;
   blue_reach_m: number; blue_rgb: number[]; blue: number;
+  /** A festive bulb (a model's class "twinkle"): the least of its light, and how fast it twinkles (radians a second). */
+  twinkle?: [number, number];
   /** the sun's elevation (deg) at which the lamps are fully on, and at which they are off */
   dusk_deg: [number, number];
   /** a cartoon's light: the steps a lamp's light falls off in, the share of it that is stepped, and how much of

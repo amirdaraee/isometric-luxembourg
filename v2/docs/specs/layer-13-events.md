@@ -51,6 +51,29 @@ Christmas market: "this is not like the actuall christmas market in this place")
   of the terrace's service road (keep-out circles along it: an event's object stands on no way a vehicle
   drives). The arrangement is the map's. The Kinnekswiss lies outside the test area: what stands there is
   recorded with the event (`elsewhere`); a layout is written when the area holds it.
+- *A livelier market, and what turns (the owner, 2 Dec 2026: "christmas markets are so dull, make them better
+  also add animations").*
+  - *The chalet* was all dark boards. It is honey boards on a dark plinth, a roof in the chalet's own colour (red,
+    green, blue or gold in turn along a row) with white boards along its eaves, a striped awning over the counter
+    with its goods, a fir garland with red bows, coloured bulbs along the awning and up the gables, a lit star.
+  - *More on the squares:* strings of coloured bulbs between posts (`light_string`), small firs with their lights,
+    an arch at the way in (Place d'Armes, Place de la Constitution), a fir before the Cercle. The tall fir has
+    gold garlands and coloured lights. 64 objects on the three squares (39 before).
+  - *What turns* (`models.py`, "What turns"; `MODEL_VS`). A model may have turning parts, each a pivot, an axis
+    and a speed; a vertex's code says which it is of. The roundabout and the reindeer ride go round their mast
+    (0.5 and 0.42 radians a second); the big wheel's two rims, twelve spokes and lamps turn on its axle (0.1: a
+    turn a minute) and its twelve cabins are carried round hanging level (a part with an anchor goes round and
+    does not turn); the pyramid's sails turn, and its storeys' figures go round, the middle storey's the other
+    way. Each thing of a kind starts where its own place puts it: two roundabouts do not turn as one.
+  - *What twinkles.* A festive bulb is a class of its own (`twinkle`): once the sun is low it glows as a lamp
+    does, between 0.45 and 1 of its light, each bulb by its own place (`night.lights.twinkle`). A bulb and a
+    lamp's glass are not inked (layer 14 rule 2).
+  - The clock is the page's own, as the water's; with `?nosim` everything stands. While an event's objects are
+    on, the map is drawn frame after frame.
+  - Checks: C18 (two frames 1.5 s apart on Place de la Constitution in December differ, by day: the rides turn),
+    C18a (the same at 18:30: the bulbs twinkle), C18b (with `?nosim` both are the same frame twice); unit test
+    `test_events.py` (a quarter turn of the roundabout; the wheel's rim keeps its distance from the axle and a
+    cabin is carried, not turned; no cabin goes through the ground).
 - *Points of light* (`events.py`, `events.ts` eventSparks, `SPARK_VS`). An event may have lights in the trees
   within 60 m of its places (Winterlights: 2,841 on the trees of its three squares; 488 on the Knuedler's alone), from dusk; a procession's torches, one
   every 1.3 m, walking the named streets from their far end and on to the given places (National Day's eve, 22

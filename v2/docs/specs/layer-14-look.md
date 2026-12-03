@@ -16,6 +16,11 @@ hour (grade per time of day).
    0.4 screen px per map px it gets 1 px on the farther side too, and from 0.75 a second px on the nearer side
    (`look.ink_wide_scale`), so it is bold close up and small buildings far out are not all line. A crease's line
    is 1 px at every zoom.
+   Two things are not inked in black. **A leafless tree's limb** (layer 7, no crown, in the leafless months) is
+   thinner than two outlines: its outline is `look.limb_ink` (0.62) of its own lit colour, and nothing behind it
+   is inked for it (layer 7, "A cartoon's tree"). **A lamp's glass and a festive bulb** (a model's classes glow
+   and twinkle) are light, not things with an outline: inked, a string of bulbs was a row of black dots by day
+   and by night.
 3. Paper grain and a slight edge wobble are allowed only if the line score (L5.2) still passes.
 
 **Checks.**

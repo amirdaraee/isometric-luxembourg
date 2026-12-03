@@ -8,9 +8,17 @@ The vehicles are v1's (pipeline/build_sprites.py, where they were drawn into spr
 shadow): the same boxes, kept as boxes. The owner, 30 Nov 2026, of v2's plain boxes: "add the car, bus, train,
 trams to the test area (the good ones)".
 
-A vertex is ten floats: x y z, normal, r g b (0..1), code. code = class + 16 * tint: class is what the part is
-(CLASSES: the light pass lights lamps and lit glass at night), tint 1 where the paint is the instance's own colour
-times the vertex's (a car's body: one mesh for every colour).
+A vertex is ten floats: x y z, normal, r g b (0..1), code. code = class + 16 * tint + 32 * turn: class is what the
+part is (CLASSES: the light pass lights lamps and lit glass at night), tint 1 where the paint is the instance's own
+colour times the vertex's (a car's body: one mesh for every colour), turn the part's place in its model's list of
+turning parts (0: it stands still).
+
+**What turns** (the owner, 2 Dec 2026, of the Christmas markets: "make them better also add animations"). A model
+may have turning parts (`turns`, at most MAX_TURNS): each a pivot, an axis and a speed (radians a second). A part
+of the first kind turns about its axis through the pivot (a roundabout, a big wheel's rim). A part of the second
+kind has an anchor too: the anchor goes round the axis and the part goes with it without turning (a big wheel's
+cabin hangs level from its place on the rim). The viewer turns them (v2/web/src/gl/shaders.ts MODEL_VS; turned()
+below is the same sum, for the checks); a model's box is that of its parts at rest.
 """
 from __future__ import annotations
 
@@ -21,7 +29,8 @@ import numpy as np
 
 from v2.config import palette as palette_cfg
 
-CLASSES = {"paint": 0, "glass": 1, "head": 2, "tail": 3, "lit_glass": 4, "blue": 5, "glow": 6}
+CLASSES = {"paint": 0, "glass": 1, "head": 2, "tail": 3, "lit_glass": 4, "blue": 5, "glow": 6, "twinkle": 7}
+MAX_TURNS = 16         # the turning parts a model may have (the viewer's MODEL_VS holds as many)
 TINT = "tint"          # a part's colour (TINT, factor): the instance's colour times factor
 
 
@@ -344,6 +353,7 @@ def vehicles():
 # the sun is low. An object's front is its +x side.
 
 GLOW = 940
+TWINKLE = 941          # a festive bulb: it glows as a lamp does, and twinkles
 WOOD, WOOD_DARK, WOOD_PALE = _c("events", "wood"), _c("events", "wood_dark"), _c("events", "wood_pale")
 FIR = _c("events", "fir")
 BULB = _c("events", "bulb")
@@ -351,6 +361,10 @@ CANVAS = _c("events", "canvas")
 RED, CREAM, GOLD = _c("events", "red"), _c("events", "cream"), _c("events", "gold")
 BLACK, STEEL = _c("events", "black"), _c("events", "steel")
 VIOLET, ORANGE = _c("events", "violet"), _c("events", "orange")
+RIDE_BLUE, RIDE_WHITE = _c("events", "ride_blue"), _c("events", "ride_white")
+ADVENT_RED, ADVENT_GREEN, NET = _c("events", "advent_red"), _c("events", "advent_green"), _c("events", "net")
+FAIRY = [BULB, RED, _c("events", "bulb_blue"), ADVENT_GREEN]          # a string of coloured bulbs, in turn
+CHALET_COLOURS = [list(ADVENT_RED), list(ADVENT_GREEN), list(RIDE_BLUE), list(GOLD)]     # a chalet's roof and awning
 
 
 def faces(Q, colour, part=None):
@@ -372,22 +386,82 @@ def frustum(cx, cy, z0, z1, r0, r1, colour, n=8, turn=0.0, part=None, stripes=No
 
 
 def bulbs(points, size=0.24, colour=BULB):
-    return [box(x, y, z, size, size, size, colour, part=GLOW) for x, y, z in points]
+    """Festive bulbs: with one colour all of it, with a list of colours each in turn."""
+    many = isinstance(colour, list)
+    return [box(x, y, z, size, size, size, colour[i % len(colour)] if many else colour, part=TWINKLE) for i, (x, y, z) in enumerate(points)]
+
+
+def turning(parts, turn):
+    """The parts as parts of their model's turning part number `turn` (1 is the first of its `turns`)."""
+    return [(p[0], p[1], p[2], turn) for p in parts]
+
+
+def turn_about(pivot, axis, rad_s, anchor=None):
+    """One of a model's turning parts (the module's head): about `axis` through `pivot`; with an anchor, carried
+    round level."""
+    a = np.array(axis, float)
+    return {"pivot": [float(v) for v in pivot], "axis": [float(v) for v in a / np.linalg.norm(a)], "rad_s": float(rad_s),
+            "anchor": None if anchor is None else [float(v) for v in anchor]}
+
+
+def turned(M, turns, t):
+    """The mesh M (rows of ten) as it stands t seconds on: MODEL_VS's sum, for a model at the origin whose own
+    start is 0. Returns the vertices' places."""
+    P = M[:, :3].astype(float).copy()
+    which = (M[:, 9] // 32).astype(int)
+    for i, T in enumerate(turns, start=1):
+        m = which == i
+        if not m.any():
+            continue
+        k, th = np.array(T["axis"]), T["rad_s"] * t
+        rot = lambda v: v * math.cos(th) + np.cross(k, v) * math.sin(th) + np.outer(v @ k, k) * (1 - math.cos(th))   # noqa: E731
+        piv = np.array(T["pivot"])
+        if T["anchor"] is None:
+            P[m] = piv + rot(P[m] - piv)
+        else:
+            q = (np.array(T["anchor"]) - piv)[None, :]
+            P[m] = P[m] + (rot(q) - q)
+    return P
 
 
 def chalet():
-    """A Christmas market's chalet: dark boards, a counter open to the front, a wooden roof with its ridge along
-    the front, a fir garland and a string of lights under the eave."""
+    """A Christmas market's chalet (the owner, 2 Dec 2026, of the first, all dark boards: "so dull"): honey boards
+    on a dark plinth, a counter open to the front with its goods, a roof in the chalet's own colour with white
+    boards along its eaves, a striped awning over the counter, a fir garland with red bows, coloured bulbs along
+    the awning and up the gables, a lit star on a short mast."""
     D, W = 2.4, 3.2
-    p = [box(0, 0, 0.0, D, W, 2.2, WOOD_DARK),
-         box(D / 2 + 0.01, 0, 1.0, 0.04, W - 0.7, 0.95, _c("events", "counter_chalet"), part=903),            # the open counter
-         box(D / 2 + 0.2, 0, 0.92, 0.4, W - 0.3, 0.08, WOOD_PALE),                          # its shelf
-         box(D / 2 + 0.3, -0.7, 1.0, 0.16, 0.3, 0.2, RED), box(D / 2 + 0.3, 0.1, 1.0, 0.16, 0.3, 0.16, GOLD),
-         box(D / 2 + 0.3, 0.8, 1.0, 0.16, 0.3, 0.22, CREAM),
-         hexa(-D / 2 - 0.45, D / 2 + 0.45, -W / 2 - 0.3, W / 2 + 0.3, 2.2, 3.15, WOOD, front=D / 2 + 0.45, back=D / 2 + 0.45),
-         box(D / 2 + 0.45, 0, 2.08, 0.14, W + 0.5, 0.16, FIR)]
-    p += bulbs([(D / 2 + 0.55, y, 1.98) for y in np.arange(-W / 2 - 0.1, W / 2 + 0.11, 0.6)])
-    p += bulbs([(x, s * (W / 2 + 0.3), 2.0 + (D / 2 + 0.45 - abs(x)) * 0.5) for x in (-1.1, -0.55, 0.0, 0.55, 1.1) for s in (-1, 1)])
+    own = (TINT, 1.0)
+    p = [box(0, 0, 0.0, D + 0.1, W + 0.1, 0.3, WOOD_DARK), box(0, 0, 0.3, D, W, 1.9, WOOD_PALE)]
+    p += [box(sx * (D / 2 - 0.02), sy * (W / 2 - 0.02), 0.3, 0.16, 0.16, 1.9, WOOD) for sx in (-1, 1) for sy in (-1, 1)]
+    p += [box(D / 2 + 0.01, 0, 1.0, 0.04, W - 0.7, 0.95, _c("events", "counter_chalet"), part=903),            # the open counter
+          box(D / 2 + 0.2, 0, 0.92, 0.4, W - 0.3, 0.08, WOOD)]                                                # its shelf
+    for y, c, h in ((-1.0, RED, 0.22), (-0.5, GOLD, 0.16), (0.0, CREAM, 0.24), (0.5, ADVENT_GREEN, 0.18), (1.0, ORANGE, 0.2)):
+        p.append(box(D / 2 + 0.3, y, 1.0, 0.16, 0.28, h, c))
+    p += [hexa(-D / 2 - 0.45, D / 2 + 0.45, -W / 2 - 0.3, W / 2 + 0.3, 2.2, 3.15, own, front=D / 2 + 0.45, back=D / 2 + 0.45),
+          box(D / 2 + 0.47, 0, 2.16, 0.07, W + 0.66, 0.16, CREAM), box(-D / 2 - 0.47, 0, 2.16, 0.07, W + 0.66, 0.16, CREAM),
+          box(0, 0, 3.13, 0.16, W + 0.66, 0.08, CREAM)]
+    n = 8
+    for i in range(n):                                                                    # the awning's stripes
+        y0 = -W / 2 - 0.1 + i * (W + 0.2) / n
+        q = [(D / 2 + 0.02, y0, 2.12), (D / 2 + 1.0, y0, 1.86), (D / 2 + 1.0, y0 + (W + 0.2) / n, 1.86), (D / 2 + 0.02, y0 + (W + 0.2) / n, 2.12)]
+        p.append(faces([q], own if i % 2 == 0 else CANVAS))
+    p.append(box(D / 2 + 1.0, 0, 1.74, 0.1, W + 0.3, 0.14, FIR))                         # the garland, and its bows
+    p += [box(D / 2 + 1.06, y, 1.72, 0.06, 0.24, 0.2, RED) for y in (-1.2, 0.0, 1.2)]
+    p += bulbs([(D / 2 + 1.08, y, 1.62) for y in np.arange(-W / 2, W / 2 + 0.01, 0.4)], size=0.2, colour=FAIRY)
+    p += bulbs([(x, s * (W / 2 + 0.34), 2.24 + (D / 2 + 0.45 - abs(x)) * 0.5) for x in (-1.2, -0.6, 0.0, 0.6, 1.2) for s in (-1, 1)], size=0.2, colour=FAIRY)
+    p += [box(0, 0, 3.2, 0.07, 0.07, 0.45, WOOD_DARK), box(0, 0, 3.6, 0.5, 0.12, 0.5, GOLD, part=GLOW)]
+    return p
+
+
+def light_string():
+    """A string of coloured bulbs hung between two posts 8 m apart (along y), sagging to its middle, a lit star
+    hanging there."""
+    L, H = 8.0, 4.6
+    p = [box(0, s * L / 2, 0.0, 0.16, 0.16, H, WOOD_DARK) for s in (-1, 1)]
+    p += [box(0, s * L / 2, H, 0.3, 0.3, 0.3, GOLD, part=GLOW) for s in (-1, 1)]
+    ys = np.linspace(-L / 2 + 0.25, L / 2 - 0.25, 17)
+    p += bulbs([(0.0, y, H - 0.15 - 0.9 * (1 - (2 * y / L) ** 2)) for y in ys], size=0.22, colour=FAIRY)
+    p.append(box(0, 0, H - 1.75, 0.1, 0.6, 0.6, GOLD, part=GLOW))
     return p
 
 
@@ -434,7 +508,7 @@ def marquee():
 
 
 def fir(height=12.0):
-    """The market's tall fir: four tiers, a star, and lights wound round it."""
+    """The market's tall fir: four tiers, a star, gold garlands and coloured lights wound round it."""
     k = height / 12.0
     p = [box(0, 0, 0.0, 0.5 * k, 0.5 * k, 1.4 * k, WOOD_DARK)]
     tiers = ((1.2, 4.6, 3.3, 1.5), (3.9, 7.1, 2.6, 1.0), (6.4, 9.4, 1.9, 0.55), (8.7, 11.4, 1.2, 0.0))
@@ -443,27 +517,33 @@ def fir(height=12.0):
     p.append(box(0, 0, 11.2 * k, 0.9 * k, 0.9 * k, 0.9 * k, GOLD, part=GLOW))
     pts = []
     for z0, z1, r0, r1 in tiers:
-        for j, t in enumerate(np.linspace(0.06, 0.9, 16)):
-            a = j * 2.4 + z0
+        for j, t in enumerate(np.linspace(0.04, 0.92, 26)):
+            a = j * 1.45 + z0
             r = (r0 + (r1 - r0) * t) * k + 0.05
             pts.append((r * np.cos(a), r * np.sin(a), (z0 + (z1 - z0) * t) * k))
-    return p + bulbs(pts[0::2], size=0.3 * k) + bulbs(pts[1::4], size=0.3 * k, colour=RED) + bulbs(pts[3::4], size=0.3 * k, colour=_c("events", "bulb_blue"))
+    return p + bulbs(pts[0::2], size=0.3 * k, colour=GOLD) + bulbs(pts[1::2], size=0.3 * k, colour=FAIRY)
 
 
 def roundabout():
-    """A fair's roundabout: a round floor, a striped roof on a drum, lamps round its rim."""
-    p = frustum(0, 0, 0.0, 0.4, 4.0, 4.0, RED, n=12)
-    p += frustum(0, 0, 0.4, 3.3, 0.9, 0.9, CREAM, n=12)
-    p += frustum(0, 0, 3.0, 3.35, 4.3, 4.3, GOLD, n=12)
-    p += frustum(0, 0, 3.35, 5.1, 4.3, 0.3, None, n=12, stripes=(RED, CREAM))
-    p.append(box(0, 0, 5.1, 0.3, 0.3, 0.5, GOLD, part=GLOW))
+    """A fair's roundabout: a step it stands on; and turning on it a round floor, a mirrored drum, horses in three
+    colours on gold poles, a striped roof with a pennant, lamps round its rim."""
+    t = frustum(0, 0, 0.15, 0.45, 4.0, 4.0, RED, n=12)
+    t += frustum(0, 0, 0.45, 3.3, 0.9, 0.9, CREAM, n=12)
+    t += frustum(0, 0, 1.2, 2.4, 0.95, 0.95, None, n=12, stripes=(GOLD, _c("events", "bulb_blue")))
+    t += frustum(0, 0, 3.0, 3.35, 4.3, 4.3, GOLD, n=12)
+    t += frustum(0, 0, 3.35, 5.1, 4.3, 0.3, None, n=12, stripes=(RED, CREAM))
+    t += [box(0, 0, 5.1, 0.1, 0.1, 0.9, GOLD), box(0.35, 0, 5.7, 0.7, 0.06, 0.3, RED), box(0, 0, 5.1, 0.3, 0.3, 0.3, GOLD, part=GLOW)]
     for i in range(12):
         a = i * np.pi / 6
-        p.append(box(3.3 * np.cos(a), 3.3 * np.sin(a), 0.4, 0.08, 0.08, 2.6, GOLD))
+        t.append(box(3.3 * np.cos(a), 3.3 * np.sin(a), 0.45, 0.08, 0.08, 2.55, GOLD))
         if i % 2 == 0:
-            p.append(box(2.6 * np.cos(a + 0.26), 2.6 * np.sin(a + 0.26), 1.0, 0.9, 0.35, 0.7, CANVAS))   # a horse, as a block
-    p += bulbs([(4.4 * np.cos(a), 4.4 * np.sin(a), 3.05) for a in np.arange(0, 2 * np.pi, np.pi / 12)])
-    return p
+            up = 0.95 + 0.5 * (i % 4 == 0)
+            c = (CANVAS, GOLD, _c("events", "bulb_blue"))[i // 2 % 3]
+            x, y = 2.6 * np.cos(a + 0.26), 2.6 * np.sin(a + 0.26)
+            t += [box(x, y, up, 0.9, 0.35, 0.6, c), box(x + 0.4 * np.cos(a + 1.83), y + 0.4 * np.sin(a + 1.83), up + 0.5, 0.3, 0.3, 0.45, c),
+                  box(x, y, up + 0.6, 0.5, 0.36, 0.12, RED)]                                    # a horse, its head, its saddle
+    t += bulbs([(4.4 * np.cos(a), 4.4 * np.sin(a), 3.05) for a in np.arange(0, 2 * np.pi, np.pi / 12)], colour=FAIRY)
+    return frustum(0, 0, 0.0, 0.15, 4.5, 4.5, WOOD_DARK, n=12) + turning(t, 1)
 
 
 def arch():
@@ -514,8 +594,6 @@ STALL_COLOURS = [list(_c("events", "stall_" + n)) for n in ("yellow", "red", "bl
 # what stands on Place Guillaume II: a ride of flying reindeer, a giant slide ridden on a tube, trampolines, and a
 # chalet whose front is an advent calendar. How they are arranged it does not say.
 
-RIDE_BLUE, RIDE_WHITE = _c("events", "ride_blue"), _c("events", "ride_white")
-ADVENT_RED, ADVENT_GREEN, NET = _c("events", "advent_red"), _c("events", "advent_green"), _c("events", "net")
 
 
 def wedge(x0, x1, y0, y1, z0, za, zb, colour, part=None):
@@ -541,21 +619,22 @@ def slide():
 
 
 def reindeer_ride():
-    """The ride of flying reindeer: a round floor, a mast, a striped canopy, and six sleighs each behind its
-    reindeer, some up and some down."""
+    """The ride of flying reindeer: a round floor and a mast; and turning on the mast a striped canopy and six
+    sleighs each behind its reindeer, some up and some down."""
     p = frustum(0, 0, 0.0, 0.35, 5.0, 5.0, ADVENT_RED, n=12)
     p += frustum(0, 0, 0.35, 6.2, 0.5, 0.4, CREAM, n=8)
-    p += frustum(0, 0, 5.6, 7.2, 5.2, 0.3, None, n=12, stripes=(ADVENT_RED, CREAM))
-    p.append(box(0, 0, 7.2, 0.4, 0.4, 0.6, GOLD, part=GLOW))
+    t = frustum(0, 0, 5.6, 7.2, 5.2, 0.3, None, n=12, stripes=(ADVENT_RED, CREAM))
+    t.append(box(0, 0, 7.2, 0.4, 0.4, 0.6, GOLD, part=GLOW))
     for i in range(6):
         a, up = i * np.pi / 3, 1.0 + (1.6 if i % 2 else 0.5)
         c, s = np.cos(a), np.sin(a)
-        p.append(box(3.6 * c, 3.6 * s, up, 1.3, 1.3, 0.7, ADVENT_RED))                     # the sleigh
-        p.append(box(3.6 * c - 1.3 * s, 3.6 * s + 1.3 * c, up + 0.15, 0.7, 0.7, 0.85, WOOD))   # its reindeer, ahead of it
-        p.append(box(3.6 * c - 1.8 * s, 3.6 * s + 1.8 * c, up + 0.9, 0.35, 0.35, 0.4, WOOD_DARK))
-        p.append(box(3.6 * c, 3.6 * s, up + 0.7, 0.07, 0.07, 5.6 - up - 0.7, GOLD))        # the arm it hangs from
-    p += bulbs([(5.3 * np.cos(a), 5.3 * np.sin(a), 5.65) for a in np.arange(0, 2 * np.pi, np.pi / 12)])
-    return p
+        t.append(box(3.6 * c, 3.6 * s, up, 1.3, 1.3, 0.7, (ADVENT_RED, ADVENT_GREEN, GOLD)[i % 3]))                     # the sleigh
+        t.append(box(3.6 * c - 1.3 * s, 3.6 * s + 1.3 * c, up + 0.15, 0.7, 0.7, 0.85, WOOD))   # its reindeer, ahead of it
+        t.append(box(3.6 * c - 1.8 * s, 3.6 * s + 1.8 * c, up + 0.9, 0.35, 0.35, 0.4, WOOD_DARK))
+        t.append(box(3.6 * c - 1.95 * s, 3.6 * s + 1.95 * c, up + 1.0, 0.14, 0.14, 0.14, RED, part=GLOW))           # a red nose
+        t.append(box(3.6 * c, 3.6 * s, up + 0.7, 0.07, 0.07, 5.6 - up - 0.7, GOLD))        # the arm it hangs from
+    t += bulbs([(5.3 * np.cos(a), 5.3 * np.sin(a), 5.65) for a in np.arange(0, 2 * np.pi, np.pi / 12)], colour=FAIRY)
+    return p + turning(t, 1)
 
 
 def trampolines():
@@ -585,43 +664,76 @@ def advent_house():
     return p
 
 
+def beam_y(a, b, width, thick, colour, x=0.0, part=None):
+    """As beam(), in the plane across the model's front: from a to b, each (y, z), `width` along x about `x`."""
+    v, col, _ = beam(a, b, width, thick, colour, y=x)
+    return v[..., [1, 0, 2]], col, part
+
+
+WHEEL = {"R": 15.0, "cz": 17.6, "cabins": 12, "rad_s": 0.1}
+
+
 def big_wheel():
-    """A big wheel of 32 m (Place de la Constitution's): two legs, a rim of 24 pieces with a cabin under every
-    second, a hub, lamps round the rim. It turns in the plane across its front (x is its front)."""
-    R, cz = 15.0, 17.0
-    p = [box(0, s * 6.0, 0.0, 1.0, 1.0, cz, RIDE_WHITE) for s in (-1, 1)]
-    p += [box(0, 0, 0.0, 6.0, 14.0, 0.6, RIDE_WHITE), box(0, 0, cz - 0.5, 1.4, 1.4, 1.0, ADVENT_RED)]
+    """A big wheel of 32 m (Place de la Constitution's): an A-frame before and behind it, an axle; and turning on
+    the axle two rims, twelve spokes and the lamps round the rim, with twelve cabins hanging level from it. It turns
+    in the plane across its front (x is its front)."""
+    R, cz, nc = WHEEL["R"], WHEEL["cz"], WHEEL["cabins"]
+    p = [box(0, 0, 0.0, 6.0, 15.0, 0.6, RIDE_WHITE), box(0, 0, cz - 0.5, 3.4, 1.0, 1.0, STEEL)]
+    for sx in (-1.5, 1.5):
+        p += [beam_y((s * 7.0, 0.6), (0.0, cz), 0.5, 0.6, RIDE_WHITE, x=sx) for s in (-1, 1)]
+    rim = lambda a: (R * np.cos(a), cz + R * np.sin(a))                                   # noqa: E731
+    t = [box(0, 0, cz - 0.8, 1.9, 1.6, 1.6, ADVENT_RED)]
     for i in range(24):
-        a = i * np.pi / 12
-        y, z = R * np.cos(a), cz + R * np.sin(a)
-        p.append(box(0, y, z - 0.25, 0.5, 2.6 if abs(np.sin(a)) > 0.7 else 1.2, 0.5 if abs(np.sin(a)) > 0.7 else 2.6, RIDE_WHITE))
+        a0, a1 = i * np.pi / 12, (i + 1) * np.pi / 12
+        t += [beam_y(rim(a0), rim(a1), 0.22, 0.5, RIDE_WHITE, x=sx) for sx in (-0.75, 0.75)]
         if i % 2 == 0:
-            p.append(box(0, y, z - 2.0, 1.6, 1.4, 1.5, ADVENT_RED if i % 4 else GOLD))
-    p += [box(0, 0, cz - 0.2, 0.3, 2 * R, 0.4, RIDE_WHITE), box(0, 0, cz - R, 0.3, 0.4, 2 * R, RIDE_WHITE)]     # two spokes' lines
-    p += bulbs([(0.4, R * np.cos(a), cz + R * np.sin(a)) for a in np.arange(0, 2 * np.pi, np.pi / 24)], size=0.4)
-    return p
+            t.append(beam_y((0.0, cz), rim(a0), 0.14, 0.22, RIDE_WHITE))
+    t += bulbs([(sx, *rim(a)) for a in np.arange(0, 2 * np.pi, np.pi / 24) for sx in (0.9,)], size=0.42, colour=FAIRY)
+    t += bulbs([(0.9, 0.5 * R * np.cos(a), cz + 0.5 * R * np.sin(a)) for a in np.arange(0, 2 * np.pi, np.pi / 6)], size=0.4, colour=GOLD)
+    turns = [turn_about((0, 0, cz), (1, 0, 0), WHEEL["rad_s"])]
+    out = p + turning(t, 1)
+    cols = (ADVENT_RED, GOLD, RIDE_BLUE, ADVENT_GREEN)
+    for j in range(nc):
+        y, z = rim(j * 2 * np.pi / nc)
+        cab = [box(0, y, z - 2.2, 1.5, 1.5, 1.6, cols[j % 4]), box(0, y, z - 0.6, 1.7, 1.7, 0.18, CREAM),
+               box(0.76, y, z - 1.7, 0.04, 1.1, 0.7, GLASS_LIT, part=903), box(0, y, z - 0.42, 0.08, 0.08, 0.42, STEEL)]
+        out += turning(cab, 2 + j)
+        turns.append(turn_about((0, 0, cz), (1, 0, 0), WHEEL["rad_s"], anchor=(0, y, z)))
+    return out, turns
 
 
 def pyramid():
-    """A Christmas pyramid: three round storeys of wood, each smaller than the one under it, lamps at their rims,
-    and its sails on top."""
-    p = []
-    for z0, z1, r in ((0.0, 3.2, 4.2), (3.2, 6.2, 3.2), (6.2, 8.8, 2.2)):
+    """A Christmas pyramid: three round storeys of wood, each smaller than the one under it, lamps at their rims;
+    in each storey a ring of figures that goes round, the middle one the other way; and its sails turning on top."""
+    p, fig = [], {1: [], 2: []}
+    for n, (z0, z1, r) in enumerate(((0.0, 3.2, 4.2), (3.2, 6.2, 3.2), (6.2, 8.8, 2.2))):
         p += frustum(0, 0, z0, z0 + 0.3, r + 0.4, r + 0.4, WOOD_DARK, n=8)
-        p += frustum(0, 0, z0 + 0.3, z1, r * 0.55, r * 0.55, WOOD, n=8)
-        p += [box((r - 0.2) * np.cos(a), (r - 0.2) * np.sin(a), z0 + 0.3, 0.2, 0.2, z1 - z0 - 0.3, WOOD_PALE) for a in np.arange(0, 2 * np.pi, np.pi / 4)]
-        p += bulbs([((r + 0.3) * np.cos(a), (r + 0.3) * np.sin(a), z0 + 0.4) for a in np.arange(0, 2 * np.pi, np.pi / 8)])
-    p += [box(0, 0, 8.8, 0.3, 0.3, 1.6, WOOD_DARK), box(0, 0, 10.3, 9.0, 0.9, 0.1, WOOD_PALE), box(0, 0, 10.32, 0.9, 9.0, 0.1, WOOD_PALE)]
-    return p
+        p += frustum(0, 0, z0 + 0.3, z1, r * 0.3, r * 0.3, WOOD, n=8)
+        p += [box((r + 0.1) * np.cos(a), (r + 0.1) * np.sin(a), z0 + 0.3, 0.2, 0.2, z1 - z0 - 0.3, WOOD_PALE) for a in np.arange(0, 2 * np.pi, np.pi / 4)]
+        p += bulbs([((r + 0.3) * np.cos(a), (r + 0.3) * np.sin(a), z0 + 0.4) for a in np.arange(0, 2 * np.pi, np.pi / 8)], colour=FAIRY)
+        for i, a in enumerate(np.arange(0.2, 2 * np.pi, np.pi / 3)):                       # the figures, on their plate
+            x, y = r * 0.68 * np.cos(a), r * 0.68 * np.sin(a)
+            c = (RED, CREAM, GOLD, ADVENT_GREEN)[(i + n) % 4]
+            fig[1 + n % 2] += [box(x, y, z0 + 0.36, 0.5, 0.5, 1.0, c), box(x, y, z0 + 1.36, 0.34, 0.34, 0.34, CREAM)]
+        fig[1 + n % 2] += frustum(0, 0, z0 + 0.3, z0 + 0.36, r * 0.85, r * 0.85, WOOD_PALE, n=12)
+    sails = [box(0, 0, 8.8, 0.3, 0.3, 1.6, WOOD_DARK), box(0, 0, 10.3, 9.0, 0.9, 0.1, WOOD_PALE), box(0, 0, 10.32, 0.9, 9.0, 0.1, WOOD_PALE),
+             box(0, 0, 10.4, 0.4, 0.4, 0.4, GOLD, part=GLOW)]
+    return (p + turning(fig[1], 1) + turning(fig[2], 2) + turning(sails, 3),
+            [turn_about((0, 0, 0), (0, 0, 1), 0.3), turn_about((0, 0, 0), (0, 0, 1), -0.3), turn_about((0, 0, 0), (0, 0, 1), 1.1)])
 
 
 def objects():
     """kind -> (parts, the colours an instance may have)."""
-    return {"chalet": (chalet(), []), "market_tent": (market_tent(), []), "fair_stall": (fair_stall(), STALL_COLOURS),
-            "marquee": (marquee(), []), "fir": (fir(), []), "roundabout": (roundabout(), []), "arch": (arch(), []),
+    round_ = [turn_about((0, 0, 0), (0, 0, 1), 0.5)]
+    wheel, wheel_turns = big_wheel()
+    pyr, pyr_turns = pyramid()
+    return {"chalet": (chalet(), CHALET_COLOURS), "market_tent": (market_tent(), []), "fair_stall": (fair_stall(), STALL_COLOURS),
+            "marquee": (marquee(), []), "fir": (fir(), []), "roundabout": (roundabout(), [], round_), "arch": (arch(), []),
             "stage": (stage(), []), "pumpkin": (pumpkin(), []),
-            "slide": (slide(), []), "reindeer_ride": (reindeer_ride(), []), "trampolines": (trampolines(), []),
-            "advent_house": (advent_house(), []), "big_wheel": (big_wheel(), []), "pyramid": (pyramid(), [])}
+            "slide": (slide(), []), "reindeer_ride": (reindeer_ride(), [], [turn_about((0, 0, 0), (0, 0, 1), 0.42)]),
+            "trampolines": (trampolines(), []),
+            "advent_house": (advent_house(), []), "big_wheel": (wheel, [], wheel_turns), "pyramid": (pyr, [], pyr_turns),
+            "light_string": (light_string(), [])}
 
 
 # ---- construction sites (layer 13; v2/layers/works.py) ------------------------------------------------------------
@@ -781,18 +893,18 @@ def furniture():
 
 # ---- meshes ------------------------------------------------------------------------------------------------------
 
-PART_CLASS = {901: "head", 902: "tail", 903: "lit_glass", 913: "glass", 920: "glass", 915: "blue", 940: "glow"}
+PART_CLASS = {901: "head", 902: "tail", 903: "lit_glass", 913: "glass", 920: "glass", 915: "blue", 940: "glow", 941: "twinkle"}
 
 
 def mesh(parts, length=None):
     """Flat faces of a list of boxes: (n, 10) float32 rows x y z, normal, r g b, code (see the module's head).
     length: the model is stretched along x to this length (its boxes' own extent is its length)."""
     rows = []
-    for v, col, part in parts:
+    for v, col, part, *more in parts:
         tint = col[0] == TINT
         c = np.full(3, col[1]) if tint else np.array(col, float) / 255
         cls = PART_CLASS.get(part, "glass" if (not tint and tuple(col) == GLASS) else "paint")
-        code = CLASSES[cls] + (16 if tint else 0)
+        code = CLASSES[cls] + (16 if tint else 0) + 32 * (more[0] if more else 0)
         centre = v.reshape(-1, 3).mean(axis=0)
         # a box's faces without its underside (never seen), or a part given as its faces (faces())
         for q in (v if v.ndim == 3 else [v[list(f)] for f in FACES[1:]]):
@@ -826,12 +938,15 @@ def build_all():
     """Every model: (the mesh of all, their list). A vehicle is stretched to the simulation's length; an object's
     size is its own box."""
     out, info, first = [], [], 0
-    for kind, (parts, colours) in {**vehicles(), **objects(), **furniture(), **site_objects()}.items():
+    for kind, (parts, colours, *more) in {**vehicles(), **objects(), **furniture(), **site_objects()}.items():
         M = mesh(parts, SIZES[kind][0] if kind in SIZES else None)
         lo, hi = extent(M)
         size = list(SIZES[kind]) if kind in SIZES else [round(float(v), 3) for v in hi - lo]
+        turns = more[0] if more else []
+        if len(turns) > MAX_TURNS or int((M[:, 9] // 32).max()) > len(turns):
+            raise ValueError(f"{kind}: {len(turns)} turning parts, and a part of number {int((M[:, 9] // 32).max())}")
         info.append({"kind": kind, "first": first, "count": len(M), "size": size, "colours": colours,
-                     "box": [[round(float(v), 3) for v in lo], [round(float(v), 3) for v in hi]]})
+                     "box": [[round(float(v), 3) for v in lo], [round(float(v), 3) for v in hi]], "turns": turns})
         out.append(M)
         first += len(M)
     return np.concatenate(out), info

@@ -45,6 +45,7 @@ export interface LightState {
   xray?: boolean;          // tunnel view on
   bare?: boolean;          // the broadleaved trees have no leaves (mid November to the end of March)
   water?: number;          // the moving water's clock (s); undefined or with ?off=flow: the water stands as the art has it
+  clock?: number;          // the clock of what turns and twinkles (s): a ride's turning parts, a festive bulb; undefined: they stand
   cut?: string[];          // the landmarks whose cutaway is on
 }
 /** deep: per vehicle, 1 when it is in a tunnel past its portal (tunnel view draws those in their tube). */
@@ -57,6 +58,9 @@ export interface VehicleInstances { count: number; inst: Float32Array; size: Flo
   model?: Uint8Array; tint?: Float32Array }
 /** A run of instances of one model in an instance buffer (eight floats each: E, N, z, heading; r, g, b, scale). */
 export type ModelRun = [model: number, first: number, count: number];
+/** A model's turning part (v2/layers/models.py, "What turns"): about `axis` through `pivot`, rad_s radians a second;
+ * with an anchor, the part is carried round level by it. */
+export interface ModelTurn { pivot: number[]; axis: number[]; rad_s: number; anchor: number[] | null }
 export const DEBUG_XID = 6, DEBUG_XDEPTH = 7;
 const VEH_COLOURS = new Float32Array([[0.78, 0.22, 0.2], [0.2, 0.36, 0.62], [0.92, 0.9, 0.86], [0.22, 0.24, 0.26], [0.85, 0.72, 0.25],
   [0.82, 0.16, 0.18], [0.86, 0.86, 0.84], [0.35, 0.55, 0.3]].flat());
@@ -129,6 +133,8 @@ export class Compositor {
   private tiltBuf: WebGLBuffer; private tiltScratch = new Float32Array(4096);
   // an event's objects (layer 13): they stand still, so their instances are uploaded once
   private objects: { buf: WebGLBuffer; runs: ModelRun[]; key: string; inst: Float32Array } | null = null;
+  private modelTurns: ({ P: Float32Array; A: Float32Array; Q: Float32Array } | null)[] = [];
+  private clock = 0;       // what turns and twinkles: its seconds (LightState.clock)
   private gbuf!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
   private litbuf!: { fb: WebGLFramebuffer; fbDepth: WebGLFramebuffer; color: WebGLTexture };
   // the kept shadows: two targets (one is read while the other is written), which holds the last frame's, the view
@@ -814,8 +820,17 @@ export class Compositor {
   }
 
   /** The models' mesh: ten floats a vertex, and each model's first vertex and count. */
-  setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = []) {
+  setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = [], turns: ModelTurn[][] = []) {
     this.modelSize = sizes; this.modelKind = kinds;
+    // a model's turning parts as MODEL_VS takes them: sixteen pivots (w: 1 turns, 2 carried), axes (w: speed), anchors
+    this.modelTurns = turns.map((T) => {
+      if (!T || !T.length) return null;
+      const P = new Float32Array(64), A = new Float32Array(64), Q = new Float32Array(64);
+      T.slice(0, 16).forEach((t, i) => {
+        P.set([...t.pivot, t.anchor ? 2 : 1], i * 4); A.set([...t.axis, t.rad_s], i * 4); Q.set([...(t.anchor ?? [0, 0, 0]), 0], i * 4);
+      });
+      return { P, A, Q };
+    });
     queueMicrotask(() => this.lampModels());              // (after the mesh below is set)
     const gl = this.gl;
     const buf = gl.createBuffer()!;
@@ -864,6 +879,7 @@ export class Compositor {
     this.setView(p, view); this.setCam(p);
     p.f("uEps", eps);
     p.f("uLayer", layer);
+    p.f("uClock", this.clock);
     const loc = (n: string) => gl.getAttribLocation(p.p, n);
     const aPos = loc("aPos"), aNrm = loc("aNrm"), aCol = loc("aCol"), aInst = loc("aInst"), aTint = loc("aTint"), aTilt = loc("aTilt");
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
@@ -885,6 +901,11 @@ export class Compositor {
         gl.bindBuffer(gl.ARRAY_BUFFER, tilt);
         gl.vertexAttribPointer(aTilt, 1, gl.FLOAT, false, 4, first * 4);
         gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+      }
+      const T = this.modelTurns[m];
+      if (T) {
+        gl.uniform4fv(gl.getUniformLocation(p.p, "uTurnP"), T.P); gl.uniform4fv(gl.getUniformLocation(p.p, "uTurnA"), T.A);
+        gl.uniform4fv(gl.getUniformLocation(p.p, "uTurnQ"), T.Q);
       }
       gl.drawArraysInstanced(gl.TRIANGLES, mesh.first[m], mesh.count[m], count);
     }
@@ -974,6 +995,7 @@ export class Compositor {
   render(view: View, st: LightState, veh: VehicleInstances | null) {
     const gl = this.gl, cfg = this.cfg;
     this.bare = !!st.bare && !!this.idx.layers.trees_bare && !!this.idx.layers.far_bare && !st.off.has("bare");
+    this.clock = st.clock ?? 0;
     this.frameNo++;
     const z = this.level(view);
     const size = 512 * levelScale(this.idx, z);
@@ -1217,6 +1239,8 @@ export class Compositor {
       p.f("uSeasonSat", s.sat);
       // (the winter's brown is for crowns that stand in for bare ones; with the bare trees drawn, what has a crown is a conifer)
       p.f("uWinter", seasonsOn && st.season === "winter" && !this.bare ? 1 : 0);
+      p.f("uTwinkle", cfg.night.lights?.twinkle?.[0] ?? 1, cfg.night.lights?.twinkle?.[1] ?? 0, this.clock);
+      p.f("uBare", this.bare ? 1 : 0, cfg.seasons.snow_on_models ?? 1, cfg.seasons.snow_on_ways ?? 1);
       p.f("uSnow", seasonsOn && st.snow ? 1 : 0);
       p.f("uSnowCos", cfg.seasons.snow_cos);
       p.f("uPaper", paper[0], paper[1], paper[2]);
@@ -1362,6 +1386,7 @@ export class Compositor {
       const lk = cfg.look;
       p.f("uLook", lk.sat_max, lk.lum_min, lk.lum_max, lk.ink_depth_m);
       p.f("uInkCos", lk.ink_normal_cos);
+      p.f("uLimbInk", this.bare ? (lk.limb_ink ?? 0) : 0);
       p.f("uInkMin", 4 * this.idx.camera.mpp / view.scale);
       // the ink darkens with the light (one colour per frame, so the pass stays a fixed transform)
       const inkScale = 1 - 0.6 * nightFactor(cfg, st.el);

@@ -10,12 +10,28 @@
      {"one": "slide", "at": [77322, 75128], "face": 0, "within": 10},
      {"one": "reindeer_ride", "at": [77310, 75104], "within": 10},
      {"one": "advent_house", "at": [77360, 75124], "face": -45, "within": 10},
-     {"one": "trampolines", "at": [77360, 75098], "face": 45, "within": 10}
+     {"one": "trampolines", "at": [77360, 75098], "face": 45, "within": 10},
+     {"one": "light_string", "at": [77336, 75128], "face": 90, "within": 8},
+     {"one": "light_string", "at": [77346, 75106], "face": 0, "within": 8},
+     {"one": "light_string", "at": [77322, 75096], "face": 90, "within": 8},
+     {"one": "light_string", "at": [77372, 75112], "face": 0, "within": 8},
+     {"one": "fir", "at": [77342, 75092], "scale": 0.3, "within": 6},
+     {"one": "fir", "at": [77348, 75132], "scale": 0.3, "within": 6},
+     {"one": "fir", "at": [77300, 75120], "scale": 0.3, "within": 6}
    ]},
    {"name": "Place d'Armes", "at": [77181.5, 75183], "layout": [
      {"ring": "chalet", "at": [77181.5, 75183], "radius": 12.5, "count": 10, "face": "in"},
      {"ring": "chalet", "at": [77181.5, 75183], "radius": 23.0, "count": 18, "face": "in"},
-     {"row": "chalet", "from": [77217, 75172], "to": [77217, 75196], "every": 4.4, "face": 180}
+     {"row": "chalet", "from": [77217, 75172], "to": [77217, 75196], "every": 4.4, "face": 180},
+     {"one": "fir", "at": [77207, 75184], "scale": 0.6, "within": 6},
+     {"one": "arch", "at": [77224, 75166], "face": -90, "within": 8},
+     {"one": "light_string", "at": [77207, 75172], "face": 90, "within": 6},
+     {"one": "light_string", "at": [77207, 75197], "face": 90, "within": 6},
+     {"one": "light_string", "at": [77181, 75205], "face": 90, "within": 8},
+     {"one": "light_string", "at": [77181, 75161], "face": 90, "within": 8},
+     {"one": "light_string", "at": [77158, 75183], "face": 0, "within": 8},
+     {"one": "fir", "at": [77166, 75200], "scale": 0.3, "within": 6},
+     {"one": "fir", "at": [77166, 75166], "scale": 0.3, "within": 6}
    ]},
    {"name": "Place de la Constitution", "at": [77196, 74960], "keep_out": [[77196, 74960, 13.0], [77149, 74990, 4.0], [77149, 74984, 4.0], [77152, 74980.5, 4.0], [77158, 74981, 4.0], [77164, 74981, 4.0], [77170, 74981, 4.0], [77176, 74981, 4.0], [77181, 74982, 4.0], [77187, 74982, 4.0], [77190, 74986, 4.0], [77192, 74992, 4.0]], "layout": [
      {"one": "big_wheel", "at": [77156, 74960], "face": -35, "within": 20},
@@ -26,7 +42,16 @@
      {"one": "roundabout", "at": [77180, 74944], "within": 10},
      {"one": "roundabout", "at": [77212, 74942], "within": 10},
      {"one": "roundabout", "at": [77178, 74968], "within": 10},
-     {"one": "roundabout", "at": [77213, 74976], "within": 8}
+     {"one": "roundabout", "at": [77213, 74976], "within": 8},
+     {"one": "arch", "at": [77206, 74986], "face": 90, "within": 8},
+     {"one": "light_string", "at": [77170, 74940], "face": 54.5, "within": 8},
+     {"one": "light_string", "at": [77186, 74930], "face": 54.5, "within": 8},
+     {"one": "light_string", "at": [77212, 74934], "face": 119.6, "within": 8},
+     {"one": "light_string", "at": [77226, 74948], "face": 119.6, "within": 8},
+     {"one": "light_string", "at": [77196, 74944], "face": 90, "within": 8},
+     {"one": "fir", "at": [77178, 74958], "scale": 0.3, "within": 6},
+     {"one": "fir", "at": [77214, 74956], "scale": 0.3, "within": 6},
+     {"one": "fir", "at": [77196, 74926], "scale": 0.3, "within": 6}
    ]}]},
   {"id": "winterkidsVillage", "name": "Winterkids Village", "rule": "winterkidsVillage", "season": "winter", "hour": 15.0,
    "note": "From 19 December the Winterkids have their village on the same square (workshops, shows and readings, 11 to 18 h): a row of chalets. Their number is not published.",

@@ -285,6 +285,13 @@ const pixels = () => page.evaluate(() => {
       const qw = `hour=13&date=${DATE}&x=64080&y=34380&z=1&off=vehicles`;
       res.models.water = { moving: await differ(qw), still: await differ(`${qw},flow`) };
     }
+    // C18: what turns, turns (a ride's turning parts, by day: Place de la Constitution's big wheel and roundabouts in
+    // December), and the festive bulbs twinkle at dusk; with ?nosim everything stands (the same frame twice)
+    if (await page.evaluate(() => (window.__v2.models ?? []).some((m) => (m.turns ?? []).length > 0))) {
+      const qr = `date=2026-12-05&x=59056&y=32780&z=1&off=vehicles,flow,lamps`;
+      res.models.rides = { turning: await differ(`hour=13&${qr}`), twinkling: await differ(`hour=18.5&${qr}`),
+        still: await differ(`nosim&hour=13&${qr}`) + await differ(`nosim&hour=18.5&${qr}`) };
+    }
     await go(`hour=23&date=${DATE}&simtime=600`, { vehicles: true });
     res.models.vehicle_lamps = await page.evaluate(() => { const v = window.__v2.vehicles; let n = 0; for (let i = 0; i < v.count; i++) if (v.lamps[i]) n++; return { vehicles: v.count, with_lamps: n }; });
   }
@@ -405,7 +412,7 @@ async function shot(q) { await go(`nosim&date=${DATE}&x=${x0 + W / 2}&y=${y0 + H
   let n = 0, plain;
   {
     const cls = await shot("hour=13&off=trees&debug=layer");
-    const s = await shot("hour=13&season=summer&off=trees"), au = await shot("hour=13&season=autumn&off=trees"), wi = await shot("hour=13&season=winter&off=trees");
+    const s = await shot("hour=13&season=summer&off=trees"), au = await shot("hour=13&season=autumn&off=trees"), wi = await shot("hour=13&season=winter&snow=0&off=trees");
     for (let k = 0; k < s.length; k += 4) if (!green(code(cls, k)) && (differs(au, s, k) || differs(wi, s, k))) n++;
     plain = wi;
   }
@@ -417,7 +424,7 @@ async function shot(q) { await go(`nosim&date=${DATE}&x=${x0 + W / 2}&y=${y0 + H
   res.season_outside = n;
   {
     // the bare trees' own pixels, and the 2 px beside them that the scaling of the tiles to the screen blends
-    const cls = await shot("hour=13&season=winter&debug=layer"), wi = await shot("hour=13&season=winter");
+    const cls = await shot("hour=13&season=winter&snow=0&debug=layer"), wi = await shot("hour=13&season=winter&snow=0");
     const cw = await page.evaluate(() => document.getElementById("map").width), ch = cls.length / 4 / cw;
     const near = new Uint8Array(cw * ch);
     let trees = 0;
@@ -440,7 +447,7 @@ async function shot(q) { await go(`nosim&date=${DATE}&x=${x0 + W / 2}&y=${y0 + H
   // Place Guillaume II at 12:30 on 21 December, the sun 17 degrees up: the light on the ground (the frame over the
   // ground's own colour, by brightness), where the sun reaches it and where it does not. The light pass alone, on
   // ground that is not green (a season changes the green ground's own colour).
-  const at = `nosim&date=2026-12-21&hour=12.5&x=60721&y=32696&z=1&off=look,labels,vehicles,night,events,works,lamps,seasons`;
+  const at = `nosim&snow=0&date=2026-12-21&hour=12.5&x=60721&y=32696&z=1&off=look,labels,vehicles,night,events,works,lamps,seasons`;
   const frame = async (q) => { await go(at + q, { vehicles: false }); return pixels(); };
   const lit = await frame(""), alb = await frame("&debug=albedo"), sh = await frame("&debug=shadow"), cls = await frame("&debug=layer");
   const lum = (a, k) => (0.2126 * a[k] + 0.7152 * a[k + 1] + 0.0722 * a[k + 2]) / 255;

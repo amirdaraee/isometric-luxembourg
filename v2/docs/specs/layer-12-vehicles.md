@@ -77,6 +77,15 @@ clock on their matched track. Now also:
 - *Who may drive where.* v1's access rules (`v2/data/scene/access.py`): private and destination-only streets,
   bus-only roads, bus lanes against a one-way street. The v2 data had left them out, and every street was a
   through road.
+  **Where normal cars cannot go (the owner, 2 Dec 2026: "some parts of the city, normal cars cannot go").** Two
+  changes. A living street (a zone de rencontre: walkers first, 20 km/h) is no way through: a car is on it only
+  to reach a place on it, as on a street tagged for its residents. The Montée du Grund, the Rue Sigefroi and the
+  Boulevard de l'Alzette carry no such tag in the map's data and had through traffic (1.7 km of the area's
+  streets). And a street only its residents and their callers may drive has a quarter of its kind's cars
+  (`traffic.ts` DEST_SHARE; v1: a half), so the old town and the valley quarters are quiet beside the streets
+  round them. Not known to the data, and not done: a street closed by a bollard (the map's data here holds ways,
+  not the barriers on them), and hours (the Bisserweg, a walkers' street by night; the Rives de Clausen, closed
+  on four evenings a week: both only in a note's words).
 - *The funicular* is in no timetable ("automatic and runs independently of train or tram timetables",
   transports.public.lu). Its published rhythm is written out as each cabin's day: a run of 63 seconds, 140 seconds
   of waiting, two cabins on one rope passing in the loop, the second line at peak hours. Its hours are not
