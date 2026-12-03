@@ -181,13 +181,16 @@ def _detail(area):
 # them, so none is built again when one changes (graph.JsonPart; tested in v2/build/tests/test_graph.py).
 MODEL_PAINTS = ("vehicles", "events", "monuments", "furniture", "works")
 VIEWER_LIGHT = ("night", "water", "cutaway", "seasons", "xray", "moving", "airy", "weather")
+# The palette's groups only the cutaways paint with (v2/layers/cutaways.py, interiors.py): the cutaway stages take
+# them, no other tile stage does.
+CUTAWAY_PAINTS = ("cutaway",)
 
 
 def _layer_raw(area):
     from v2.config import CONFIG
     from v2.build.graph import JsonPart
     from v2.layers.tunnels import CASEMATES
-    return [JsonPart(CONFIG / "palette.json", MODEL_PAINTS), JsonPart(CONFIG / "light.json", VIEWER_LIGHT), CONFIG / "camera.json",
+    return [JsonPart(CONFIG / "palette.json", MODEL_PAINTS + CUTAWAY_PAINTS), JsonPart(CONFIG / "light.json", VIEWER_LIGHT), CONFIG / "camera.json",
             CONFIG / "tree_species.json", CASEMATES]   # the casemates' model: its gun branches' openings are drawn on the rock
 
 
@@ -312,7 +315,9 @@ def phase3_cutaways() -> list:
         return dict(cw.stage_params(area), g1={k: g1[k] for k in ("shadow_photo_sun", "detector_queries", "detector_score",
                                                                  "detector_box_m")})
     # a painted interior (python -m v2.bakeoff adopt) is an input: a new painting makes a new build of the layer
-    raw = lambda area: (_layer_raw(area) + [cw.CUTS, REPO / "v2/data/structures/landmark_styles.json"]  # noqa: E731
+    from v2.build.graph import JsonPart
+    from v2.config import CONFIG
+    raw = lambda area: (_layer_raw(area) + [JsonPart(CONFIG / "palette.json", MODEL_PAINTS), cw.CUTS, REPO / "v2/data/structures/landmark_styles.json"]  # noqa: E731
                         + (sorted(p for p in cw.PAINTINGS.iterdir() if p.is_file()) if cw.PAINTINGS.is_dir() else []))
     return [
         Stage("layer_cutaways", cw.layer_cutaways, deps=("scene",), params=cw.stage_params, code=LAYER_CODE, raw=raw,

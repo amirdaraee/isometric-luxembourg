@@ -147,4 +147,7 @@ def test_what_the_tile_stages_leave_out_of_their_keys_no_tile_code_reads():
             bad.append((rel, "paints", paints.search(src).group(1)))
         if light.search(src):
             bad.append((rel, "light", light.search(src).group(1)))
+        cut = re.search(r'(?:\bpal|\b_c|palette_cfg\(\)\s*\[)\(?\s*"(%s)"' % "|".join(stages.CUTAWAY_PAINTS), src)
+        if cut and rel not in ("v2/layers/cutaways.py", "v2/layers/interiors.py"):
+            bad.append((rel, "cutaway paints", cut.group(1)))
     assert not bad, bad
