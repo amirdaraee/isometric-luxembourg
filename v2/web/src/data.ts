@@ -10,6 +10,8 @@ import { limiter, retry } from "./loadq.ts";
 export interface LayerIndex { levels: number; tiles: Record<string, Record<string, number>>; files: string[]; from_zoom?: number; k_step?: number }
 export interface ReleaseIndex {
   area: string;
+  /** the files kept deflated beside themselves (<name>.z) */
+  packed?: string[];
   camera: { origin_en: [number, number]; elevation_deg: number; mpp: number; frame: { sx0: number; sy1: number };
     v1_offset_px: [number, number] };
   tile_px: number;
@@ -101,7 +103,12 @@ function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => 
   return load(async () => read(await retry(() => fetch(BASE + name))), wanted, rank);
 }
 
+// The files the release keeps deflated beside themselves (index.json "packed": <name>.z), read as such.
+let packed = new Set<string>();
+export function setPacked(names: string[] | undefined) { packed = new Set(names ?? []); }
+
 export function fetchJSON<T>(name: string): Promise<T> {
+  if (packed.has(name)) return fetchBytes(name).then((b) => JSON.parse(new TextDecoder().decode(b)) as T);
   return get(name, (r) => {
     if (!r.ok) throw new Error(`${name}: ${r.status}`);
     return r.json() as Promise<T>;
@@ -109,9 +116,12 @@ export function fetchJSON<T>(name: string): Promise<T> {
 }
 
 export function fetchBytes(name: string): Promise<ArrayBuffer> {
-  return get(name, (r) => {
+  const z = packed.has(name);
+  return get(z ? name + ".z" : name, async (r) => {
     if (!r.ok) throw new Error(`${name}: ${r.status}`);
-    return r.arrayBuffer();
+    if (!z) return r.arrayBuffer();
+    const u = await inflate(await r.arrayBuffer());
+    return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
   });
 }
 

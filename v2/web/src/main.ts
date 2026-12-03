@@ -1,7 +1,7 @@
 // The v2 viewer: navigation, the clock, the compositor, the simulation, labels and hover.
 // Test hooks for the headless checks live on window.__v2 (scripts/viewer_checks.mjs).
 
-import { BASE, fetchBin, fetchBytes, fetchJSON, inflate, undelta, levelScale, type ReleaseIndex } from "./data.ts";
+import { BASE, fetchBin, fetchBytes, fetchJSON, inflate, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
@@ -29,6 +29,7 @@ window.__v2 = hooks;
 
 async function main() {
   const idx = await fetchJSON<ReleaseIndex>("index.json");
+  setPacked(idx.packed);
   const comp = new Compositor(canvas, idx);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const size = () => comp.resize(Math.round(canvas.clientWidth * dpr), Math.round(canvas.clientHeight * dpr));
@@ -213,6 +214,8 @@ async function main() {
   };
   // ------------------------------------------------------------------ vehicles
   let veh: Vehicles | null = null;
+  let vehOn = false;                           // the warm-up done: the vehicles are shown and step
+  const WARM_MS = 8;
   const loadVehicles = async () => {
     const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json")]);
     veh = new Vehicles(vd, td, params.seed ?? 20240607,
@@ -220,10 +223,17 @@ async function main() {
     if (models) veh.setModels(models);
     veh.tunnels = tunnels;
     // fill the streets: run the simulation for a while first
+    // the warm-up in slices of at most WARM_MS a frame: 6,000 steps at once stopped the page for a second
     const warm = params.nosim ? Math.min(params.simtime, 600) : params.simtime;
-    for (let t = 0; t < warm; t += 0.1) veh.step(0.1, st.hour);
-    veh.update(luxSeconds(now()), luxDayMask(now()));
-    hooks.vehicles = veh;
+    const v = veh;
+    for (let t = 0; t < warm;) {
+      const s0 = performance.now();
+      while (t < warm && performance.now() - s0 < WARM_MS) { v.step(0.1, st.hour); t += 0.1; }
+      if (t < warm) await new Promise((r) => requestAnimationFrame(r));
+    }
+    v.update(luxSeconds(now()), luxDayMask(now()));
+    hooks.vehicles = v;
+    vehOn = true;
     dirty = true;
   };
   // ------------------------------------------------------------------ tunnel view: the tubes
@@ -336,7 +346,7 @@ async function main() {
   // ------------------------------------------------------------------ drawing
   const draw = () => {
     const t = performance.now();
-    comp.render(view, st, probes ?? (veh && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps, tilt: veh.tilt,
+    comp.render(view, st, probes ?? (veh && vehOn && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps, tilt: veh.tilt,
       ...(models ? { model: veh.model, tint: veh.tint } : {}) } : null));
     hooks.lastFrameMs = performance.now() - t;
     hooks.xrayDrawn = !!st.xray;
@@ -372,7 +382,7 @@ async function main() {
     const t = performance.now();
     const dt = Math.min((t - lastT) / 1000, 0.1);
     lastT = t;
-    if (veh && !params.nosim && !off.has("vehicles")) {
+    if (veh && vehOn && !params.nosim && !off.has("vehicles")) {
       if (hourOverride === null && t - sunAt >= SUN_MS) { sunAt = t; updateSun(); }
       const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (t - t0) / 1000) % 86400;
       veh.step(dt, st.hour, sec, luxDayMask(now()));
