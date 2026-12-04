@@ -320,11 +320,13 @@ def phase3_cutaways() -> list:
     raw = lambda area: (_layer_raw(area) + [JsonPart(CONFIG / "palette.json", MODEL_PAINTS), cw.CUTS, REPO / "v2/data/structures/landmark_styles.json"]  # noqa: E731
                         + (sorted(p for p in cw.PAINTINGS.iterdir() if p.is_file()) if cw.PAINTINGS.is_dir() else []))
     return [
-        Stage("layer_cutaways", cw.layer_cutaways, deps=("scene",), params=cw.stage_params, code=LAYER_CODE, raw=raw,
+        # interiors.py: the furnished rooms (4 Dec 2026: left out of the key, a change to it built nothing)
+        Stage("layer_cutaways", cw.layer_cutaways, deps=("scene",), params=cw.stage_params,
+              code=LAYER_CODE + ("v2.layers.interiors",), raw=raw,
               doc="landmark cutaways: the cut models' tiles (placeholder interior), opening masks and paint inputs"),
         Stage("check_cutaways", cc.check_cutaways, deps=("layer_cutaways", "layer_buildings", "layer_ground", "scene"),
               kind="check", params=check_params, raw=raw,
-              code=LAYER_CODE + ("v2.layers.cutaways", "v2.checks.framework", "v2.checks.line_checks"),
+              code=LAYER_CODE + ("v2.layers.cutaways", "v2.layers.interiors", "v2.checks.framework", "v2.checks.line_checks"),
               doc="K0-K6: the cut matches the model, the interior stays in its mask, flat light, depth, off means off"),
         Stage("check_cutaways_view", cv.check_cutaways_view, deps=("release", "scene"), kind="check",
               params=lambda area: {**_art(area), "g3": {k: v for k, v in params()["g3"].items() if k.startswith("cutview_")}},

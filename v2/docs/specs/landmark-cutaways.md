@@ -317,4 +317,21 @@ show. `v2/layers/interiors.py`, by one rule from what the building is (cutaways.
   table with gilt chairs or two settees, a chandelier, a portrait), the attics plain rooms (a desk, bookcases);
   the abbey's are exhibition rooms (panels, a display case, benches), and its church has pews and an altar.
 - New paints in the palette's `cutaway` group; a new class `furniture` (45, KIND 8), part of the opening.
+- **Under the roof:** every piece and every low wall is cut down to the ceiling at its corners and middle (the
+  next slab, or the roof there less its thickness), and left out under 5 cm. (The first build, 4 Dec 2026: the
+  stubs and a bookcase stood up through the palace's and the abbey's sloping roofs; K5f found them.)
+
 Nothing of it is the buildings' real plan. The cathedral keeps its painted interior.
+
+**The checks of a furnished interior** (4 Dec 2026). The furniture and the low walls are not the building's own
+surface, and the rooms are not one colour per kind of face, so three gates read them so:
+- **K5f** Every furniture pixel stands in the rooms: within 1 cm of the hollow inside or the slice's space, and not
+  within 1 cm of the open air (outside every footprint, or over a roof): 0 that do not. A gap between the raw roof's
+  triangles is not open air (the first run: 12 pixels of partitions 8 to 14 m inside the palace and the abbey,
+  a crack of the roof 6 mm beside them). K2c and K5b leave out the furniture's pixels
+  and the low walls' (inside-wall pixels in the rooms but not on the building's surface).
+- **K3** No baked light: every pixel of the interior away from the edges and the ink is one of the palette's
+  `cutaway` paints, or a wallpaper stripe's 0.93 of one, within 2 of 255 per channel: 0 that are not. The ink is
+  what is darker than something within 2 px (the soft lines round a doorway are 3 px wide). (Light and
+  shadow would make other colours.) The faces-turned-different-ways measure is reported, not held: the rooms
+  differ in paint.
