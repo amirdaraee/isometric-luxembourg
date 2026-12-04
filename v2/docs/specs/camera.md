@@ -27,6 +27,19 @@ overrides it for one build) is the number of art pixels across one map pixel:
 | 1 (draft) | 0.125 m | day-to-day work: a quick build of an area |
 | 2 (fine, the default) | 0.0625 m | what is looked at and what is published |
 
+**Heading** (the map turns, `camera.heading()`, `web/src/heading.ts`). The camera can stand in four places, a
+quarter turn counter-clockwise each: south-east (heading 0: everything above, to the last bit), north-east (1),
+north-west (2), south-west (3). A heading turns the plan by −90° times it before heading 0's formulas, so every sum
+stays exact (the cosine and sine are 0 or ±1). Each heading has its own frame of map pixels (`frame()`: heading 0's
+is the table's; the others are the commune's extent seen that way, in whole 512 m frames from the origin) and is a
+release of its own, built with `V2_HEADING=<h>` and served beside the first as `h<h>/`. What is drawn for a view
+differs by heading (the tiles, the windows, the labels, the tubes, a painted interior: a painting is of one heading
+and is used for it alone); what the world holds is shared (the shadows' height map, the vehicles, the models, the
+lamps, the events). A turned camera's depths can all be below 0, so an empty pixel's depth is a sentinel
+(`NO_DEPTH` in the shaders), never "below 0". The viewer turns with Q and E or the two buttons by the compass,
+keeping the world point at the middle of the screen; the address keeps `?heading=` (its x and y are that heading's
+map pixels).
+
 A map pixel is the unit of places: the scene's stored positions, the viewer's address (`?x=&y=&z=`), labels, notes
 and a release's `extent_px`. It does not change with the detail, so a link shows the same place at either. An art
 pixel is the unit of drawing: every layer tile, and everything the layer stages and the tile checks measure

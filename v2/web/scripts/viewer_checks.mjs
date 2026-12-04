@@ -77,12 +77,16 @@ const pixels = () => page.evaluate(() => {
   const ctx3 = await browser.newContext({ viewport: { width: 2552, height: 1278 }, deviceScaleFactor: 2 });
   const p3 = await ctx3.newPage();
   let requests = 0, failed = 0;
+  const failedUrls = [];
   p3.on("request", () => requests++);
-  p3.on("requestfailed", () => failed++);
+  // a HEAD (the turn's look for the other headings, src/main.ts) carries no body, and the browser reports it aborted
+  // when its answer did come: it is listed, not counted
+  p3.on("requestfailed", (r) => { if (r.method() !== "HEAD") failed++; if (failedUrls.length < 10) failedUrls.push(`${r.method()} ${r.url().replace(base, "")}: ${r.failure()?.errorText}`); });
   await p3.goto(base + `?noui&nosim&x=62900&y=33750&z=0.5&hour=13&date=${DATE}`);
   let timed_out = false;
   try {
-    await p3.waitForFunction(() => window.__v2 && (window.__v2.error || (window.__v2.shadowsReady && window.__v2.missing() === 0)),
+    await p3.waitForFunction(() => window.__v2 && (window.__v2.error || (window.__v2.shadowsReady && window.__v2.missing() === 0
+      && window.__v2.headings !== undefined)),                     // and the turn's look for the other headings done
       null, { timeout: 120000 });
   } catch { timed_out = true; }
   res.large = await p3.evaluate(() => {
@@ -92,7 +96,7 @@ const pixels = () => page.evaluate(() => {
     return { tiles, tiles_waiting: waiting, view_tiles_missing: v.missing(), shadows: !!v.shadowsReady,
       first_view_s: v.firstViewMs ? v.firstViewMs / 1000 : null, error: v.error ?? null };
   });
-  Object.assign(res.large, { requests, requests_failed: failed, timed_out, viewport: "2552x1278 CSS px, device pixel ratio 2" });
+  Object.assign(res.large, { requests, requests_failed: failed, failed_urls: failedUrls, timed_out, viewport: "2552x1278 CSS px, device pixel ratio 2" });
   await ctx3.close();
 }
 // ---------------------------------------------------------------- a laptop's screen (C7 to C10)

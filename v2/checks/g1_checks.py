@@ -945,6 +945,8 @@ def check_viewer(ctx):
     L = V["large"]
     rep.at_most("C5", f"a large window's first view ({L['viewport']}): requests the browser refused or the network failed",
                 L["requests_failed"], 0)
+    if L.get("failed_urls"):
+        rep.info("C5d", "the same view: the requests that failed (the first ten)", L["failed_urls"])
     rep.at_most("C5b", "the same view: its tiles not loaded, the shadow map counted as one",
                 L["view_tiles_missing"] + L["tiles_waiting"] + (0 if L["shadows"] else 1) + (1 if L["timed_out"] or L["error"] else 0), 0)
     rep.info("C5c", "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",

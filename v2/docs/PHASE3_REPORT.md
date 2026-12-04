@@ -5607,3 +5607,53 @@ viewer.
 
 - The stall of one upload (55.2), to be measured on a quiet laptop.
 - In the abbey's north room, rows of thin brown marks across the far wall: seen at three times, not yet explained.
+
+## 56. The map turns
+
+The owner, 3 Dec 2026: "I want the ability to be able to rotate the map like rio map". Asked, they chose four
+directions, a quarter turn at a time, with buttons and keys and a smooth turn, one more direction built first to
+check it.
+
+### 56.1 Four cameras
+
+The camera stands in the south-east as before (heading 0) or a quarter turn further counter-clockwise each: the
+north-east (1), the north-west (2), the south-west (3) (`camera.md`, "Heading"). A heading turns the plan by −90°
+times it before heading 0's formulas, so the sums stay exact and heading 0 is the map it was, to the last bit. Each
+heading is a release of its own, built with `V2_HEADING=<h>` (about 58 minutes of stage time on the laptop, 29 MB of
+release) and served beside the first as `h<h>/`. What is drawn for a view is built again for each (the tiles, the
+windows, the labels, the tubes); what the world holds is shared (the shadows' height map, the vehicles, the models,
+the lamps, the events).
+
+![The four directions: from the south-east, the north-east, the north-west and the south-west](img/test_a_rotation.jpg)
+
+### 56.2 The turn
+
+Q and E, or the two buttons on either side of the compass, turn the map a quarter. The point at the middle of the
+screen stays there: its place in the world is found from the depth under it, and the new heading's view is set on
+it. The frame before the turn spins out over the new one, the ground turning about the middle (650 ms, none with
+reduced motion), and the compass's needle turns with it. A turn and a turn back come within 3 m of where they
+started. The address keeps the heading (`?heading=`); its x and y are that heading's map pixels. Measured on the
+laptop, a turn from the south-west to the south-east, whole commune on the screen, took 0.85 s, no frame over 26 ms.
+
+### 56.3 What a turned camera needed
+
+- A painted interior (the cathedral's) is of one camera's view: it is used for its own heading alone, and the
+  other headings draw the furnished rooms (section 55.3).
+- A turned camera's depths can all be below 0. The shaders had taken a depth below 0 for an empty pixel, and drew
+  nothing; an empty pixel's depth is now a sentinel (`NO_DEPTH`).
+
+### 56.4 The gate
+
+Heading 0's gate, after the change of the shaders: 73 of 73 stages, none failed. Tests: 296 in Python, 71 in the
+viewer. The other headings: their builds, 42 of 42 stages each, and looked at in the viewer by day and by night.
+
+The gate found the turn's look for the other headings (a HEAD for each `h<h>/index.json`) among C5's failed
+requests: the browser reports a HEAD aborted though its answer came (the viewer found all four headings). The dev
+server now answers a HEAD with the headers alone, the viewer looks once the first view is drawn, and C5 lists a
+HEAD (C5d) without counting it.
+
+### 56.5 Open points
+
+- Publishing the other headings (`h1/` to `h3/` beside the release): until then the published map has no turn
+  buttons (they show only where two headings are found).
+- The checks of the viewer (`viewer_checks.mjs`, `xray_checks.mjs`) and the previews look from heading 0 only.

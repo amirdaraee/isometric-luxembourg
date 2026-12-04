@@ -729,7 +729,9 @@ async function main() {
     const k = e.key.toLowerCase();
     if (k === "q") turn(-1); else if (k === "e") turn(1);
   });
-  findHeadings();
+  // the other headings are asked for once the first view is drawn, as the overlays are (the map first)
+  const headingsAfterFirst = () => { if (first) findHeadings(); else setTimeout(headingsAfterFirst, 250); };
+  headingsAfterFirst();
   // ------------------------------------------------------------------ review notes (?review, notes.ts)
   let askNote = (_x: number, _y: number) => {};
   if (params.review) {

@@ -58,6 +58,7 @@ function sendFile(dir: string, url: string, res: any, next: () => void) {
   res.setHeader("Content-Type", TYPES[extname(real)] ?? "application/octet-stream");
   res.setHeader("Cache-Control", "max-age=60");
   res.setHeader("Content-Length", String(statSync(real).size));
+  if (res.req?.method === "HEAD") { res.end(); return; }          // the headers only (a turn asks if a heading is there)
   createReadStream(real).pipe(res);
 }
 
