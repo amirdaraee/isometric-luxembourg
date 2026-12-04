@@ -59,8 +59,9 @@ test("night is a deep blue, not black, and the moon gives the shapes", () => {
   const g = grade(cfg, -20);
   const a = g.amb.map((v) => v * cfg.sun.ambient);
   assert.ok(a[2] > 1.8 * a[0] && a[2] > a[1], "blue");
-  assert.ok(lum(a) > 0.2 && lum(a) < 0.45, `the night's own light is ${lum(a).toFixed(2)} of day's ambient scale`);
-  assert.ok(g.moon >= 0.3 && g.moonDir[2] > 0.4 && Math.abs(Math.hypot(...g.moonDir) - 1) < 1e-9);
+  // the owner, 4 Dec 2026, chose v1's deeper, warmer night (light.json night.lights.cozy_about): darker and less moon
+  assert.ok(lum(a) > 0.1 && lum(a) < 0.45, `the night's own light is ${lum(a).toFixed(2)} of day's ambient scale`);
+  assert.ok(g.moon >= 0.15 && g.moonDir[2] > 0.4 && Math.abs(Math.hypot(...g.moonDir) - 1) < 1e-9);
   assert.equal(g.fill, 0);
   assert.equal(nightFactor(cfg, 1), 0);
   assert.equal(nightFactor(cfg, -6), 1);
@@ -74,7 +75,7 @@ test("a cutaway's opening gets the sky's light only: day as bright as lit stone,
   assert.ok(Math.abs(lum(open(40)) - 0.85) < 0.01, `day ${lum(open(40)).toFixed(3)}`);
   const g = open(2), n = open(-20);
   assert.ok(g[0] > g[1] && g[1] > g[2] && Math.abs(lum(g) - 0.84) < 0.02, `golden hour, warm: ${g.map((v) => v.toFixed(2))}`);
-  assert.ok(n[2] > 1.8 * n[0] && n[2] > n[1] && Math.abs(lum(n) - 0.31) < 0.02, `night, blue: ${n.map((v) => v.toFixed(2))}`);
+  assert.ok(n[2] > 1.8 * n[0] && n[2] > n[1] && Math.abs(lum(n) - 0.155) < 0.02, `night, blue (the sky's light, as the stone round it has it since the deeper night of 4 Dec): ${n.map((v) => v.toFixed(2))}`);
   // it is the hour's sky colour at one level: no channel of it is set apart
   for (const el of [40, 17, 5, 2, -2, -4, -20]) {
     const G = grade(cfg, el), r = G.open.map((v, i) => v / G.amb[i]);

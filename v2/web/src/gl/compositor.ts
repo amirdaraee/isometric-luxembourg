@@ -111,6 +111,16 @@ class Prog {
   }
 }
 
+/** The direction a cast shadow is marched towards: the light's, raised to `minEl` degrees above the horizon if it is
+ * lower (light.json march.min_cast_el_deg; its direction along the ground kept). */
+export function castDir(d: readonly number[], minEl: number): [number, number, number] {
+  const h = Math.hypot(d[0], d[1]);
+  const el = Math.atan2(d[2], h) * 180 / Math.PI;
+  if (!(minEl > 0) || el >= minEl || h === 0 || d[2] <= 0) return [d[0], d[1], d[2]];
+  const r = minEl * Math.PI / 180;
+  return [d[0] / h * Math.cos(r), d[1] / h * Math.cos(r), Math.sin(r)];
+}
+
 export class Compositor {
   gl: WebGL2RenderingContext;
   W = 1; H = 1;
@@ -1007,7 +1017,7 @@ export class Compositor {
     if (st.off.has("light") && st.debug !== 3) return 0;
     const g = grade(this.cfg, st.el);
     const of = st.el > 0 ? 1 : g.moon > 0 ? 2 : 0;
-    const dir = of === 1 ? st.sun : g.moonDir;
+    const dir = castDir(of === 1 ? st.sun : g.moonDir, this.cfg.march.min_cast_el_deg ?? 0);
     // what a kept value depends on besides the surface it is on
     const key = JSON.stringify([of, dir, this.sources(st), this.zTop, this.cfg.march,
       this.objects ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : ""]);

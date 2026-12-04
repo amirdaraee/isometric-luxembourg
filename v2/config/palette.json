@@ -76,7 +76,7 @@
   "roof_slate":  {"rgb": [100, 111, 134],  "src": "v2 phase 3 (v1's slate, measured in v1's art: darker and bluer; owner 26 Nov 2026)"},
   "roof_tile":   {"rgb": [160, 78, 58],   "src": "v2 (red tile)"},
   "window":      {"rgb": [38, 48, 70],    "src": "v2 phase 3 (v1's dark window; owner 26 Nov 2026)"},
-  "window_lit":  {"rgb": [255, 214, 140], "src": "v2 (night)"},
+  "window_lit":  {"rgb": [255, 140, 44], "src": "v2 (night; warm as v1, 4 Dec 2026)"},
   "roof_slate_dark": {"rgb": [88, 99, 124], "src": "v2 phase 3 (v1's slate, the dark roofs of the photo; owner 26 Nov 2026)"},
   "roof_tile_old": {"rgb": [178, 104, 72], "src": "v2 A (weathered terracotta)"},
   "roof_flat":   {"rgb": [132, 138, 150], "src": "v2 phase 3 (flat roof, grey membrane or metal; owner 26 Nov 2026)"},

@@ -357,6 +357,7 @@ def shadow_ref(hm: HeightMap, e, n, z, az_deg, el_deg, sources=("terrain", "buil
     e, n, z = (np.asarray(a, float) for a in (e, n, z))
     if el_deg <= 0:
         return (np.ones(e.shape), np.full(e.shape, -1)) if who else np.ones(e.shape)
+    el_deg = max(el_deg, LIGHT["march"].get("min_cast_el_deg", 0.0))    # a shadow falls as from a sun this high at least
     a = math.radians(az_deg)
     dx, dy, tz = math.sin(a), math.cos(a), math.tan(math.radians(el_deg))
     bias = LIGHT["march"]["bias_m"]

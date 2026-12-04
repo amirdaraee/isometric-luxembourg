@@ -336,7 +336,7 @@ async function main() {
     labelsFor = key;
     if (off.has("labels")) { labelsEl.replaceChildren(); return; }
     const z = comp.level(view);
-    const shown = declutter(labels, view.scale, (l) => [(l.px - view.cx) * view.scale / dpr + comp.W / dpr / 2,
+    const shown = declutter(labels, view.scale / dpr, (l) => [(l.px - view.cx) * view.scale / dpr + comp.W / dpr / 2,
       (l.py - view.cy) * view.scale / dpr + comp.H / dpr / 2], (l) => {
       measureCtx.font = l.prio <= 2 ? "600 13px system-ui" : "12px system-ui";
       return measureCtx.measureText(l.name).width;

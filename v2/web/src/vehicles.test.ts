@@ -213,3 +213,23 @@ test("a vehicle's lamps: a cone ahead of its front, a red glow behind it, a blue
   // nothing for a lamp that cannot light anything on the screen
   assert.equal(vehicleLights(L, veh, 0.1, out, 0, () => false), 0);
 });
+
+test("labels by tier: far out only the famous and the quarters, codes never, a place named twice once", async () => {
+  const { tier, maxTier } = await import("./labels.ts");
+  const L = (name: string, src: string, cat: string, prio: number, slug?: string, px = 0, py = 0): Label =>
+    ({ name, src, cat, prio, slug, px, py, depth: 0 });
+  assert.equal(tier(L("Grand Ducal Palace", "landmark", "government", 1, "grand-ducal-palace")), 1);
+  assert.equal(tier(L("Grund", "quarter", "quarter", 3)), 1);
+  assert.equal(tier(L("Cercle Cité", "landmark", "culture", 1, "cercle-cite")), 2);
+  assert.equal(tier(L("Rue Large", "place", "street", 4)), 3);
+  assert.equal(tier(L("Kaddish", "place", "culture", 4)), 4);
+  assert.equal(tier(L("LB004", "place", "culture", 4)), 0);
+  assert.equal(tier(L("Air", "place", "culture", 4)), 3 - 3 + 4);   // three letters stay
+  assert.equal(tier(L("Eu", "place", "culture", 4)), 0);
+  assert.equal(maxTier(0.08), 1);
+  assert.equal(maxTier(2), 4);
+  const two = [L("Mudam", "landmark", "culture", 1, "mudam", 100, 100), L("Mudam", "place", "culture", 1, undefined, 102, 101)];
+  const shown = declutter(two, 1, (l) => [l.px * 3, l.py * 3], () => 40, () => false, { w: 2000, h: 2000 });
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].l.src, "landmark");
+});
