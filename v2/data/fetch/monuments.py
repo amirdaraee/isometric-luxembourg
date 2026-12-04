@@ -2,7 +2,9 @@
 
 The owner, 3 Dec 2026: "the golden lady is missing", "the statues in luxembourg city are missing". The map's data
 held ways and shops, and of the things that stand in a square only what a shop's or an amenity's tag happened to
-carry."""
+carry.
+
+And the flagpoles (the owner, 4 Dec 2026: "there is a big luxembourg flag somewhere, add it")."""
 from __future__ import annotations
 
 QUERY = """[out:json][timeout:300][bbox:{bbox}];
@@ -10,6 +12,7 @@ QUERY = """[out:json][timeout:300][bbox:{bbox}];
  nwr["historic"~"^(memorial|monument|statue)$"];
  nwr["tourism"="artwork"];
  nwr["man_made"="obelisk"];
+ nwr["man_made"="flagpole"];
 );
 out center tags;"""
 

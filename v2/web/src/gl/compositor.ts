@@ -66,7 +66,7 @@ export interface VehicleInstances { count: number; inst: Float32Array; size: Flo
 export type ModelRun = [model: number, first: number, count: number];
 /** A model's turning part (v2/layers/models.py, "What turns"): about `axis` through `pivot`, rad_s radians a second;
  * with an anchor, the part is carried round level by it. */
-export interface ModelTurn { pivot: number[]; axis: number[]; rad_s: number; anchor: number[] | null }
+export interface ModelTurn { pivot: number[]; axis: number[]; rad_s: number; anchor: number[] | null; wave?: number[] }
 export const DEBUG_XID = 6, DEBUG_XDEPTH = 7;
 const VEH_COLOURS = new Float32Array([[0.78, 0.22, 0.2], [0.2, 0.36, 0.62], [0.92, 0.9, 0.86], [0.22, 0.24, 0.26], [0.85, 0.72, 0.25],
   [0.82, 0.16, 0.18], [0.86, 0.86, 0.84], [0.35, 0.55, 0.3]].flat());
@@ -916,12 +916,14 @@ export class Compositor {
   setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = [], turns: ModelTurn[][] = [], cones: boolean[] = [],
     casts: (number[][] | null)[] = []) {
     this.modelSize = sizes; this.modelKind = kinds; this.modelCone = cones; this.modelCast = casts;
-    // a model's turning parts as MODEL_VS takes them: sixteen pivots (w: 1 turns, 2 carried), axes (w: speed), anchors
+    // a model's turning parts as MODEL_VS takes them: sixteen pivots (w: 1 turns, 2 carried, 3 waves), axes (w: speed),
+    // anchors (a wave's: its length, its amplitude, its wave number)
     this.modelTurns = turns.map((T) => {
       if (!T || !T.length) return null;
       const P = new Float32Array(64), A = new Float32Array(64), Q = new Float32Array(64);
       T.slice(0, 16).forEach((t, i) => {
-        P.set([...t.pivot, t.anchor ? 2 : 1], i * 4); A.set([...t.axis, t.rad_s], i * 4); Q.set([...(t.anchor ?? [0, 0, 0]), 0], i * 4);
+        P.set([...t.pivot, t.wave ? 3 : t.anchor ? 2 : 1], i * 4); A.set([...t.axis, t.rad_s], i * 4);
+        Q.set([...(t.wave ?? t.anchor ?? [0, 0, 0]), 0], i * 4);
       });
       return { P, A, Q };
     });

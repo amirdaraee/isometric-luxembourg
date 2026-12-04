@@ -37,7 +37,7 @@ def test_a_rides_turning_parts_turn_and_the_rest_stands():
     M, info = models.build_all()
     by = {m["kind"]: (M[m["first"]:m["first"] + m["count"]], m["turns"]) for m in info}
     assert all(len(t) <= models.MAX_TURNS and int((v[:, 9] // 32).max()) <= len(t) for v, t in by.values())
-    assert [k for k, (_, t) in by.items() if t] == ["roundabout", "reindeer_ride", "big_wheel", "pyramid"]
+    assert [k for k, (_, t) in by.items() if t] == ["roundabout", "reindeer_ride", "big_wheel", "pyramid", "big_flag"]
     # a roundabout: its step stands, the rest goes round its middle, a quarter turn in pi seconds at 0.5 rad/s
     V, T = by["roundabout"]
     P = models.turned(V, T, np.pi)
@@ -137,3 +137,16 @@ def test_the_events_file_names_models_and_rules_that_exist():
         for pl in ev["places"]:
             for piece in pl["layout"]:
                 assert (piece.get("one") or piece.get("row") or piece.get("ring")) in kinds, piece
+
+
+def test_the_big_flag_waves_out_from_its_pole_and_the_pole_stands():
+    parts, turns = models.big_flag()
+    M = models.mesh(parts, None)
+    flag = (M[:, 9] // 32) == 1
+    for t in (0.0, 0.7, 2.1):
+        P = models.turned(M, turns, t)
+        assert np.allclose(P[~flag], M[~flag, :3])                  # the pole and its foot never move
+        d = np.abs(P[flag] - M[flag, :3])
+        assert d[:, [0, 2]].max() == 0 and d[:, 1].max() <= 0.7 + 1e-6   # the flag moves across itself only
+        near = M[flag, 0] < 0.2
+        assert d[near, 1].max() < 0.05                              # still at the pole

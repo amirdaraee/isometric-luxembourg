@@ -13,7 +13,8 @@ kind, one rule:
 and those that have a model of their own, drawn from photographs of them, are named in
 v2/data/structures/monuments.json (the Gëlle Fra, William II on his horse, Grand Duchess Charlotte, Dicks and Lentz,
 the Hämmelsmarsch, the Renert, Melusina, the town hall's two lions, the Monument national de la Solidarité, the Kaddish,
-the Saltimbanques, the Fontaine aux colombes). Not drawn: what hangs on a wall or lies in the ground (a plaque, a mural, a painting, a Stolperstein),
+the Saltimbanques, the Fontaine aux colombes, and by its OSM node the big flag on the Place de la Constitution).
+Not drawn: a flagpole the list does not name (the city has many small ones); what hangs on a wall or lies in the ground (a plaque, a mural, a painting, a Stolperstein),
 and an installation. Two entries of one monument (the same Wikidata item, or the same model within NEAR_M) are one.
 
 A monument stands where the map has it. Nothing in the data says which way one faces (the owner, 3 Dec 2026:
@@ -42,9 +43,11 @@ FACE = -45.0                      # towards the map's eye
 WALL_M = 12.0                     # a monument this near a wall has its back to it
 
 
-def kind(tags, own):
-    """The model a monument is drawn as, and what the list says of it ({} for most); None: not drawn."""
-    o = own["by_wikidata"].get(tags.get("wikidata", "")) or own["by_name"].get(tags.get("name", ""))
+def kind(tags, own, osm_id=""):
+    """The model a monument is drawn as, and what the list says of it ({} for most); None: not drawn. `osm_id`
+    ("node/123"): the list may name one by it (a flagpole has no name)."""
+    o = (own.get("by_osm", {}).get(osm_id) or own["by_wikidata"].get(tags.get("wikidata", ""))
+         or own["by_name"].get(tags.get("name", "")))
     if o:
         return o["model"], o
     if tags.get("memorial") in FLAT["memorial"] or tags.get("artwork_type") in FLAT["artwork_type"]:
@@ -72,7 +75,7 @@ def listed(elements, area, own):
         e, n = (float(v[0]) for v in lonlat_to_en(np.array([c["lon"]]), np.array([c["lat"]])))
         if not area.contains(shapely.Point(e, n)):
             continue
-        model, o = kind(tg, own)
+        model, o = kind(tg, own, f"{el['type']}/{el['id']}")
         if model is None:
             skipped["flat, or no monument"] = skipped.get("flat, or no monument", 0) + 1
             continue

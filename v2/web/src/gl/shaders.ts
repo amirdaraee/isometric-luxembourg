@@ -221,7 +221,8 @@ ${CAM_GLSL}
 ${VIEW_GLSL}
 uniform float uEps;
 // What turns (models.py, "What turns"): a model's turning parts, each a pivot (w: 1 the part turns about the axis,
-// 2 it is carried round level by its anchor), an axis (w: radians a second) and an anchor. uClock: seconds.
+// 2 it is carried round level by its anchor, 3 it waves: models.py wave_along), an axis (w: radians a second) and an
+// anchor (a wave's length, amplitude and wave number). uClock: seconds.
 uniform float uClock;
 uniform vec4 uTurnP[16];
 uniform vec4 uTurnA[16];
@@ -239,7 +240,12 @@ void main() {
     // each thing of a kind starts where its own place puts it: two roundabouts do not turn as one
     float th = uTurnA[i].w * (uClock + 40.0 * fract(sin(dot(aInst.xy, vec2(12.9898, 78.233))) * 43758.5453));
     vec3 P = uTurnP[i].xyz, k = uTurnA[i].xyz;
-    if (uTurnP[i].w < 1.5) { at = P + about(at - P, k, th); nr = about(nr, k, th); }
+    if (uTurnP[i].w > 2.5) {
+      vec3 W = uTurnQ[i].xyz;
+      float x = at.x - P.x;
+      at += k * (W.y * clamp(x / W.x, 0.0, 1.0) * sin(th - W.z * x));
+    }
+    else if (uTurnP[i].w < 1.5) { at = P + about(at - P, k, th); nr = about(nr, k, th); }
     else { vec3 q = uTurnQ[i].xyz - P; at += about(q, k, th) - q; }
   }
   vec3 l = at * (aTint.w > 0.0 ? aTint.w : 1.0);

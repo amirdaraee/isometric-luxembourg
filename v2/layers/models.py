@@ -116,16 +116,32 @@ def van(body):
 WHITE = _c("vehicles", "white")
 
 
-def bus(livery):
+MULTI = [_c("vehicles", n) for n in ("multi_orange", "multi_yellow", "multi_green", "multi_red", "multi_blue", "multi_pink")]
+# the blocks along a side of a city bus, front to back: (length m, colour index, -1 white, tall: up to the roof)
+MULTI_BLOCKS = [(1.6, 1, False), (1.4, 0, False), (1.9, -1, False), (1.5, 2, True), (1.2, -1, False), (1.6, 3, True),
+                (1.3, 4, False), (1.5, 5, False)]
+
+
+def bus(livery=None):
+    """A 12 m city bus in AVL's Multiplicity livery (the owner, 4 Dec 2026: "more like the real ones, specially
+    colour wise"; photographs of AVL's buses): white, with blocks of orange, yellow, green, red, blue and pink along
+    its lower sides, two of them rising past the windows to the roof, and an orange front under the windscreen.
+    `livery` is no longer used: every bus wears it."""
     p = [*wheels((-3.0, 3.6), 1.06, d=0.95, w=0.3),
-         box(0, 0, 0.32, 12.0, 2.55, 0.78, livery),                                      # coloured lower body
+         box(0, 0, 0.32, 12.0, 2.55, 0.78, WHITE),                                       # white lower body
          box(0, 0, 1.1, 12.0, 2.5, 1.5, GLASS, part=903),                                # window band, lit from inside at night
          hexa(-6.0, 6.0, -1.275, 1.275, 2.6, 3.0, WHITE, side=0.08, front=0.05),         # white roof
          box(-1.0, 0, 3.0, 3.2, 1.7, 0.18, _c("vehicles", "bus_roof_unit"))]                             # roof air-conditioning
     for x in (-4.6, -2.3, 0.0, 2.3):                                                     # window pillars
         for s in (-1, 1):
             p.append(box(x, s * 1.255, 1.1, 0.16, 0.06, 1.5, WHITE, part=916))
-    p.append(box(5.995, 0, 1.0, 0.04, 2.3, 0.12, livery, part=904))                     # band under windscreen
+    x = 6.0 - 0.3
+    for L, c, tall in MULTI_BLOCKS:                                                      # the blocks of colour, both sides
+        if c >= 0:
+            for sd in (-1, 1):
+                p.append(box(x - L / 2, sd * (2.55 / 2 + 0.015), 0.34, L, 0.04, 0.74 if not tall else 2.64, MULTI[c]))
+        x -= L
+    p.append(box(5.995, 0, 0.34, 0.04, 2.4, 0.76, MULTI[0], part=904))                  # orange front under the windscreen
     p += [box(5.99, s * 0.95, 0.55, 0.04, 0.34, 0.14, HEAD, part=901) for s in (-1, 1)]
     p += [box(-5.99, s * 1.0, 0.55, 0.04, 0.3, 0.3, TAIL, part=902) for s in (-1, 1)]
     return p
@@ -143,20 +159,22 @@ def tram(end):
     nose = 1.3 if end else 0.0
     p = [box(0, 0, 0.12, L - 1.0, W - 0.5, 0.25, DARK, part=905),                       # skirted bogie
          hexa(x0, x1, -W / 2, W / 2, 0.36, 1.02, TRAM_BODY, front=0.25 if end else 0.0),  # lower body
-         box(0, 0, 0.36, L, W + 0.02, 0.16, TURQ, part=906),                              # turquoise skirt line
+         box(0, 0, 0.36, L, W + 0.02, 0.16, TURQ, part=906),                              # charcoal skirt line
          box(-nose / 2, 0, 1.02, L - nose, W, 1.58, TRAM_BODY),                           # white upper body
          hexa(x0, x1 - nose * 0.6, -W / 2, W / 2, 2.6, 3.2, TRAM_SILVER, side=0.12, front=0.35 if end else 0.0)]
     # windows between the doors, on both sides
     doors = (-L / 4, L / 4)
     spans = [(x0 + 0.25, doors[0] - 0.8), (doors[0] + 0.8, doors[1] - 0.8), (doors[1] + 0.8, x1 - nose - 0.25)]
+    for s in (-1, 1):                                                                     # Luxtram's charcoal glass band
+        p.append(box(-nose / 2, s * (W / 2 + 0.005), 1.08, L - nose - 0.1, 0.03, 1.4, TURQ, part=906))
     for a, b in spans:
         for s in (-1, 1):
             p.append(box((a + b) / 2, s * (W / 2 + 0.01), 1.18, b - a, 0.04, 1.22, GLASS, part=903))
-    for x in doors:                                                                       # doors, turquoise glass
+    for x in doors:                                                                       # doors, charcoal glass
         for s in (-1, 1):
             p.append(box(x, s * (W / 2 + 0.015), 0.52, 1.3, 0.05, 1.95, TURQ, part=907))
     if end:
-        # tapered nose: wrap-round windscreen, turquoise mask under it
+        # tapered nose: wrap-round windscreen, charcoal mask under it
         p.append(hexa(x1 - nose, x1 - 0.25, -W / 2 + 0.02, W / 2 - 0.02, 1.02, 2.6, GLASS, front=0.55, part=913))
         p.append(hexa(x1 - 0.6, x1 - 0.05, -W / 2 + 0.05, W / 2 - 0.05, 0.62, 1.05, TURQ, front=0.12, part=908))
         p += [box(x1 - 0.02, s * 0.9, 0.62, 0.06, 0.3, 0.12, HEAD, part=901) for s in (-1, 1)]
@@ -192,6 +210,8 @@ def coach(cab):
         p.append(hexa(x1 - nose, x1 - 1.2, -W / 2 + 0.15, W / 2 - 0.15, 3.0, 4.0, CFL_RED, front=0.6, side=0.15, part=912))
         p.append(hexa(x1 - 1.25, x1 - 0.6, -W / 2 + 0.3, W / 2 - 0.3, 1.9, 3.0, GLASS, front=0.5, part=913))  # windscreen
         p += [box(x1 + 0.02, s * 1.0, 0.9, 0.08, 0.3, 0.16, HEAD, part=901) for s in (-1, 1)]
+        for s in (-1, 1):                                                                 # the green panel at the bicycles' door
+            p.append(box(-6.5, s * (W / 2 + 0.025), 1.05, 3.2, 0.04, 3.1, _c("vehicles", "train_green")))
     return p
 
 
@@ -324,13 +344,14 @@ BUS_LIVERIES = {n: _c("vehicles", "bus_" + n) for n in ("avl", "rgtr")}
 # ---- v2's own ----------------------------------------------------------------------------------------------------
 
 def funicular():
-    """One cabin of the Pfaffenthal-Kirchberg funicular: a long glazed cabin, white over a grey skirt, level on its
+    """One cabin of the Pfaffenthal-Kirchberg funicular: a long glazed cabin, silver over a red skirt with CFL's
+    dark grey doors (photographs of it, 4 Dec 2026), level on its
     slope (the real cabin's floor is stepped; the box is not). It fits its way: no wider than the track's 2.5 m and
     no higher than its tunnels' 3 m (the tunnel view draws the tubes by those; a cabin 2.6 m by 3.4 m stuck out)."""
     L, W, K = 14.0, 2.3, 2.9 / 3.4
     p = [box(0, 0, 0.1, L - 1.6, W - 0.5, 0.3, DARK, part=905),
          box(0, 0, 0.4, L, W, 0.7, _c("vehicles", "funicular_body")),
-         hexa(-L / 2, L / 2, -W / 2, W / 2, 1.1, 3.0, WHITE, front=0.5, back=0.5),
+         hexa(-L / 2, L / 2, -W / 2, W / 2, 1.1, 3.0, _c("vehicles", "funicular_silver"), front=0.5, back=0.5),
          hexa(-L / 2 + 0.6, L / 2 - 0.6, -W / 2 + 0.1, W / 2 - 0.1, 3.0, 3.35, _c("vehicles", "funicular_roof"), side=0.2),
          box(0, 0, 1.35, L - 1.8, W + 0.04, 1.3, GLASS, part=903)]
     for x in (-4.2, 0.0, 4.2):
@@ -353,7 +374,7 @@ def vehicles():
     """kind -> (parts, the colours an instance may have; [] for one livery)."""
     cols = lambda d: [list(c) for c in d.values()]  # noqa: E731
     return {
-        "car": (car(BODY), cols(CAR_COLOURS)), "van": (van(BODY), cols(VAN_COLOURS)), "bus": (bus(BODY), cols(BUS_LIVERIES)),
+        "car": (car(BODY), cols(CAR_COLOURS)), "van": (van(BODY), cols(VAN_COLOURS)), "bus": (bus(), []),
         "police": (police(), []), "ambulance": (ambulance(MARK_RED), []), "fire": (fire_engine(), []),
         "tram_end": (tram(True), []), "tram_mid": (tram(False), []),
         "train_cab": (coach(True), []), "train_coach": (coach(False), []), "train_loco": (loco(), []),
@@ -421,6 +442,15 @@ def turn_about(pivot, axis, rad_s, anchor=None):
             "anchor": None if anchor is None else [float(v) for v in anchor]}
 
 
+def wave_along(pivot, axis, rad_s, length, amp, k):
+    """One of a model's moving parts that waves (a flag): each point is moved along `axis` by amp times its share of
+    `length` out from `pivot` (along the model's x) times sin(rad_s t - k x): a wave that runs out along it, still at
+    the pole."""
+    T = turn_about(pivot, axis, rad_s)
+    T["wave"] = [float(length), float(amp), float(k)]
+    return T
+
+
 def turned(M, turns, t):
     """The mesh M (rows of ten) as it stands t seconds on: MODEL_VS's sum, for a model at the origin whose own
     start is 0. Returns the vertices' places."""
@@ -431,6 +461,11 @@ def turned(M, turns, t):
         if not m.any():
             continue
         k, th = np.array(T["axis"]), T["rad_s"] * t
+        if T.get("wave"):
+            L, A, kw = T["wave"]
+            x = P[m, 0] - T["pivot"][0]
+            P[m] = P[m] + np.outer(A * np.clip(x / L, 0.0, 1.0) * np.sin(th - kw * x), k)
+            continue
         rot = lambda v: v * math.cos(th) + np.cross(k, v) * math.sin(th) + np.outer(v @ k, k) * (1 - math.cos(th))   # noqa: E731
         piv = np.array(T["pivot"])
         if T["anchor"] is None:
@@ -997,6 +1032,26 @@ def obelisk(height=8.0):
     return p
 
 
+FLAG_RED, FLAG_WHITE, FLAG_BLUE, FLAG_POLE = (_c("events", n) for n in ("flag_red", "flag_white", "flag_blue", "flag_pole"))
+
+
+def big_flag(pole=30.0, length=7.5, height=4.5, strips=12):
+    """The big flag of Luxembourg on the Place de la Constitution (the owner, 4 Dec 2026: "there is a big luxembourg
+    flag somewhere, add it"; OSM's flagpole there, its shadow in the 2023 aerial photograph some 30 m long): a light
+    grey pole on a stone foot, a gilded ball on top, and the flag, red, white and light blue, out along +x from near
+    its top. The flag is strips that wave (turn 1, wave_along): a wave runs out along it in the wind."""
+    p = [box(0, 0, 0.0, 1.4, 1.4, 0.5, GRANITE)]
+    p += frustum(0, 0, 0.5, pole, 0.22, 0.12, FLAG_POLE, n=8)
+    p += [box(0, 0, pole, 0.34, 0.34, 0.34, GOLD)]
+    w = length / strips
+    z1 = pole - 0.3
+    for i in range(strips):
+        x = 0.12 + i * w + w / 2
+        for j, c in enumerate((FLAG_RED, FLAG_WHITE, FLAG_BLUE)):
+            p += turning([box(x, 0, z1 - (j + 1) * height / 3, w, 0.06, height / 3, c)], 1)
+    return p, [wave_along((0.0, 0.0, z1), (0.0, 1.0, 0.0), 3.2, length, 0.7, 2 * np.pi / 5.0)]
+
+
 def gelle_fra():
     """The Monument du Souvenir, the Gëlle Fra: three granite steps and a block, an obelisk of 21 m, and on its top
     the gilded lady in her long dress, both arms raised, holding a laurel wreath over the city; at the obelisk's foot
@@ -1213,10 +1268,12 @@ def colombes():
 
 def monument_objects():
     """kind -> (parts, colours): the monuments that stand the year round."""
+    flag, flag_turns = big_flag()
     return {"statue": (statue(), []), "sculpture": (sculpture(), []), "stele": (stele(), []), "obelisk": (obelisk(), []),
             "gelle_fra": (gelle_fra(), []), "horseman": (horseman(), []), "charlotte": (charlotte(), []), "dicks_lentz": (dicks_lentz(), []),
             "haemmelsmarsch": (haemmelsmarsch(), []), "renert": (renert(), []), "melusina": (melusina(), []), "lion": (lion(), []),
-            "solidarite": (solidarite(), []), "kaddish": (kaddish(), []), "saltimbanques": (saltimbanques(), []), "colombes": (colombes(), [])}
+            "solidarite": (solidarite(), []), "kaddish": (kaddish(), []), "saltimbanques": (saltimbanques(), []), "colombes": (colombes(), []),
+            "big_flag": (flag, [], flag_turns)}
 
 
 # ---- street furniture (layer 10) ---------------------------------------------------------------------------------
