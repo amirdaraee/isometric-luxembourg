@@ -3,6 +3,7 @@
 // per segment the floor (two strips, either side of the centre line, so the floor's height along it is the profile's
 // whatever the corners do), and each wall and closed end whose inside faces the camera; where tubes join at a node,
 // a wall is left out as far as it runs inside another of them (wallTrims). No DOM here (Node tests).
+import { viewEN } from "./heading.ts";
 
 export interface Tube {
   id: string; edge: number; kind: string; mode: string; name: string; chain: string;
@@ -28,13 +29,13 @@ export const PORTAL = 1, CLOSED = 2;
 // junction: no line is drawn along the floor's edge there). The centre line is drawn by the floor itself, from the
 // distance on screen to its segment: the profile's own projection.
 export const VERTEX_FLOATS = 14;
-const C30 = Math.sqrt(3) / 2, R2 = Math.SQRT1_2;
-/** The camera's view direction on the ground (E, N), into the scene: v2/layers/common.py VIEW. */
-export const VIEW_EN: [number, number] = [-R2 * C30, R2 * C30];
+/** The camera's view direction on the ground (E, N), into the scene, at heading 0: v2/layers/common.py VIEW. */
+export const VIEW_EN: [number, number] = viewEN(0);
 
-/** A vertical face whose inside normal is (nx, ny) shows its inside to the camera. */
-export function facesCamera(nx: number, ny: number): boolean {
-  return nx * VIEW_EN[0] + ny * VIEW_EN[1] < 0;
+/** A vertical face whose inside normal is (nx, ny) shows its inside to the camera (of heading h). */
+export function facesCamera(nx: number, ny: number, h = 0): boolean {
+  const v = h ? viewEN(h) : VIEW_EN;
+  return nx * v[0] + ny * v[1] < 0;
 }
 
 export interface Frame { n: number; px: number[]; py: number[]; z: number[]; c: number[]; ax: number[]; ay: number[];
@@ -145,7 +146,7 @@ export function family(t: Tube): number {
 /** The drawn faces of every tube as triangles (VERTEX_FLOATS per vertex). `tubes` keep their index (the tube index
  * of the debug frames); the casemates come last in the buffer so they can be left out: `graphVertices` is where
  * they start. */
-export function tubeMesh(data: TunnelsData): { data: Float32Array; vertices: number; graphVertices: number } {
+export function tubeMesh(data: TunnelsData, h = 0): { data: Float32Array; vertices: number; graphVertices: number } {
   const out: number[] = [];
   let graphVertices = 0;
   const NONE = [0, 0, 0, 0, 0, 0];
@@ -186,11 +187,11 @@ export function tubeMesh(data: TunnelsData): { data: Float32Array; vertices: num
         quad([[px[i], py[i], z[i]], [px[j], py[j], z[j]], [bx[j], by[j], z[j]], [bx[i], by[i], z[i]]],
           [[0, bi], [0, bj], [1, bj], [1, bi]], cv, FLOOR + 4 * fam, idx, seg);
         const lx = -dy[i], ly = dx[i];                   // the segment's left
-        if (facesCamera(-lx, -ly)) wall(0, i);
-        if (facesCamera(lx, ly)) wall(1, i);
+        if (facesCamera(-lx, -ly, h)) wall(0, i);
+        if (facesCamera(lx, ly, h)) wall(1, i);
       }
       for (const [end, i, k, sign] of [[0, 0, 0, 1], [1, n - 1, n - 2, -1]] as const) {
-        if (t.ends[end] === CLOSED && facesCamera(sign * dx[k], sign * dy[k]))
+        if (t.ends[end] === CLOSED && facesCamera(sign * dx[k], sign * dy[k], h))
           quad([[ax[i], ay[i], z[i]], [bx[i], by[i], z[i]], [bx[i], by[i], z[i] + t.h], [ax[i], ay[i], z[i] + t.h]],
             [[-1, 0], [1, 0], [1, 1], [-1, 1]], [c[i], c[i], c[i], c[i]], CAP + 4 * fam, idx);
       }

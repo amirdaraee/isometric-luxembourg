@@ -9,6 +9,9 @@ test("the address of a view sets x, y and z and keeps the other parameters", () 
     "?noui&hour=13&x=61440&y=33651&z=3&off=trees");
   assert.equal(viewQuery("", { x: 10, y: 20, z: 0.123456, hour: 20.504 }), "?x=10&y=20&z=0.123&hour=20.5");
   assert.equal(viewQuery("?v1x=5&v1y=6&review", { x: 10, y: 20, z: 1 }), "?review&x=10&y=20&z=1");
+  // the heading: written when the map is turned, taken out when it is turned back
+  assert.equal(viewQuery("?noui", { x: 10, y: 20, z: 1, heading: 3 }), "?noui&x=10&y=20&z=1&heading=3");
+  assert.equal(viewQuery("?heading=3&noui", { x: 10, y: 20, z: 1, heading: 0 }), "?noui&x=10&y=20&z=1");
 });
 
 test("a note's link opens its place, scale, hour and date, with the notes on", () => {

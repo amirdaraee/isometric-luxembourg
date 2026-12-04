@@ -29,6 +29,7 @@ from __future__ import annotations
 import numpy as np
 from scipy import ndimage as ndi
 
+from v2.config.camera import to_uf
 from v2.layers.common import R2, pal
 from v2.layers.detail import ihash, vnoise
 
@@ -109,7 +110,7 @@ def rock(e, n, z):
     """Rock colours (m, 3) at world points, and nothing else of them: no light, no side."""
     e, n, z = (np.asarray(v, float) for v in (e, n, z))
     R = ROCK
-    a0 = (e + n) * R2                                                  # the place across the screen
+    a0 = to_uf(e, n)[0]                                                # the place across the screen
     T = _tones("relief", ("rock_1", "rock_2", "rock_3"))
     # three near tones in broad patches, and the beds' faint bands
     px, pz, pw = R["patch"]
@@ -166,7 +167,7 @@ def _courses(along, z, p, tones, joint, seed):
 def dry_stone(e, n, z):
     """A low face's colours (m, 3) at world points: dry stone, in the rock's own colours."""
     e, n, z = (np.asarray(v, float) for v in (e, n, z))
-    return _courses((e + n) * R2, z, DRY, _tones("relief", ("drystone_1", "drystone_2", "drystone_3")),
+    return _courses(to_uf(e, n)[0], z, DRY, _tones("relief", ("drystone_1", "drystone_2", "drystone_3")),
                     pal("relief", "drystone_joint"), 31)
 
 

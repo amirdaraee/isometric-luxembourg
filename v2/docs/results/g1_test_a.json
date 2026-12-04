@@ -1124,7 +1124,7 @@
       "car_samples": 466987,
       "transit_samples": 26354,
       "every_s": 20,
-      "audit_s": 394.7
+      "audit_s": 394.0
      },
      "threshold": null,
      "severity": "report",
@@ -1424,7 +1424,7 @@
      "id": "V9",
      "title": "seconds",
      "passed": true,
-     "value": 853.1,
+     "value": 856.4,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1645,7 +1645,7 @@
       "model": "google/owlv2-base-patch16-ensemble",
       "device": "mps",
       "images": 986,
-      "seconds": 323.3,
+      "seconds": 324.1,
       "queries": [
        "a car",
        "a parked car",
@@ -1893,7 +1893,7 @@
     },
     {
      "id": "V5c",
-     "title": "a low sun (Place Guillaume II, 21 December 12:30, 142779 sunlit pixels of ground): the light on sunlit level ground, its 95th percentile over its 5th (no blotches: a step of the light is not a contour on the ground, L9.11)",
+     "title": "a low sun (Place Guillaume II, 21 December 12:30, 142777 sunlit pixels of ground): the light on sunlit level ground, its 95th percentile over its 5th (no blotches: a step of the light is not a contour on the ground, L9.11)",
      "passed": true,
      "value": 1.073,
      "threshold": "<= 1.12",
@@ -1902,7 +1902,7 @@
     },
     {
      "id": "V5d",
-     "title": "... the light on the ground in shadow (92015 pixels) over the light on it in the sun, by their medians (a low sun's long shadows are not noon's, L9.12)",
+     "title": "... the light on the ground in shadow (92017 pixels) over the light on it in the sun, by their medians (a low sun's long shadows are not noon's, L9.12)",
      "passed": true,
      "value": 0.317,
      "threshold": ">= 0.28",
@@ -1963,24 +1963,24 @@
      "title": "speed (desktop, this machine's GPU)",
      "passed": true,
      "value": {
-      "first_view_cold_s": 0.13269999980926514,
-      "first_view_warm_s": 0.0815,
+      "first_view_cold_s": 0.2505,
+      "first_view_warm_s": 0.07590000009536743,
       "pan_whole_area": {
-       "fps": 118.82176734897652,
-       "frame_ms_median": 0.10000014305114746,
+       "fps": 111.0889210657789,
+       "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0
       },
       "pan_zoom1": {
-       "fps": 120.02794829279662,
-       "frame_ms_median": 0.09999990463256836,
+       "fps": 119.99700007070679,
+       "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0
       },
-      "pan_fps": 118.82176734897652,
+      "pan_fps": 111.0889210657789,
       "throttled": {
        "cpu_slowdown": 4,
        "pan_zoom1": {
-        "fps": 119.95801469199778,
-        "frame_ms_median": 0.20000004768371582,
+        "fps": 119.14574747096292,
+        "frame_ms_median": 0.6000001430511475,
         "tiles_missing": 0
        }
       },
@@ -1994,7 +1994,7 @@
      "id": "C2a",
      "title": "first view, warm (s)",
      "passed": true,
-     "value": 0.082,
+     "value": 0.076,
      "threshold": "<= 0.5",
      "severity": "gate",
      "examples": []
@@ -2003,7 +2003,7 @@
      "id": "C2b",
      "title": "panning, desktop (frames per second, all layers on, vehicles moving)",
      "passed": true,
-     "value": 118.8,
+     "value": 111.1,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -2015,8 +2015,8 @@
      "value": {
       "cpu_slowdown": 4,
       "pan_zoom1": {
-       "fps": 119.95801469199778,
-       "frame_ms_median": 0.20000004768371582,
+       "fps": 119.14574747096292,
+       "frame_ms_median": 0.6000001430511475,
        "tiles_missing": 0
       }
      },
@@ -2034,6 +2034,19 @@
      "examples": []
     },
     {
+     "id": "C5d",
+     "title": "the same view: the requests that failed (the first ten)",
+     "passed": true,
+     "value": [
+      "HEAD data/h1/index.json: net::ERR_ABORTED",
+      "HEAD data/h2/index.json: net::ERR_ABORTED",
+      "HEAD data/h3/index.json: net::ERR_ABORTED"
+     ],
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
      "id": "C5b",
      "title": "the same view: its tiles not loaded, the shadow map counted as one",
      "passed": true,
@@ -2047,9 +2060,9 @@
      "title": "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",
      "passed": true,
      "value": {
-      "requests": 290,
+      "requests": 295,
       "tiles": 70,
-      "first_view_s": 0.39120000004768374
+      "first_view_s": 0.3776000001430512
      },
      "threshold": null,
      "severity": "report",
@@ -2069,7 +2082,7 @@
      "title": "the same while a zoom is moving (near values, made exact at rest): pixels that differ, of",
      "passed": true,
      "value": [
-      770,
+      771,
       5184000
      ],
      "threshold": null,
@@ -2080,7 +2093,7 @@
      "id": "C8",
      "title": "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
      "passed": true,
-     "value": 11.7,
+     "value": 9,
      "threshold": "<= 16.7",
      "severity": "gate",
      "examples": []
@@ -2090,10 +2103,10 @@
      "title": "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' textures held (MB)",
      "passed": true,
      "value": [
-      11.7,
-      6,
-      8.8,
-      41.4,
+      9,
+      5.9,
+      8.6,
+      41.5,
       88
      ],
      "threshold": null,
@@ -2136,7 +2149,7 @@
        "buffers",
        "far"
       ],
-      "first_view_s": 0.15
+      "first_view_s": 0.166
      },
      "threshold": null,
      "severity": "report",
@@ -2146,7 +2159,7 @@
      "id": "C11",
      "title": "vehicles drawn as their models: pixels of a model's glass or lamps in the first view (a box has none)",
      "passed": true,
-     "value": 72,
+     "value": 63,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -2157,7 +2170,7 @@
      "passed": true,
      "value": {
       "models": 55,
-      "pixels": 407
+      "pixels": 387
      },
      "threshold": null,
      "severity": "report",
@@ -2224,7 +2237,7 @@
      "title": "pixels an event's lights change at its hour, by event",
      "passed": true,
      "value": {
-      "nationalEve": 6514,
+      "nationalEve": 6513,
       "schueberfouerClose": 6411
      },
      "threshold": null,
@@ -2289,7 +2302,7 @@
      "id": "C17",
      "title": "the water moves: pixels that differ between two frames 1.5 s apart at a weir, the vehicles off",
      "passed": true,
-     "value": 10682,
+     "value": 10665,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2307,7 +2320,7 @@
      "id": "C18",
      "title": "what turns, turns: pixels that differ between two frames 1.5 s apart on Place de la Constitution in December (the big wheel, the roundabouts), by day, the vehicles off",
      "passed": true,
-     "value": 19569,
+     "value": 19581,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2316,7 +2329,7 @@
      "id": "C18a",
      "title": "the festive bulbs twinkle: the same at 18:30",
      "passed": true,
-     "value": 25513,
+     "value": 25252,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -4316,24 +4329,24 @@
   }
  },
  "speed": {
-  "first_view_cold_s": 0.13269999980926514,
-  "first_view_warm_s": 0.0815,
+  "first_view_cold_s": 0.2505,
+  "first_view_warm_s": 0.07590000009536743,
   "pan_whole_area": {
-   "fps": 118.82176734897652,
-   "frame_ms_median": 0.10000014305114746,
+   "fps": 111.0889210657789,
+   "frame_ms_median": 0.20000004768371582,
    "tiles_missing": 0
   },
   "pan_zoom1": {
-   "fps": 120.02794829279662,
-   "frame_ms_median": 0.09999990463256836,
+   "fps": 119.99700007070679,
+   "frame_ms_median": 0.20000004768371582,
    "tiles_missing": 0
   },
-  "pan_fps": 118.82176734897652,
+  "pan_fps": 111.0889210657789,
   "throttled": {
    "cpu_slowdown": 4,
    "pan_zoom1": {
-    "fps": 119.95801469199778,
-    "frame_ms_median": 0.20000004768371582,
+    "fps": 119.14574747096292,
+    "frame_ms_median": 0.6000001430511475,
     "tiles_missing": 0
    }
   },
@@ -4467,5 +4480,5 @@
    }
   }
  },
- "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/7d819502b29d"
+ "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/12da121b25e8"
 }

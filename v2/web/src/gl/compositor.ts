@@ -31,6 +31,7 @@ import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, SPARK_FS, SPARK_VS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
+import { headingCS, project, turnIn } from "../heading.ts";
 
 export const LAYER_ID: Record<string, number> = { ground: 1, relief: 2, water: 3, transport: 4, buildings: 5, structures: 6, trees: 7 };
 const DRAW_ORDER = ["water", "transport", "buildings", "structures", "trees"];
@@ -342,7 +343,8 @@ export class Compositor {
   /** The tubes of tunnels.json (the graph's tunnels, then the casemates), as one mesh. */
   setTunnels(data: TunnelsData) {
     const gl = this.gl;
-    const m = tubeMesh(data);
+    const m = tubeMesh(data, this.heading);
+    if (this.tun) gl.deleteBuffer(this.tun.buf);
     const buf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, m.data, gl.STATIC_DRAW);
@@ -465,8 +467,9 @@ export class Compositor {
       this.idTiles.set(key, t);
       this.pending++;
       const tt = t;
+      const gen = this.gen;
       fetchBin(`buildings/${key}.i.bin`, 512, 4)
-        .then((d) => { if (d) tt.tex = this.texFrom(d, "rgba", false); tt.ready = true; })
+        .then((d) => { if (d && gen === this.gen) tt.tex = this.texFrom(d, "rgba", false); tt.ready = true; })
         .catch(() => { tt.ready = true; })
         .finally(() => { this.pending--; this.onTile(); });
     }
@@ -512,6 +515,7 @@ export class Compositor {
 
   setWindows(data: Float32Array) {
     const gl = this.gl;
+    if (this.winBuf) gl.deleteBuffer(this.winBuf);                // a turn gives the other heading's
     this.winBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.winBuf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -652,10 +656,9 @@ export class Compositor {
       out.set([x, y, z, reach, dx, dy, dz, cone, col[0], col[1], col[2], k], n * 12); n++;
     };
     // what the screen shows, in local metres, and a lamp's reach beyond it
-    const cam = this.idx.camera, mpp = cam.mpp, R2 = Math.SQRT1_2;
+    const cam = this.idx.camera, mpp = cam.mpp, h = this.heading;
     const inView = (x: number, y: number, z: number, reach: number) => {
-      const u = (x + y) * R2, f = (y - x) * R2, sy = f * 0.5 + z * 0.8660254;
-      const mx = (u - cam.frame.sx0) / mpp, my = (cam.frame.sy1 - sy) / mpp, r = reach / mpp;
+      const [mx, my] = project(x, y, z, h, cam.frame, mpp), r = reach / mpp;
       const hw = this.W / 2 / view.scale + r, hh = this.H / 2 / view.scale + r;
       return Math.abs(mx - view.cx) < hw && Math.abs(my - view.cy) < hh;
     };
@@ -725,13 +728,15 @@ export class Compositor {
       const base = `${layer}/${z}/${name}`;
       const hasK = li.files.includes("k.bin");
       // a tile whose turn to load comes when no frame has asked for it lately is not loaded (the view moved on)
-      const wanted = () => this.frameNo - tt.used <= STALE_FRAMES;
+      const gen = this.gen;
+      const wanted = () => gen === this.gen && this.frameNo - tt.used <= STALE_FRAMES;
       // the coarse first (rank: the zoom, above every other file's 0): one covers many of the view's tiles
       const rank = z + 1;
       Promise.all([layer === "buffers" ? Promise.resolve(null) : fetchImage(`${base}.c.webp`, wanted, rank),
         fetchBin(`${base}.g.bin`, 512, 4, wanted, rank), hasK ? fetchBin(`${base}.k.bin`, 512, 1, wanted, rank) : Promise.resolve(null)])
         .then(([c, g, k]) => {
           // uploaded to the GPU in a frame's own time, a few at a time (render: UPLOAD_MS a frame)
+          if (gen !== this.gen) { if (c) c.close(); return; }        // a tile of the release before a turn
           this.uploads.push({ rank, run: () => {
             if (c) tt.c = this.texFrom(c, "rgba", true);
             if (g) tt.g = this.texFrom(g, "rgba", false);
@@ -835,6 +840,27 @@ export class Compositor {
     p.f("uFrame", c.frame.sx0, c.frame.sy1);
     p.f("uMpp", c.mpp);
     p.f("uDepthRange", this.idx.depth_cm[0], this.idx.depth_cm[1]);
+    p.f("uHead", ...headingCS(this.heading));
+  }
+
+  /** The camera's heading (heading.ts): the release's (releases before it: 0). */
+  get heading(): number { return this.idx.camera.heading ?? 0; }
+
+  /** Another release of the same map, seen from another heading (a turn): its tiles, its camera, its depths. What
+   *  the world holds and the light needs (the height map, the flow, the lamps, the models, the vehicles) stays;
+   *  the windows and the tubes, which are kept for the camera's way, are given again (setWindows, setTunnels). */
+  private gen = 0;
+  setRelease(idx: ReleaseIndex) {
+    this.idx = idx;
+    this.gen++;
+    for (const t of this.tiles.values()) for (const x of [t.c, t.g, t.k]) if (x) this.texFree(x);
+    this.tiles.clear();
+    for (const t of this.idTiles.values()) if (t.tex) this.gl.deleteTexture(t.tex);
+    this.idTiles.clear();
+    this.uploads = [];
+    this.failures.clear();
+    if (this.sh) this.sh.key = "";                 // the kept shadows were for the other view
+    this.winCount = 0;
   }
 
   private bindQuad(p: Prog) {
@@ -1480,7 +1506,8 @@ export class Compositor {
       const ph = t % 11.3, flash = w.kind === "storm" && st.weatherClock !== undefined ? Math.max(0, 1 - Math.abs(ph - 0.1) / 0.08, 0.7 * (1 - Math.abs(ph - 0.35) / 0.1)) : 0;
       const art = Math.max(1, Math.round(view.scale >= 2 ? view.scale / 2 : 1));
       p.f("uPrecip", w.rain, w.snowfall, t, art);
-      p.f("uWindS", (w.wind[0] - w.wind[1]) * 40, 1 - 0.55 * nightFactor(cfg, st.el), flash, 0);
+      const wind = turnIn(w.wind[0], w.wind[1], this.heading);      // the wind as heading 0's screen has it
+      p.f("uWindS", (wind[0] - wind[1]) * 40, 1 - 0.55 * nightFactor(cfg, st.el), flash, 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.disable(gl.BLEND);
     }

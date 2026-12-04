@@ -16,6 +16,7 @@ import math
 import numpy as np
 from scipy import ndimage
 
+from v2.config.camera import from_uf
 from v2.layers.common import C30, R2, S30, RIGHT, UP, VIEW, cam
 
 
@@ -86,7 +87,8 @@ def terrain_scan(hf: HeightField, tile, zmin, zmax, df=0.125):
     F = fs[None, :]
 
     def at(f):
-        E, Nn = oe + (U - f) * R2, on + (U + f) * R2
+        le_, ln_ = from_uf(U, f)
+        E, Nn = oe + le_, on + ln_
         zz = hf.sample(E, Nn)
         return zz, hf.inside(E, Nn), f * S30 + zz * C30
 
@@ -94,7 +96,8 @@ def terrain_scan(hf: HeightField, tile, zmin, zmax, df=0.125):
     low = sy.min() - 1e3
     s = np.where(ok, s, low)
     # extra points inside each step k (samples k-1, k): the crossings of the grid lines, the parabola's top
-    E0, N0 = oe + (U - F) * R2, on + (U + F) * R2
+    le_, ln_ = from_uf(U, F)
+    E0, N0 = oe + le_, on + ln_
     gi, gj = hf.ij(E0, N0)
     pts = []
     for g in (gi, gj):
@@ -104,7 +107,8 @@ def terrain_scan(hf: HeightField, tile, zmin, zmax, df=0.125):
         has = line > lo_
         t = np.where(has, (line - a0) / np.where(np.abs(a1 - a0) > 1e-12, a1 - a0, 1.0), 0.0)
         pts.append(np.where(has, np.clip(t, 0, 1), 0.0))
-    kap = hf.curvature(oe + (U - F[:, :-1] - df / 2) * R2, on + (U + F[:, :-1] + df / 2) * R2)
+    le_, ln_ = from_uf(U, F[:, :-1] + df / 2)
+    kap = hf.curvature(oe + le_, on + ln_)
     a2 = C30 * kap * df * df / 2
     s0, s1 = s[:, :-1], s[:, 1:]
     tv = np.where(a2 < -1e-12, (a2 - (s1 - s0)) / np.where(a2 < -1e-12, 2 * a2, 1.0), 0.0)
@@ -143,7 +147,8 @@ def terrain_scan(hf: HeightField, tile, zmin, zmax, df=0.125):
     w = np.where(sb > sa, (Yr - sa) / np.maximum(sb - sa, 1e-12), 1.0)
     t = np.where(first == 0, 0.0, ta + np.clip(w, 0, 1) * (tb - ta))
     fsol = fs[kk - 1] + t * df
-    E1, N1 = oe + (u[:, None] - fsol) * R2, on + (u[:, None] + fsol) * R2
+    le_, ln_ = from_uf(u[:, None], fsol)
+    E1, N1 = oe + le_, on + ln_
     zz = hf.sample(E1, N1)
     okc = hf.inside(E1, N1)
     hit &= okc & reach.any(-1)
@@ -151,8 +156,9 @@ def terrain_scan(hf: HeightField, tile, zmin, zmax, df=0.125):
     hit = hit.T
     zz = zz.T
     f = ((sy[:, None] - zz * C30) / S30)
-    e = oe + (u[None, :] - f) * R2
-    n = on + (u[None, :] + f) * R2
+    le_, ln_ = from_uf(u[None, :], f)
+    e = oe + le_
+    n = on + ln_
     depth = np.where(hit, f * C30 - zz * S30, np.inf)
     return {"hit": hit, "e": e, "n": n, "z": zz, "f": f, "u": np.broadcast_to(u[None, :], hit.shape), "depth": depth}
 

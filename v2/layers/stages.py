@@ -289,10 +289,14 @@ RELEASE_LAYERS = COLOUR_LAYERS + ["buffers", "far", "trees_bare", "far_bare"]
 
 def release(ctx):
     """The viewer's folder: links to every layer's tiles and data, and index.json describing them."""
-    from v2.config.camera import camera
+    from v2.config.camera import camera, frame, heading
     sc = Scene(ctx.dep("scene"))
-    idx = {"area": sc.area, "camera": {k: camera()[k] for k in ("origin_en", "elevation_deg", "mpp", "frame", "v1_offset_px")},
+    idx = {"area": sc.area, "camera": {k: camera()[k] for k in ("origin_en", "elevation_deg", "mpp", "v1_offset_px")},
            "tile_px": TILE, "detail": LINE, "layers": {}, "depth_cm": [None, None]}
+    # the frame of the camera's heading (camera.py frame); a heading other than the first is named in the index
+    idx["camera"]["frame"] = {k: v for k, v in frame().items() if k != "heading"}
+    if heading():
+        idx["camera"]["heading"] = heading()
     # the camera above is the map's (0.125 m per map pixel): the viewer's places are in map pixels; a tile at zoom z
     # has `detail` pixels per map pixel at zoom 0 (camera.py "Map pixels and art pixels")
     from v2.layers.common import depth_ref

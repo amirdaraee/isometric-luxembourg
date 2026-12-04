@@ -303,3 +303,15 @@ def test_a_painting_in_the_repo_passed_and_was_accepted_and_the_stage_sees_it():
     assert not cw.PAINTINGS.is_dir() or all(cw.load_painting(p.stem) for p in cw.PAINTINGS.glob("*.json"))
     raw = graph().stages["layer_cutaways"].raw("test")
     assert cw.CUTS in raw and all(p in raw for p in (cw.PAINTINGS.iterdir() if cw.PAINTINGS.is_dir() else []))
+
+
+def test_a_painting_is_of_its_own_heading_only(monkeypatch):
+    """The cathedral's painting is of heading 0's view: a turned camera draws the interior instead."""
+    from v2.layers.cutaways import PAINTINGS, load_painting
+    names = [p.stem for p in PAINTINGS.glob("*.json")] if PAINTINGS.is_dir() else []
+    if not names:
+        return
+    monkeypatch.setenv("V2_HEADING", "0")
+    assert load_painting(names[0]) is not None
+    monkeypatch.setenv("V2_HEADING", "1")
+    assert load_painting(names[0]) is None

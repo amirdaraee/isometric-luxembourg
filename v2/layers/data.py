@@ -26,6 +26,7 @@ from shapely.geometry import LineString, Point, shape
 
 from v2.config import CONFIG, params, raw_dir
 from v2.config.camera import camera
+from v2.config.camera import axes
 from v2.layers.common import LINE, R2, project
 from v2.layers.light import LIGHT
 
@@ -53,7 +54,7 @@ def night_data(R):
         if w["shopfronts"] or (w.get("house_rule") or {}).get("shopfronts"):
             shops[w["building"]] = True
     rows, church = [], []
-    tc = np.array([R2, -R2])                      # horizontal direction towards the camera (south-east)
+    tc = -axes()[1]                               # horizontal direction towards the camera (south-east at heading 0)
     for w in sc.facades["walls"]:
         nx, ny = w["normal"]
         bi = bidx.get(w["building"])

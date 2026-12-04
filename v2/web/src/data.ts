@@ -12,8 +12,9 @@ export interface ReleaseIndex {
   area: string;
   /** the files kept deflated beside themselves (<name>.z) */
   packed?: string[];
+  /** heading: the camera's (heading.ts; releases before it and heading 0: none) */
   camera: { origin_en: [number, number]; elevation_deg: number; mpp: number; frame: { sx0: number; sy1: number };
-    v1_offset_px: [number, number] };
+    v1_offset_px: [number, number]; heading?: number };
   tile_px: number;
   /** Art pixels per map pixel along each axis (1 the draft, 2 the fine build; releases before it: 1). Every place
    *  in the viewer (the view, labels, the address) is in map pixels; only the tiles are finer. */
@@ -99,8 +100,14 @@ export const BASE = (typeof location !== "undefined" && new URLSearchParams(loca
 // `rank`: of the loads waiting, the highest runs first (a tile's is its zoom, so the coarse come first).
 const LOADS = 32;
 const load = limiter(LOADS);
+// The release of the camera's heading (heading.ts): heading 0's at BASE, another's beside it in h<heading>/, each a
+// whole release. A turn changes it; a load already asked for keeps its own.
+let dir = "";
+export function setHeadingDir(h: number) { dir = h ? `h${h}/` : ""; }
+export function headingUrl(h: number, name: string) { return BASE + (h ? `h${h}/` : "") + name; }
 function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => boolean, rank = 0): Promise<T> {
-  return load(async () => read(await retry(() => fetch(BASE + name))), wanted, rank);
+  const url = BASE + dir + name;
+  return load(async () => read(await retry(() => fetch(url))), wanted, rank);
 }
 
 // The files the release keeps deflated beside themselves (index.json "packed": <name>.z), read as such.

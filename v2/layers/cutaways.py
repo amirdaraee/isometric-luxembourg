@@ -101,7 +101,9 @@ def write_painting(folder: Path, name: str, rgb, mask, frame_px, record: dict) -
     folder.mkdir(parents=True, exist_ok=True)
     rgba = np.dstack([np.where(mask[..., None], rgb, 0), (mask * 255).astype(np.uint8)])
     Image.fromarray(rgba, "RGBA").save(folder / f"{name}.png", optimize=True)
+    from v2.config.camera import heading
     meta = {"landmark": name, "frame_px": [int(v) for v in frame_px], "mpp": cam()["mpp"], "opening_px": int(mask.sum()),
+            **({"heading": heading()} if heading() else {}),
             "file": f"{name}.png", "sha256": hashlib.sha256((folder / f"{name}.png").read_bytes()).hexdigest(), **record}
     (folder / f"{name}.json").write_text(json.dumps(meta, indent=1))
     return meta
@@ -109,12 +111,16 @@ def write_painting(folder: Path, name: str, rgb, mask, frame_px, record: dict) -
 
 def load_painting(name: str, folder: Path | None = PAINTINGS) -> dict | None:
     """The painted interior of a landmark, or None if there is none: {"rgb", "on" (bool: where it is painted),
-    "frame_px", "meta"}."""
+    "frame_px", "meta"}. A painting is of one camera's view (its record's "heading", none: heading 0): seen from
+    another heading the landmark has the drawn interior."""
     import hashlib
     from PIL import Image
+    from v2.config.camera import heading
     if folder is None or not (folder / f"{name}.json").exists():
         return None
     meta = json.loads((folder / f"{name}.json").read_text())
+    if meta.get("heading", 0) != heading():
+        return None
     f = folder / meta["file"]
     if not meta.get("pass"):
         raise RuntimeError(f"{f}: its record does not say it passed its checks")
@@ -167,7 +173,8 @@ def cut_params(P: dict | None = None) -> dict:
 
 
 def stage_params(area):
-    return dict(cut_params(), detail=LINE)
+    from v2.config.camera import heading
+    return dict(cut_params(), detail=LINE, **({"heading": heading()} if heading() else {}))
 
 
 # ------------------------------------------------------------------------------------------------ convex clipping

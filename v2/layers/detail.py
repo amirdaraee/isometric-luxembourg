@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from v2.config.camera import to_uf
 from v2.layers.common import R2, cam, grain, pal
 
 PX = cam()["mpp"]      # metres per art pixel across the screen; a horizontal surface is sampled every 2 PX away from it
@@ -123,7 +124,7 @@ def ground_detail(rgb, k, names, e, n, z, px, py):
         t = 1 + (vnoise(e[m], n[m], s1, 11) - 0.5) * 2 * a1 + (vnoise(e[m], n[m], s2, 12) - 0.5) * 2 * a2
         t = t * np.where(fine[m] < dark, 0.84, np.where(fine[m] > 1 - light, 1.08, 1.0))
         if c == "pitch":
-            t = t * np.where(np.mod(np.floor((e[m] + n[m]) * R2 / 3.0), 2) == 0, 1.03, 0.97)
+            t = t * np.where(np.mod(np.floor(to_uf(e[m], n[m])[0] / 3.0), 2) == 0, 1.03, 0.97)
         rgb[m] *= t[:, None]
         if c == "garden":
             ce, cn = np.floor(e[m] / 0.3), np.floor(n[m] / 0.3)
