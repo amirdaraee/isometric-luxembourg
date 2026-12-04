@@ -6,6 +6,7 @@ import { HEADINGS, nextHeading, project, unproject } from "./heading.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
+import { BIRDS_FROM_PX_M, birdShare, birdsAt, drawBird, makeFlocks, type Flock } from "./birds.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
 import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
 import { KINDS, LIVE_MS, live, parseWeather, picked, type Weather, type WeatherKind } from "./weather.ts";
@@ -410,6 +411,7 @@ async function main() {
     if (st.weather && (st.weather.rain > 0 || st.weather.snowfall > 0) && !off.has("weather") && !params.nosim) {
       st.weatherClock = (t - t0) / 1000; simDirty = true;
     } else st.weatherClock = undefined;
+    drawBirds(t);
     // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
     if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
     if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {
@@ -433,6 +435,52 @@ async function main() {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+  // ------------------------------------------------------------------ birds (birds.ts), by day, over named places
+  const birdsEl = document.getElementById("birds") as HTMLCanvasElement;
+  const birdG = birdsEl.getContext("2d")!;
+  let flocks: Flock[] | null = null;
+  let birdsDrawn = false;
+  function drawBirds(t: number) {
+    const share = birdShare(st.el);
+    const show = !params.nosim && !off.has("birds") && share > 0 && labels.length > 0
+      && view.scale / dpr / idx.camera.mpp >= BIRDS_FROM_PX_M;
+    if (!show) { if (birdsDrawn) { birdG.clearRect(0, 0, birdsEl.width, birdsEl.height); birdsDrawn = false; } return; }
+    if (!flocks) {
+      const o = idx.camera.origin_en;
+      const places = (labels as (Label & { e?: number; n?: number; z?: number })[])
+        .filter((l) => (l.src === "quarter" || l.cat === "bridge" || l.cat === "fortification") && l.e !== undefined)
+        .map((l) => [l.e! - o[0], l.n! - o[1], l.z ?? 300] as [number, number, number]);
+      flocks = makeFlocks(places);
+      hooks.flocks = flocks;
+    }
+    if (birdsEl.width !== comp.W || birdsEl.height !== comp.H) { birdsEl.width = comp.W; birdsEl.height = comp.H; }
+    birdG.clearRect(0, 0, birdsEl.width, birdsEl.height);
+    const sec = (t - t0) / 1000, cam = idx.camera;
+    const sPx = view.scale / cam.mpp;                             // device px a metre
+    const toScreen = (e: number, n: number, z: number) => {
+      const [mx, my] = project(e, n, z, heading, cam.frame, cam.mpp);
+      return [(mx - view.cx) * view.scale + comp.W / 2, (my - view.cy) * view.scale + comp.H / 2];
+    };
+    const night = st.el < 2;
+    birdG.globalAlpha = share;
+    let drawn = 0;
+    const pts: number[][] = [];
+    for (const f of flocks) {
+      const bs = birdsAt(f, sec);
+      bs.forEach((b, i) => {
+        if (i / bs.length >= share + 0.01) return;               // fewer at dusk
+        const [x, y] = toScreen(...b.p);
+        if (x < -20 || y < -20 || x > comp.W + 20 || y > comp.H + 20) return;
+        const [x2, y2] = toScreen(b.p[0] + Math.cos(b.heading), b.p[1] + Math.sin(b.heading), b.p[2]);
+        drawn++;
+        if (pts.length < 40) pts.push([Math.round(x), Math.round(y)]);
+        drawBird(birdG, x, y, sPx, Math.atan2(y2 - y, x2 - x), b.wing, night ? "#b9bdd0" : "#f4f2ec", "#232634");
+      });
+    }
+    birdG.globalAlpha = 1;
+    birdsDrawn = true;
+    hooks.birdsOnScreen = drawn; hooks.birdPts = pts;
+  }
   // ------------------------------------------------------------------ navigation
   let drag: { x: number; y: number } | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
@@ -574,7 +622,7 @@ async function main() {
   snowShown = (on) => { snowIn.checked = on; };
   snowIn.addEventListener("change", () => { snowPicked = snowIn.checked; st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "look", "labels"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "look", "labels", "birds", "wind"];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");

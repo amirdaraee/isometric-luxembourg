@@ -113,6 +113,9 @@ class Prog {
 
 /** The direction a cast shadow is marched towards: the light's, raised to `minEl` degrees above the horizon if it is
  * lower (light.json march.min_cast_el_deg; its direction along the ground kept). */
+/** How far a crown's edge sways in a strong wind (m): the light pass moves a tree's pixels by this, at most a pixel. */
+export const WIND_SWAY_M = 0.35;
+
 export function castDir(d: readonly number[], minEl: number): [number, number, number] {
   const h = Math.hypot(d[0], d[1]);
   const el = Math.atan2(d[2], h) * 180 / Math.PI;
@@ -1303,6 +1306,16 @@ export class Compositor {
           p.f("uWaterLook", W!.streak_m[0], W!.streak_m[1], W!.light, W!.dark);
           p.f("uWaterMore", W!.white, W!.still, W!.gone_px_m[0], W!.gone_px_m[1]);
         } else p.f("uWater", 0, 0, 1, 0);
+      }
+      {
+        // the trees in the wind: a breeze at the least, the weather's wind above it (weather.ts); sways of about
+        // WIND_SWAY_M a crown's edge, as screen pixels, at most one
+        const w = st.off.has("weather") ? null : st.weather;
+        const v = Math.max(1.5, w ? Math.hypot(w.wind[0], w.wind[1]) : 0);
+        const strength = Math.min(1, v / 8);
+        const pxPerM = view.scale / this.idx.camera.mpp;
+        const on = st.water !== undefined && !st.off.has("wind") && !st.off.has("trees");
+        p.f("uWind", Math.min(1, WIND_SWAY_M * strength * pxPerM), st.water ?? 0, strength, on ? 1 : 0);
       }
       p.i("uShadowOf", shadowOf);
       p.f("uSun", st.sun[0], st.sun[1], st.sun[2], st.el);
