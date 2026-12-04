@@ -10,6 +10,12 @@ import type { TunnelIndex } from "./tunnels.ts";
 export interface EdgeProfile { m: string; st: string; s: number[]; z: number[]; id: string }
 export interface VehiclesData { unit_m: number; origin_en: [number, number]; edges: EdgeProfile[]; roads: RoadLine[] }
 
+/** Parking (Vehicles.setParking): the kinds of street, the room a car takes along the kerb, the share of places
+ * taken, how far from a way's ends none park, how far outside the lanes a parked car's middle is, the least width of
+ * way with parking, and the least width of a two-way street with it on both sides (m). */
+export const PARK_KINDS = new Set(["residential", "unclassified", "tertiary"]);     // not a living street: the Corniche is one
+export const PARK_SLOT_M = 6.0, PARK_SHARE = 0.55, PARK_END_M = 12.0, PARK_OUT_M = 1.0, PARK_MIN_W_M = 4.5, PARK_BOTH_M = 6.5;
+
 export const SIZES: Record<string, [number, number, number]> = {
   car: [4.4, 1.8, 1.45], van: [5.4, 2.0, 2.2], bus: [12.0, 2.55, 3.1], police: [4.7, 1.85, 1.5],
   ambulance: [5.9, 2.1, 2.6], fire: [8.5, 2.5, 3.2], tram_end: [9.5, 2.65, 3.6], tram_mid: [8.7, 2.65, 3.6],
@@ -134,6 +140,52 @@ export class Vehicles {
 
   data: VehiclesData;
   transit: TransitData;
+
+  /** Cars parked along the streets (sim units, its screen heading, its ground z, its colour's number), once
+   * setParking() has placed them. */
+  parked: { x: number; y: number; z: number; hs: number; variant: number; rid: number }[] = [];
+
+  /** Park cars along the streets (the owner, 4 Dec 2026: "Cars parked in the street"): on the streets people live
+   * on and the small ones (residential, unclassified, tertiary; not a living street, where people walk), at the kerb just outside the way's
+   * lanes, one every PARK_SLOT_M, PARK_SHARE of the places taken; none near a junction, on a bridge or in a tunnel,
+   * and none where `blocked(le, ln)` (local metres: a building, a wall, a bridge in the height map) is under it.
+   * Two-way streets wider than PARK_BOTH_M have cars on both sides, the others on their right side only. */
+  setParking(blocked: (le: number, ln: number) => boolean) {
+    const U = this.data.unit_m, out: typeof this.parked = [];
+    let seed = 99173;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    for (const r of this.data.roads) {
+      if (!PARK_KINDS.has(r.k ?? "") || r.b || r.t || (r.a !== undefined && (r.a & 1) === 0)) continue;   // cars may go there
+      const w = r.w ?? 6.5;
+      if (w < PARK_MIN_W_M) continue;
+      const sides = !r.o && w >= PARK_BOTH_M ? [1, -1] : [1];
+      const R = this.roadById.get(r.id)!, len = R.cum[R.cum.length - 1] * U;
+      for (const side of sides) {
+        for (let d = PARK_END_M; d <= len - PARK_END_M; d += PARK_SLOT_M) {
+          if (rnd() > PARK_SHARE) continue;
+          const sd = d / U;
+          let i = 1;
+          while (i < R.cum.length - 1 && R.cum[i] < sd) i++;
+          const a = R.cum[i - 1], b = R.cum[i], f = b > a ? (sd - a) / (b - a) : 0;
+          const x0 = r.p[2 * i - 2], y0 = r.p[2 * i - 1], x1 = r.p[2 * i], y1 = r.p[2 * i + 1];
+          const tl = Math.hypot(x1 - x0, y1 - y0) || 1, tx = (x1 - x0) / tl, ty = (y1 - y0) / tl;
+          const off = (w / 2 + PARK_OUT_M) / U * side;
+          const x = x0 + (x1 - x0) * f - ty * off, y = y0 + (y1 - y0) * f + tx * off;
+          const le = x * U, ln = -y * U;
+          // the car's corners and middle: nothing that stands is there
+          const ca = Math.cos(Math.atan2(-ty, tx)), sa = Math.sin(Math.atan2(-ty, tx));
+          let free = true;
+          for (const [u, v] of [[0, 0], [2.2, 0.9], [2.2, -0.9], [-2.2, 0.9], [-2.2, -0.9]]) {
+            if (blocked(le + u * ca - v * sa, ln + u * sa + v * ca)) { free = false; break; }
+          }
+          if (!free) continue;
+          out.push({ x, y, z: this.roadZ(r.id, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f), hs: Math.atan2(ty, tx) + (side < 0 ? Math.PI : 0),
+            variant: Math.floor(rnd() * 64), rid: r.id });
+        }
+      }
+    }
+    this.parked = out;
+  }
 
   /** ring: the area's outline in local metres (E, N from the camera origin), when known from the start: beyond it
    * the traffic leaves (Traffic's ring). */
@@ -495,6 +547,9 @@ export class Vehicles {
       if (keepSamples) this.samples.push({ id, kind, x: le, y: ln, z, h, L: sz[0], W: sz[1], H: sz[2], edge, tunnel, bridge, deep, tilt: rise });
       n++;
     };
+    for (const [i, c] of this.parked.entries()) {
+      put(2_000_000 + i, c.variant % 7 === 0 ? "van" : "car", c.x, c.y, c.z, c.hs, -1, false, false, () => 0, c.variant, 0);
+    }
     for (const c of this.traffic.cars()) {
       const half = (SIZES[c.type] ?? SIZES.car)[0] / 2 / U;
       put(c.id, c.type, c.x, c.y, this.carZ(c), c.headingScreenRad, c.rid, c.tunnel, c.bridge, () => this.roadS(c.rid, c.x, c.y), c.variant,

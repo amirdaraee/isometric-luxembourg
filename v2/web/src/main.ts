@@ -139,12 +139,30 @@ async function main() {
   };
   hooks.setXray = (on: boolean) => { xrayOn = on; setXray(); };
   hooks.setCutaway = (names: string[] | boolean) => { setCutaway(names === true ? cutNames : names === false ? [] : names); showCutaway(); };
+  // ------------------------------------------------------------------ parked cars (vehicles.ts setParking)
+  // a place is taken where the shadows' height map has a building, a structure (a wall, a bridge) or a tree's trunk
+  let hm: { A: Uint8Array; B: Uint8Array } | null = null, parkedFor: unknown = null;
+  const park = () => {
+    if (!hm || !veh || parkedFor === veh || off.has("parked")) return;
+    parkedFor = veh;
+    const L = idx.light, o = idx.camera.origin_en, { A, B } = hm;
+    veh.setParking((le, ln) => {
+      const i = Math.floor((le + o[0] - L.e0) / L.step), j = Math.floor((ln + o[1] - L.n0) / L.step);
+      if (i < 0 || j < 0 || i >= L.width || j >= L.height) return true;
+      const k = (j * L.width + i) * 4;
+      return A[k + 2] > 0 || B[k + 1] > 0;
+    });
+    hooks.parked = veh.parked.length;
+    dirty = true;
+  };
   // ------------------------------------------------------------------ shadows (loaded after the first view)
   const loadShadows = async () => {
     const L = idx.light;
     const [A, B] = await Promise.all([fetchBin("shadow_a.bin", L.height, 4), fetchBin("shadow_b.bin", L.height, 4)]);
     if (A && B) {
       comp.setHeightMap(A, B);                 // also sets the height above which no ray is followed
+      hm = { A, B };
+      park();
       hooks.shadowsReady = true;
       dirty = true;
     }
@@ -232,6 +250,7 @@ async function main() {
       idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]));
     if (models) veh.setModels(models);
     veh.tunnels = tunnels;
+    park();
     // fill the streets: run the simulation for a while first
     // the warm-up in slices of at most WARM_MS a frame: 6,000 steps at once stopped the page for a second
     const warm = params.nosim ? Math.min(params.simtime, 600) : params.simtime;
