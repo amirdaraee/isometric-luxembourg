@@ -22,8 +22,11 @@
 //   ?review                review notes (notes.ts): right-click or Alt-click a place to write a note on it
 //   ?event=winterlights    that event's objects, whatever the date (layer 13; default: the events of the date);
 //                          ?off=events for none
+//   ?heading=1             the camera turned (heading.ts): 1 to 3 quarter turns counter-clockwise from the south-east
+//                          (the map turned clockwise on the screen); the ↺ ↻ buttons and Q and E turn it
 //
-// The address follows the view: once the view rests, x, y and z (and hour, when it was set) are written back to it.
+// The address follows the view: once the view rests, x, y and z (and hour, when it was set, and the heading, when it
+// is not 0) are written back to it. x and y are the heading's own map pixels.
 
 export type Season = "spring" | "summer" | "autumn" | "winter";
 export const LAYERS = ["ground", "relief", "water", "transport", "buildings", "structures", "trees"] as const;
@@ -61,6 +64,7 @@ export const params = {
   ui: !q.has("noui"),
   review: q.has("review"),
   event: q.get("event") || null,
+  heading: [1, 2, 3].includes(num("heading") ?? 0) ? (num("heading") as number) : 0,
 };
 
 /** "Now", unless ?date= is given: then that day at ?hour= (else noon), Luxembourg time. */

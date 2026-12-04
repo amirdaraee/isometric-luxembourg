@@ -8,13 +8,19 @@ import { defineConfig, type Plugin } from "vite";
 
 const TYPES: Record<string, string> = { ".json": "application/json", ".webp": "image/webp", ".bin": "application/octet-stream" };
 
-function releaseDir(): string {
-  if (process.env.V2_RELEASE) return resolve(process.env.V2_RELEASE);
+// A heading of the camera (src/heading.ts) other than the first is a release of its own, built with V2_HEADING=<h>
+// (release/current_h<h>.json; V2_RELEASE_H<h> names a folder instead), served under /data/h<h>/.
+function releaseDir(h = 0): string | null {
+  const own = process.env[h ? `V2_RELEASE_H${h}` : "V2_RELEASE"];
+  if (own) return resolve(own);
   const root = resolve(process.env.ISOLUX_DATA ?? resolve(__dirname, "../../data"));
   const area = process.env.V2_AREA ?? "test";
   const rel = join(root, "v2", area, "release");
-  const cur = join(rel, "current.json");
-  if (!existsSync(cur)) throw new Error(`no release for ${area} under ${rel}: run python -m v2.build ${area} release`);
+  const cur = join(rel, h ? `current_h${h}.json` : "current.json");
+  if (!existsSync(cur)) {
+    if (h) return null;
+    throw new Error(`no release for ${area} under ${rel}: run python -m v2.build ${area} release`);
+  }
   return join(rel, JSON.parse(readFileSync(cur, "utf8")).folder);
 }
 
@@ -96,8 +102,11 @@ function serveRelease(): Plugin {
         });
       });
       server.middlewares.use("/data", (req, res, next) => {
-        const dir = releaseDir();          // per request: a rebuilt release is served without a restart
-        const url = decodeURIComponent((req.url ?? "/").split("?")[0]);
+        let url = decodeURIComponent((req.url ?? "/").split("?")[0]);
+        const hm = url.match(/^\/h([123])\//);
+        if (hm) url = url.slice(3);
+        const dir = releaseDir(hm ? +hm[1] : 0);   // per request: a rebuilt release is served without a restart
+        if (!dir) { res.statusCode = 404; res.end(); return; }
         const p = resolve(dir, "." + url);
         if (!(p === dir || p.startsWith(dir + sep))) { res.statusCode = 403; res.end(); return; }
         let real: string;

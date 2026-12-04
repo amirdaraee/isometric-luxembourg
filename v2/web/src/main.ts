@@ -1,7 +1,8 @@
 // The v2 viewer: navigation, the clock, the compositor, the simulation, labels and hover.
 // Test hooks for the headless checks live on window.__v2 (scripts/viewer_checks.mjs).
 
-import { BASE, fetchBin, fetchBytes, fetchJSON, inflate, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
+import { BASE, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
+import { HEADINGS, nextHeading, project, unproject } from "./heading.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
@@ -28,7 +29,15 @@ const hooks: Record<string, unknown> = {};
 window.__v2 = hooks;
 
 async function main() {
-  const idx = await fetchJSON<ReleaseIndex>("index.json");
+  // the camera's heading (heading.ts): ?heading=, if the release has it; a turn changes it (and the release)
+  let heading = params.heading;
+  setHeadingDir(heading);
+  let idx: ReleaseIndex;
+  try { idx = await fetchJSON<ReleaseIndex>("index.json"); } catch (e) {
+    if (!heading) throw e;
+    heading = 0; setHeadingDir(0);
+    idx = await fetchJSON<ReleaseIndex>("index.json");
+  }
   setPacked(idx.packed);
   const comp = new Compositor(canvas, idx);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -353,18 +362,18 @@ async function main() {
     hooks.cutawayDrawn = (st.cut ?? []).join(",");
     placeLabels();
     placeNotes();
-    if (view.cx !== addr.cx || view.cy !== addr.cy || view.scale !== addr.scale || hourOverride !== addr.hour) {
-      addr = { cx: view.cx, cy: view.cy, scale: view.scale, hour: hourOverride };
+    if (view.cx !== addr.cx || view.cy !== addr.cy || view.scale !== addr.scale || hourOverride !== addr.hour || heading !== addr.heading) {
+      addr = { cx: view.cx, cy: view.cy, scale: view.scale, hour: hourOverride, heading };
       clearTimeout(addrTimer);
       addrTimer = window.setTimeout(writeAddress, 300);
     }
   };
   // the address follows the view once it rests, so the view on screen can be opened again from its address
-  let addr = { cx: view.cx, cy: view.cy, scale: view.scale, hour: hourOverride };
+  let addr = { cx: view.cx, cy: view.cy, scale: view.scale, hour: hourOverride, heading };
   let addrTimer = 0;
   const writeAddress = () => {
     const u = new URL(location.href);
-    history.replaceState(null, "", u.pathname + viewQuery(u.search, { x: view.cx, y: view.cy, z: view.scale / dpr, hour: hourOverride }) + u.hash);
+    history.replaceState(null, "", u.pathname + viewQuery(u.search, { x: view.cx, y: view.cy, z: view.scale / dpr, hour: hourOverride, heading }) + u.hash);
   };
   let placeNotes = () => {};
   let lastT = performance.now();
@@ -429,6 +438,7 @@ async function main() {
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch = 0;
   canvas.addEventListener("pointerdown", (e) => {
+    if (turning) return;
     if (params.review && (e.altKey || e.ctrlKey || e.button === 2)) { if (e.altKey) askNote(e.clientX, e.clientY); return; }   // a note, not a drag
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -614,6 +624,112 @@ async function main() {
     if (t.checked) off.delete(t.dataset.l!); else off.add(t.dataset.l!);
     offChanged();
   });
+  // ------------------------------------------------------------------ turning the map (heading.ts)
+  // Four ways to look: each heading a release of its own (h<heading>/ beside the first). A turn keeps the world point
+  // at the middle of the screen there, loads the other release's index and lets go of what is drawn for a view (the
+  // tiles, labels, windows, the tubes); what the world holds (the shadows' height map, the vehicles, the models, the
+  // events) stays. The frame before the turn spins out over the new one as the ground would turn about the middle.
+  const turnEl = document.getElementById("turn") as HTMLDivElement;
+  const snapEl = document.getElementById("turnSnap") as HTMLCanvasElement;
+  const needle = document.getElementById("needle") as HTMLDivElement;
+  const turnL = document.getElementById("turnL") as HTMLButtonElement;
+  const turnR = document.getElementById("turnR") as HTMLButtonElement;
+  let have: number[] = [heading];
+  let turning = false;
+  // the compass: north on the plan (the ground as if seen from straight above), a quarter turn a heading
+  let needleDeg = 45 + 90 * heading;
+  const showNeedle = () => { needle.style.transform = `rotate(${needleDeg}deg)`; };
+  showNeedle();
+  const findHeadings = async () => {
+    const got = await Promise.all(HEADINGS.map((h) => h === heading ? Promise.resolve(true)
+      : fetch(headingUrl(h, "index.json"), { method: "HEAD" }).then((r) => r.ok, () => false)));
+    have = HEADINGS.filter((_, i) => got[i]);
+    hooks.headings = have;
+    turnEl.hidden = !params.ui || have.length < 2;
+  };
+  const TURN_MS = 650, TURN_WAIT_MS = 1500;
+  const ground = (a: number) => `scaleY(0.5) rotate(${a}deg) scaleY(2)`;     // a turn of the ground, as the screen shows it
+  const spin = (dir: number) => new Promise<void>((done) => {
+    const T = matchMedia("(prefers-reduced-motion: reduce)").matches || params.nosim ? 0 : TURN_MS;
+    const s0 = performance.now();
+    const step = () => {
+      const k = T ? Math.min(1, (performance.now() - s0) / T) : 1;
+      const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+      snapEl.style.transform = ground(dir * 90 * e);
+      snapEl.style.opacity = String(1 - e);
+      canvas.style.transform = ground(dir * 90 * (e - 1));
+      if (k < 1) { requestAnimationFrame(step); return; }
+      snapEl.hidden = true; snapEl.style.transform = canvas.style.transform = ""; snapEl.style.opacity = "";
+      done();
+    };
+    requestAnimationFrame(step);
+  });
+  /** Turn the map a quarter: dir 1 clockwise on the screen (the camera goes round anticlockwise), -1 the other way. */
+  const turn = async (dir: 1 | -1) => {
+    const to = nextHeading(heading, dir, have);
+    if (turning || to === heading) return;
+    turning = true;
+    try {
+      // the world point at the middle of the screen: the nearest surface's, or, where its depth is not in yet, the
+      // point 300 m up (the valley floors are at 230 to 300 m) on the middle's line of sight
+      const cam = idx.camera;
+      let d = depthAt(view.cx, view.cy, comp.level(view));
+      if (d === null || !Number.isFinite(d)) d = ((cam.frame.sy1 - view.cy * cam.mpp) * Math.sqrt(3) / 2 - 300) / 0.5;
+      const P = unproject(view.cx, view.cy, d, heading, cam.frame, cam.mpp);
+      draw();                                                     // the frame now, kept for the spin
+      snapEl.width = canvas.width; snapEl.height = canvas.height;
+      snapEl.getContext("2d")!.drawImage(canvas, 0, 0);
+      snapEl.hidden = false;
+      labelsEl.style.visibility = notesEl.style.visibility = "hidden";
+      setHeadingDir(to);
+      let next: ReleaseIndex;
+      try { next = await fetchJSON<ReleaseIndex>("index.json"); } catch (e) {
+        setHeadingDir(heading); snapEl.hidden = true; labelsEl.style.visibility = notesEl.style.visibility = "";
+        throw e;
+      }
+      idx = next; heading = to;
+      setPacked(idx.packed);
+      comp.setRelease(idx);
+      [view.cx, view.cy] = project(P[0], P[1], P[2], to, idx.camera.frame, idx.camera.mpp);
+      bufCache.clear(); bufDecoded.clear(); cutDecoded.clear();
+      labels = []; labelsFor = "";
+      setCutaway(cutOn);
+      if (first) {                                                // what the first view's loads had given for the other heading
+        loadLabels();
+        fetchBytes("windows.bin").then((w) => { comp.setWindows(new Float32Array(w)); dirty = true; });
+        if (tunnels && idx.tunnels) fetchJSON<TunnelsData>(idx.tunnels.file).then((td) => {
+          comp.setTunnels(td); tunnels = new TunnelIndex(td);
+          if (veh) veh.tunnels = tunnels;
+          hooks.tunnels = td; dirty = true;
+        });
+      }
+      hooks.idx = idx;
+      needleDeg += dir * 90; showNeedle();
+      dirty = true;
+      // the new view's tiles first (a while at most), then both frames turn together
+      const w0 = performance.now();
+      await new Promise<void>((ok) => {
+        const wait = () => (comp.missing(view, off, cutOn) === 0 && comp.pending === 0) || performance.now() - w0 > TURN_WAIT_MS
+          ? ok() : requestAnimationFrame(wait);
+        wait();
+      });
+      await spin(dir);
+    } finally {
+      labelsEl.style.visibility = notesEl.style.visibility = "";
+      turning = false;
+      dirty = true;
+    }
+  };
+  hooks.turn = (dir: 1 | -1) => turn(dir);
+  hooks.heading = () => heading;
+  turnL.addEventListener("click", () => { turn(-1); });
+  turnR.addEventListener("click", () => { turn(1); });
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    const k = e.key.toLowerCase();
+    if (k === "q") turn(-1); else if (k === "e") turn(1);
+  });
+  findHeadings();
   // ------------------------------------------------------------------ review notes (?review, notes.ts)
   let askNote = (_x: number, _y: number) => {};
   if (params.review) {
@@ -679,7 +795,8 @@ async function main() {
       if (at && text) {
         const d = params.date;
         notes.push({ x: Math.round(at[0]), y: Math.round(at[1]), z: +(view.scale / dpr).toFixed(3), hour: +st.hour.toFixed(2),
-          date: d ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : null, what: whatAt(at[0], at[1]), text });
+          date: d ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : null, what: whatAt(at[0], at[1]), text,
+          ...(heading ? { heading } : {}) });
         keep(); show();
       }
       closeBox();

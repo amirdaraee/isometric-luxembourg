@@ -269,8 +269,11 @@ class Graph:
 
     @staticmethod
     def _point(dest: Path, key: str, status: str):
-        """<stage>/current.json: the output folder of the stage's latest build (written only when it changes)."""
-        cur = dest.parent / "current.json"
+        """<stage>/current.json: the output folder of the stage's latest build (written only when it changes). A build
+        for another heading of the camera (camera.py heading) has its own: current_h<heading>.json, so building one
+        does not move the map that is served."""
+        from v2.config.camera import heading
+        cur = dest.parent / (f"current_h{heading()}.json" if heading() else "current.json")
         text = json.dumps({"key": key, "folder": dest.name, "status": status})
         if not cur.exists() or cur.read_text() != text:
             cur.write_text(text)

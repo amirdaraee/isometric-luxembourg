@@ -9,18 +9,20 @@ export interface Note {
   date: string | null;           // ?date=, when the view had one
   what: string;                  // what the map says is there ("wall", "road: Rue Large"), or ""
   text: string;
+  heading?: number;              // the camera's heading (heading.ts), when not 0: x and y are its map pixels
 }
 
 const flag = (s: string) => s.replace(/=(?=&|$)/g, "");          // ?noui, not ?noui=
 
 /** `search` with the view's x, y and z set (and hour, when given): the address of the view, other parameters kept. */
-export function viewQuery(search: string, v: { x: number; y: number; z: number; hour?: number | null }): string {
+export function viewQuery(search: string, v: { x: number; y: number; z: number; hour?: number | null; heading?: number }): string {
   const q = new URLSearchParams(search);
   q.delete("v1x"); q.delete("v1y");                               // x and y say where now
   q.set("x", String(Math.round(v.x)));
   q.set("y", String(Math.round(v.y)));
   q.set("z", String(+v.z.toFixed(3)));
   if (v.hour !== null && v.hour !== undefined) q.set("hour", String(+v.hour.toFixed(2)));
+  if (v.heading) q.set("heading", String(v.heading)); else if (v.heading === 0) q.delete("heading");
   return "?" + flag(q.toString());
 }
 
@@ -49,5 +51,6 @@ export function parseNotes(json: string | null): Note[] {
   const num = (n: unknown) => typeof n === "number" && Number.isFinite(n);
   return v.filter((n) => n && num(n.x) && num(n.y) && num(n.z) && n.z > 0 && num(n.hour) && typeof n.text === "string" && n.text.trim() !== "")
     .map((n) => ({ x: n.x, y: n.y, z: n.z, hour: n.hour, date: typeof n.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(n.date) ? n.date : null,
-      what: typeof n.what === "string" ? n.what : "", text: n.text }));
+      what: typeof n.what === "string" ? n.what : "", text: n.text,
+      ...([1, 2, 3].includes(n.heading) ? { heading: n.heading as number } : {}) }));
 }

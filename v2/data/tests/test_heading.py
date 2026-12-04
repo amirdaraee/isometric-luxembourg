@@ -45,3 +45,16 @@ def test_each_headings_frame_holds_the_commune(h):
         sy = f * 0.5 + z * math.sqrt(3) / 2
         px, py = (u - fr["sx0"]) / C.camera()["mpp"], (fr["sy1"] - sy) / C.camera()["mpp"]
         assert (px >= 0).all() and (py >= 0).all() and (px < fr["width_px"]).all() and (py < fr["height_px"]).all()
+
+
+def test_a_headings_build_points_to_itself(tmp_path, monkeypatch):
+    """Building another heading does not move the map that is served: its stages' pointer is current_h<h>.json."""
+    from v2.build.graph import Graph
+    dest = tmp_path / "release" / "abc"
+    dest.mkdir(parents=True)
+    monkeypatch.setenv("V2_HEADING", "2")
+    Graph._point(dest, "k2", "ok")
+    monkeypatch.setenv("V2_HEADING", "0")
+    Graph._point(dest, "k0", "ok")
+    names = sorted(p.name for p in (tmp_path / "release").glob("current*.json"))
+    assert names == ["current.json", "current_h2.json"]

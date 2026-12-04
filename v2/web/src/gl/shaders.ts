@@ -8,10 +8,16 @@ const float R2 = 0.7071067811865476;
 uniform vec2 uFrame;      // sx0, sy1 (screen metres)
 uniform float uMpp;
 uniform vec2 uDepthRange; // D0, D1 (cm)
+uniform vec2 uHead;       // the camera's heading (heading.ts): cos, sin of its quarter turns; unset (0, 0): heading 0
+vec2 headC() { return uHead == vec2(0.0) ? vec2(1.0, 0.0) : uHead; }
+// a plan vector as heading 0 sees it, and back (exact: the cosine and sine are 0 or 1)
+vec2 turnIn(vec2 p) { vec2 h = headC(); return vec2(h.x * p.x + h.y * p.y, -h.y * p.x + h.x * p.y); }
+vec2 turnOut(vec2 p) { vec2 h = headC(); return vec2(h.x * p.x - h.y * p.y, h.y * p.x + h.x * p.y); }
 // local world (E, N relative to the camera origin, z) -> (map px x, map px y, depth m)
 vec3 projectLocal(vec3 w) {
-  float u = (w.x + w.y) * R2;
-  float f = (w.y - w.x) * R2;
+  vec2 p = turnIn(w.xy);
+  float u = (p.x + p.y) * R2;
+  float f = (p.y - p.x) * R2;
   float sy = f * S30 + w.z * C30;
   return vec3((u - uFrame.x) / uMpp, (uFrame.y - sy) / uMpp, f * C30 - w.z * S30);
 }
@@ -28,7 +34,7 @@ vec3 worldAt(vec2 frag, float d01) {
   float sy = uFrame.y - m.y * uMpp;
   float f = sy * S30 + dm * C30;
   float z = sy * C30 - dm * S30;
-  return vec3((u - f) * R2, (u + f) * R2, z);
+  return vec3(turnOut(vec2((u - f) * R2, (u + f) * R2)), z);
 }
 `;
 

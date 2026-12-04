@@ -41,6 +41,22 @@
     #noteList .go { border: 0; background: none; padding: 0; text-align: left; text-decoration: underline; }
     #noteList .del { margin-left: 4px; padding: 0 5px; }
     #noteOut { width: 100%; box-sizing: border-box; height: 90px; font: 11px ui-monospace, monospace; }
+    /* turning the map (heading.ts): the compass and its buttons; the frame before a turn spins out over the new one */
+    #turn { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px));
+      display: flex; align-items: center; gap: 4px; padding: 4px; background: rgba(255, 249, 240, 0.93); border: 1px solid #d4c6b2;
+      border-radius: 22px; box-shadow: 0 1px 4px rgba(46, 40, 36, 0.18); user-select: none; }
+    #turn button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: inherit; font: 19px/1 system-ui, sans-serif;
+      cursor: pointer; }
+    #turn button:hover { background: #f1e3cf; }
+    #turn button:focus-visible { outline: 2px solid #a5622a; outline-offset: 1px; }
+    #turn button:disabled { opacity: 0.35; cursor: default; background: transparent; }
+    #compass { position: relative; width: 34px; height: 34px; border-radius: 50%; background: #fff8ee; border: 1px solid #d4c6b2; box-sizing: border-box; }
+    #needle { position: absolute; inset: 0; transition: transform 0.55s cubic-bezier(0.45, 0, 0.2, 1); }
+    #needle::before { content: ""; position: absolute; left: 50%; top: 4px; margin-left: -4px; border: 4px solid transparent;
+      border-bottom: 11px solid #b8442f; border-top: 0; }
+    #needle::after { content: "N"; position: absolute; left: 0; right: 0; top: 15px; text-align: center; font: 600 9px/1 system-ui, sans-serif; color: #5a4c40; }
+    #turnSnap { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { #needle { transition: none; } }
     [hidden] { display: none !important; }
     .err { position: absolute; bottom: 0; left: 0; right: 0; max-height: 40%; overflow: auto; background: #fee; color: #900; margin: 0; padding: 8px; }
     @media (max-width: 520px) { #panel { max-width: 180px; font-size: 12px; } }
@@ -48,7 +64,13 @@
 </head>
 <body>
   <canvas id="map"></canvas>
+  <canvas id="turnSnap" hidden></canvas>
   <div id="labels"></div>
+  <div id="turn" hidden>
+    <button id="turnL" type="button" title="Turn the map anticlockwise (Q)" aria-label="Turn the map anticlockwise">&#8634;</button>
+    <div id="compass" role="img" aria-label="North"><div id="needle"></div></div>
+    <button id="turnR" type="button" title="Turn the map clockwise (E)" aria-label="Turn the map clockwise">&#8635;</button>
+  </div>
   <div id="tip"></div>
   <div id="notes"></div>
   <form id="noteBox" hidden><input id="noteText" type="text" maxlength="300" placeholder="What is wrong here?" aria-label="Note for this place">
