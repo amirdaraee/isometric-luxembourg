@@ -1124,7 +1124,7 @@
       "car_samples": 466987,
       "transit_samples": 26354,
       "every_s": 20,
-      "audit_s": 396.3
+      "audit_s": 394.7
      },
      "threshold": null,
      "severity": "report",
@@ -1424,7 +1424,7 @@
      "id": "V9",
      "title": "seconds",
      "passed": true,
-     "value": 857.7,
+     "value": 853.1,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1645,7 +1645,7 @@
       "model": "google/owlv2-base-patch16-ensemble",
       "device": "mps",
       "images": 986,
-      "seconds": 338.0,
+      "seconds": 323.3,
       "queries": [
        "a car",
        "a parked car",
@@ -1963,23 +1963,23 @@
      "title": "speed (desktop, this machine's GPU)",
      "passed": true,
      "value": {
-      "first_view_cold_s": 0.15629999995231628,
-      "first_view_warm_s": 0.0995,
+      "first_view_cold_s": 0.13269999980926514,
+      "first_view_warm_s": 0.0815,
       "pan_whole_area": {
-       "fps": 119.10409747775009,
+       "fps": 118.82176734897652,
        "frame_ms_median": 0.10000014305114746,
        "tiles_missing": 0
       },
       "pan_zoom1": {
-       "fps": 119.54080359371102,
+       "fps": 120.02794829279662,
        "frame_ms_median": 0.09999990463256836,
        "tiles_missing": 0
       },
-      "pan_fps": 119.10409747775009,
+      "pan_fps": 118.82176734897652,
       "throttled": {
        "cpu_slowdown": 4,
        "pan_zoom1": {
-        "fps": 119.9710672628931,
+        "fps": 119.95801469199778,
         "frame_ms_median": 0.20000004768371582,
         "tiles_missing": 0
        }
@@ -1994,7 +1994,7 @@
      "id": "C2a",
      "title": "first view, warm (s)",
      "passed": true,
-     "value": 0.1,
+     "value": 0.082,
      "threshold": "<= 0.5",
      "severity": "gate",
      "examples": []
@@ -2003,7 +2003,7 @@
      "id": "C2b",
      "title": "panning, desktop (frames per second, all layers on, vehicles moving)",
      "passed": true,
-     "value": 119.1,
+     "value": 118.8,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -2015,7 +2015,7 @@
      "value": {
       "cpu_slowdown": 4,
       "pan_zoom1": {
-       "fps": 119.9710672628931,
+       "fps": 119.95801469199778,
        "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0
       }
@@ -2047,9 +2047,9 @@
      "title": "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",
      "passed": true,
      "value": {
-      "requests": 306,
+      "requests": 290,
       "tiles": 70,
-      "first_view_s": 0.5467999999523163
+      "first_view_s": 0.39120000004768374
      },
      "threshold": null,
      "severity": "report",
@@ -2080,7 +2080,7 @@
      "id": "C8",
      "title": "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
      "passed": true,
-     "value": 11.3,
+     "value": 11.7,
      "threshold": "<= 16.7",
      "severity": "gate",
      "examples": []
@@ -2090,10 +2090,10 @@
      "title": "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' textures held (MB)",
      "passed": true,
      "value": [
-      11.3,
-      5.9,
-      9,
-      41.9,
+      11.7,
+      6,
+      8.8,
+      41.4,
       88
      ],
      "threshold": null,
@@ -2136,7 +2136,7 @@
        "buffers",
        "far"
       ],
-      "first_view_s": 0.243
+      "first_view_s": 0.15
      },
      "threshold": null,
      "severity": "report",
@@ -2146,7 +2146,7 @@
      "id": "C11",
      "title": "vehicles drawn as their models: pixels of a model's glass or lamps in the first view (a box has none)",
      "passed": true,
-     "value": 79,
+     "value": 72,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -2157,7 +2157,7 @@
      "passed": true,
      "value": {
       "models": 55,
-      "pixels": 416
+      "pixels": 407
      },
      "threshold": null,
      "severity": "report",
@@ -2289,7 +2289,7 @@
      "id": "C17",
      "title": "the water moves: pixels that differ between two frames 1.5 s apart at a weir, the vehicles off",
      "passed": true,
-     "value": 12447,
+     "value": 10682,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2307,7 +2307,7 @@
      "id": "C18",
      "title": "what turns, turns: pixels that differ between two frames 1.5 s apart on Place de la Constitution in December (the big wheel, the roundabouts), by day, the vehicles off",
      "passed": true,
-     "value": 19460,
+     "value": 19569,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2316,7 +2316,7 @@
      "id": "C18a",
      "title": "the festive bulbs twinkle: the same at 18:30",
      "passed": true,
-     "value": 25309,
+     "value": 25513,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -4316,23 +4316,23 @@
   }
  },
  "speed": {
-  "first_view_cold_s": 0.15629999995231628,
-  "first_view_warm_s": 0.0995,
+  "first_view_cold_s": 0.13269999980926514,
+  "first_view_warm_s": 0.0815,
   "pan_whole_area": {
-   "fps": 119.10409747775009,
+   "fps": 118.82176734897652,
    "frame_ms_median": 0.10000014305114746,
    "tiles_missing": 0
   },
   "pan_zoom1": {
-   "fps": 119.54080359371102,
+   "fps": 120.02794829279662,
    "frame_ms_median": 0.09999990463256836,
    "tiles_missing": 0
   },
-  "pan_fps": 119.10409747775009,
+  "pan_fps": 118.82176734897652,
   "throttled": {
    "cpu_slowdown": 4,
    "pan_zoom1": {
-    "fps": 119.9710672628931,
+    "fps": 119.95801469199778,
     "frame_ms_median": 0.20000004768371582,
     "tiles_missing": 0
    }
@@ -4467,5 +4467,5 @@
    }
   }
  },
- "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/a6b90816753a"
+ "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/7d819502b29d"
 }

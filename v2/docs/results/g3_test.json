@@ -1124,7 +1124,7 @@
       "car_samples": 466987,
       "transit_samples": 26354,
       "every_s": 20,
-      "audit_s": 396.3
+      "audit_s": 394.7
      },
      "threshold": null,
      "severity": "report",
@@ -1424,7 +1424,7 @@
      "id": "V9",
      "title": "seconds",
      "passed": true,
-     "value": 857.7,
+     "value": 853.1,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1645,7 +1645,7 @@
       "model": "google/owlv2-base-patch16-ensemble",
       "device": "mps",
       "images": 986,
-      "seconds": 338.0,
+      "seconds": 323.3,
       "queries": [
        "a car",
        "a parked car",
@@ -1963,23 +1963,23 @@
      "title": "speed (desktop, this machine's GPU)",
      "passed": true,
      "value": {
-      "first_view_cold_s": 0.15629999995231628,
-      "first_view_warm_s": 0.0995,
+      "first_view_cold_s": 0.13269999980926514,
+      "first_view_warm_s": 0.0815,
       "pan_whole_area": {
-       "fps": 119.10409747775009,
+       "fps": 118.82176734897652,
        "frame_ms_median": 0.10000014305114746,
        "tiles_missing": 0
       },
       "pan_zoom1": {
-       "fps": 119.54080359371102,
+       "fps": 120.02794829279662,
        "frame_ms_median": 0.09999990463256836,
        "tiles_missing": 0
       },
-      "pan_fps": 119.10409747775009,
+      "pan_fps": 118.82176734897652,
       "throttled": {
        "cpu_slowdown": 4,
        "pan_zoom1": {
-        "fps": 119.9710672628931,
+        "fps": 119.95801469199778,
         "frame_ms_median": 0.20000004768371582,
         "tiles_missing": 0
        }
@@ -1994,7 +1994,7 @@
      "id": "C2a",
      "title": "first view, warm (s)",
      "passed": true,
-     "value": 0.1,
+     "value": 0.082,
      "threshold": "<= 0.5",
      "severity": "gate",
      "examples": []
@@ -2003,7 +2003,7 @@
      "id": "C2b",
      "title": "panning, desktop (frames per second, all layers on, vehicles moving)",
      "passed": true,
-     "value": 119.1,
+     "value": 118.8,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -2015,7 +2015,7 @@
      "value": {
       "cpu_slowdown": 4,
       "pan_zoom1": {
-       "fps": 119.9710672628931,
+       "fps": 119.95801469199778,
        "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0
       }
@@ -2047,9 +2047,9 @@
      "title": "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",
      "passed": true,
      "value": {
-      "requests": 306,
+      "requests": 290,
       "tiles": 70,
-      "first_view_s": 0.5467999999523163
+      "first_view_s": 0.39120000004768374
      },
      "threshold": null,
      "severity": "report",
@@ -2080,7 +2080,7 @@
      "id": "C8",
      "title": "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
      "passed": true,
-     "value": 11.3,
+     "value": 11.7,
      "threshold": "<= 16.7",
      "severity": "gate",
      "examples": []
@@ -2090,10 +2090,10 @@
      "title": "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' textures held (MB)",
      "passed": true,
      "value": [
-      11.3,
-      5.9,
-      9,
-      41.9,
+      11.7,
+      6,
+      8.8,
+      41.4,
       88
      ],
      "threshold": null,
@@ -2136,7 +2136,7 @@
        "buffers",
        "far"
       ],
-      "first_view_s": 0.243
+      "first_view_s": 0.15
      },
      "threshold": null,
      "severity": "report",
@@ -2146,7 +2146,7 @@
      "id": "C11",
      "title": "vehicles drawn as their models: pixels of a model's glass or lamps in the first view (a box has none)",
      "passed": true,
-     "value": 79,
+     "value": 72,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -2157,7 +2157,7 @@
      "passed": true,
      "value": {
       "models": 55,
-      "pixels": 416
+      "pixels": 407
      },
      "threshold": null,
      "severity": "report",
@@ -2289,7 +2289,7 @@
      "id": "C17",
      "title": "the water moves: pixels that differ between two frames 1.5 s apart at a weir, the vehicles off",
      "passed": true,
-     "value": 12447,
+     "value": 10682,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2307,7 +2307,7 @@
      "id": "C18",
      "title": "what turns, turns: pixels that differ between two frames 1.5 s apart on Place de la Constitution in December (the big wheel, the roundabouts), by day, the vehicles off",
      "passed": true,
-     "value": 19460,
+     "value": 19569,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2316,7 +2316,7 @@
      "id": "C18a",
      "title": "the festive bulbs twinkle: the same at 18:30",
      "passed": true,
-     "value": 25309,
+     "value": 25513,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -4749,69 +4749,69 @@
        {
         "on": true,
         "frames": 1,
-        "ms": 9.200000047683716
-       },
-       {
-        "on": false,
-        "frames": 1,
-        "ms": 9.299999952316284
-       },
-       {
-        "on": true,
-        "frames": 1,
         "ms": 8.799999952316284
        },
        {
         "on": false,
         "frames": 1,
-        "ms": 9.699999809265137
+        "ms": 9.600000143051147
        },
        {
         "on": true,
         "frames": 1,
-        "ms": 8.700000047683716
+        "ms": 9.700000047683716
        },
        {
         "on": false,
         "frames": 1,
-        "ms": 8.600000143051147
+        "ms": 9.700000047683716
        },
        {
         "on": true,
         "frames": 1,
-        "ms": 8.599999904632568
+        "ms": 10.5
        },
        {
         "on": false,
         "frames": 1,
-        "ms": 8.399999856948853
+        "ms": 9.5
        },
        {
         "on": true,
         "frames": 1,
-        "ms": 8.5
+        "ms": 9.900000095367432
        },
        {
         "on": false,
         "frames": 1,
-        "ms": 8.400000095367432
+        "ms": 9.199999809265137
+       },
+       {
+        "on": true,
+        "frames": 1,
+        "ms": 10
+       },
+       {
+        "on": false,
+        "frames": 1,
+        "ms": 9.199999809265137
        }
       ],
       "pan_whole_area": {
-       "fps": 119.89209711545455,
-       "frame_ms_median": 0.19999980926513672,
+       "fps": 119.8711385275119,
+       "frame_ms_median": 0.10000014305114746,
        "tiles_missing": 0,
        "xray": true,
        "tunnel_vehicles": 8
       },
       "pan_zoom1": {
-       "fps": 119.84420253527549,
-       "frame_ms_median": 0.19999980926513672,
+       "fps": 120.02495321272613,
+       "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0,
        "xray": true,
        "tunnel_vehicles": 9
       },
-      "pan_fps": 119.84420253527549,
+      "pan_fps": 119.8711385275119,
       "viewport": "1600x1000 CSS px, device pixel ratio 1"
      },
      "threshold": null,
@@ -4820,7 +4820,7 @@
     },
     {
      "id": "X8a",
-     "title": "turning the view on or off: frames until it is drawn (the most of 10 turns; 9.7 ms at most)",
+     "title": "turning the view on or off: frames until it is drawn (the most of 10 turns; 10.5 ms at most)",
      "passed": true,
      "value": 1,
      "threshold": "<= 1",
@@ -4831,7 +4831,7 @@
      "id": "X8b",
      "title": "panning in tunnel view, desktop (frames per second, the whole area and 1:1)",
      "passed": true,
-     "value": 119.8,
+     "value": 119.9,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -4840,7 +4840,7 @@
      "id": "X9",
      "title": "seconds",
      "passed": true,
-     "value": 131.6,
+     "value": 126.7,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -5114,7 +5114,8 @@
       "inside_roof": 11761,
       "floor": 49123,
       "slab": 0,
-      "other": 85189
+      "other": 85189,
+      "furniture": 0
      },
      "threshold": null,
      "severity": "report",
@@ -5143,34 +5144,24 @@
      "id": "K1a-palace",
      "title": "Grand Ducal Palace: the cut's outline on the model's section: share of 395 seen samples (every 0.25 m of 120 m of section, 406 samples) with a drawn line within 1.0 px",
      "passed": true,
-     "value": 0.9873,
+     "value": 0.9924,
      "threshold": ">= 0.95",
      "severity": "gate",
      "examples": [
       {
-       "e": 77467.39,
+       "e": 77450.38,
        "n": 75150.0,
-       "z": 324.24
+       "z": 318.45
       },
       {
-       "e": 77447.0,
-       "n": 75135.03,
-       "z": 322.48
+       "e": 77451.63,
+       "n": 75150.0,
+       "z": 315.46
       },
       {
-       "e": 77447.0,
-       "n": 75135.2,
-       "z": 322.66
-      },
-      {
-       "e": 77447.0,
-       "n": 75132.91,
-       "z": 323.02
-      },
-      {
-       "e": 77447.0,
-       "n": 75142.01,
-       "z": 324.52
+       "e": 77451.63,
+       "n": 75150.0,
+       "z": 315.96
       }
      ]
     },
@@ -5211,8 +5202,17 @@
      "examples": []
     },
     {
+     "id": "K5f-palace",
+     "title": "Grand Ducal Palace: furniture pixels not standing in the rooms (within 1 cm of the hollow inside or the slice, and not of the open air outside the footprints or over a roof; of 12563)",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": []
+    },
+    {
      "id": "K2c-palace",
-     "title": "Grand Ducal Palace: opening mask pixels that the model does not allow (not an inside face or a section of the model within 1 cm)",
+     "title": "Grand Ducal Palace: opening mask pixels that the model does not allow (not an inside face or a section of the model within 1 cm, nor furniture or a partition in the rooms)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5239,53 +5239,73 @@
     },
     {
      "id": "K3-palace",
-     "title": "Grand Ducal Palace: placeholder interior, largest difference in median luminance between faces of one kind turned different ways, or to and away from the photo's sun (2024-06-15T11:00:00+02:00)",
+     "title": "Grand Ducal Palace: furnished interior, pixels away from the edges and not ink whose colour is not one of the palette's cutaway paints (or a stripe's 0.93 of one) within 2 of 255 (of 37288)",
      "passed": true,
-     "value": 0.0,
-     "threshold": "<= 0.05",
+     "value": 0,
+     "threshold": "<= 0",
      "severity": "gate",
-     "examples": [
-      {
-       "cut": {
-        "sides": 3,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
+     "examples": []
+    },
+    {
+     "id": "K3-sides-palace",
+     "title": "Grand Ducal Palace: furnished interior, the median luminance of faces of one kind turned different ways (rooms differ in paint: not held to 0.05)",
+     "passed": true,
+     "value": {
+      "worst": 0.5169,
+      "kinds": [
+       {
+        "cut": {
+         "sides": 3,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "inside_wall": {
+         "sides": 3,
+         "worst": 0.5169,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "inside_roof": {
+         "sides": 0,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "floor": {
+         "sides": 1,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "slab": {
+         "sides": 1,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "furniture": {
+         "sides": 3,
+         "worst": 0.1474,
+         "sun": null,
+         "unmeasured": 0
+        }
        }
-      },
-      {
-       "inside_wall": {
-        "sides": 2,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
-       }
-      },
-      {
-       "inside_roof": {
-        "sides": 0,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
-       }
-      },
-      {
-       "floor": {
-        "sides": 1,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
-       }
-      },
-      {
-       "slab": {
-        "sides": 1,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
-       }
-      }
-     ]
+      ]
+     },
+     "threshold": null,
+     "severity": "report",
+     "examples": []
     },
     {
      "id": "K5a-palace",
@@ -5298,7 +5318,7 @@
     },
     {
      "id": "K5b-palace",
-     "title": "Grand Ducal Palace: cut and inside pixels not on the model's surface within 1 cm (kept material and free space both within 1 cm of the drawn point; of 129983)",
+     "title": "Grand Ducal Palace: cut and inside pixels not on the model's surface within 1 cm (kept material and free space both within 1 cm of the drawn point; furniture and partitions: K5f; of 129983)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5384,11 +5404,12 @@
       "none": 1277420,
       "outside": 333458,
       "cut": 17458,
-      "inside_wall": 14098,
+      "inside_wall": 31835,
       "inside_roof": 469,
-      "floor": 38082,
-      "slab": 59876,
-      "other": 94147
+      "floor": 19837,
+      "slab": 47821,
+      "other": 94147,
+      "furniture": 12563
      },
      "threshold": null,
      "severity": "report",
@@ -5417,7 +5438,7 @@
      "id": "K1a-abbey",
      "title": "Neum\u00fcnster Abbey: the cut's outline on the model's section: share of 517 seen samples (every 0.25 m of 240 m of section, 813 samples) with a drawn line within 1.0 px",
      "passed": true,
-     "value": 0.9884,
+     "value": 0.9923,
      "threshold": ">= 0.95",
      "severity": "gate",
      "examples": [
@@ -5432,24 +5453,14 @@
        "z": 262.17
       },
       {
-       "e": 77715.87,
-       "n": 75064.14,
-       "z": 259.36
-      },
-      {
-       "e": 77716.01,
-       "n": 75063.94,
-       "z": 259.38
-      },
-      {
-       "e": 77716.3,
-       "n": 75063.53,
-       "z": 259.43
-      },
-      {
        "e": 77736.29,
        "n": 75073.23,
        "z": 259.16
+      },
+      {
+       "e": 77726.83,
+       "n": 75086.49,
+       "z": 263.38
       }
      ]
     },
@@ -5464,7 +5475,7 @@
     },
     {
      "id": "K1b-abbey",
-     "title": "Neum\u00fcnster Abbey: cut and inside pixels outside the whole model's outline (its raw roofs and walls, 0 px growth; of 185823)",
+     "title": "Neum\u00fcnster Abbey: cut and inside pixels outside the whole model's outline (its raw roofs and walls, 0 px growth; of 186712)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5473,7 +5484,7 @@
     },
     {
      "id": "K2a-abbey",
-     "title": "Neum\u00fcnster Abbey: placeholder interior pixels outside the opening mask (the k tile: 185823 px)",
+     "title": "Neum\u00fcnster Abbey: placeholder interior pixels outside the opening mask (the k tile: 186712 px)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5490,8 +5501,17 @@
      "examples": []
     },
     {
+     "id": "K5f-abbey",
+     "title": "Neum\u00fcnster Abbey: furniture pixels not standing in the rooms (within 1 cm of the hollow inside or the slice, and not of the open air outside the footprints or over a roof; of 9264)",
+     "passed": true,
+     "value": 0,
+     "threshold": "<= 0",
+     "severity": "gate",
+     "examples": []
+    },
+    {
      "id": "K2c-abbey",
-     "title": "Neum\u00fcnster Abbey: opening mask pixels that the model does not allow (not an inside face or a section of the model within 1 cm)",
+     "title": "Neum\u00fcnster Abbey: opening mask pixels that the model does not allow (not an inside face or a section of the model within 1 cm, nor furniture or a partition in the rooms)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5500,16 +5520,16 @@
     },
     {
      "id": "K2d-abbey",
-     "title": "Neum\u00fcnster Abbey: share of the model's own opening in the mask (185925 px that are surely of it; 574 more within 1 cm of the outside)",
+     "title": "Neum\u00fcnster Abbey: share of the model's own opening in the mask (186814 px that are surely of it; 574 more within 1 cm of the outside)",
      "passed": true,
-     "value": 0.99917,
+     "value": 0.99918,
      "threshold": ">= 0.995",
      "severity": "gate",
      "examples": []
     },
     {
      "id": "K2e-abbey",
-     "title": "Neum\u00fcnster Abbey: opening pixels of the tiles that are not in the paint input's mask at the same depth (the paint input: the cut model alone, 1920 x 1920 px, 260917 px of opening)",
+     "title": "Neum\u00fcnster Abbey: opening pixels of the tiles that are not in the paint input's mask at the same depth (the paint input: the cut model alone, 1920 x 1920 px, 261806 px of opening)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5518,57 +5538,77 @@
     },
     {
      "id": "K3-abbey",
-     "title": "Neum\u00fcnster Abbey: placeholder interior, largest difference in median luminance between faces of one kind turned different ways, or to and away from the photo's sun (2024-06-15T11:00:00+02:00)",
+     "title": "Neum\u00fcnster Abbey: furnished interior, pixels away from the edges and not ink whose colour is not one of the palette's cutaway paints (or a stripe's 0.93 of one) within 2 of 255 (of 98423)",
      "passed": true,
-     "value": 0.0,
-     "threshold": "<= 0.05",
+     "value": 0,
+     "threshold": "<= 0",
      "severity": "gate",
-     "examples": [
-      {
-       "cut": {
-        "sides": 1,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
+     "examples": []
+    },
+    {
+     "id": "K3-sides-abbey",
+     "title": "Neum\u00fcnster Abbey: furnished interior, the median luminance of faces of one kind turned different ways (rooms differ in paint: not held to 0.05)",
+     "passed": true,
+     "value": {
+      "worst": 0.0,
+      "kinds": [
+       {
+        "cut": {
+         "sides": 1,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "inside_wall": {
+         "sides": 1,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "inside_roof": {
+         "sides": 1,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "floor": {
+         "sides": 1,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "slab": {
+         "sides": 1,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
+       },
+       {
+        "furniture": {
+         "sides": 1,
+         "worst": 0.0,
+         "sun": null,
+         "unmeasured": 0
+        }
        }
-      },
-      {
-       "inside_wall": {
-        "sides": 1,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
-       }
-      },
-      {
-       "inside_roof": {
-        "sides": 1,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
-       }
-      },
-      {
-       "floor": {
-        "sides": 1,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
-       }
-      },
-      {
-       "slab": {
-        "sides": 1,
-        "worst": 0.0,
-        "sun": null,
-        "unmeasured": 0
-       }
-      }
-     ]
+      ]
+     },
+     "threshold": null,
+     "severity": "report",
+     "examples": []
     },
     {
      "id": "K5a-abbey",
-     "title": "Neum\u00fcnster Abbey: cut pixels, largest distance of the depth from the slice's faces (cm, 9184 px)",
+     "title": "Neum\u00fcnster Abbey: cut pixels, largest distance of the depth from the slice's faces (cm, 8239 px)",
      "passed": true,
      "value": 0.5,
      "threshold": "<= 1.0",
@@ -5577,7 +5617,7 @@
     },
     {
      "id": "K5b-abbey",
-     "title": "Neum\u00fcnster Abbey: cut and inside pixels not on the model's surface within 1 cm (kept material and free space both within 1 cm of the drawn point; of 185823)",
+     "title": "Neum\u00fcnster Abbey: cut and inside pixels not on the model's surface within 1 cm (kept material and free space both within 1 cm of the drawn point; furniture and partitions: K5f; of 186712)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5639,7 +5679,7 @@
     },
     {
      "id": "K6b-abbey",
-     "title": "Neum\u00fcnster Abbey: cutaway pixels where layer 5 shows neither a replaced building nor another building at or in front of them (of 989034)",
+     "title": "Neum\u00fcnster Abbey: cutaway pixels where layer 5 shows neither a replaced building nor another building at or in front of them (of 989923)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5648,7 +5688,7 @@
     },
     {
      "id": "K-ground-abbey",
-     "title": "Neum\u00fcnster Abbey: opening pixels the ground layer is in front of (the terrain stands above floor_z 245.6 there), of 185823",
+     "title": "Neum\u00fcnster Abbey: opening pixels the ground layer is in front of (the terrain stands above floor_z 245.6 there), of 186712",
      "passed": true,
      "value": 0,
      "threshold": null,
@@ -5660,14 +5700,15 @@
      "title": "Neum\u00fcnster Abbey: pixels by kind",
      "passed": true,
      "value": {
-      "none": 1894550,
+      "none": 1893661,
       "outside": 589143,
-      "cut": 9184,
-      "inside_wall": 61830,
+      "cut": 8239,
+      "inside_wall": 69740,
       "inside_roof": 32154,
-      "floor": 71197,
-      "slab": 11458,
-      "other": 214068
+      "floor": 57175,
+      "slab": 10140,
+      "other": 214068,
+      "furniture": 9264
      },
      "threshold": null,
      "severity": "report",
@@ -5684,7 +5725,7 @@
     },
     {
      "id": "K4-people",
-     "title": "detections >= 0.1 of ['a person', 'people'] (0.3-3.0 m) on 6 paint inputs and cutaway tiles (highest score of any query 0.0091)",
+     "title": "detections >= 0.1 of ['a person', 'people'] (0.3-3.0 m) on 6 paint inputs and cutaway tiles (highest score of any query 0.0187)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5954,7 +5995,7 @@
      "id": "K6v-on-palace-13",
      "title": "Grand Ducal Palace, 13:00: pixels the cutaway changes when on",
      "passed": true,
-     "value": 36377,
+     "value": 35731,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -5972,7 +6013,7 @@
      "id": "K6v-on-palace-23",
      "title": "Grand Ducal Palace, 23:00: pixels the cutaway changes when on",
      "passed": true,
-     "value": 36549,
+     "value": 35903,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -5990,7 +6031,7 @@
      "id": "K6v-xray-on-palace",
      "title": "Grand Ducal Palace: in tunnel view, pixels the cutaway changes when on (it shows through the fade)",
      "passed": true,
-     "value": 30236,
+     "value": 29829,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -6033,7 +6074,7 @@
     },
     {
      "id": "K5v-vehicles-palace",
-     "title": "Grand Ducal Palace: probe vehicle pixels where the viewer's depth test against the cut building disagrees with the tiles (of 173820 px of 360 cars; 8 more on silhouettes)",
+     "title": "Grand Ducal Palace: probe vehicle pixels where the viewer's depth test against the cut building disagrees with the tiles (of 173820 px of 360 cars; 11 more on silhouettes)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6044,7 +6085,7 @@
      "id": "K5v-silhouette-palace",
      "title": "Grand Ducal Palace: share of probe pixels on silhouettes (edge rounding)",
      "passed": true,
-     "value": 5e-05,
+     "value": 6e-05,
      "threshold": "<= 0.01",
      "severity": "gate",
      "examples": []
@@ -6054,8 +6095,8 @@
      "title": "Grand Ducal Palace: probe pixels drawn; hidden behind the cutaway's own surfaces",
      "passed": true,
      "value": [
-      42753,
-      121264
+      41785,
+      123213
      ],
      "threshold": null,
      "severity": "report",
@@ -6130,18 +6171,18 @@
      "passed": true,
      "value": {
       "13": {
-       "interior": 0.854,
-       "interior_lit_as_a_building": 0.414,
+       "interior": 0.853,
+       "interior_lit_as_a_building": 0.624,
        "kept_outside_stone": 1.133
       },
       "21.3": {
-       "interior": 0.844,
-       "interior_lit_as_a_building": 0.682,
+       "interior": 0.843,
+       "interior_lit_as_a_building": 0.956,
        "kept_outside_stone": 1.027
       },
       "23.25": {
-       "interior": 0.305,
-       "interior_lit_as_a_building": 0.304,
+       "interior": 0.307,
+       "interior_lit_as_a_building": 0.305,
        "kept_outside_stone": 0.29
       }
      },
@@ -6162,7 +6203,7 @@
      "id": "K6v-on-abbey-13",
      "title": "Neum\u00fcnster Abbey, 13:00: pixels the cutaway changes when on",
      "passed": true,
-     "value": 61589,
+     "value": 61245,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -6180,7 +6221,7 @@
      "id": "K6v-on-abbey-23",
      "title": "Neum\u00fcnster Abbey, 23:00: pixels the cutaway changes when on",
      "passed": true,
-     "value": 61655,
+     "value": 61312,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -6198,7 +6239,7 @@
      "id": "K6v-xray-on-abbey",
      "title": "Neum\u00fcnster Abbey: in tunnel view, pixels the cutaway changes when on (it shows through the fade)",
      "passed": true,
-     "value": 61578,
+     "value": 61234,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -6214,7 +6255,7 @@
     },
     {
      "id": "K2v-abbey",
-     "title": "Neum\u00fcnster Abbey: interior pixels drawn by the viewer outside the tiles' opening mask (of 46348 drawn; the mask holds 46354 px in the view)",
+     "title": "Neum\u00fcnster Abbey: interior pixels drawn by the viewer outside the tiles' opening mask (of 46606 drawn; the mask holds 46612 px in the view)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6223,7 +6264,7 @@
     },
     {
      "id": "K2v-frame-abbey",
-     "title": "Neum\u00fcnster Abbey: pixels of the view whose layer, or class in layer 5, is not the tiles' nearest surface with the cutaway in place (of 1920000; 46348 of the opening seen)",
+     "title": "Neum\u00fcnster Abbey: pixels of the view whose layer, or class in layer 5, is not the tiles' nearest surface with the cutaway in place (of 1920000; 46606 of the opening seen)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6232,7 +6273,7 @@
     },
     {
      "id": "K2v-colour-abbey",
-     "title": "Neum\u00fcnster Abbey: layer 5 pixels (the cutaway's and the other buildings', 619532) whose colour is not the tiles'",
+     "title": "Neum\u00fcnster Abbey: layer 5 pixels (the cutaway's and the other buildings', 619790) whose colour is not the tiles'",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6262,8 +6303,8 @@
      "title": "Neum\u00fcnster Abbey: probe pixels drawn; hidden behind the cutaway's own surfaces",
      "passed": true,
      "value": [
-      85049,
-      223812
+      84324,
+      225347
      ],
      "threshold": null,
      "severity": "report",
@@ -6271,7 +6312,7 @@
     },
     {
      "id": "K5v-labels-abbey",
-     "title": "Neum\u00fcnster Abbey: label points (on and 3 m behind the cutaway's surfaces, 5514) that the viewer hides or shows against what the tiles say (2757 hidden)",
+     "title": "Neum\u00fcnster Abbey: label points (on and 3 m behind the cutaway's surfaces, 5520) that the viewer hides or shows against what the tiles say (2760 hidden)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6280,7 +6321,7 @@
     },
     {
      "id": "K3v-sky-even-abbey-13",
-     "title": "Neum\u00fcnster Abbey, 13: opening pixels (of 46348 seen) that are not their unlit colour times the one sky light [0.853, 0.853, 0.853] (by more than 1 of 255): a shadow, or light by the face's direction",
+     "title": "Neum\u00fcnster Abbey, 13: opening pixels (of 46606 seen) that are not their unlit colour times the one sky light [0.853, 0.853, 0.853] (by more than 1 of 255): a shadow, or light by the face's direction",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6289,7 +6330,7 @@
     },
     {
      "id": "K3v-sky-outside-abbey-13",
-     "title": "Neum\u00fcnster Abbey, 13: pixels the sky light rule changes outside the opening (it changes 46348 in it)",
+     "title": "Neum\u00fcnster Abbey, 13: pixels the sky light rule changes outside the opening (it changes 46606 in it)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6298,7 +6339,7 @@
     },
     {
      "id": "K3v-sky-even-abbey-21.3",
-     "title": "Neum\u00fcnster Abbey, 21.3: opening pixels (of 46348 seen) that are not their unlit colour times the one sky light [0.94, 0.827, 0.695] (by more than 1 of 255): a shadow, or light by the face's direction",
+     "title": "Neum\u00fcnster Abbey, 21.3: opening pixels (of 46606 seen) that are not their unlit colour times the one sky light [0.94, 0.827, 0.695] (by more than 1 of 255): a shadow, or light by the face's direction",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6307,7 +6348,7 @@
     },
     {
      "id": "K3v-sky-outside-abbey-21.3",
-     "title": "Neum\u00fcnster Abbey, 21.3: pixels the sky light rule changes outside the opening (it changes 46348 in it)",
+     "title": "Neum\u00fcnster Abbey, 21.3: pixels the sky light rule changes outside the opening (it changes 46606 in it)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6316,7 +6357,7 @@
     },
     {
      "id": "K3v-sky-even-abbey-23.25",
-     "title": "Neum\u00fcnster Abbey, 23.25: opening pixels (of 46348 seen) that are not their unlit colour times the one sky light [0.244, 0.308, 0.522] (by more than 1 of 255): a shadow, or light by the face's direction",
+     "title": "Neum\u00fcnster Abbey, 23.25: opening pixels (of 46606 seen) that are not their unlit colour times the one sky light [0.244, 0.308, 0.522] (by more than 1 of 255): a shadow, or light by the face's direction",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6325,7 +6366,7 @@
     },
     {
      "id": "K3v-sky-outside-abbey-23.25",
-     "title": "Neum\u00fcnster Abbey, 23.25: pixels the sky light rule changes outside the opening (it changes 46348 in it)",
+     "title": "Neum\u00fcnster Abbey, 23.25: pixels the sky light rule changes outside the opening (it changes 46606 in it)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6338,18 +6379,18 @@
      "passed": true,
      "value": {
       "13": {
-       "interior": 0.854,
+       "interior": 0.853,
        "interior_lit_as_a_building": 0.417,
        "kept_outside_stone": 1.124
       },
       "21.3": {
-       "interior": 0.843,
+       "interior": 0.844,
        "interior_lit_as_a_building": 0.685,
        "kept_outside_stone": 1.025
       },
       "23.25": {
-       "interior": 0.309,
-       "interior_lit_as_a_building": 0.29,
+       "interior": 0.307,
+       "interior_lit_as_a_building": 0.292,
        "kept_outside_stone": 0.414
       }
      },
@@ -6370,7 +6411,7 @@
      "id": "K6v-far-on",
      "title": "far zoom: pixels the cutaways change when on",
      "passed": true,
-     "value": 750059,
+     "value": 750019,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -6388,28 +6429,28 @@
   }
  },
  "speed": {
-  "first_view_cold_s": 0.15629999995231628,
-  "first_view_warm_s": 0.0995,
+  "first_view_cold_s": 0.13269999980926514,
+  "first_view_warm_s": 0.0815,
   "pan_whole_area": {
-   "fps": 119.10409747775009,
+   "fps": 118.82176734897652,
    "frame_ms_median": 0.10000014305114746,
    "tiles_missing": 0
   },
   "pan_zoom1": {
-   "fps": 119.54080359371102,
+   "fps": 120.02794829279662,
    "frame_ms_median": 0.09999990463256836,
    "tiles_missing": 0
   },
-  "pan_fps": 119.10409747775009,
+  "pan_fps": 118.82176734897652,
   "throttled": {
    "cpu_slowdown": 4,
    "pan_zoom1": {
-    "fps": 119.9710672628931,
+    "fps": 119.95801469199778,
     "frame_ms_median": 0.20000004768371582,
     "tiles_missing": 0
    }
   },
   "viewport": "1600x1000 CSS px, device pixel ratio 1"
  },
- "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/a6b90816753a"
+ "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/7d819502b29d"
 }
