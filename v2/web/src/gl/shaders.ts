@@ -88,9 +88,12 @@ const float SQ3 = 1.7320508075688772;
 layout(location = 0) out vec4 oAlbedo;
 layout(location = 1) out vec4 oNormal;
 // depth in cm: stored relative to sqrt(3) * sy of the texel's row (v2/layers/common.py depth_ref)
+// An empty pixel's depth: a turned camera's depths can all be negative (heading.ts), so empty is not "below 0".
+const float NO_DEPTH = -1e30;
+bool hasDepth(float d) { return d > -1e29; }
 float decodeDepth(vec4 g, float dmin, int row) {
   float code = floor(g.r * 255.0 + 0.5) + floor(g.g * 255.0 + 0.5) * 256.0;
-  if (code > 65534.5) return -1.0;
+  if (code > 65534.5) return NO_DEPTH;
   return code + dmin + SQ3 * 100.0 * (uSyRef.x + float(row) * uSyRef.y);
 }
 float frag01(float dcm) { return (dcm - uDepthRangeT.x) / (uDepthRangeT.y - uDepthRangeT.x); }
@@ -110,7 +113,7 @@ void main() {
   ivec2 p = clamp(ivec2(floor(uv * 512.0)), ivec2(0), ivec2(511));
   vec4 g = texelFetch(uG, p, 0);
   float dcm = decodeDepth(g, uDmin, p.y);
-  if (dcm < 0.0) discard;
+  if (!hasDepth(dcm)) discard;
   gl_FragDepth = frag01(dcm);
   float k = uHasK > 0.5 ? texelFetch(uK, p, 0).r : 0.0;
   float layer = uLayer;
@@ -127,7 +130,7 @@ void main() {
  * cutaways replace (by their id: the layer's id tile holds id << 8 | class, little-endian). */
 export const CUT_LAYER_FS = LAYER_FS
   .replace("uniform float uHasK;", "uniform float uHasK;\nuniform sampler2D uI;\nuniform int uCutN;\nuniform float uCutIdx[16];")
-  .replace("  if (dcm < 0.0) discard;", `  if (dcm < 0.0) discard;
+  .replace("  if (!hasDepth(dcm)) discard;", `  if (!hasDepth(dcm)) discard;
   {
     vec4 iv = texelFetch(uI, p, 0);
     float obj = floor(iv.g * 255.0 + 0.5) + floor(iv.b * 255.0 + 0.5) * 256.0 + floor(iv.a * 255.0 + 0.5) * 65536.0;
@@ -142,25 +145,25 @@ uniform vec3 uPaper;
 void main() {
   vec2 uv = uSub.xy + vUV * uSub.zw;
   ivec2 p = clamp(ivec2(floor(uv * 512.0)), ivec2(0), ivec2(511));
-  float gd = -1.0, rd = -1.0;
+  float gd = NO_DEPTH, rd = NO_DEPTH;
   vec4 gg = vec4(0.0), rg = vec4(0.0);
   if (uGOn > 0.5) { gg = texelFetch(uGG, p, 0); gd = decodeDepth(gg, uGDmin, p.y); }
   if (uROn > 0.5) { rg = texelFetch(uRG, p, 0); rd = decodeDepth(rg, uRDmin, p.y); }
-  if (gd < 0.0 && rd < 0.0) discard;
+  if (!hasDepth(gd) && !hasDepth(rd)) discard;
   float rk = uROn > 0.5 ? floor(texelFetch(uRK, p, 0).r * 255.0 + 0.5) : 0.0;
-  if (rd >= 0.0 && rk > 2.5 && (gd < 0.0 || rd <= gd)) {           // a wall face of the relief layer
+  if (hasDepth(rd) && rk > 2.5 && (!hasDepth(gd) || rd <= gd)) {           // a wall face of the relief layer
     gl_FragDepth = frag01(rd);
     oAlbedo = vec4(texelFetch(uRC, p, 0).rgb, 2.0 / 255.0);
     oNormal = vec4(rg.b, rg.a, 0.0, 0.0);
     return;
   }
-  vec3 base = gd >= 0.0 ? texture(uGC, uv).rgb : uPaper;
-  if (rd >= 0.0 && rk > 0.5) base *= texture(uRC, uv).rgb;
-  float d = gd >= 0.0 ? gd : rd;
-  vec4 n = gd >= 0.0 ? gg : rg;
+  vec3 base = hasDepth(gd) ? texture(uGC, uv).rgb : uPaper;
+  if (hasDepth(rd) && rk > 0.5) base *= texture(uRC, uv).rgb;
+  float d = hasDepth(gd) ? gd : rd;
+  vec4 n = hasDepth(gd) ? gg : rg;
   gl_FragDepth = frag01(d);
-  float k = gd >= 0.0 ? texelFetch(uGK, p, 0).r : 0.0;
-  oAlbedo = vec4(base, (gd >= 0.0 ? 1.0 : 2.0) / 255.0);
+  float k = hasDepth(gd) ? texelFetch(uGK, p, 0).r : 0.0;
+  oAlbedo = vec4(base, (hasDepth(gd) ? 1.0 : 2.0) / 255.0);
   oNormal = vec4(n.b, n.a, k, 0.0);
 }`;
 

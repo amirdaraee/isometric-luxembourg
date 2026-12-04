@@ -650,7 +650,7 @@ async function main() {
   const TURN_MS = 650, TURN_WAIT_MS = 1500;
   const ground = (a: number) => `scaleY(0.5) rotate(${a}deg) scaleY(2)`;     // a turn of the ground, as the screen shows it
   const spin = (dir: number) => new Promise<void>((done) => {
-    const T = matchMedia("(prefers-reduced-motion: reduce)").matches || params.nosim ? 0 : TURN_MS;
+    const T = matchMedia("(prefers-reduced-motion: reduce)").matches || params.nosim ? 0 : (hooks.turnMs as number | undefined) ?? TURN_MS;   // a test may slow it down to look at it
     const s0 = performance.now();
     const step = () => {
       const k = T ? Math.min(1, (performance.now() - s0) / T) : 1;
