@@ -1,0 +1,408 @@
+{
+ "about": "Each landmark's Wikidata item and official website (P856), by its v1 slug; fetched by v2/data/fetch/landmark_sites.py from Wikipedia (page props) and Wikidata (CC0).",
+ "by_slug": {
+  "adolphe-bridge": {
+   "wikidata": "Q365643"
+  },
+  "arbed-building": {
+   "wikidata": "Q11014665"
+  },
+  "auchan-kirchberg-shopping-centre": {
+   "wikidata": "Q583718",
+   "website": "https://www.vdl.lu/fr/la-ville/les-quartiers/kirchberg"
+  },
+  "badanstalt-city-baths": {
+   "wikidata": "Q76452931"
+  },
+  "banannefabrik": {
+   "wikidata": "Q61123343",
+   "website": "https://www.banannefabrik.lu/"
+  },
+  "bock-promontory": {
+   "wikidata": "Q96189204"
+  },
+  "casino-luxembourg-forum-of-contemporary-art": {
+   "wikidata": "Q3019728",
+   "website": "https://www.casino-luxembourg.lu"
+  },
+  "castle-bridge": {
+   "wikidata": "Q16368081"
+  },
+  "central-bank-of-luxembourg": {
+   "wikidata": "Q190234",
+   "website": "http://www.bcl.lu"
+  },
+  "central-post-office": {
+   "wikidata": "Q58484385"
+  },
+  "cercle-cite": {
+   "wikidata": "Q1054819"
+  },
+  "chamber-of-commerce": {
+   "wikidata": "Q25381619",
+   "website": "https://www.cc.lu/"
+  },
+  "church-of-st-john-the-baptist-grund": {
+   "wikidata": "Q1016205",
+   "website": "https://www.vdl.lu/fr/la-ville/en-bref/les-24-quartiers-de-la-ville/grund"
+  },
+  "church-of-the-exaltation-of-the-holy-cross-hamm": {
+   "wikidata": "Q16366598"
+  },
+  "cine-utopia": {
+   "wikidata": "Q13105350",
+   "website": "http://www.kinepolis.com/fr"
+  },
+  "cinematheque-of-the-city-of-luxembourg": {
+   "wikidata": "Q16762915",
+   "website": "http://www.vdl.lu/%C3%89v%C3%A8nements_+art+et+culture-p-641225/Cin%C3%A9math%C3%A8que-p-1475628.html"
+  },
+  "cite-judiciaire": {
+   "wikidata": "Q6303063"
+  },
+  "city-hall": {
+   "wikidata": "Q6706218"
+  },
+  "clausen-railway-viaduct": {
+   "wikidata": "Q13102160"
+  },
+  "council-of-state-building": {
+   "wikidata": "Q27833518"
+  },
+  "court-of-justice-of-the-european-union": {
+   "wikidata": "Q4951",
+   "website": "https://curia.europa.eu/"
+  },
+  "d-coque": {
+   "wikidata": "Q1272946",
+   "website": "https://www.coque.lu/"
+  },
+  "den-atelier": {
+   "wikidata": "Q1186730"
+  },
+  "dicks-lentz-monument": {
+   "wikidata": "Q16763432"
+  },
+  "eich-gate-and-pfaffenthal-wall": {
+   "wikidata": "Q69282693"
+  },
+  "european-court-of-auditors": {
+   "wikidata": "Q8900",
+   "website": "https://www.eca.europa.eu/"
+  },
+  "european-investment-bank": {
+   "wikidata": "Q192247",
+   "website": "https://www.eib.org"
+  },
+  "european-parliament-konrad-adenauer-building": {
+   "wikidata": "Q5412958"
+  },
+  "european-school-luxembourg-i": {
+   "wikidata": "Q5413125",
+   "website": "http://www.euroschool.lu/"
+  },
+  "fondation-j-p-pescatore": {
+   "wikidata": "Q30102083"
+  },
+  "fort-dumoulin": {
+   "wikidata": "Q13102628"
+  },
+  "fort-niedergrunewald": {
+   "wikidata": "Q13102621"
+  },
+  "fort-obergrunewald": {
+   "wikidata": "Q278386"
+  },
+  "fort-olizy": {
+   "wikidata": "Q13102620"
+  },
+  "fort-parkhohe": {
+   "wikidata": "Q13102619"
+  },
+  "fort-rubamprez": {
+   "wikidata": "Q13102623"
+  },
+  "fort-rumigny": {
+   "wikidata": "Q13102622"
+  },
+  "fort-thungen-three-acorns-museum": {
+   "wikidata": "Q585990"
+  },
+  "gelle-fra": {
+   "wikidata": "Q1102519"
+  },
+  "glacis": {
+   "wikidata": "Q13102840"
+  },
+  "glacis-chapel": {
+   "wikidata": "Q1728389"
+  },
+  "grand-ducal-palace": {
+   "wikidata": "Q1205254"
+  },
+  "grand-duchess-charlotte-bridge": {
+   "wikidata": "Q359860"
+  },
+  "grand-duchess-charlotte-monument": {
+   "wikidata": "Q1187974"
+  },
+  "grand-theatre-de-luxembourg": {
+   "wikidata": "Q1542926",
+   "website": "http://www.theatres.lu"
+  },
+  "grund-lock-and-stierchen-bridge": {
+   "wikidata": "Q13105121"
+  },
+  "hammelsmarsch-fountain": {
+   "wikidata": "Q81908630"
+  },
+  "hollow-tooth": {
+   "wikidata": "Q16763718"
+  },
+  "holy-spirit-church-cents": {
+   "wikidata": "Q13103547"
+  },
+  "hotel-de-bourgogne": {
+   "wikidata": "Q30285476",
+   "website": "https://me.gouvernement.lu/"
+  },
+  "jean-monnet-2-building": {
+   "wikidata": "Q84081415"
+  },
+  "kinepolis-kirchberg": {
+   "wikidata": "Q7902964",
+   "website": "https://kinepolis.lu/en/bioscopen/kinepolis-kirchberg/info"
+  },
+  "kirchberg-central-park": {
+   "wikidata": "Q630419",
+   "website": "https://www.mnhn.lu/science/collections/botanique-vegetaux-vivants/arboretum-du-kirchberg/"
+  },
+  "la-fontaine-castle-ruins-and-mansfeld-park": {
+   "wikidata": "Q13104967"
+  },
+  "lambert-redoubt": {
+   "wikidata": "Q28227879"
+  },
+  "letzebuerg-city-library": {
+   "wikidata": "Q13101732",
+   "website": "https://bimu.lu/en/"
+  },
+  "luxembourg-city-history-museum": {
+   "wikidata": "Q2555232",
+   "website": "https://citymuseum.lu/"
+  },
+  "luxembourg-railway-station": {
+   "wikidata": "Q801140",
+   "website": "https://www.cfl.lu/de-DE/network/station/Gare-de-Luxembourg"
+  },
+  "luxembourg-synagogue": {
+   "wikidata": "Q2375191",
+   "website": "https://synagogue.lu/"
+  },
+  "luxexpo-the-box": {
+   "wikidata": "Q3268070",
+   "website": "https://thebox.lu/"
+  },
+  "lycee-des-arts-et-metiers": {
+   "wikidata": "Q16366473",
+   "website": "https://www.ltam.lu/"
+  },
+  "lycee-robert-schuman": {
+   "wikidata": "Q10317957",
+   "website": "http://www.lrsl.lu/"
+  },
+  "lycee-technique-du-centre": {
+   "wikidata": "Q13103860",
+   "website": "https://www.ltc.lu/"
+  },
+  "maison-de-raville": {
+   "wikidata": "Q13103987"
+  },
+  "malakoff-tower": {
+   "wikidata": "Q16764125"
+  },
+  "mausoleum-of-the-french-soldiers": {
+   "wikidata": "Q16764143"
+  },
+  "ministry-of-foreign-and-european-affairs": {
+   "wikidata": "Q2460471",
+   "website": "https://maee.gouvernement.lu/"
+  },
+  "mudam": {
+   "wikidata": "Q1955758",
+   "website": "https://www.mudam.com"
+  },
+  "municipal-park": {
+   "wikidata": "Q6936260"
+  },
+  "national-archives-of-luxembourg": {
+   "wikidata": "Q2860550",
+   "website": "http://www.anlux.lu"
+  },
+  "national-library-of-luxembourg": {
+   "wikidata": "Q856651",
+   "website": "http://bnl.public.lu"
+  },
+  "national-monument-of-luxembourg-solidarity": {
+   "wikidata": "Q13104205"
+  },
+  "national-monument-of-resistance-and-deportation": {
+   "wikidata": "Q13103031"
+  },
+  "national-museum-of-history-and-art": {
+   "wikidata": "Q2585886",
+   "website": "http://www.mnha.public.lu/"
+  },
+  "national-museum-of-natural-history": {
+   "wikidata": "Q6974489",
+   "website": "http://www.mnhn.lu/"
+  },
+  "neumunster-abbey": {
+   "wikidata": "Q334068"
+  },
+  "notre-dame-cathedral": {
+   "wikidata": "Q1348719"
+  },
+  "notre-dame-cemetery": {
+   "wikidata": "Q16764316"
+  },
+  "old-athenee": {
+   "wikidata": "Q545334",
+   "website": "https://www.al.lu/"
+  },
+  "petrusse-casemates": {
+   "wikidata": "Q112270061"
+  },
+  "petrusse-valley": {
+   "wikidata": "Q950660"
+  },
+  "pfaffenthal-kirchberg-station-and-funicular": {
+   "wikidata": "Q25583594",
+   "website": "https://www.cfl.lu/de-DE/network/station/Gare-de-Pfaffenthal-Kirchberg"
+  },
+  "pfaffenthal-panoramic-lift": {
+   "wikidata": "Q25583505"
+  },
+  "pfaffenthal-viaduct": {
+   "wikidata": "Q16368078"
+  },
+  "philharmonie-luxembourg": {
+   "wikidata": "Q976457",
+   "website": "https://www.philharmonie.lu/"
+  },
+  "place-de-la-constitution": {
+   "wikidata": "Q25583281"
+  },
+  "place-de-paris": {
+   "wikidata": "Q25584462"
+  },
+  "place-guillaume-ii": {
+   "wikidata": "Q359872"
+  },
+  "porte-de-l-europe-and-kirchberg-towers": {
+   "wikidata": "Q124537999"
+  },
+  "publications-office-of-the-european-union": {
+   "wikidata": "Q480222",
+   "website": "https://publications.europa.eu/"
+  },
+  "pulvermuhl-viaduct": {
+   "wikidata": "Q2521715"
+  },
+  "refuge-saint-maximin": {
+   "wikidata": "Q13104745"
+  },
+  "rham-plateau": {
+   "wikidata": "Q2147385"
+  },
+  "rives-de-clausen": {
+   "wikidata": "Q61123285"
+  },
+  "robert-schuman-building": {
+   "wikidata": "Q92062434"
+  },
+  "robert-schuman-monument": {
+   "wikidata": "Q13104803"
+  },
+  "rotondes": {
+   "wikidata": "Q13104893",
+   "website": "http://rotondes.lu/"
+  },
+  "russian-orthodox-church-of-saints-peter-and-paul": {
+   "wikidata": "Q3246798",
+   "website": "http://egliserusse.lu"
+  },
+  "sacred-heart-church": {
+   "wikidata": "Q13103543"
+  },
+  "saint-alphonse-church": {
+   "wikidata": "Q16365656"
+  },
+  "saint-cunigunde-church-clausen": {
+   "wikidata": "Q13103539"
+  },
+  "saint-henri-church-neudorf": {
+   "wikidata": "Q13103545"
+  },
+  "saint-hubert-church-dommeldange": {
+   "wikidata": "Q66710236"
+  },
+  "saint-joseph-church-limpertsberg": {
+   "wikidata": "Q16366330"
+  },
+  "saint-martin-church-weimerskirch": {
+   "wikidata": "Q16366412"
+  },
+  "saint-mathieu-church-pfaffenthal": {
+   "wikidata": "Q16365652"
+  },
+  "saint-quirin-chapel": {
+   "wikidata": "Q13102879"
+  },
+  "schlaifmillen": {
+   "wikidata": "Q16764617"
+  },
+  "spanish-turrets": {
+   "wikidata": "Q2306772"
+  },
+  "sportlycee": {
+   "wikidata": "Q16366392",
+   "website": "https://portal.education.lu/sportlycee"
+  },
+  "spuerkeess": {
+   "wikidata": "Q668996",
+   "website": "http://www.bcee.lu/"
+  },
+  "st-michael-s-church": {
+   "wikidata": "Q1341246"
+  },
+  "stade-achille-hammerel": {
+   "wikidata": "Q2263835"
+  },
+  "theatre-des-capucins": {
+   "wikidata": "Q3247259",
+   "website": "http://www.theatres.lu/"
+  },
+  "trinity-church": {
+   "wikidata": "Q1257708",
+   "website": "https://protestant.lu"
+  },
+  "university-of-luxembourg-kirchberg-campus": {
+   "wikidata": "Q59668",
+   "website": "https://www.uni.lu"
+  },
+  "vauban-towers": {
+   "wikidata": "Q69282793"
+  },
+  "villa-louvigny": {
+   "wikidata": "Q1308887"
+  },
+  "villa-pauly": {
+   "wikidata": "Q1116549"
+  },
+  "villa-vauban": {
+   "wikidata": "Q2223322",
+   "website": "http://villavauban.lu/le-musee/"
+  }
+ }
+}

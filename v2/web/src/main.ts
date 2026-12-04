@@ -7,6 +7,7 @@ import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, 
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
 import { Ambience } from "./sound.ts";
+import { pick, render as renderInfo, type Info } from "./infobox.ts";
 import { BIRDS_FROM_PX_M, birdShare, birdsAt, drawBird, makeFlocks, type Flock } from "./birds.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
 import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
@@ -501,6 +502,43 @@ async function main() {
     birdsDrawn = true;
     hooks.birdsOnScreen = drawn; hooks.birdPts = pts;
   }
+  // ------------------------------------------------------------------ a landmark's box (infobox.ts)
+  const infoEl = document.getElementById("info") as HTMLElement;
+  let infos: Record<string, Info> | null = null, infoOpen = "", cutBefore: string[] | null = null;
+  const closeInfo = () => {
+    infoEl.hidden = true; infoOpen = "";
+    if (cutBefore) { setCutaway(cutBefore); showCutaway(); cutBefore = null; dirty = true; }
+    hooks.infoOpen = "";
+  };
+  const openInfo = (slug: string) => {
+    const info = infos?.[slug];
+    if (!info) return;
+    if (infoOpen) closeInfo();
+    infoOpen = slug;
+    // its cutaway, when it has one, opens with it (and closes with it, as it was before)
+    const cut = cutNames.find((n) => idx.cutaways!.landmarks[n].slug === slug);
+    if (cut && !cutOn.includes(cut)) { cutBefore = [...cutOn]; setCutaway([...cutOn, cut]); showCutaway(); dirty = true; }
+    renderInfo(infoEl, info, (f) => headingUrl(0, f), closeInfo, !!cut);
+    hooks.infoOpen = slug;
+  };
+  hooks.openInfo = openInfo;
+  const tapAt = async (x: number, y: number) => {
+    if (!idx.info) return;
+    if (!infos) infos = await fetch(headingUrl(0, idx.info.file)).then((r) => r.json()).catch(() => ({}));
+    const r = canvas.getBoundingClientRect();
+    // a cutaway landmark's building, tapped, is that landmark; else the landmark whose place is nearest the tap
+    const [mx, my] = toMap(x, y);
+    const b = bufferAt(mx, my, comp.level(view));
+    const obj = b && b.id ? b.id >>> 8 : -1;
+    let slug = cutNames.map((n) => idx.cutaways!.landmarks[n]).find((l) => l.replaces_index.includes(obj))?.slug ?? null;
+    if (!slug) {
+      const places = labels.filter((l) => l.src === "landmark" && l.slug && infos![l.slug])
+        .map((l) => ({ slug: l.slug!, x: r.left + (l.px - view.cx) * view.scale / dpr + r.width / 2, y: r.top + (l.py - view.cy) * view.scale / dpr + r.height / 2 }));
+      slug = pick(x, y, places);
+    }
+    if (slug) openInfo(slug); else if (infoOpen) closeInfo();
+  };
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && infoOpen) closeInfo(); });
   // ------------------------------------------------------------------ sound (sound.ts): off until turned on
   const soundBtn = document.getElementById("sound") as HTMLButtonElement;
   const volumeIn = document.getElementById("volume") as HTMLInputElement;
@@ -558,6 +596,13 @@ async function main() {
       drag = { x: e.clientX, y: e.clientY };
       dirty = true;
     } else hover(e.clientX, e.clientY);
+  });
+  // a tap (a press that hardly moved, let go soon) on a landmark opens its box (infobox.ts)
+  let downAt: { x: number; y: number; t: number; one: boolean } | null = null;
+  canvas.addEventListener("pointerdown", (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now(), one: pointers.size <= 1 }; });
+  canvas.addEventListener("pointerup", (e) => {
+    if (downAt && downAt.one && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) tapAt(e.clientX, e.clientY);
+    downAt = null;
   });
   const end = (e: PointerEvent) => { pointers.delete(e.pointerId); if (!pointers.size) drag = null; pinch = 0; };
   canvas.addEventListener("pointerup", end);

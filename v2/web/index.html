@@ -9,6 +9,27 @@
     #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
     #map:active { cursor: grabbing; }
     #labels { position: absolute; inset: 0; pointer-events: none; }
+    #info { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+      width: min(340px, calc(100vw - 24px)); max-height: calc(100% - 90px); overflow: auto; background: #fffaf2; color: #2b2622;
+      border-radius: 12px; box-shadow: 0 6px 24px rgba(40, 30, 20, 0.28); font: 13px/1.45 system-ui, sans-serif; z-index: 5; }
+    #info figure { margin: 0; position: relative; background: #e8dccb; }
+    #info img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px 12px 0 0; }
+    #info figcaption { font-size: 11px; color: #6b6158; padding: 4px 12px 0; }
+    #info figcaption a { color: inherit; }
+    #info .prev, #info .next { position: absolute; top: 38%; width: 30px; height: 30px; border: 0; border-radius: 50%;
+      background: rgba(255, 250, 242, 0.85); font: 20px/1 system-ui; cursor: pointer; }
+    #info .prev { left: 8px; } #info .next { right: 8px; }
+    #info .x { position: absolute; top: 8px; right: 8px; z-index: 1; width: 28px; height: 28px; border: 0; border-radius: 50%;
+      background: rgba(255, 250, 242, 0.9); font: 18px/1 system-ui; cursor: pointer; }
+    #info h2 { font-size: 17px; margin: 10px 12px 2px; line-height: 1.25; }
+    #info p, #info ul { margin: 6px 12px; }
+    #info .sub { color: #7a6f64; margin-top: 0; }
+    #info .cut { color: #a5622a; font-weight: 600; }
+    #info .facts { padding-left: 18px; color: #4a423b; }
+    #info .visit { color: #4a423b; font-style: italic; }
+    #info .links { display: flex; gap: 14px; margin-bottom: 12px; }
+    #info .links a { color: #a5622a; font-weight: 600; }
+    @media (max-width: 520px) { #info { top: auto; bottom: 0; right: 0; width: 100%; max-height: 55%; border-radius: 12px 12px 0 0; } }
     #birds { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .lab { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; text-shadow: 0 0 3px #efe8dc, 0 0 3px #efe8dc, 0 0 2px #efe8dc; }
     .lab.p1, .lab.p2 { font-weight: 600; font-size: 13px; }
@@ -74,6 +95,7 @@
     <button id="turnR" type="button" title="Turn the map clockwise (E)" aria-label="Turn the map clockwise">&#8635;</button>
   </div>
   <div id="tip"></div>
+  <aside id="info" hidden aria-live="polite"></aside>
   <div id="notes"></div>
   <form id="noteBox" hidden><input id="noteText" type="text" maxlength="300" placeholder="What is wrong here?" aria-label="Note for this place">
     <small>Enter saves, Esc cancels</small></form>
