@@ -20,7 +20,8 @@ K3    no baked shadows in the interior: per kind of face, the median luminance o
       and of faces turned to and away from the photo's sun, within 5% (`flat_interior`, as the bake-off's
       flat-light check). On a painted interior the luminance is the face's own material's (the stone of a wall,
       `face_material`): not its windows' glass and not the ink drawn on it, which say how much is drawn on a wall,
-      not how it is lit. The limit is the same. The opening's own cast shadow moving with ?hour belongs to the
+      not how it is lit. The limit is the same. On furnished rooms (interiors.py) every pixel away from the edges
+      and the ink is one of the palette's cutaway paints (or a stripe's 0.93 of one) The opening's own cast shadow moving with ?hour belongs to the
       viewer step
 K4    no cars or people: the OWLv2 detector (owl_detect.py, run as check_no_cars runs it: its own environment, the
       local model, offline, $0) on every paint input and on every landmark's cutaway tiles put together, once for
@@ -28,7 +29,9 @@ K4    no cars or people: the OWLv2 detector (owl_detect.py, run as check_no_cars
       runs by default (cutaway_detector_run). The reference photos and the paintings join the list when they exist
 K5    depth: every cut pixel lies on a face of the slice (analytic, <= 1 cm); every cut and inside pixel lies on
       the model's surface (kept material and free space both within 1 cm of the drawn point); the kept outside
-      has layer 5's depth (<= 1 cm) wherever layer 5 shows the same surface. Vehicles and labels: the viewer step
+      has layer 5's depth (<= 1 cm) wherever layer 5 shows the same surface. Vehicles and labels: the viewer step.
+      K5f: furnished rooms' furniture stands in the rooms (the hollow inside or the slice within 1 cm, the open
+      air outside not); K2c and K5b leave the furniture and the rooms' low walls to it
 K6    off means off, for the tiles: the cutaway is a layer of its own (no stage writes into layer 5), and it holds
       nothing where layer 5 shows a building it does not replace in front of it. The viewer's toggle: later
 """
@@ -184,6 +187,29 @@ class Model:
             out["gone"] |= gone
         return out
 
+    def open_air(self, surf, r=EPS_M):
+        """Per point (n, 3): the open air outside the building within r of it (at the 26 points r from it): outside
+        every footprint, or over a roof. A gap between the raw roof's triangles (no triangle over the point) is not
+        open air: classify() counts it as outside the building (4 Dec 2026: a furnished room's partition 8 m inside
+        the palace, a crack of the roof 6 mm beside it)."""
+        g = np.array([[i, j, k] for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)], float)
+        g = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1.0) * r
+        out = np.zeros(len(surf), bool)
+        for d in g:
+            q = surf + d
+            e, n, z = q[:, 0], q[:, 1], q[:, 2]
+            inside = np.zeros(len(q), bool)
+            for p in self.parts:
+                inF = shapely.contains_xy(p["F"], e, n)
+                if not inF.any():
+                    continue
+                top = np.full(len(q), np.inf)
+                top[inF] = self.top(p["roof"], e[inF], n[inF])
+                top[~np.isfinite(top)] = np.inf
+                inside |= inF & (z < top)
+            out |= ~inside
+        return out
+
     def opening(self, px, py, depth, surf, nrm, near):
         """The opening from the model, per drawn pixel: (possible, sure). A pixel may be of the opening when its
         drawn point is on the kept material's surface (material within 1 cm) towards the hollow inside (hollow
@@ -337,13 +363,13 @@ def chroma(rgb) -> np.ndarray:
     return a[..., :2] / a.sum(-1, keepdims=True)
 
 
-def ink(rgb, step) -> np.ndarray:
-    """Pixels of an image (h, w, 3) that are drawn on a surface, not the surface: darker than one of their eight
-    neighbours by a line step or more (a line, its soft edge, the dark side of any drawn edge). The inside of an
-    evenly toned patch is not ink, however dark: a shaded wall stays in the measure."""
+def ink(rgb, step, reach=1) -> np.ndarray:
+    """Pixels of an image (h, w, 3) that are drawn on a surface, not the surface: darker than one of their
+    neighbours within `reach` px by a line step or more (a line, its soft edge, the dark side of any drawn edge). The
+    inside of an evenly toned patch is not ink, however dark: a shaded wall stays in the measure."""
     from scipy import ndimage
     L = lum(np.asarray(rgb, float))
-    return L <= ndimage.maximum_filter(L, size=3) - step
+    return L <= ndimage.maximum_filter(L, size=2 * reach + 1) - step
 
 
 def face_material(rgb, material, ok, drawn=None) -> np.ndarray:
@@ -390,6 +416,25 @@ def flat_interior(rgb, material, normal, sun=None, min_px=150, edge=None, only=N
             if lit.sum() >= min_px and away.sum() >= min_px:
                 r["sun"] = abs(float(np.median(L[away])) / max(float(np.median(L[lit])), 1e-6) - 1)
         out[int(m)] = r
+    return out
+
+
+PAINT_TOL = 2                             # K3 of furnished rooms: a paint's colour within this of 255, per channel
+
+
+def off_palette(rgb, use) -> np.ndarray:
+    """K3 of furnished rooms: the pixels of `use` whose colour is none of the palette's cutaway paints, nor a
+    wallpaper stripe's 0.93 of one (within PAINT_TOL of 255 per channel)."""
+    from v2.layers.common import palette_cfg
+    paints = np.array([v["rgb"] for v in palette_cfg()["cutaway"].values() if isinstance(v, dict) and "rgb" in v], float)
+    paints = np.concatenate([paints, paints * 0.93])
+    rgb = np.asarray(rgb, float)
+    out = np.zeros(len(rgb), bool)
+    idx = np.flatnonzero(use)
+    for a in range(0, len(idx), 200_000):
+        i = idx[a:a + 200_000]
+        d = np.abs(rgb[i][:, None, :] - paints[None]).max(-1).min(-1)
+        out[i] = d > PAINT_TOL
     return out
 
 
@@ -513,18 +558,35 @@ def check_cutaways(ctx):
         nrm = px["normal"]
         near = M.near(surf, nrm)
         # ---------------------------------------------------------------- K2
+        painted = (built.get("interior") or {}).get("kind") == "painted"
         placeholder = np.isin(px["ids"] & 255, list(index["classes"].values()))   # the interior that is drawn
         out_px, cover = interior_in_mask(placeholder, opening)
-        painted = (built.get("interior") or {}).get("kind") == "painted"
         rep.at_most(f"K2a-{name}", f"{lm['name']}: {'painted' if painted else 'placeholder'} interior pixels outside the "
                     f"opening mask (the k tile: {int(opening.sum())} px)", out_px, 0)
         rep.at_least(f"K2b-{name}", f"{lm['name']}: share of the opening mask covered by the interior",
                      round(cover, 5), P["cutaway_mask_cover"])
+        # furnished rooms (interiors.py): the furniture and the rooms' partitions are not the building's own surface.
+        # They stand in the rooms: within 1 cm of the hollow inside or the slice's space, and not within 1 cm of the
+        # open air outside the building (a piece in a wall or outside it fails K5f)
+        furnished = bool((lm.get("interior") or {}).get("theme")) and not painted
+        furnishing = np.zeros(len(k), bool)
+        if furnished:
+            room = (near["hollow"] | near["gone"]).copy()
+            ask = opening & room & np.isin(k, [K["furniture"], K["inside_wall"]])
+            room[ask] &= ~M.open_air(surf[ask])
+            # a piece of furniture; a partition (an inside wall's pixel that is not on the building's own surface)
+            furnishing = opening & room & ((k == K["furniture"])
+                                           | ((k == K["inside_wall"]) & ~(near["kept"] & near["free"])))
+            rep.at_most(f"K5f-{name}", f"{lm['name']}: furniture pixels not standing in the rooms (within 1 cm of the "
+                        f"hollow inside or the slice, and not of the open air outside the footprints or over a roof; "
+                        f"of {int((k == K['furniture']).sum())})",
+                        int((opening & (k == K["furniture"]) & ~room).sum()), 0)
         possible, sure = M.opening(px["px"], px["py"], px["depth"], surf, nrm, near)
-        out_px, _ = interior_in_mask(opening, possible)
+        out_px, _ = interior_in_mask(opening & ~furnishing, possible)
         _, cover = interior_in_mask(opening, sure)
         rep.at_most(f"K2c-{name}", f"{lm['name']}: opening mask pixels that the model does not allow (not an inside "
-                    f"face or a section of the model within 1 cm)", out_px, 0)
+                    f"face or a section of the model within 1 cm{', nor furniture or a partition in the rooms' if furnished else ''})",
+                    out_px, 0)
         rep.at_least(f"K2d-{name}", f"{lm['name']}: share of the model's own opening in the mask ({int(sure.sum())} px "
                      f"that are surely of it; {int((possible & ~sure).sum())} more within 1 cm of the outside)",
                      round(cover, 5), P["cutaway_mask_cover"])
@@ -548,22 +610,39 @@ def check_cutaways(ctx):
             edge[px["tile"] == ti] = edges_of(t)[r, c]
         kinds = np.where(opening, k, 0)
         stone = None
-        if painted:                                                   # a painting: the faces' own material only
-            drawn = np.zeros(len(k), bool)
+        drawn = np.zeros(len(k), bool)
+        if painted or furnished:                                      # the ink drawn on the faces
             for ti, tname in enumerate(sorted(built["tiles"]["0"])):
                 tx, ty = (int(v) for v in tname.split("_"))
                 t = tiles.get(tx, ty)
                 r, c = np.nonzero(np.isfinite(t["depth"]))
-                drawn[px["tile"] == ti] = ink(t["rgb"], P["cutaway_line_min_step"])[r, c]
+                # furnished rooms: the soft lines round a doorway are three pixels wide (their middle is darker than
+                # nothing one pixel from it)
+                drawn[px["tile"] == ti] = ink(t["rgb"], P["cutaway_line_min_step"], 2 if furnished else 1)[r, c]
+        if painted:                                                   # a painting: the faces' own material only
             stone = face_material(px["rgb"], kinds, opening & ~edge, drawn)
         fl = flat_interior(px["rgb"], kinds, px["normal"], sun, P["cutaway_shadow_min_px"], edge, stone)
         names = {v: kk for kk, v in K.items()}
         worst = max([max(v["worst"], v["sun"] or 0.0) for v in fl.values()] or [0.0])
         what = "painted interior, on each face's own material (not its glass or ink)" if painted else "placeholder interior"
-        rep.at_most(f"K3-{name}", f"{lm['name']}: {what}, largest difference in median luminance between "
-                    f"faces of one kind turned different ways, or to and away from the photo's sun "
-                    f"({g1['shadow_photo_sun']})", round(worst, 4), P["cutaway_shadow_lum_tol"],
-                    [{names[m]: {a: (round(b, 4) if isinstance(b, float) else b) for a, b in v.items()}} for m, v in fl.items()])
+        fl_ex = [{names[m]: {a: (round(b, 4) if isinstance(b, float) else b) for a, b in v.items()}} for m, v in fl.items()]
+        if furnished:
+            # furnished rooms differ in paint from room to room, and walls carry dados and windows: the faces of one
+            # kind are not one colour. No light is baked when every pixel is one of the palette's cutaway paints (or
+            # a wallpaper stripe's 0.93 of one): light and shadow would make other colours
+            bad = off_palette(px["rgb"], opening & ~edge & ~drawn)
+            rep.at_most(f"K3-{name}", f"{lm['name']}: furnished interior, pixels away from the edges and not ink whose "
+                        f"colour is not one of the palette's cutaway paints (or a stripe's 0.93 of one) within "
+                        f"{PAINT_TOL} of 255 (of {int((opening & ~edge & ~drawn).sum())})", int(bad.sum()), 0,
+                        [{"px": [float(px['px'][i]), float(px['py'][i])], "k": names[int(k[i])],
+                          "rgb": px["rgb"][i].tolist()} for i in np.flatnonzero(bad)[:8]])
+            rep.info(f"K3-sides-{name}", f"{lm['name']}: furnished interior, the median luminance of faces of one kind "
+                     f"turned different ways (rooms differ in paint: not held to {P['cutaway_shadow_lum_tol']})",
+                     {"worst": round(worst, 4), "kinds": fl_ex})
+        else:
+            rep.at_most(f"K3-{name}", f"{lm['name']}: {what}, largest difference in median luminance between "
+                        f"faces of one kind turned different ways, or to and away from the photo's sun "
+                        f"({g1['shadow_photo_sun']})", round(worst, 4), P["cutaway_shadow_lum_tol"], fl_ex)
         if painted:
             rep.at_most(f"K3-measured-{name}", f"{lm['name']}: painted interior, sides of a face with too little of its "
                         f"material to measure (under {P['cutaway_shadow_min_px']} px)", sum(v["unmeasured"] for v in fl.values()), 0)
@@ -575,9 +654,10 @@ def check_cutaways(ctx):
         # a wall standing on a lower roof has no thickness (ACT's one surface): the room on one side of it, the open
         # air on the other
         thin = opening & (k == K["inside_wall"]) & near["hollow"] & near["outside"] & ~near["kept"]
-        off = opening & ~((near["kept"] & near["free"]) | thin)
+        off = opening & ~((near["kept"] & near["free"]) | thin | furnishing)
         rep.at_most(f"K5b-{name}", f"{lm['name']}: cut and inside pixels not on the model's surface within 1 cm (kept "
-                    f"material and free space both within 1 cm of the drawn point; of {int(opening.sum())})",
+                    f"material and free space both within 1 cm of the drawn point{'; furniture and partitions: K5f' if furnished else ''}; "
+                    f"of {int(opening.sum())})",
                     int(off.sum()), 0,
                     [{"px": [float(px['px'][i]), float(px['py'][i])], "k": names[int(k[i])],
                       "near": [kk for kk in sorted(near) if bool(near[kk][i])]} for i in np.flatnonzero(off)[:8]])

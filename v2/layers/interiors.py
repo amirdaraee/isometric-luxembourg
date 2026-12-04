@@ -71,10 +71,18 @@ class Furniture:
         self.M = G.Mesh()
         self.obj, self.cls = obj, cls
         self.count = 0
+        self.ceiling = None                 # at (e, n) -> the ceiling's height there (the room's storey), or None
 
     def box(self, cx, cy, z0, lx, ly, lz, ang, col, cls=None):
         if lx <= 0 or ly <= 0 or lz <= 0:
             return
+        if self.ceiling is not None:        # under the ceiling at each corner: none rises through a sloping roof
+            c, s = math.cos(ang), math.sin(ang)
+            top = min(self.ceiling((cx + a * c - b * s, cy + a * s + b * c))
+                      for a in (-lx / 2, 0.0, lx / 2) for b in (-ly / 2, 0.0, ly / 2))
+            lz = min(lz, top - z0)
+            if not np.isfinite(lz) or lz < 0.05:
+                return
         g = self.M.new_group()
         for q, nrm in _box(cx, cy, z0, lx, ly, lz, ang):
             if float(nrm @ TO_CAMERA) > 1e-9:
@@ -231,8 +239,10 @@ def furnish(Fin, region, rooms: Rooms, obj: int, cls: int, ceiling, wall_cls: in
                     top = ceiling(zf, c)                   # the room's own ceiling: none above its roof
                     if not np.isfinite(top) or top - zf < 1.9:
                         continue
+                    F.ceiling = lambda at, zf=zf: ceiling(zf, at)
                     _walls(F, room, area, rooms, i, j, zf, ang, wall_cls)
                     _furnish_room(F, role, inner, c, zf, top, ang, t, nrm, i + j)
+    F.ceiling = None                                     # the church is open to its roof
     if rooms.church is not None:
         _pews(F, Rall.intersection(rooms.church), rooms, ang, t, nrm)
     return F.done(), F.count
