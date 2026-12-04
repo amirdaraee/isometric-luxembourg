@@ -273,8 +273,8 @@ const pixels = () => page.evaluate(() => {
     const lit = await pixels();
     await go(`${qn}&off=lamplight`, { vehicles: false });
     res.models.lamplight = versus(lit, await pixels());
-    // C17: the water moves, and only the water: two frames a second and a half apart at a weir, the vehicles off;
-    // with ?off=flow the two are the same frame
+    // C17: the water moves, and only the water: two frames a second and a half apart at a weir, the vehicles, the
+    // birds and the trees' sway off; with ?off=flow the two are the same frame
     const differ = async (q) => {
       await go(q, { vehicles: false });
       await page.waitForTimeout(300);
@@ -286,7 +286,7 @@ const pixels = () => page.evaluate(() => {
       return n;
     };
     if (await page.evaluate(() => !!window.__v2.idx.flow)) {
-      const qw = `hour=13&date=${DATE}&x=64080&y=34380&z=1&off=vehicles`;
+      const qw = `hour=13&date=${DATE}&x=64080&y=34380&z=1&off=vehicles,birds,wind`;
       res.models.water = { moving: await differ(qw), still: await differ(`${qw},flow`) };
     }
     // C18: what turns, turns (a ride's turning parts, by day: Place de la Constitution's big wheel and roundabouts in
@@ -296,7 +296,8 @@ const pixels = () => page.evaluate(() => {
       res.models.rides = { turning: await differ(`hour=13&${qr}`), twinkling: await differ(`hour=18.5&${qr}`),
         still: await differ(`nosim&hour=13&${qr}`) + await differ(`nosim&hour=18.5&${qr}`) };
     }
-    await go(`hour=23&date=${DATE}&simtime=600`, { vehicles: true });
+    // (parked cars stand with their lamps off, so they are left out of the count)
+    await go(`hour=23&date=${DATE}&simtime=600&off=parked`, { vehicles: true });
     res.models.vehicle_lamps = await page.evaluate(() => { const v = window.__v2.vehicles; let n = 0; for (let i = 0; i < v.count; i++) if (v.lamps[i]) n++; return { vehicles: v.count, with_lamps: n }; });
   }
 }

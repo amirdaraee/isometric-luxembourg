@@ -5657,3 +5657,100 @@ HEAD (C5d) without counting it.
 - Publishing the other headings (`h1/` to `h3/` beside the release): until then the published map has no turn
   buttons (they show only where two headings are found).
 - The checks of the viewer (`viewer_checks.mjs`, `xray_checks.mjs`) and the previews look from heading 0 only.
+
+## 57. Birds, parked cars, sound, the landmarks' boxes, the real liveries, the wind; shadows, the night and the labels
+
+The owner, 4 Dec 2026, after the turning map was merged, in twelve points: birds "going around (don't over do it)";
+"cars parked in the street"; "some dynamic ambient sound"; on the famous buildings and monuments "a box to be open on
+top right with information, website, picture and other good stuff (don't over do it) also on click the cutway should
+be visible"; buses, trams and trains "more like the real ones ... specially color wise"; "a subtle wind movement
+animation for trees"; "some shadows are weird, specially trees", and the railway viaduct's; "there is a big
+luxembourg flag somewhere, add it"; the labels make the map "so crowded"; a review note; "the yellow color of the night
+in v1 is much better and cozy". Asked, they chose: the sound made in the browser; the boxes' pictures and text
+downloaded and kept; the labels by importance and zoom; the fixes first.
+
+### 57.1 The shadows of a low sun
+
+The weird shadows were the winter afternoon's: at 3 to 10 degrees a tree 15 m tall casts a shadow 80 to 280 m
+long, which the march reads at points far apart, so a lawn showed rows of dotted crowns, and a viaduct's deck
+shaded itself in streaks. A cast shadow now falls as from a sun at least 16 degrees high (light.json
+march.min_cast_el_deg; the light and the colour of the hour are the real sun's), in the viewer and in the checks'
+reference alike: a shadow is at most 3.5 times as long as what casts it.
+
+![The Clausen viaduct at 15:30 on 4 December: before, and now](img/test_a_shadows_low_sun.jpg)
+
+### 57.2 The night, warm as v1's
+
+Four versions against v1's night picture; the closest kept: sodium amber lamps that reach farther and light the
+streets in pools, orange windows and more of them lit, a deeper and darker blue, less moon.
+
+![The night before, and now](img/test_a_night_cozy.jpg)
+
+### 57.3 The labels
+
+A label has a tier: the city's best-known places and its quarters from afar; the other landmarks; the streets; the
+small places only from near (labels.ts). A name that reads as a code ("LB004"), a word of one or two letters, or a
+place named twice near by is not shown, and every label keeps 8 px clear round it. The whole commune shows twelve.
+
+![The whole test area at night: twelve labels](img/test_a_labels_far.jpg)
+
+### 57.4 The landmarks' boxes
+
+A tap on a landmark (its pin, its building, or near its place) opens its box at the top right: up to three
+photographs with their credits, its name and local name, its quarter, v1's text, four facts at most, how to visit,
+and links to its website and its Wikipedia page; the cathedral, the palace and the abbey open cut away with it
+(and close as they were). The text and the photographs are v1's landmark cards, in the repository; the websites
+are Wikidata's (P856, 43 of the 120 items found: v2/data/fetch/landmark_sites.py). The release keeps them as
+info.json and info/ (24 MB, read only when a box opens).
+
+![The Grand Ducal Palace's box, the palace cut open](img/test_a_infobox.jpg)
+
+### 57.5 The vehicles as they are
+
+From photographs on Wikimedia Commons: the city's buses in AVL's Multiplicity livery (white, blocks of orange,
+yellow, green, red, blue and pink, an orange front); Luxtram's trams silver with a charcoal glass band and front; CFL's
+double-deck trains white with a red nose and a green panel at the bicycles' door; the funicular silver over red.
+
+![A Luxtram and the city's buses](img/test_a_liveries.jpg)
+
+### 57.6 What moves
+
+- The trees in the wind: in the light pass a crown's pixel takes a little of its neighbour's colour across the wind
+  and lightens and darkens a little, in gusts that run over the crowns; at least a breeze, more with the weather's
+  wind. The crowns' outlines stay.
+- Birds: four small flocks over places far apart, circling 35 to 80 m up, flapping and gliding; by day, drawn as
+  an illustrated map's pale "v" in the map's ink, and only from near enough to see them (birds.ts).
+- Parked cars: along the kerbs of the residential, unclassified and tertiary streets, a place every 6 m and 55 % of
+  them taken, none near a junction, on a bridge, in a tunnel, on a living street (the Corniche) or where the height
+  map has a building or a wall: 673 in the test area.
+- The big flag on the Place de la Constitution: a 30 m pole (OSM has it, untagged; its shadow in the 2023 aerial
+  photograph), the flag red, white and light blue, a wave running out along it (models.py big_flag, a part that
+  waves: wave_along). The pole stands 16 m outside the test area: it shows in the commune's build.
+
+![Birds over the trees](img/test_a_birds.jpg)
+
+### 57.7 The sound
+
+Made by the browser, nothing downloaded (sound.ts): the wind, the city's hum by the hour's traffic, the rivers where
+water is on screen, rain, birds by day and crickets on a summer's night, more where there are trees, and the hour
+struck by a bell from 7 to 22. Each follows what the screen shows (a grid of points read for their kind, once a
+second) and how near. Off until turned on; a volume in the panel.
+
+### 57.8 The review note
+
+"tunnel portal here? in a building?": the arch is right, the Rue Wiltheim runs through the Three Towers Gate
+(OSM tunnel=building_passage). The gate was drawn as a rendered house; it is sandstone now (landmark_styles.json).
+
+### 57.9 The gate
+
+The gate passes, 73 of 73 stages (`v2/docs/results/g3_test.json`); Python tests 297, viewer tests 75. Its first run
+failed two viewer checks that this round's new motion caught, not the map: C17b (two frames with the water stilled
+must be the same) now sees the birds and the crowns' sway, so the check turns those off too; C16c (vehicles with
+lamps at night) counted the parked cars, whose lamps are off by design, so the check leaves them out.
+
+### 57.10 Open points
+
+- The Three Towers Gate is still a house in shape (21.6 m, a mansard roof, rows of shuttered windows); its towers and
+  their few openings would need its own model, from photographs.
+- The parapet along the Clausen viaduct's deck still casts a narrow band with a saw-tooth edge under a low sun.
+- The flag shows only in a build that has the Place de la Constitution's bastion.
