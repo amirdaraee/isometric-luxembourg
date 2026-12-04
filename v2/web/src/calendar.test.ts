@@ -37,15 +37,6 @@ test("the broadleaved trees are leafless from mid November to the end of March",
     assert.equal(bareOf(d(m, day)), bare, `${day}.${m}.`);
 });
 
-test("snow lies from December to the end of February", async () => {
-  const { snowOf, bareOf } = await import("./params.ts");
-  const d = (m: number, day: number) => new Date(Date.UTC(2026, m - 1, day, 12));
-  for (const [m, day, snow] of [[11, 30, false], [12, 1, true], [1, 15, true], [2, 28, true], [3, 1, false], [7, 1, false]] as const)
-    assert.equal(snowOf(d(m, day)), snow, `${day}.${m}.`);
-  // snow never lies under trees in leaf: every day of snow is a leafless day
-  for (let m = 1; m <= 12; m++) for (const day of [1, 14, 15, 28]) if (snowOf(d(m, day))) assert.ok(bareOf(d(m, day)));
-});
-
 test("National Day's eve, the Winterkids' village and the Schueberfouer's last evening", () => {
   const on = (rule: string, y: number, m: number, d: number) => ruleOn(rule, day(y, m, d));
   assert.ok(on("nationalEve", 2026, 6, 22) && !on("nationalEve", 2026, 6, 23) && !on("nationalEve", 2026, 6, 21));

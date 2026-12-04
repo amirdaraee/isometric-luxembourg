@@ -10,6 +10,8 @@ import { limiter, retry } from "./loadq.ts";
 export interface LayerIndex { levels: number; tiles: Record<string, Record<string, number>>; files: string[]; from_zoom?: number; k_step?: number }
 export interface ReleaseIndex {
   area: string;
+  /** the files kept deflated beside themselves (<name>.z) */
+  packed?: string[];
   camera: { origin_en: [number, number]; elevation_deg: number; mpp: number; frame: { sx0: number; sy1: number };
     v1_offset_px: [number, number] };
   tile_px: number;
@@ -56,6 +58,8 @@ export interface LightConfig {
   moving?: { shadow_share: number; shadow_reach_h: number; shadow_fade: number };
   /** a thing of rods and air (a big wheel, a crane's mast): its shadow's share of a solid thing's */
   airy?: { shadow_share: number };
+  /** weather.ts: fog fills the valleys first (thick below fog_low_m, thin above fog_high_m); its grey by day and by night */
+  weather?: { fog_low_m: number; fog_high_m: number; fog_day: number; fog_night: number };
   sun: { wrap: number; ambient: number; direct: number; shade: number[]; wall_shade: number[];
     toon: { bands: number[]; mid: number; floor: number; pale: number; ground_edge?: number; ground_lying?: [number, number] } };
   grade: { low_deg?: [number, number]; low_share?: number; golden_deg: [number, number]; golden_full_deg: number; blue_deg: [number, number]; night_deg: number;
@@ -99,7 +103,12 @@ function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => 
   return load(async () => read(await retry(() => fetch(BASE + name))), wanted, rank);
 }
 
+// The files the release keeps deflated beside themselves (index.json "packed": <name>.z), read as such.
+let packed = new Set<string>();
+export function setPacked(names: string[] | undefined) { packed = new Set(names ?? []); }
+
 export function fetchJSON<T>(name: string): Promise<T> {
+  if (packed.has(name)) return fetchBytes(name).then((b) => JSON.parse(new TextDecoder().decode(b)) as T);
   return get(name, (r) => {
     if (!r.ok) throw new Error(`${name}: ${r.status}`);
     return r.json() as Promise<T>;
@@ -107,21 +116,17 @@ export function fetchJSON<T>(name: string): Promise<T> {
 }
 
 export function fetchBytes(name: string): Promise<ArrayBuffer> {
-  return get(name, (r) => {
+  const z = packed.has(name);
+  return get(z ? name + ".z" : name, async (r) => {
     if (!r.ok) throw new Error(`${name}: ${r.status}`);
-    return r.arrayBuffer();
+    if (!z) return r.arrayBuffer();
+    const u = await inflate(await r.arrayBuffer());
+    return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
   });
 }
 
-/** Undo the per-byte row delta of pack_bin, in place. */
-export function undelta(b: Uint8Array, rows: number, bpp: number): Uint8Array {
-  const stride = b.length / rows;
-  for (let r = 0; r < rows; r++) {
-    const o = r * stride;
-    for (let i = o + bpp; i < o + stride; i++) b[i] = (b[i] + b[i - bpp]) & 255;
-  }
-  return b;
-}
+import { undelta } from "./delta.ts";
+export { undelta };
 
 export async function inflate(buf: ArrayBuffer): Promise<Uint8Array> {
   const ds = new DecompressionStream("deflate");
@@ -129,9 +134,25 @@ export async function inflate(buf: ArrayBuffer): Promise<Uint8Array> {
   return new Uint8Array(await out.arrayBuffer());
 }
 
+// A few workers unpack the data tiles (unpack.worker.ts); where there are none (the tests), the page does.
+const POOL = typeof Worker === "undefined" ? [] : Array.from({ length: Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1)) },
+  () => new Worker(new URL("./unpack.worker.ts", import.meta.url), { type: "module" }));
+const waiting = new Map<number, [(u: Uint8Array) => void, (e: Error) => void]>();
+let nextId = 0;
+for (const w of POOL) w.onmessage = (e: MessageEvent<{ id: number; out?: Uint8Array; error?: string }>) => {
+  const p = waiting.get(e.data.id);
+  waiting.delete(e.data.id);
+  if (p) e.data.out ? p[0](e.data.out) : p[1](new Error(e.data.error));
+};
+function unpack(buf: ArrayBuffer, rows: number, bpp: number): Promise<Uint8Array> {
+  if (!POOL.length) return inflate(buf).then((u) => undelta(u, rows, bpp));
+  const id = nextId++;
+  return new Promise((res, rej) => { waiting.set(id, [res, rej]); POOL[id % POOL.length].postMessage({ id, buf, rows, bpp }, [buf]); });
+}
+
 /** A data tile: rows x (cols * bpp) bytes. Null if the release has no such file. */
 export function fetchBin(name: string, rows: number, bpp: number, wanted?: () => boolean, rank = 0): Promise<Uint8Array | null> {
-  return get(name, async (r) => (r.ok ? undelta(await inflate(await r.arrayBuffer()), rows, bpp) : null), wanted, rank);
+  return get(name, async (r) => (r.ok ? unpack(await r.arrayBuffer(), rows, bpp) : null), wanted, rank);
 }
 
 export function fetchImage(name: string, wanted?: () => boolean, rank = 0): Promise<ImageBitmap | null> {

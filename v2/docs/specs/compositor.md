@@ -74,6 +74,16 @@ test parameters `?hour`, `?season`, `?seed`, screenshot and speed harness).
    have none. Vehicles are drawn in runs of one model (the instances are sorted by model each frame, one draw a
    model); a release without `models` draws them as boxes, as before.
 
+10. **Nothing that arrives stops a frame** (the owner, 3 Dec 2026: "you have to wait for a lot of things to load";
+    "it stutters"; measured: panning over tiles already loaded drops no frame, while tiles arrive up to 26 frames
+    in 10 s are late, the worst by 84 ms; the map's own draw takes under 2 ms). A data tile is unpacked (inflate,
+    the row delta) in a pool of workers (`unpack.worker.ts`), as is the 16 MB shadow height map; a loaded tile goes
+    to the GPU in a frame's own time, at most 4 ms of uploads a frame (at least two tiles), the coarse first; a
+    tile's textures come from a pool and go back to it when it is evicted (`texStorage2D` once, `texSubImage2D`
+    after). The traffic's ten-minute warm-up runs in slices of 8 ms a frame. The release keeps its big files
+    deflated beside themselves (`<name>.z`, index.json `packed`): the first visit's download is 26 MB, not 35 MB.
+    (A single upload still stalled for up to 60 ms in the measurements, taken while a build held the laptop: to be
+    measured again on a quiet machine.)
 **Checks.**
 - C1 (gate) Switching any layer off leaves no trace of it (pixel diff against the composite rendered without it).
 - C2 (gate) Speed: first view < 0.5 s on a mid phone; pan ≥ 60 fps desktop, ≥ 30 fps mid phone, all layers on.

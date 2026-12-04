@@ -340,5 +340,15 @@ def release(ctx):
     idx["config"] = json.loads((CONFIG / "light.json").read_text())
     idx["palette"] = json.loads((CONFIG / "palette.json").read_text())
     idx["polygon_en"] = [list(map(lambda v: round(v, 2), p)) for p in sc.polygon.exterior.coords]
+    # the big files the viewer reads whole, also deflated beside themselves (<name>.z): 11 MB of the first visit's
+    # 35 MB is these, and a static host sends a .bin or a .json as it is (the owner, 3 Dec 2026: "you have to wait
+    # for a lot of things to load"). The viewer reads the .z of those named in idx["packed"].
+    import zlib
+    idx["packed"] = []
+    for f in ("transit.json", "vehicles.json", "models.bin", "windows.bin", "lamps.bin", "labels.json", "events.json", "tunnels.json", "models.json"):
+        src = ctx.out / f
+        if src.exists():
+            (ctx.out / (f + ".z")).write_bytes(zlib.compress(src.read_bytes(), 9))
+            idx["packed"].append(f)
     ctx.write_json("index.json", idx)
     return {"layers": list(idx["layers"]), "levels": idx["levels"], "extent_px": idx["extent_px"]}

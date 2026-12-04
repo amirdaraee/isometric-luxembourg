@@ -181,13 +181,16 @@ def _detail(area):
 # them, so none is built again when one changes (graph.JsonPart; tested in v2/build/tests/test_graph.py).
 MODEL_PAINTS = ("vehicles", "events", "monuments", "furniture", "works")
 VIEWER_LIGHT = ("night", "water", "cutaway", "seasons", "xray", "moving", "airy", "weather")
+# The palette's groups only the cutaways paint with (v2/layers/cutaways.py, interiors.py): the cutaway stages take
+# them, no other tile stage does.
+CUTAWAY_PAINTS = ("cutaway",)
 
 
 def _layer_raw(area):
     from v2.config import CONFIG
     from v2.build.graph import JsonPart
     from v2.layers.tunnels import CASEMATES
-    return [JsonPart(CONFIG / "palette.json", MODEL_PAINTS), JsonPart(CONFIG / "light.json", VIEWER_LIGHT), CONFIG / "camera.json",
+    return [JsonPart(CONFIG / "palette.json", MODEL_PAINTS + CUTAWAY_PAINTS), JsonPart(CONFIG / "light.json", VIEWER_LIGHT), CONFIG / "camera.json",
             CONFIG / "tree_species.json", CASEMATES]   # the casemates' model: its gun branches' openings are drawn on the rock
 
 
@@ -312,14 +315,18 @@ def phase3_cutaways() -> list:
         return dict(cw.stage_params(area), g1={k: g1[k] for k in ("shadow_photo_sun", "detector_queries", "detector_score",
                                                                  "detector_box_m")})
     # a painted interior (python -m v2.bakeoff adopt) is an input: a new painting makes a new build of the layer
-    raw = lambda area: (_layer_raw(area) + [cw.CUTS, REPO / "v2/data/structures/landmark_styles.json"]  # noqa: E731
+    from v2.build.graph import JsonPart
+    from v2.config import CONFIG
+    raw = lambda area: (_layer_raw(area) + [JsonPart(CONFIG / "palette.json", MODEL_PAINTS), cw.CUTS, REPO / "v2/data/structures/landmark_styles.json"]  # noqa: E731
                         + (sorted(p for p in cw.PAINTINGS.iterdir() if p.is_file()) if cw.PAINTINGS.is_dir() else []))
     return [
-        Stage("layer_cutaways", cw.layer_cutaways, deps=("scene",), params=cw.stage_params, code=LAYER_CODE, raw=raw,
+        # interiors.py: the furnished rooms (4 Dec 2026: left out of the key, a change to it built nothing)
+        Stage("layer_cutaways", cw.layer_cutaways, deps=("scene",), params=cw.stage_params,
+              code=LAYER_CODE + ("v2.layers.interiors",), raw=raw,
               doc="landmark cutaways: the cut models' tiles (placeholder interior), opening masks and paint inputs"),
         Stage("check_cutaways", cc.check_cutaways, deps=("layer_cutaways", "layer_buildings", "layer_ground", "scene"),
               kind="check", params=check_params, raw=raw,
-              code=LAYER_CODE + ("v2.layers.cutaways", "v2.checks.framework", "v2.checks.line_checks"),
+              code=LAYER_CODE + ("v2.layers.cutaways", "v2.layers.interiors", "v2.checks.framework", "v2.checks.line_checks"),
               doc="K0-K6: the cut matches the model, the interior stays in its mask, flat light, depth, off means off"),
         Stage("check_cutaways_view", cv.check_cutaways_view, deps=("release", "scene"), kind="check",
               params=lambda area: {**_art(area), "g3": {k: v for k, v in params()["g3"].items() if k.startswith("cutview_")}},

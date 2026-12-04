@@ -20,6 +20,7 @@
    ]
   },
   "palace": {
+   "interior": {"theme": "palace", "about": "furnished rooms (v2/layers/interiors.py): the owner, 3 Dec 2026, 'Furnished rooms'"},
    "name": "Grand Ducal Palace",
    "slug": "grand-ducal-palace",
    "buildings": ["ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed"],
@@ -35,6 +36,7 @@
    ]
   },
   "abbey": {
+   "interior": {"theme": "abbey", "about": "furnished rooms (v2/layers/interiors.py): the owner, 3 Dec 2026, 'Furnished rooms'"},
    "name": "Neumünster Abbey",
    "slug": "neumunster-abbey",
    "buildings": ["ACT_221c9194-94ad-47d9-807a-60553478a3d2"],

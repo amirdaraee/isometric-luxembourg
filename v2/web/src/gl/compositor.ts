@@ -21,12 +21,13 @@
 // Any layer can be switched off (?off=...): it is then neither drawn nor casting shadows.
 
 import type { LightConfig, ReleaseIndex } from "../data.ts";
+import type { Weather } from "../weather.ts";
 import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { retryWaitMs, Stale } from "../loadq.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
-import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, SPARK_FS, SPARK_VS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
+import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, SPARK_FS, SPARK_VS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, PRECIP_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
@@ -36,6 +37,8 @@ const DRAW_ORDER = ["water", "transport", "buildings", "structures", "trees"];
 const STALE_FRAMES = 8;      // a waiting tile no frame has asked for in this many frames is not loaded
 const STAND_IN = 3;          // while a tile loads, the tile this many zooms coarser is asked for too and drawn in its place
 const TILES_MB = 384;        // the tiles' textures kept beyond those the frame uses (a tile of the merged set is 2.25 MB)
+const UPLOAD_MS = 4;
+const TEX_POOL = 96;          // textures of a kind kept for the next tiles         // the GPU uploads of tiles a frame may take (at least two tiles a frame)
 const REST_MS = 150;         // a view that has not changed for this long is at rest (the kept shadows are then made exact)
 
 export interface View { cx: number; cy: number; scale: number }
@@ -47,6 +50,8 @@ export interface LightState {
   water?: number;          // the moving water's clock (s); undefined or with ?off=flow: the water stands as the art has it
   clock?: number;          // the clock of what turns and twinkles (s): a ride's turning parts, a festive bulb; undefined: they stand
   cut?: string[];          // the landmarks whose cutaway is on
+  weather?: Weather | null;   // weather.ts: none is a clear day
+  weatherClock?: number;   // what falls goes by this clock (s); undefined: it stands
 }
 /** deep: per vehicle, 1 when it is in a tunnel past its portal (tunnel view draws those in their tube). */
 export interface VehicleInstances { count: number; inst: Float32Array; size: Float32Array; deep?: Uint8Array;
@@ -110,6 +115,7 @@ export class Compositor {
   W = 1; H = 1;
   private quad: WebGLBuffer;
   private progLayer: Prog; private progGround: Prog; private progVeh: Prog; private progLight: Prog;
+  private progPrecip: Prog;
   private progWin: Prog; private progLamp: Prog; private progLook: Prog; private progLights: Prog; private progCast: Prog;
   /** The shadows of the vehicles and of an event's objects this frame (CAST_FS): a mask the size of the frame; the
    * boxes that cast them (eight floats each); the models' sizes and kinds (a fir casts a cone's shadow). */
@@ -166,7 +172,24 @@ export class Compositor {
   pending = 0;
   private failures = new Map<string, number>();     // tile key -> loads the network failed in a row
   onTile: () => void = () => {};
-  stats = { tilesDrawn: 0, tilesMissing: 0, tunnelVehicles: 0, shadowKeep: 0, tilesMB: 0 };
+  /** Tiles loaded and waiting to go to the GPU: a few each frame, the coarse first (all at once, many tiles
+   * arriving together stopped a frame for up to 80 ms while panning). */
+  private uploads: { rank: number; run: () => void }[] = [];
+  /** Tiles still to go to the GPU (a frame is owed while there are). */
+  get uploading() { return this.uploads.length; }
+  private upload() {
+    if (!this.uploads.length) return;
+    this.uploads.sort((a, b) => b.rank - a.rank);
+    const s = performance.now();
+    let n = 0;
+    while (this.uploads.length && (n < 2 || performance.now() - s < UPLOAD_MS)) {
+      const u0 = performance.now();
+      this.uploads.shift()!.run(); n++;
+      this.stats.uploadMax = Math.max(this.stats.uploadMax, performance.now() - u0);
+    }
+    if (this.uploads.length) this.onTile();
+  }
+  stats = { tilesDrawn: 0, tilesMissing: 0, tunnelVehicles: 0, shadowKeep: 0, tilesMB: 0, uploadMax: 0 };
 
   constructor(public canvas: HTMLCanvasElement, public idx: ReleaseIndex) {
     const gl = canvas.getContext("webgl2", { antialias: false, depth: false, alpha: false, preserveDrawingBuffer: true,
@@ -194,6 +217,7 @@ export class Compositor {
     this.progCast = new Prog(gl, compile(gl, CAST_VS, CAST_FS));
     this.progSpark = new Prog(gl, compile(gl, SPARK_VS, SPARK_FS));
     this.progLook = new Prog(gl, compile(gl, FULL_VS, LOOK_FS));
+    this.progPrecip = new Prog(gl, compile(gl, FULL_VS, PRECIP_FS));
     this.cube = this.makeCube();
     this.vehBuf = gl.createBuffer()!;
     this.vehSize = gl.createBuffer()!;
@@ -645,21 +669,33 @@ export class Compositor {
     return n;
   }
 
+  // A tile's textures come from a pool and go back to it when the tile is evicted: making and deleting a texture
+  // for every tile that arrives stalled a frame for up to 60 ms while panning. Each is made once, at its size, and
+  // filled again (texSubImage2D).
+  private texPool = new Map<string, WebGLTexture[]>();
+  private texKind = new Map<WebGLTexture, string>();
   private texFrom(data: Uint8Array | ImageBitmap, fmt: "rgba" | "r", linear: boolean) {
-    const gl = this.gl;
-    const t = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    if (data instanceof Uint8Array) {
-      if (fmt === "rgba") gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 512, 0, gl.RED, gl.UNSIGNED_BYTE, data);
-    } else {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    }
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear ? gl.LINEAR : gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const gl = this.gl, kind = `${fmt} ${linear ? 1 : 0}`;
+    let t = this.texPool.get(kind)?.pop();
+    if (!t) {
+      t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, fmt === "rgba" ? gl.RGBA8 : gl.R8, 512, 512);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.texKind.set(t, kind);
+    } else gl.bindTexture(gl.TEXTURE_2D, t);
+    if (data instanceof Uint8Array) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 512, fmt === "rgba" ? gl.RGBA : gl.RED, gl.UNSIGNED_BYTE, data);
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
     return t;
+  }
+  private texFree(t: WebGLTexture) {
+    const kind = this.texKind.get(t);
+    const pool = kind ? (this.texPool.get(kind) ?? this.texPool.set(kind, []).get(kind)!) : null;
+    if (pool && pool.length < TEX_POOL) pool.push(t);
+    else { this.texKind.delete(t); this.gl.deleteTexture(t); }
   }
 
   /** A layer's tile: loaded on first request; undefined until ready, null if the layer has no such tile.
@@ -695,12 +731,15 @@ export class Compositor {
       Promise.all([layer === "buffers" ? Promise.resolve(null) : fetchImage(`${base}.c.webp`, wanted, rank),
         fetchBin(`${base}.g.bin`, 512, 4, wanted, rank), hasK ? fetchBin(`${base}.k.bin`, 512, 1, wanted, rank) : Promise.resolve(null)])
         .then(([c, g, k]) => {
-          if (c) tt.c = this.texFrom(c, "rgba", true);
-          if (g) tt.g = this.texFrom(g, "rgba", false);
-          if (k) tt.k = this.texFrom(k, "r", false);
-          tt.ready = true;
+          // uploaded to the GPU in a frame's own time, a few at a time (render: UPLOAD_MS a frame)
+          this.uploads.push({ rank, run: () => {
+            if (c) tt.c = this.texFrom(c, "rgba", true);
+            if (g) tt.g = this.texFrom(g, "rgba", false);
+            if (k) tt.k = this.texFrom(k, "r", false);
+            tt.ready = true;
+            if (c) c.close();
+          } });
           this.failures.delete(key);
-          if (c) c.close();
         })
         .catch((e) => {
           // Not loaded. The tile is forgotten, so that the next frame that needs it asks for it again: at once if
@@ -731,7 +770,7 @@ export class Compositor {
       const old = [...this.tiles.entries()].filter(([, t]) => t.ready && this.frameNo - t.used > 2).sort((a, b) => a[1].used - b[1].used);
       for (const [k, t] of old) {
         if (held <= TILES_MB) break;
-        for (const x of [t.c, t.g, t.k]) if (x) gl.deleteTexture(x);
+        for (const x of [t.c, t.g, t.k]) if (x) this.texFree(x);
         this.tiles.delete(k);
         held -= size(t);
       }
@@ -1016,6 +1055,7 @@ export class Compositor {
     this.bare = !!st.bare && !!this.idx.layers.trees_bare && !!this.idx.layers.far_bare && !st.off.has("bare");
     this.clock = st.clock ?? 0;
     this.frameNo++;
+    this.upload();
     const z = this.level(view);
     const size = 512 * levelScale(this.idx, z);
     const tiles = this.visibleTiles(view, z);
@@ -1251,6 +1291,11 @@ export class Compositor {
       p.f("uToonEdge", cfg.sun.toon.ground_edge ?? 0, ...(cfg.sun.toon.ground_lying ?? [0.5, 0.8]));
       p.f("uPale", cfg.sun.toon.pale);
       p.f("uLightOn", lightOn ? 1 : 0);
+      {
+        const w = st.off.has("weather") ? null : st.weather;
+        const day = Math.min(1, Math.max(0, (st.el + 6) / 16));
+        p.f("uWeather", w?.cloud ?? 0, Math.min(1, (w?.rain ?? 0) * 1.3), w?.fog ?? 0, day);
+      }
       const seasonsOn = !st.off.has("seasons");
       const s = cfg.seasons[seasonsOn ? st.season : "summer"];
       p.f("uSeasonTree", s.tree[0], s.tree[1], s.tree[2]);
@@ -1414,8 +1459,30 @@ export class Compositor {
       // the outline is bold close up and thins as the view zooms out, so small buildings are not all line
       p.i("uInkPx", view.scale >= lk.ink_wide_scale[1] ? 2 : 1, view.scale >= lk.ink_wide_scale[0] ? 1 : 0);
       p.f("uLookOn", st.off.has("look") ? 0 : 1);
+      {
+        const w = st.off.has("weather") ? null : st.weather, W = cfg.weather;
+        this.setView(p, view);
+        p.f("uFog", w?.fog ?? 0, Math.min(1, Math.max(0, (st.el + 6) / 16)), W?.fog_low_m ?? 250, W?.fog_high_m ?? 300);
+        p.f("uFogGrey", W?.fog_day ?? 0.84, W?.fog_night ?? 0.14);
+      }
       p.i("uDebug", st.debug);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    // ------------------------------------------------------------ 4b. what falls: rain, snow, a storm's flash
+    const w = st.off.has("weather") ? null : st.weather;
+    if (w && (w.rain > 0 || w.snowfall > 0) && !xray && st.debug === 0) {
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      const p = this.progPrecip;
+      gl.useProgram(p.p);
+      this.bindQuad(p);
+      const t = st.weatherClock ?? 0;
+      // a storm flashes now and then: twice in quick succession, every eleven seconds or so
+      const ph = t % 11.3, flash = w.kind === "storm" && st.weatherClock !== undefined ? Math.max(0, 1 - Math.abs(ph - 0.1) / 0.08, 0.7 * (1 - Math.abs(ph - 0.35) / 0.1)) : 0;
+      const art = Math.max(1, Math.round(view.scale >= 2 ? view.scale / 2 : 1));
+      p.f("uPrecip", w.rain, w.snowfall, t, art);
+      p.f("uWindS", (w.wind[0] - w.wind[1]) * 40, 1 - 0.55 * nightFactor(cfg, st.el), flash, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.BLEND);
     }
     // ------------------------------------------------------------ 5. tunnel view
     if (xray || xdebug) this.tunnelPass(view, st, veh);

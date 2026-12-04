@@ -5548,3 +5548,62 @@ with the paid paintings (0.6 GB). The test data went from about 12 GB to 3.3 GB.
 
 44, 46, 65, 66, 67 and 69 stand; 76 to 80 are closed (the paintings deleted; live weather; facing fixed; four more
 monuments). The rest of the owner's points of 3 December are the next section's.
+
+## 55. Live weather with a switch; a first visit that does not wait; furnished cutaways (3 and 4 December, $0)
+
+The owner on 3 December 2026: "no I want live weather with the ability to switch"; "the cutaways are not that
+good" (asked, they picked furnished rooms, samples first); "the performance is not that good and you have to wait
+for a lot of things to load" (asked when: "When I open the page, When I zoom or pan, It stutters"). Rotation, their
+other point, is its own pull request. On the laptop, at $0, no paid run.
+
+### 55.1 The weather
+
+The city's weather now, from Open-Meteo (free for non-commercial use, data CC BY 4.0, credited in the panel), asked
+on load and every 15 minutes; on today's map only, never in a test's browser or with `?nosim`. Or picked, with
+`?weather=` or the panel's switch: clear, cloudy, fog, drizzle, rain, snow, storm (`weather.ts`; `layer-11-seasons.md`
+rule 4). Clouds take the sun's direct light and most of its shadows; rain wets the open ground and falls in streaks
+slanting with the wind; snow falls and lies; fog fills the Alzette's and the Pétrusse's valleys first and covers the
+outlines too; a storm flashes. Snow no longer lies by the calendar, December to February: it lies as the weather has it.
+
+![Clear, cloudy, fog in the valleys, drizzle; rain, snow, storm, snow at dusk over the Christmas market](img/test_a_weather.jpg)
+
+### 55.2 Nothing that arrives stops a frame
+
+Measured first: panning over tiles already loaded dropped no frame, and the map's own draw takes under 2 ms; tiles
+arriving made up to 26 frames late in 10 s, the worst by 84 ms. So (`compositor.md` rule 10):
+
+- a data tile, and the 16 MB shadow height map, is unpacked in a pool of workers, off the frame;
+- a loaded tile goes to the GPU in the frame's own time, at most 4 ms of uploads a frame, the coarse first; its
+  textures come from a pool and go back to it when it is evicted;
+- the traffic's ten-minute warm-up runs in slices of 8 ms a frame (it was 6,000 steps at once);
+- the release keeps its big files deflated beside themselves (`<name>.z`): the first visit downloads 26 MB, not 35 MB.
+
+One upload still stalled for up to 60 ms in the measurements, taken while a build held the laptop: it is to be
+measured again on a quiet machine.
+
+### 55.3 Furnished cutaways
+
+The cut opened onto empty beige floors. `interiors.py` furnishes it by one rule from what the building is: a grid of
+rooms with low walls and doorways, wallpaper over a dado, windows on the outside walls, a floor (parquet, marble,
+carpet, stone, boards) and furniture: the palace's state rooms a carpet, a table and gilt chairs or settees, a
+chandelier and a portrait; plain rooms a desk and bookcases; the abbey's exhibition rooms panels, a case and
+benches; a church its pews. Nothing rises through a roof: each piece is cut down to the ceiling at its corners and
+middle (the gate found partitions and a bookcase standing through the sloping roofs, and so this).
+
+![The Grand Ducal Palace and the Neumünster Abbey cut open, furnished](img/test_a_cutaways_furnished.jpg)
+
+The checks read a furnished room (`landmark-cutaways.md`): K5f (gate), every piece of furniture and every low wall
+stands in the rooms, in neither a wall nor the open air: 0 that do not, of 17,877 pixels in the palace and 11,556 in
+the abbey; K3 on a furnished room, every pixel away from the edges and the ink is one of the palette's cutaway paints,
+so no light is baked: 0 that are not. (The rooms' different paints make the old measure of faces turned different
+ways meaningless there; it is kept as information.)
+
+### 55.4 The gate
+
+The fine build and the whole gate, on the laptop: 73 of 73 stages, none failed. Tests: 286 in Python, 67 in the
+viewer.
+
+### 55.5 Open points
+
+- The stall of one upload (55.2), to be measured on a quiet laptop.
+- In the abbey's north room, rows of thin brown marks across the far wall: seen at three times, not yet explained.
