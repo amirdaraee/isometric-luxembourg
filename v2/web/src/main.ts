@@ -6,6 +6,7 @@ import { HEADINGS, nextHeading, project, unproject } from "./heading.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
+import { Ambience } from "./sound.ts";
 import { BIRDS_FROM_PX_M, birdShare, birdsAt, drawBird, makeFlocks, type Flock } from "./birds.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
 import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
@@ -14,7 +15,7 @@ import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
 import { luxDayMask, luxSeconds } from "./sim/transit.ts";
 import { TunnelIndex, type TunnelsData } from "./tunnels.ts";
-import { Vehicles, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
+import { Vehicles, busyAt, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
 import { day, type Day } from "./calendar.ts";
 import { eventSparks, eventsMove, eventsOn, instances, SPARK_FLOATS, type EventInfo } from "./events.ts";
 
@@ -500,6 +501,37 @@ async function main() {
     birdsDrawn = true;
     hooks.birdsOnScreen = drawn; hooks.birdPts = pts;
   }
+  // ------------------------------------------------------------------ sound (sound.ts): off until turned on
+  const soundBtn = document.getElementById("sound") as HTMLButtonElement;
+  const volumeIn = document.getElementById("volume") as HTMLInputElement;
+  const amb = new Ambience();
+  hooks.ambience = amb;
+  try { const v = localStorage.getItem("v2.volume"); if (v !== null) { amb.volume = +v; volumeIn.value = v; } } catch { /* no storage */ }
+  const showSound = () => { soundBtn.textContent = amb.on ? "on" : "off"; soundBtn.setAttribute("aria-pressed", String(amb.on)); };
+  soundBtn.addEventListener("click", async () => { if (amb.on) await amb.stop(); else { await amb.start(); hearScene(); } showSound(); });
+  volumeIn.addEventListener("input", () => {
+    amb.volume = +volumeIn.value;
+    amb.master?.gain.setTargetAtTime(amb.volume, 0, 0.1);
+    try { localStorage.setItem("v2.volume", volumeIn.value); } catch { /* no storage */ }
+  });
+  /** What the screen shows (a grid of points read for their kind), and the hour's weather and traffic, to the sound. */
+  const hearScene = () => {
+    if (!amb.on) return;
+    const n = { water: 0, trees: 0, streets: 0, green: 0 }, N = 6 * 4;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
+      const mx = view.cx + ((i + 0.5) / 6 - 0.5) * comp.W / view.scale, my = view.cy + ((j + 0.5) / 4 - 0.5) * comp.H / view.scale;
+      const w = whatAt(mx, my);
+      if (w === "water") n.water++;
+      else if (w === "tree") { n.trees++; n.green++; }
+      else if (w.startsWith("road")) n.streets++;
+      else if (w === "ground") n.green++;
+    }
+    const w = off.has("weather") ? null : st.weather;
+    amb.update({ pxPerM: view.scale / dpr / idx.camera.mpp, hour: st.hour, el: st.el, month: now().getMonth() + 1,
+      wind: w ? Math.hypot(w.wind[0], w.wind[1]) : 1.5, rain: w ? w.rain : 0, traffic: busyAt(st.hour),
+      share: { water: n.water / N, trees: n.trees / N, streets: n.streets / N, green: n.green / N } });
+  };
+  window.setInterval(hearScene, 1000);
   // ------------------------------------------------------------------ navigation
   let drag: { x: number; y: number } | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
