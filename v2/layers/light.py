@@ -185,6 +185,17 @@ def level_at_walls(terrain, top):
     return np.where(ok, np.maximum(terrain, np.minimum(outside, np.where(ok, top, np.inf))), terrain)
 
 
+def cast_tris(mesh):
+    """A structure's triangles that go into the height map: all but its parapets and railings. A parapet is half a
+    metre thick and a railing thinner, under a cell of the map (heightmap.step_m): held in it, the parapet stood in
+    the cells its line happened to cross and threw a toothed shadow along the deck under a low sun (the owner,
+    4 Dec 2026: "some shadows are weird"). The deck, the arches and the piers cast the structure's shadow."""
+    T = mesh["T"]
+    if "cls" not in mesh or len(mesh["cls"]) != len(T):
+        return T
+    return T[np.asarray(mesh["cls"]) != G.CLASS["parapet"]]
+
+
 def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures")) -> HeightMap:
     """The shadow height map of a scene, from the renderer's geometry (R: render.Renderer)."""
     sc = R.scene
@@ -253,7 +264,7 @@ def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures")) 
         if meshes:
             V = np.concatenate([m["V"] for m in meshes])
             off = np.cumsum([0] + [len(m["V"]) for m in meshes])[:-1]
-            T = np.concatenate([m["T"] + o for m, o in zip(meshes, off)])
+            T = np.concatenate([cast_tris(m) + o for m, o in zip(meshes, off)])
             cov, zt, _, zbm = _plan_cover(hm, V, T, bottom=True)
             ok = np.isfinite(zt)
             hm.s_top = np.where(ok, np.maximum(zt - hm.terrain, 0.25), 0)

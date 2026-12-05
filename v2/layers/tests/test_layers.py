@@ -614,3 +614,16 @@ def test_a_roof_by_higher_ground_casts_no_shadow_over_itself():
     assert (hm.terrain[12:28, 12:28] == 0.0).all() and (hm.terrain[np.isnan(top)] == 20.0).all()
     low = level_at_walls(np.full((40, 40), 20.0), np.where(np.isfinite(top), 12.0, np.nan))   # a roof under the ground
     assert (low == 20.0).all()
+
+
+def test_parapets_and_railings_are_left_out_of_the_shadow_height_map():
+    """light.py cast_tris (the owner, 4 Dec 2026: "some shadows are weird"; a viaduct's parapet, thinner than a cell
+    of the map, threw a toothed shadow along its deck): a structure's parapets and railings do not go into the
+    height map; its deck, arches and piers do. A mesh without classes goes in whole."""
+    import numpy as np
+    from v2.layers.common import CLASS
+    from v2.layers.light import cast_tris
+    T = np.arange(12).reshape(4, 3)
+    mesh = {"T": T, "cls": np.array([CLASS["deck"], CLASS["parapet"], CLASS["pier"], CLASS["parapet"]], np.int16)}
+    assert cast_tris(mesh).tolist() == T[[0, 2]].tolist()
+    assert cast_tris({"T": T}).tolist() == T.tolist()
