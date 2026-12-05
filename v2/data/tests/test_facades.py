@@ -531,3 +531,24 @@ def test_a_way_through_a_building_has_a_gateway():
     assert g["edge"] == "p" and abs(g["u"] - 5.0) < 1e-6 and abs(g["width"] - 4.0) < 1e-6 and abs(g["foot"] - 0.5) < 1e-6 and g["height"] == 4.5
     assert [w[0] for w in walls[0]["windows"]] == [0.5, 8.5, 4.5]          # the three in the gate are gone, the one over it stays
     assert "gates" not in walls[2] and "gates" not in walls[3] and len(walls[3]["windows"]) == 6
+
+
+def test_a_fortification_keeps_none_of_the_house_rules_openings():
+    """Rule 9 (the owner's review note of 4 Dec 2026: the Three Towers Gate was drawn as a house): a building of
+    kind "fortification" loses its windows, doors and shop fronts; any other building and a church wall keep theirs."""
+    from v2.data.scene.facades import fortify
+    from v2.data.scene.worship import load_styles
+    styles = {"buildings": {"gate": {"kind": "fortification", "stone": True}, "church": {"kind": "place_of_worship"}}}
+    win = [[1.0, 1.0, 2.0, 2.5]]
+    walls = [{"building": "gate", "windows": list(win), "doors": [[0, 0, 1, 2]], "shopfronts": [[3, 0, 5, 3]], "floors": 4, "bays": 1, "no_windows": None},
+             {"building": "gate", "windows": list(win), "floors": 1, "bays": 1, "no_windows": None, "dormer": True},
+             {"building": "house", "windows": list(win), "doors": [], "shopfronts": [], "floors": 2, "bays": 1, "no_windows": None},
+             {"building": "gate", "windows": list(win), "worship": "round", "floors": 1, "bays": 1, "no_windows": None}]
+    forts, n = fortify(walls, styles)
+    assert forts == {"gate"} and n == 4
+    assert all(w["windows"] == [] and w["no_windows"] == "fortification" and w["floors"] == 0 for w in walls[:2])
+    assert walls[0]["doors"] == [] and walls[0]["shopfronts"] == []
+    assert walls[2]["windows"] == win and walls[3]["windows"] == win
+    # the Three Towers Gate, both of its buildings, is entered so
+    real = load_styles()["buildings"]
+    assert sum(1 for v in real.values() if v.get("kind") == "fortification" and "Three Towers Gate" in v["name"]) == 2

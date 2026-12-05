@@ -186,8 +186,10 @@ def test_a_well_known_building_gets_its_own_materials():
     from v2.layers.art_a import landmark_styles
     known = landmark_styles()
     assert known and all(set(v) <= {"name", "stone", "facade", "roof", "kind", "windows", "clad", "stone_parts", "quoins"} for v in known.values())
-    assert all(v.get("kind", "place_of_worship") == "place_of_worship" and v.get("windows", "round") in ("round", "pointed")
+    assert all(v.get("kind", "place_of_worship") in ("place_of_worship", "fortification") and v.get("windows", "round") in ("round", "pointed")
                for v in known.values())
+    assert landmark_styles("kinds")["fortification"]["stone"] is True
+    assert all(v.get("stone") is True for v in known.values() if v.get("kind") == "fortification")
     assert landmark_styles("kinds")["place_of_worship"]["stone"] is True
     for bid, k in known.items():
         st = Style(bid, "gable", k)
