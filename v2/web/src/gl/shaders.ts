@@ -615,11 +615,17 @@ void main() {
     float gust = 0.5 + 0.5 * sin(P.x * 0.045 + P.y * 0.03 - uWind.y * 0.9);
     float sway = sin(uWind.y * (1.7 + uWind.z) + P.x * 0.23 + P.y * 0.17 + P.z * 0.4) * (0.3 + 0.7 * gust);
     float off = uWind.x * sway;
-    ivec2 q = fc + ivec2(off > 0.0 ? 1 : -1, 0);
-    vec4 a2 = texelFetch(uAlbedo, q, 0);
-    int k2 = int(floor(texelFetch(uNormal, q, 0).b * 255.0 + 0.5));
-    if (int(floor(a2.a * 255.0 + 0.5)) == 7 && k2 >= 1 && k2 <= 4) c = mix(c, a2.rgb, min(abs(off), 1.0) * 0.8);
-    c *= 1.0 + 0.05 * uWind.z * sway;
+    // the crown's colour from where the wind has moved it: the neighbour that far upwind, the part pixel blended
+    float fo = floor(off), fr = off - fo;
+    vec3 s0 = c, s1 = c;
+    for (int j = 0; j < 2; j++) {
+      ivec2 q = fc - ivec2(int(fo) + j, 0);
+      vec4 a2 = texelFetch(uAlbedo, q, 0);
+      int k2 = int(floor(texelFetch(uNormal, q, 0).b * 255.0 + 0.5));
+      if (int(floor(a2.a * 255.0 + 0.5)) == 7 && k2 >= 1 && k2 <= 4) { if (j == 0) s0 = a2.rgb; else s1 = a2.rgb; }
+    }
+    c = mix(s0, s1, fr);
+    c *= 1.0 + 0.12 * uWind.z * sway;
   }
   if (crown && k == 3) {
     // a conifer keeps its needles and their green the year round (it was turned gold in autumn with the rest)
