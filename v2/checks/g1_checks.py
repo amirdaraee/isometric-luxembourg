@@ -794,7 +794,7 @@ def check_no_cars(ctx):
                 job["under"] = str(bed)          # the water is looked at in its bed (owl_detect.py)
             jobs.append(job)
     spec = {"jobs": jobs, "queries": P["detector_queries"], "queries_water": P["detector_queries_water"],
-            "threshold": P["detector_score"], "box_m": P["detector_box_m"], "mpp": cam()["map_mpp"], "out": str(ctx.out / "owl.json")}
+            "queries_not": P["detector_queries_not"], "threshold": P["detector_score"], "box_m": P["detector_box_m"], "mpp": cam()["map_mpp"], "out": str(ctx.out / "owl.json")}
     (ctx.out / "owl_jobs.json").write_text(json.dumps(spec))
     script = REPO / "v2" / "checks" / "owl_detect.py"
     cmd = ["uv", "run", "--offline", "--no-project", "--with", "torch", "--with", "transformers", "--with", "pillow",
@@ -810,7 +810,9 @@ def check_no_cars(ctx):
         hits = [d for d in res["detections"] if d["layer"] == L]
         rep.at_most(f"D-{L}", f"{L}: detections >= {P['detector_score']} of a vehicle {P['detector_box_m'][0]}-"
                     f"{P['detector_box_m'][1]} m long", len(hits), 0, sorted(hits, key=lambda d: -d["score"]))
-    rep.info("D9", "highest score of any query on any tile (below the threshold)", res["max_score"])
+    rep.info("D8", "boxes of that size the detector scores highest as one of " + ", ".join(P["detector_queries_not"])
+             + " (not vehicles: owl_detect.py)", sorted(res["aside"], key=lambda d: -d["score"]))
+    rep.info("D9", "highest score of a vehicle query on any tile", res["max_score"])
     return rep.result()
 
 

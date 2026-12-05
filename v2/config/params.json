@@ -388,6 +388,7 @@
   "detector_box_m": [3.0, 14.0],
   "detector_queries": ["a car", "a parked car", "a van", "a bus", "a truck"],
   "detector_queries_water": ["a boat"],
+  "detector_queries_not": ["a dormer", "a turret on a roof"],
   "speed_first_view_s": 0.5,
   "speed_pan_fps_desktop": 60,
   "speed_frame_ms": 16.7,
