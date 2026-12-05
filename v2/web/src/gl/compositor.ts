@@ -66,7 +66,7 @@ export interface VehicleInstances { count: number; inst: Float32Array; size: Flo
 export type ModelRun = [model: number, first: number, count: number];
 /** A model's turning part (v2/layers/models.py, "What turns"): about `axis` through `pivot`, rad_s radians a second;
  * with an anchor, the part is carried round level by it. */
-export interface ModelTurn { pivot: number[]; axis: number[]; rad_s: number; anchor: number[] | null }
+export interface ModelTurn { pivot: number[]; axis: number[]; rad_s: number; anchor: number[] | null; wave?: number[] }
 export const DEBUG_XID = 6, DEBUG_XDEPTH = 7;
 const VEH_COLOURS = new Float32Array([[0.78, 0.22, 0.2], [0.2, 0.36, 0.62], [0.92, 0.9, 0.86], [0.22, 0.24, 0.26], [0.85, 0.72, 0.25],
   [0.82, 0.16, 0.18], [0.86, 0.86, 0.84], [0.35, 0.55, 0.3]].flat());
@@ -109,6 +109,21 @@ class Prog {
     if (l === null) return;
     if (v.length === 1) gl.uniform1i(l, v[0]); else gl.uniform2i(l, v[0], v[1]);
   }
+}
+
+/** The direction a cast shadow is marched towards: the light's, raised to `minEl` degrees above the horizon if it is
+ * lower (light.json march.min_cast_el_deg; its direction along the ground kept). */
+/** How far a crown's edge sways in a strong wind (m): the light pass moves a tree's pixels by this, at most
+ * WIND_SWAY_MAX_PX screen pixels. (One pixel at most could not be seen; the owner asked where it was, 5 Dec 2026.) */
+export const WIND_SWAY_M = 0.9;
+export const WIND_SWAY_MAX_PX = 3;
+
+export function castDir(d: readonly number[], minEl: number): [number, number, number] {
+  const h = Math.hypot(d[0], d[1]);
+  const el = Math.atan2(d[2], h) * 180 / Math.PI;
+  if (!(minEl > 0) || el >= minEl || h === 0 || d[2] <= 0) return [d[0], d[1], d[2]];
+  const r = minEl * Math.PI / 180;
+  return [d[0] / h * Math.cos(r), d[1] / h * Math.cos(r), Math.sin(r)];
 }
 
 export class Compositor {
@@ -906,12 +921,14 @@ export class Compositor {
   setModels(vertices: Float32Array, first: number[], count: number[], sizes: number[][] = [], kinds: string[] = [], turns: ModelTurn[][] = [], cones: boolean[] = [],
     casts: (number[][] | null)[] = []) {
     this.modelSize = sizes; this.modelKind = kinds; this.modelCone = cones; this.modelCast = casts;
-    // a model's turning parts as MODEL_VS takes them: sixteen pivots (w: 1 turns, 2 carried), axes (w: speed), anchors
+    // a model's turning parts as MODEL_VS takes them: sixteen pivots (w: 1 turns, 2 carried, 3 waves), axes (w: speed),
+    // anchors (a wave's: its length, its amplitude, its wave number)
     this.modelTurns = turns.map((T) => {
       if (!T || !T.length) return null;
       const P = new Float32Array(64), A = new Float32Array(64), Q = new Float32Array(64);
       T.slice(0, 16).forEach((t, i) => {
-        P.set([...t.pivot, t.anchor ? 2 : 1], i * 4); A.set([...t.axis, t.rad_s], i * 4); Q.set([...(t.anchor ?? [0, 0, 0]), 0], i * 4);
+        P.set([...t.pivot, t.wave ? 3 : t.anchor ? 2 : 1], i * 4); A.set([...t.axis, t.rad_s], i * 4);
+        Q.set([...(t.wave ?? t.anchor ?? [0, 0, 0]), 0], i * 4);
       });
       return { P, A, Q };
     });
@@ -1007,7 +1024,7 @@ export class Compositor {
     if (st.off.has("light") && st.debug !== 3) return 0;
     const g = grade(this.cfg, st.el);
     const of = st.el > 0 ? 1 : g.moon > 0 ? 2 : 0;
-    const dir = of === 1 ? st.sun : g.moonDir;
+    const dir = castDir(of === 1 ? st.sun : g.moonDir, this.cfg.march.min_cast_el_deg ?? 0);
     // what a kept value depends on besides the surface it is on
     const key = JSON.stringify([of, dir, this.sources(st), this.zTop, this.cfg.march,
       this.objects ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : ""]);
@@ -1291,6 +1308,16 @@ export class Compositor {
           p.f("uWaterLook", W!.streak_m[0], W!.streak_m[1], W!.light, W!.dark);
           p.f("uWaterMore", W!.white, W!.still, W!.gone_px_m[0], W!.gone_px_m[1]);
         } else p.f("uWater", 0, 0, 1, 0);
+      }
+      {
+        // the trees in the wind: a breeze at the least, the weather's wind above it (weather.ts); sways of about
+        // WIND_SWAY_M a crown's edge, as screen pixels, at most WIND_SWAY_MAX_PX
+        const w = st.off.has("weather") ? null : st.weather;
+        const v = Math.max(1.5, w ? Math.hypot(w.wind[0], w.wind[1]) : 0);
+        const strength = Math.min(1, v / 8);
+        const pxPerM = view.scale / this.idx.camera.mpp;
+        const on = st.water !== undefined && !st.off.has("wind") && !st.off.has("trees");
+        p.f("uWind", Math.min(WIND_SWAY_MAX_PX, WIND_SWAY_M * strength * pxPerM), st.water ?? 0, strength, on ? 1 : 0);
       }
       p.i("uShadowOf", shadowOf);
       p.f("uSun", st.sun[0], st.sun[1], st.sun[2], st.el);

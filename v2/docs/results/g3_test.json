@@ -514,8 +514,8 @@
      "title": "models, vertices",
      "passed": true,
      "value": [
-      55,
-      73362
+      56,
+      75138
      ],
      "threshold": null,
      "severity": "report",
@@ -1124,7 +1124,7 @@
       "car_samples": 466987,
       "transit_samples": 26354,
       "every_s": 20,
-      "audit_s": 394.0
+      "audit_s": 399.3
      },
      "threshold": null,
      "severity": "report",
@@ -1424,7 +1424,7 @@
      "id": "V9",
      "title": "seconds",
      "passed": true,
-     "value": 856.4,
+     "value": 861.4,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1645,7 +1645,7 @@
       "model": "google/owlv2-base-patch16-ensemble",
       "device": "mps",
       "images": 986,
-      "seconds": 324.1,
+      "seconds": 345.6,
       "queries": [
        "a car",
        "a parked car",
@@ -1963,24 +1963,24 @@
      "title": "speed (desktop, this machine's GPU)",
      "passed": true,
      "value": {
-      "first_view_cold_s": 0.2505,
-      "first_view_warm_s": 0.07590000009536743,
+      "first_view_cold_s": 0.1705,
+      "first_view_warm_s": 0.0805,
       "pan_whole_area": {
-       "fps": 111.0889210657789,
-       "frame_ms_median": 0.20000004768371582,
+       "fps": 115.22407458733859,
+       "frame_ms_median": 0.2999999523162842,
        "tiles_missing": 0
       },
       "pan_zoom1": {
-       "fps": 119.99700007070679,
+       "fps": 120.063900952093,
        "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0
       },
-      "pan_fps": 111.0889210657789,
+      "pan_fps": 115.22407458733859,
       "throttled": {
        "cpu_slowdown": 4,
        "pan_zoom1": {
-        "fps": 119.14574747096292,
-        "frame_ms_median": 0.6000001430511475,
+        "fps": 119.70511058353118,
+        "frame_ms_median": 0.5,
         "tiles_missing": 0
        }
       },
@@ -1994,7 +1994,7 @@
      "id": "C2a",
      "title": "first view, warm (s)",
      "passed": true,
-     "value": 0.076,
+     "value": 0.081,
      "threshold": "<= 0.5",
      "severity": "gate",
      "examples": []
@@ -2003,7 +2003,7 @@
      "id": "C2b",
      "title": "panning, desktop (frames per second, all layers on, vehicles moving)",
      "passed": true,
-     "value": 111.1,
+     "value": 115.2,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -2015,8 +2015,8 @@
      "value": {
       "cpu_slowdown": 4,
       "pan_zoom1": {
-       "fps": 119.14574747096292,
-       "frame_ms_median": 0.6000001430511475,
+       "fps": 119.70511058353118,
+       "frame_ms_median": 0.5,
        "tiles_missing": 0
       }
      },
@@ -2060,9 +2060,9 @@
      "title": "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",
      "passed": true,
      "value": {
-      "requests": 295,
+      "requests": 354,
       "tiles": 70,
-      "first_view_s": 0.3776000001430512
+      "first_view_s": 0.3505999999046326
      },
      "threshold": null,
      "severity": "report",
@@ -2082,7 +2082,7 @@
      "title": "the same while a zoom is moving (near values, made exact at rest): pixels that differ, of",
      "passed": true,
      "value": [
-      771,
+      769,
       5184000
      ],
      "threshold": null,
@@ -2093,7 +2093,7 @@
      "id": "C8",
      "title": "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
      "passed": true,
-     "value": 9,
+     "value": 10.7,
      "threshold": "<= 16.7",
      "severity": "gate",
      "examples": []
@@ -2103,10 +2103,10 @@
      "title": "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' textures held (MB)",
      "passed": true,
      "value": [
-      9,
-      5.9,
-      8.6,
-      41.5,
+      10.7,
+      6.6,
+      9.4,
+      42.6,
       88
      ],
      "threshold": null,
@@ -2149,7 +2149,7 @@
        "buffers",
        "far"
       ],
-      "first_view_s": 0.166
+      "first_view_s": 0.155
      },
      "threshold": null,
      "severity": "report",
@@ -2159,7 +2159,7 @@
      "id": "C11",
      "title": "vehicles drawn as their models: pixels of a model's glass or lamps in the first view (a box has none)",
      "passed": true,
-     "value": 63,
+     "value": 156,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -2169,8 +2169,8 @@
      "title": "the models of the release; pixels of vehicles in that view",
      "passed": true,
      "value": {
-      "models": 55,
-      "pixels": 387
+      "models": 56,
+      "pixels": 777
      },
      "threshold": null,
      "severity": "report",
@@ -2238,7 +2238,7 @@
      "passed": true,
      "value": {
       "nationalEve": 6513,
-      "schueberfouerClose": 6411
+      "schueberfouerClose": 6410
      },
      "threshold": null,
      "severity": "report",
@@ -2302,7 +2302,7 @@
      "id": "C17",
      "title": "the water moves: pixels that differ between two frames 1.5 s apart at a weir, the vehicles off",
      "passed": true,
-     "value": 10665,
+     "value": 9593,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2320,7 +2320,7 @@
      "id": "C18",
      "title": "what turns, turns: pixels that differ between two frames 1.5 s apart on Place de la Constitution in December (the big wheel, the roundabouts), by day, the vehicles off",
      "passed": true,
-     "value": 19581,
+     "value": 23386,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2329,7 +2329,7 @@
      "id": "C18a",
      "title": "the festive bulbs twinkle: the same at 18:30",
      "passed": true,
-     "value": 25252,
+     "value": 27161,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2347,7 +2347,7 @@
      "id": "C16",
      "title": "street lamps light what is round them: pixels brighter with them than with ?off=lamplight (23:00)",
      "passed": true,
-     "value": 159087,
+     "value": 420589,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -4569,7 +4569,7 @@
      "id": "X4b",
      "title": "view on: largest difference of a city pixel from the plain frame at opacity 0.35 over the neutral colour, computed offline (in 1/255 per channel; 7220852 pixels, day and night)",
      "passed": true,
-     "value": 0.6,
+     "value": 0.65,
      "threshold": "<= 1",
      "severity": "gate",
      "examples": []
@@ -4762,17 +4762,7 @@
        {
         "on": true,
         "frames": 1,
-        "ms": 11.200000047683716
-       },
-       {
-        "on": false,
-        "frames": 1,
-        "ms": 10.600000143051147
-       },
-       {
-        "on": true,
-        "frames": 1,
-        "ms": 7.8999998569488525
+        "ms": 8.700000047683716
        },
        {
         "on": false,
@@ -4781,45 +4771,55 @@
        },
        {
         "on": true,
+        "frames": 1,
+        "ms": 10.099999904632568
+       },
+       {
+        "on": false,
         "frames": 1,
         "ms": 8.599999904632568
        },
        {
+        "on": true,
+        "frames": 1,
+        "ms": 8.600000143051147
+       },
+       {
         "on": false,
         "frames": 1,
-        "ms": 9.200000047683716
+        "ms": 7
        },
        {
         "on": true,
+        "frames": 1,
+        "ms": 7.5
+       },
+       {
+        "on": false,
+        "frames": 1,
+        "ms": 8.200000047683716
+       },
+       {
+        "on": true,
+        "frames": 1,
+        "ms": 8.399999856948853
+       },
+       {
+        "on": false,
         "frames": 1,
         "ms": 8.400000095367432
-       },
-       {
-        "on": false,
-        "frames": 1,
-        "ms": 10.5
-       },
-       {
-        "on": true,
-        "frames": 1,
-        "ms": 8.5
-       },
-       {
-        "on": false,
-        "frames": 1,
-        "ms": 9.799999952316284
        }
       ],
       "pan_whole_area": {
        "fps": 119.86814503760075,
-       "frame_ms_median": 0.19999980926513672,
+       "frame_ms_median": 0.2999999523162842,
        "tiles_missing": 0,
        "xray": true,
        "tunnel_vehicles": 8
       },
       "pan_zoom1": {
-       "fps": 119.99501060246976,
-       "frame_ms_median": 0.19999980926513672,
+       "fps": 120.04592193414301,
+       "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0,
        "xray": true,
        "tunnel_vehicles": 9
@@ -4833,7 +4833,7 @@
     },
     {
      "id": "X8a",
-     "title": "turning the view on or off: frames until it is drawn (the most of 10 turns; 11.2 ms at most)",
+     "title": "turning the view on or off: frames until it is drawn (the most of 10 turns; 10.1 ms at most)",
      "passed": true,
      "value": 1,
      "threshold": "<= 1",
@@ -4853,7 +4853,7 @@
      "id": "X9",
      "title": "seconds",
      "passed": true,
-     "value": 127.0,
+     "value": 127.4,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -5818,7 +5818,7 @@
      "id": "K6v-on-cathedral-23",
      "title": "Notre-Dame Cathedral, 23:00: pixels the cutaway changes when on",
      "passed": true,
-     "value": 32486,
+     "value": 32478,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -5954,7 +5954,7 @@
     },
     {
      "id": "K3v-sky-even-cathedral-23.25",
-     "title": "Notre-Dame Cathedral, 23.25: opening pixels (of 32053 seen) that are not their unlit colour times the one sky light [0.244, 0.308, 0.522] (by more than 1 of 255): a shadow, or light by the face's direction",
+     "title": "Notre-Dame Cathedral, 23.25: opening pixels (of 32053 seen) that are not their unlit colour times the one sky light [0.111, 0.151, 0.325] (by more than 1 of 255): a shadow, or light by the face's direction",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5963,7 +5963,7 @@
     },
     {
      "id": "K3v-sky-outside-cathedral-23.25",
-     "title": "Notre-Dame Cathedral, 23.25: pixels the sky light rule changes outside the opening (it changes 30436 in it)",
+     "title": "Notre-Dame Cathedral, 23.25: pixels the sky light rule changes outside the opening (it changes 29352 in it)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -5986,9 +5986,9 @@
        "kept_outside_stone": 1.015
       },
       "23.25": {
-       "interior": 0.306,
-       "interior_lit_as_a_building": 0.304,
-       "kept_outside_stone": 0.271
+       "interior": 0.152,
+       "interior_lit_as_a_building": 0.148,
+       "kept_outside_stone": 0.133
       }
      },
      "threshold": null,
@@ -6026,7 +6026,7 @@
      "id": "K6v-on-palace-23",
      "title": "Grand Ducal Palace, 23:00: pixels the cutaway changes when on",
      "passed": true,
-     "value": 35903,
+     "value": 35825,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -6162,7 +6162,7 @@
     },
     {
      "id": "K3v-sky-even-palace-23.25",
-     "title": "Grand Ducal Palace, 23.25: opening pixels (of 32521 seen) that are not their unlit colour times the one sky light [0.244, 0.308, 0.522] (by more than 1 of 255): a shadow, or light by the face's direction",
+     "title": "Grand Ducal Palace, 23.25: opening pixels (of 32521 seen) that are not their unlit colour times the one sky light [0.111, 0.151, 0.325] (by more than 1 of 255): a shadow, or light by the face's direction",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6171,7 +6171,7 @@
     },
     {
      "id": "K3v-sky-outside-palace-23.25",
-     "title": "Grand Ducal Palace, 23.25: pixels the sky light rule changes outside the opening (it changes 32521 in it)",
+     "title": "Grand Ducal Palace, 23.25: pixels the sky light rule changes outside the opening (it changes 32447 in it)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6194,9 +6194,9 @@
        "kept_outside_stone": 1.027
       },
       "23.25": {
-       "interior": 0.307,
-       "interior_lit_as_a_building": 0.305,
-       "kept_outside_stone": 0.29
+       "interior": 0.154,
+       "interior_lit_as_a_building": 0.149,
+       "kept_outside_stone": 0.141
       }
      },
      "threshold": null,
@@ -6234,7 +6234,7 @@
      "id": "K6v-on-abbey-23",
      "title": "Neum\u00fcnster Abbey, 23:00: pixels the cutaway changes when on",
      "passed": true,
-     "value": 61312,
+     "value": 61303,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -6370,7 +6370,7 @@
     },
     {
      "id": "K3v-sky-even-abbey-23.25",
-     "title": "Neum\u00fcnster Abbey, 23.25: opening pixels (of 46606 seen) that are not their unlit colour times the one sky light [0.244, 0.308, 0.522] (by more than 1 of 255): a shadow, or light by the face's direction",
+     "title": "Neum\u00fcnster Abbey, 23.25: opening pixels (of 46606 seen) that are not their unlit colour times the one sky light [0.111, 0.151, 0.325] (by more than 1 of 255): a shadow, or light by the face's direction",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -6402,9 +6402,9 @@
        "kept_outside_stone": 1.025
       },
       "23.25": {
-       "interior": 0.307,
-       "interior_lit_as_a_building": 0.292,
-       "kept_outside_stone": 0.414
+       "interior": 0.153,
+       "interior_lit_as_a_building": 0.144,
+       "kept_outside_stone": 0.194
       }
      },
      "threshold": null,
@@ -6424,7 +6424,7 @@
      "id": "K6v-far-on",
      "title": "far zoom: pixels the cutaways change when on",
      "passed": true,
-     "value": 750019,
+     "value": 749031,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -6442,28 +6442,28 @@
   }
  },
  "speed": {
-  "first_view_cold_s": 0.2505,
-  "first_view_warm_s": 0.07590000009536743,
+  "first_view_cold_s": 0.1705,
+  "first_view_warm_s": 0.0805,
   "pan_whole_area": {
-   "fps": 111.0889210657789,
-   "frame_ms_median": 0.20000004768371582,
+   "fps": 115.22407458733859,
+   "frame_ms_median": 0.2999999523162842,
    "tiles_missing": 0
   },
   "pan_zoom1": {
-   "fps": 119.99700007070679,
+   "fps": 120.063900952093,
    "frame_ms_median": 0.20000004768371582,
    "tiles_missing": 0
   },
-  "pan_fps": 111.0889210657789,
+  "pan_fps": 115.22407458733859,
   "throttled": {
    "cpu_slowdown": 4,
    "pan_zoom1": {
-    "fps": 119.14574747096292,
-    "frame_ms_median": 0.6000001430511475,
+    "fps": 119.70511058353118,
+    "frame_ms_median": 0.5,
     "tiles_missing": 0
    }
   },
   "viewport": "1600x1000 CSS px, device pixel ratio 1"
  },
- "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/12da121b25e8"
+ "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/3b0a54d22661"
 }

@@ -287,6 +287,42 @@ def layer_far(ctx, swap=None, name="far"):
 RELEASE_LAYERS = COLOUR_LAYERS + ["buffers", "far", "trees_bare", "far_bare"]
 
 
+INFO_PHOTOS = 3          # photographs a landmark's box shows at most
+
+
+def landmark_info(ctx, labels):
+    """The landmarks' boxes (the owner, 4 Dec 2026: on a famous building or monument "a box to be open on top right with
+    information, website, picture and other good stuff (don't over do it)"): for each landmark the labels name, v1's
+    text, facts, visiting notes, quarter, local name, Wikipedia page and up to INFO_PHOTOS photographs with their
+    credits (web/public/data/landmarks.json and web/public/landmarks/), and its Wikidata item and official website
+    (v2/data/structures/landmark_sites.json). Written to info.json, the photographs under info/<slug>/."""
+    import shutil
+    from v2.config import REPO
+    v1 = {l["slug"]: l for l in json.loads((REPO / "web/public/data/landmarks.json").read_text())}
+    sites = json.loads((REPO / "v2/data/structures/landmark_sites.json").read_text())["by_slug"]
+    out = {}
+    for lab in labels:
+        s = lab.get("slug")
+        if lab.get("src") != "landmark" or not s or s not in v1 or s in out:
+            continue
+        l = v1[s]
+        photos = []
+        for ph in (l.get("photos") or [])[:INFO_PHOTOS]:
+            src = REPO / "web/public" / ph["src"].lstrip("/")
+            if not src.exists():
+                continue
+            dst = ctx.out / "info" / s / src.name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+            photos.append({**{k: ph[k] for k in ("caption", "author", "licence", "licence_url", "source") if k in ph},
+                           "file": f"info/{s}/{src.name}"})
+        out[s] = {"name": l["name"], "local": l.get("local") or "", "category": l.get("category") or "", "quarter": l.get("quarter") or "",
+                  "about": l.get("about") or "", "facts": l.get("facts") or [], "visiting": l.get("visiting") or "",
+                  "wikipedia": l.get("wikipedia") or "", "photos": photos, **sites.get(s, {})}
+    ctx.write_json("info.json", out)
+    return {"file": "info.json", "landmarks": len(out)}
+
+
 def release(ctx):
     """The viewer's folder: links to every layer's tiles and data, and index.json describing them."""
     from v2.config.camera import camera, frame, heading
@@ -330,6 +366,7 @@ def release(ctx):
         for f in files:
             os.symlink(ctx.dep(name) / f, ctx.out / f)
     idx["tunnels"] = json.loads((ctx.dep("layer_tunnels") / "meta.json").read_text())
+    idx["info"] = landmark_info(ctx, json.loads((ctx.dep("layer_labels") / "labels.json").read_text()))
     # the vehicles' and the events' models (layers 12 and 13), and the events' list
     idx["models"] = {"file": "models.json", "mesh": "models.bin"}
     idx["events"] = {"file": "events.json"}

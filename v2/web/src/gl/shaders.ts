@@ -221,7 +221,8 @@ ${CAM_GLSL}
 ${VIEW_GLSL}
 uniform float uEps;
 // What turns (models.py, "What turns"): a model's turning parts, each a pivot (w: 1 the part turns about the axis,
-// 2 it is carried round level by its anchor), an axis (w: radians a second) and an anchor. uClock: seconds.
+// 2 it is carried round level by its anchor, 3 it waves: models.py wave_along), an axis (w: radians a second) and an
+// anchor (a wave's length, amplitude and wave number). uClock: seconds.
 uniform float uClock;
 uniform vec4 uTurnP[16];
 uniform vec4 uTurnA[16];
@@ -239,7 +240,12 @@ void main() {
     // each thing of a kind starts where its own place puts it: two roundabouts do not turn as one
     float th = uTurnA[i].w * (uClock + 40.0 * fract(sin(dot(aInst.xy, vec2(12.9898, 78.233))) * 43758.5453));
     vec3 P = uTurnP[i].xyz, k = uTurnA[i].xyz;
-    if (uTurnP[i].w < 1.5) { at = P + about(at - P, k, th); nr = about(nr, k, th); }
+    if (uTurnP[i].w > 2.5) {
+      vec3 W = uTurnQ[i].xyz;
+      float x = at.x - P.x;
+      at += k * (W.y * clamp(x / W.x, 0.0, 1.0) * sin(th - W.z * x));
+    }
+    else if (uTurnP[i].w < 1.5) { at = P + about(at - P, k, th); nr = about(nr, k, th); }
     else { vec3 q = uTurnQ[i].xyz - P; at += about(q, k, th) - q; }
   }
   vec3 l = at * (aTint.w > 0.0 ? aTint.w : 1.0);
@@ -481,6 +487,7 @@ ${MARCH_GLSL}
 uniform sampler2D uShadow;     // the shadow pass's result (SHADOW_FS oCast)
 uniform sampler2D uDyn;        // the shadows of the vehicles and of an event's objects (CAST_FS): how dark, 0 to 1
 uniform float uDynOn;
+uniform vec4 uWind;            // the trees in the wind: sway (screen px, at most 1), the clock (s), strength (0 to 1), 1: on
 uniform sampler2D uFlow;       // the water's flow (v2/layers/flow.py): direction E, N; speed; 0 no water, else 1 + white water
 uniform vec4 uFlowBox;         // the grid's south-west corner (local E, N) and one over its width and height (m)
 uniform vec4 uWater;           // seconds, the fastest water's speed (m/s), the seconds a streak lives, 0: no moving water
@@ -601,6 +608,25 @@ void main() {
   // layer 11: seasons change only trees and green ground; snow on up-facing, uncovered surfaces
   bool crown = layer == 7 && k >= 1 && k <= 4;
   bool green = layer == 1 && k >= 6 && k <= 12;
+  // The wind in the trees (the owner, 4 Dec 2026: "a subtle wind movement animation for trees"): gusts run over the
+  // crowns by their place in the world, slowly; in them the leaves move, fast and small. A crown's pixel takes a little
+  // of its neighbour's colour across the wind (a crown's own neighbour only) and lightens and darkens a little.
+  if (crown && uWind.w > 0.5) {
+    float gust = 0.5 + 0.5 * sin(P.x * 0.045 + P.y * 0.03 - uWind.y * 0.9);
+    float sway = sin(uWind.y * (1.7 + uWind.z) + P.x * 0.23 + P.y * 0.17 + P.z * 0.4) * (0.3 + 0.7 * gust);
+    float off = uWind.x * sway;
+    // the crown's colour from where the wind has moved it: the neighbour that far upwind, the part pixel blended
+    float fo = floor(off), fr = off - fo;
+    vec3 s0 = c, s1 = c;
+    for (int j = 0; j < 2; j++) {
+      ivec2 q = fc - ivec2(int(fo) + j, 0);
+      vec4 a2 = texelFetch(uAlbedo, q, 0);
+      int k2 = int(floor(texelFetch(uNormal, q, 0).b * 255.0 + 0.5));
+      if (int(floor(a2.a * 255.0 + 0.5)) == 7 && k2 >= 1 && k2 <= 4) { if (j == 0) s0 = a2.rgb; else s1 = a2.rgb; }
+    }
+    c = mix(s0, s1, fr);
+    c *= 1.0 + 0.12 * uWind.z * sway;
+  }
   if (crown && k == 3) {
     // a conifer keeps its needles and their green the year round (it was turned gold in autumn with the rest)
   } else if (crown) {

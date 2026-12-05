@@ -6,6 +6,9 @@ import { HEADINGS, nextHeading, project, unproject } from "./heading.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
+import { Ambience } from "./sound.ts";
+import { pick, render as renderInfo, type Info } from "./infobox.ts";
+import { BIRDS_FROM_PX_M, birdShare, birdsAt, drawBird, makeFlocks, type Flock } from "./birds.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
 import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
 import { KINDS, LIVE_MS, live, parseWeather, picked, type Weather, type WeatherKind } from "./weather.ts";
@@ -13,7 +16,7 @@ import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
 import { luxDayMask, luxSeconds } from "./sim/transit.ts";
 import { TunnelIndex, type TunnelsData } from "./tunnels.ts";
-import { Vehicles, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
+import { Vehicles, busyAt, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
 import { day, type Day } from "./calendar.ts";
 import { eventSparks, eventsMove, eventsOn, instances, SPARK_FLOATS, type EventInfo } from "./events.ts";
 
@@ -138,12 +141,30 @@ async function main() {
   };
   hooks.setXray = (on: boolean) => { xrayOn = on; setXray(); };
   hooks.setCutaway = (names: string[] | boolean) => { setCutaway(names === true ? cutNames : names === false ? [] : names); showCutaway(); };
+  // ------------------------------------------------------------------ parked cars (vehicles.ts setParking)
+  // a place is taken where the shadows' height map has a building, a structure (a wall, a bridge) or a tree's trunk
+  let hm: { A: Uint8Array; B: Uint8Array } | null = null, parkedFor: unknown = null;
+  const park = () => {
+    if (!hm || !veh || parkedFor === veh || off.has("parked")) return;
+    parkedFor = veh;
+    const L = idx.light, o = idx.camera.origin_en, { A, B } = hm;
+    veh.setParking((le, ln) => {
+      const i = Math.floor((le + o[0] - L.e0) / L.step), j = Math.floor((ln + o[1] - L.n0) / L.step);
+      if (i < 0 || j < 0 || i >= L.width || j >= L.height) return true;
+      const k = (j * L.width + i) * 4;
+      return A[k + 2] > 0 || B[k + 1] > 0;
+    });
+    hooks.parked = veh.parked.length;
+    dirty = true;
+  };
   // ------------------------------------------------------------------ shadows (loaded after the first view)
   const loadShadows = async () => {
     const L = idx.light;
     const [A, B] = await Promise.all([fetchBin("shadow_a.bin", L.height, 4), fetchBin("shadow_b.bin", L.height, 4)]);
     if (A && B) {
       comp.setHeightMap(A, B);                 // also sets the height above which no ray is followed
+      hm = { A, B };
+      park();
       hooks.shadowsReady = true;
       dirty = true;
     }
@@ -231,6 +252,7 @@ async function main() {
       idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]));
     if (models) veh.setModels(models);
     veh.tunnels = tunnels;
+    park();
     // fill the streets: run the simulation for a while first
     // the warm-up in slices of at most WARM_MS a frame: 6,000 steps at once stopped the page for a second
     const warm = params.nosim ? Math.min(params.simtime, 600) : params.simtime;
@@ -336,7 +358,7 @@ async function main() {
     labelsFor = key;
     if (off.has("labels")) { labelsEl.replaceChildren(); return; }
     const z = comp.level(view);
-    const shown = declutter(labels, view.scale, (l) => [(l.px - view.cx) * view.scale / dpr + comp.W / dpr / 2,
+    const shown = declutter(labels, view.scale / dpr, (l) => [(l.px - view.cx) * view.scale / dpr + comp.W / dpr / 2,
       (l.py - view.cy) * view.scale / dpr + comp.H / dpr / 2], (l) => {
       measureCtx.font = l.prio <= 2 ? "600 13px system-ui" : "12px system-ui";
       return measureCtx.measureText(l.name).width;
@@ -410,6 +432,7 @@ async function main() {
     if (st.weather && (st.weather.rain > 0 || st.weather.snowfall > 0) && !off.has("weather") && !params.nosim) {
       st.weatherClock = (t - t0) / 1000; simDirty = true;
     } else st.weatherClock = undefined;
+    drawBirds(t);
     // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
     if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
     if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {
@@ -433,6 +456,120 @@ async function main() {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+  // ------------------------------------------------------------------ birds (birds.ts), by day, over named places
+  const birdsEl = document.getElementById("birds") as HTMLCanvasElement;
+  const birdG = birdsEl.getContext("2d")!;
+  let flocks: Flock[] | null = null;
+  let birdsDrawn = false;
+  function drawBirds(t: number) {
+    const share = birdShare(st.el);
+    const show = !params.nosim && !off.has("birds") && share > 0 && labels.length > 0
+      && view.scale / dpr / idx.camera.mpp >= BIRDS_FROM_PX_M;
+    if (!show) { if (birdsDrawn) { birdG.clearRect(0, 0, birdsEl.width, birdsEl.height); birdsDrawn = false; } return; }
+    if (!flocks) {
+      const o = idx.camera.origin_en;
+      const places = (labels as (Label & { e?: number; n?: number; z?: number })[])
+        .filter((l) => (l.src === "quarter" || l.cat === "bridge" || l.cat === "fortification") && l.e !== undefined)
+        .map((l) => [l.e! - o[0], l.n! - o[1], l.z ?? 300] as [number, number, number]);
+      flocks = makeFlocks(places);
+      hooks.flocks = flocks;
+    }
+    if (birdsEl.width !== comp.W || birdsEl.height !== comp.H) { birdsEl.width = comp.W; birdsEl.height = comp.H; }
+    birdG.clearRect(0, 0, birdsEl.width, birdsEl.height);
+    const sec = (t - t0) / 1000, cam = idx.camera;
+    const sPx = view.scale / cam.mpp;                             // device px a metre
+    const toScreen = (e: number, n: number, z: number) => {
+      const [mx, my] = project(e, n, z, heading, cam.frame, cam.mpp);
+      return [(mx - view.cx) * view.scale + comp.W / 2, (my - view.cy) * view.scale + comp.H / 2];
+    };
+    const night = st.el < 2;
+    birdG.globalAlpha = share;
+    let drawn = 0;
+    const pts: number[][] = [];
+    for (const f of flocks) {
+      const bs = birdsAt(f, sec);
+      bs.forEach((b, i) => {
+        if (i / bs.length >= share + 0.01) return;               // fewer at dusk
+        const [x, y] = toScreen(...b.p);
+        if (x < -20 || y < -20 || x > comp.W + 20 || y > comp.H + 20) return;
+        const [x2, y2] = toScreen(b.p[0] + Math.cos(b.heading), b.p[1] + Math.sin(b.heading), b.p[2]);
+        drawn++;
+        if (pts.length < 40) pts.push([Math.round(x), Math.round(y)]);
+        drawBird(birdG, x, y, sPx, Math.atan2(y2 - y, x2 - x), b.wing, night ? "#b9bdd0" : "#f4f2ec", "#232634");
+      });
+    }
+    birdG.globalAlpha = 1;
+    birdsDrawn = true;
+    hooks.birdsOnScreen = drawn; hooks.birdPts = pts;
+  }
+  // ------------------------------------------------------------------ a landmark's box (infobox.ts)
+  const infoEl = document.getElementById("info") as HTMLElement;
+  let infos: Record<string, Info> | null = null, infoOpen = "", cutBefore: string[] | null = null;
+  const closeInfo = () => {
+    infoEl.hidden = true; infoOpen = "";
+    if (cutBefore) { setCutaway(cutBefore); showCutaway(); cutBefore = null; dirty = true; }
+    hooks.infoOpen = "";
+  };
+  const openInfo = (slug: string) => {
+    const info = infos?.[slug];
+    if (!info) return;
+    if (infoOpen) closeInfo();
+    infoOpen = slug;
+    // its cutaway, when it has one, opens with it (and closes with it, as it was before)
+    const cut = cutNames.find((n) => idx.cutaways!.landmarks[n].slug === slug);
+    if (cut && !cutOn.includes(cut)) { cutBefore = [...cutOn]; setCutaway([...cutOn, cut]); showCutaway(); dirty = true; }
+    renderInfo(infoEl, info, (f) => headingUrl(0, f), closeInfo, !!cut);
+    hooks.infoOpen = slug;
+  };
+  hooks.openInfo = openInfo;
+  const tapAt = async (x: number, y: number) => {
+    if (!idx.info) return;
+    if (!infos) infos = await fetch(headingUrl(0, idx.info.file)).then((r) => r.json()).catch(() => ({}));
+    const r = canvas.getBoundingClientRect();
+    // a cutaway landmark's building, tapped, is that landmark; else the landmark whose place is nearest the tap
+    const [mx, my] = toMap(x, y);
+    const b = bufferAt(mx, my, comp.level(view));
+    const obj = b && b.id ? b.id >>> 8 : -1;
+    let slug = cutNames.map((n) => idx.cutaways!.landmarks[n]).find((l) => l.replaces_index.includes(obj))?.slug ?? null;
+    if (!slug) {
+      const places = labels.filter((l) => l.src === "landmark" && l.slug && infos![l.slug])
+        .map((l) => ({ slug: l.slug!, x: r.left + (l.px - view.cx) * view.scale / dpr + r.width / 2, y: r.top + (l.py - view.cy) * view.scale / dpr + r.height / 2 }));
+      slug = pick(x, y, places);
+    }
+    if (slug) openInfo(slug); else if (infoOpen) closeInfo();
+  };
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && infoOpen) closeInfo(); });
+  // ------------------------------------------------------------------ sound (sound.ts): off until turned on
+  const soundBtn = document.getElementById("sound") as HTMLButtonElement;
+  const volumeIn = document.getElementById("volume") as HTMLInputElement;
+  const amb = new Ambience();
+  hooks.ambience = amb;
+  try { const v = localStorage.getItem("v2.volume"); if (v !== null) { amb.volume = +v; volumeIn.value = v; } } catch { /* no storage */ }
+  const showSound = () => { soundBtn.textContent = amb.on ? "on" : "off"; soundBtn.setAttribute("aria-pressed", String(amb.on)); };
+  soundBtn.addEventListener("click", async () => { if (amb.on) await amb.stop(); else { await amb.start(); hearScene(); } showSound(); });
+  volumeIn.addEventListener("input", () => {
+    amb.volume = +volumeIn.value;
+    amb.master?.gain.setTargetAtTime(amb.volume, 0, 0.1);
+    try { localStorage.setItem("v2.volume", volumeIn.value); } catch { /* no storage */ }
+  });
+  /** What the screen shows (a grid of points read for their kind), and the hour's weather and traffic, to the sound. */
+  const hearScene = () => {
+    if (!amb.on) return;
+    const n = { water: 0, trees: 0, streets: 0, green: 0 }, N = 6 * 4;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
+      const mx = view.cx + ((i + 0.5) / 6 - 0.5) * comp.W / view.scale, my = view.cy + ((j + 0.5) / 4 - 0.5) * comp.H / view.scale;
+      const w = whatAt(mx, my);
+      if (w === "water") n.water++;
+      else if (w === "tree") { n.trees++; n.green++; }
+      else if (w.startsWith("road")) n.streets++;
+      else if (w === "ground") n.green++;
+    }
+    const w = off.has("weather") ? null : st.weather;
+    amb.update({ pxPerM: view.scale / dpr / idx.camera.mpp, hour: st.hour, el: st.el, month: now().getMonth() + 1,
+      wind: w ? Math.hypot(w.wind[0], w.wind[1]) : 1.5, rain: w ? w.rain : 0, traffic: busyAt(st.hour),
+      share: { water: n.water / N, trees: n.trees / N, streets: n.streets / N, green: n.green / N } });
+  };
+  window.setInterval(hearScene, 1000);
   // ------------------------------------------------------------------ navigation
   let drag: { x: number; y: number } | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
@@ -459,6 +596,13 @@ async function main() {
       drag = { x: e.clientX, y: e.clientY };
       dirty = true;
     } else hover(e.clientX, e.clientY);
+  });
+  // a tap (a press that hardly moved, let go soon) on a landmark opens its box (infobox.ts)
+  let downAt: { x: number; y: number; t: number; one: boolean } | null = null;
+  canvas.addEventListener("pointerdown", (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now(), one: pointers.size <= 1 }; });
+  canvas.addEventListener("pointerup", (e) => {
+    if (downAt && downAt.one && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) tapAt(e.clientX, e.clientY);
+    downAt = null;
   });
   const end = (e: PointerEvent) => { pointers.delete(e.pointerId); if (!pointers.size) drag = null; pinch = 0; };
   canvas.addEventListener("pointerup", end);
@@ -574,7 +718,7 @@ async function main() {
   snowShown = (on) => { snowIn.checked = on; };
   snowIn.addEventListener("change", () => { snowPicked = snowIn.checked; st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "look", "labels"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "look", "labels", "birds", "wind"];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");

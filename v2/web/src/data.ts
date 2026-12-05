@@ -35,6 +35,8 @@ export interface ReleaseIndex {
   polygon_en: [number, number][];
   /** Tunnel view: the tubes' file and their depth range (releases built before it have none). */
   tunnels?: { file: string; tubes: number; casemates: number; depth_cm: [number, number] };
+  /** The landmarks' boxes (infobox.ts): their info file, and how many it has. */
+  info?: { file: string; landmarks: number };
   /** Landmark cutaways: their tiles under cutaways/<name>/ (releases built before them have none). */
   cutaways?: CutawaysIndex;
   /** The models of the vehicles and of the events' objects: their list and their mesh (releases before them: none,
@@ -50,7 +52,7 @@ export function levelScale(idx: { detail?: number }, z: number): number {
 }
 
 export interface LightConfig {
-  march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number; refine?: number;
+  march: { t0_m: number; growth: number; steps: number; bias_m: number; normal_m?: number; refine?: number; min_cast_el_deg?: number;
     /** The shadows of the vehicles and of an event's objects (CAST_FS): the longest drawn (m along the ground), the
      * sun's elevation under which none is drawn, and the models that cast a cone's shadow. */
     cast?: { reach_m: number; min_el_deg: number; cones: string[] } };
