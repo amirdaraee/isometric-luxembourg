@@ -48,6 +48,7 @@ from shapely.geometry import Polygon
 from v2.layers.common import CLASS, RIGHT, UP, VIEW, cam, pal
 from v2.layers.detail import band, gp, ihash, slabs, soft_band, vnoise
 from v2.layers.geometry import Mesh, h01, tri_normals
+from v2.config import params
 
 MPP = cam()["mpp"]      # metres per art pixel
 
@@ -181,6 +182,8 @@ class Style:
 
 
 CROWN_TONES = (0.25, -0.05, 0.07, 0.35)  # a tuft's tones by how far its surface faces up: light above this, dark under this, the step's width, the mid tone's depth
+SHUTTER_MIN_M = 0.3                  # a shutter narrower than this is left out
+SHUTTER_GAP_M = 0.15                 # the wall kept between two neighbouring windows' shutters
 CROWN_SKY = (0.5, 2.2, 0.2)          # a tuft that sees less sky is darker: strength, curve; and one that sees more, lighter
 
 
@@ -289,11 +292,27 @@ class ArtA:
         # numbers the house rule had used on it (the layout's "house_rule"), so that every other wall's are kept
         count = [0, -1]
 
-        def shutters_of(r, outline):
+        def shutters_of(r, outline, others=()):
+            """A window's two shutters, each half its width, narrowed to share the wall between it and the next
+            opening on its floor (`others`: the wall's openings) with that opening's own; one narrower than
+            SHUTTER_MIN_M is left out, as one that leaves the wall's outline (taller windows stand closer: the
+            owner chose them on 5 Dec 2026, and full shutters would have run into one strip)."""
             u0, v0, u1, v1 = (float(x) for x in r[:4])
-            sw = (u1 - u0) / 2
-            return [s for s in ((u0 - sw - 0.05, v0, u0 - 0.05, v1), (u1 + 0.05, v0, u1 + 0.05 + sw, v1))
-                    if outline.buffer(-0.05).contains(box(*s))]
+            left = right = (u1 - u0) / 2
+            for o in others:
+                a0, b0, a1, b1 = (float(x) for x in o[:4])
+                if (a0, b0, a1, b1) == (u0, v0, u1, v1) or b1 <= v0 or b0 >= v1:
+                    continue
+                if a1 <= u0:
+                    left = min(left, (u0 - a1 - SHUTTER_GAP_M) / 2 - 0.05)
+                elif a0 >= u1:
+                    right = min(right, (a0 - u1 - SHUTTER_GAP_M) / 2 - 0.05)
+            out = []
+            if left >= SHUTTER_MIN_M:
+                out.append((u0 - left - 0.05, v0, u0 - 0.05, v1))
+            if right >= SHUTTER_MIN_M:
+                out.append((u1 + 0.05, v0, u1 + 0.05 + right, v1))
+            return [s for s in out if outline.buffer(-0.05).contains(box(*s))]
 
         def add(w, bi, r, k, cls, pointed=None, shape=None):
             c = np.array(window_world(w, [float(x) for x in r[:4]]), float)
@@ -348,12 +367,12 @@ class ArtA:
                     outline = Polygon(hr["outline"]) if len(hr["outline"]) >= 4 else None     # rule's own outline
                     shut = st.shutters and outline is not None and outline.is_valid
                 if shut:
-                    count[0] += sum(len(shutters_of(r, outline)) for r in hr["windows"])
+                    count[0] += sum(len(shutters_of(r, outline, hr["windows"])) for r in hr["windows"])
                 continue
             for r in w["windows"]:
                 add(w, bi, r, "window", CLASS["window"])
                 if shut:
-                    for s in shutters_of(r, outline):
+                    for s in shutters_of(r, outline, list(w["windows"]) + list(w["doors"]) + list(w["shopfronts"])):
                         add(w, bi, s, "shutter", CLASS["shutter"])
             for r in w["doors"]:
                 add(w, bi, r, "garage" if (len(r) > 5 and r[5] == "garage") else "door", CLASS["door"])
@@ -680,7 +699,16 @@ class ArtA:
         # windows: frame, glass, a central glazing bar and a transom, a sill line at the bottom
         m = k == OPEN_KIND["window"]
         # each window's glass its own tone (curtains, blinds: a hash of the window), the same all over the window
-        gl = glass * (0.86 + 0.3 * ihash(O["tone"][ti], 51))[:, None]
+        # the sky in the glass (the owner, 5 Dec 2026, of v1: "the size of window and reflection of the sky in
+        # them"; of samples, a deeper sky blue, so that a window still reads from afar): a pane shows the sky above
+        # the street, lighter at its head and deeper towards its sill, with a slanting sheen across it; each
+        # window's own tone (curtains, blinds) kept
+        G = params()["facades"]["glass"]
+        up = np.clip(t / np.maximum(H, 1e-6), 0, 1)
+        sky = mix(B("window_sky_low"), B("window_sky_top"), (up ** G["curve"])[:, None])
+        d = (s / np.maximum(W, 1e-6) - 0.3) + 0.55 * (up - 0.5)
+        sky = mix(sky, B("window_sheen"), (G["sheen"] * (np.abs(d) < G["sheen_w"]))[:, None])
+        gl = sky * (0.9 + 0.2 * ihash(O["tone"][ti], 51))[:, None]
         c = np.where(edge[:, None], trim, gl)
         six = np.array([x.panes == "six" for x in st], bool)
         bar = (np.abs(s - W / 2) < 0.04) | np.where(six, (np.abs(t - H / 3) < 0.035) | (np.abs(t - 2 * H / 3) < 0.035),
