@@ -357,6 +357,19 @@ class Renderer:
             green = vegetated(gc, float(T["e0"]) + (jj + 0.5) * step, float(T["n0"]) + (ii + 0.5) * step)
             strip[ii[green], jj[green]] = False
         zone = face | strip
+        # a big bare steep slope that runs on from a face is the face (cliffs.bare_slopes): the photo's reading again
+        if gc is not None:
+            from v2.data.scene.groundcover import vegetated
+            ii, jj = np.nonzero((np.asarray(T["slope"], float) >= params()["terrain"]["steep_deg"]) & ~zone)
+            ee, nn = float(T["e0"]) + (jj + 0.5) * step, float(T["n0"]) + (ii + 0.5) * step
+            seen = np.load(self.scene.part("groundcover") / "groundcover.npz")["photo"] > 0      # where the photo is
+            gi, gj = (np.round(a).astype(int) for a in gc.ij(ee, nn))
+            ok = (gi >= 0) & (gi < seen.shape[0]) & (gj >= 0) & (gj < seen.shape[1])
+            ok[ok] = seen[gi[ok], gj[ok]]
+            bare = np.zeros(zone.shape, bool)
+            bare[ii, jj] = ok & ~vegetated(gc, ee, nn)
+            more = cliffs.bare_slopes(zone, bare, step)
+            zone, face = zone | more, face | more
         low = cliffs.tall_faces(zone, face & (cliffs.face_height(T["mnt"], step) < cliffs.LOW_FACE_M), step)
         r = max(int(round(cliffs.ZONE["wall_reach_m"] / step)), 1)
         yy, xx = np.ogrid[-r:r + 1, -r:r + 1]

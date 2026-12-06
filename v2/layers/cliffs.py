@@ -23,6 +23,7 @@ And two rules on where rock is:
   ledges      a strip of bare ground narrower than ledge_m inside a face is rock too (28 Nov 2026); a way on it is
               drawn at its own width where the ground holds it (render._held)
   tall_faces  a small low patch that is part of a tall face is rock like the face
+  bare_slopes a big bare steep slope that runs on from a face is the face (a stone-clad embankment, 6 Dec 2026)
 """
 from __future__ import annotations
 
@@ -54,6 +55,7 @@ ZONE = {"reach_m": 2.5, "gap_m2": 60.0, "height_r_m": 2.5,
         "edge_m": 0.5,              # a face's border is smoothed over this (render.rock_soft)
         "ledge_m": 6.0,             # a strip of bare ground narrower than this inside a face is rock (ledges)
         "low_patch_m2": 10.0,       # a low patch smaller than this that is part of a tall face is rock like the face
+        "bare_slope_m2": 1500.0,    # a bare steep slope this big that runs on from a face is the face (bare_slopes)
         "held_dz_m": 0.35,          # a path on a face is drawn where the ground is within this of its own height
         "held_beyond_m": 0.25,      # ... and within its half width and this (render._held)
         "way_share": 0.3}           # wall_reach_m: a wall this near a rock face (in plan) is part of the face, not drawn
@@ -215,6 +217,35 @@ def ledges(zone, step, p=ZONE):
     yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
     disc = xx * xx + yy * yy <= r * r
     return ~zone & ~ndi.binary_opening(~zone, structure=disc) & ndi.binary_dilation(zone, structure=disc)
+
+
+def bare_slopes(zone, steep_bare, step, p=ZONE):
+    """The big bare slopes that run on from a rock face: `steep_bare` (steep ground that the photo shows bare: the
+    caller's reading) joined to the face, in patches of bare_slope_m2 or more, with the gaps in them smaller than
+    gap_m2.
+
+    The railway's embankment east of the Pulvermuehl viaduct (6 Dec 2026): a stone-clad slope of 45 degrees, 25 m
+    high and 200 m long under a cut rock face, 3,500 m2. OSM has nothing there and no tree stands on it, so it was
+    the land's default, a meadow: with the form shading and the hatching of steep ground, a dark slab under a pale
+    face. It is the largest such patch of the centre by far (the next is 1,000 m2). The small ones are the fringe
+    of every face (6,000 patches, 58,000 m2 in the centre); they stay as they are."""
+    add = ndi.binary_propagation(zone, mask=zone | steep_bare) & ~zone
+    lab, n = ndi.label(add)
+    if not n:
+        return add
+    big = np.bincount(lab.ravel(), minlength=n + 1) >= p["bare_slope_m2"] / (step * step)
+    big[0] = False
+    add = big[lab]
+    if add.any():
+        lab, n = ndi.label(~(zone | add))
+        size = np.bincount(lab.ravel(), minlength=n + 1)
+        small = size < p["gap_m2"] / (step * step)
+        small[0] = False
+        small[np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))] = False
+        touch = np.zeros(n + 1, bool)
+        touch[np.unique(lab[ndi.binary_dilation(add)])] = True
+        add |= (small & touch)[lab]
+    return add
 
 
 def tall_faces(zone, low, step, p=ZONE):

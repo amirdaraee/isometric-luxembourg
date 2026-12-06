@@ -664,3 +664,21 @@ def test_mesh_index_gives_what_the_whole_mesh_gave():
     assert seen > k                                                       # the tiles do hold the mesh
     empty = MeshIndex({"V": np.zeros((0, 3)), "T": np.zeros((0, 3), np.int64)}).on(SimpleNamespace(px0=0, py0=0, size=512))
     assert [len(a) for a in empty] == [0, 0, 0, 0]
+
+
+def test_a_big_bare_slope_under_a_face_is_the_face():
+    """cliffs.bare_slopes (6 Dec 2026): bare steep ground joined to a rock face is the face where the patch is big
+    (a clad embankment), with its small gaps; a small patch, a green slope and a bare slope off the face stay."""
+    from v2.layers import cliffs
+    step = 0.5
+    zone = np.zeros((400, 400), bool)
+    zone[300:310, 20:380] = True                                          # a face along the top
+    bare = np.zeros_like(zone)
+    bare[200:300, 40:200] = True                                          # 50 m x 80 m of bare slope under it
+    bare[240:246, 100:106] = False                                        # ... with a 3 m gap in it
+    bare[290:300, 300:320] = True                                         # a small bare patch under the face
+    bare[20:120, 40:200] = True                                           # as big, but not joined to a face
+    add = cliffs.bare_slopes(zone, bare, step)
+    assert add[200:300, 40:200].all() and not add[zone].any()
+    assert not add[290:300, 300:320].any() and not add[20:120, 40:200].any()
+    assert not cliffs.bare_slopes(zone, np.zeros_like(zone), step).any()
