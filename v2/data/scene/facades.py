@@ -36,6 +36,9 @@ Windows are known positions, straight by construction (PLAN_V2 section 6). For e
      a survey. A building entered in v2/data/structures/landmark_facades.json has its walls described one by one
      from named sources; each description's openings replace the rule's on the joined wall it names
      (landmarks.py). A wall that is not described keeps the rule.
+  9. Fortifications (rule 36; the owner's review note of 4 Dec 2026). A building entered in
+     v2/data/structures/landmark_styles.json with kind "fortification" (a gate or a tower of the walls) is no house:
+     its walls keep none of the rule's windows, doors or shop fronts ("no_windows": "fortification").
 Output facades.json: per wall {building, wall id, base [e, n, z] x 2, normal [e, n], length, height, floors, bays,
 party, windows: [[u0, v0, u1, v1], ...]}; a church's walls also "worship" (the head of its windows) and "house_rule"
 (what the house rule had given the wall: see `build`), its joined walls "merged", windows with their kind
@@ -269,6 +272,19 @@ def dormer_fronts(verts, tris, tri_kind, tri_bld, origin, blds, p):
     return out
 
 
+def fortify(walls, styles):
+    """Rule 9, in place: the walls of a building that landmark_styles.json (`styles`) enters with kind
+    "fortification" keep no window, door or shop front of the house rule; a place of worship's walls are left alone.
+    Returns the fortifications' ids and the number of openings left out."""
+    forts = {k for k, v in styles.get("buildings", {}).items() if v.get("kind") == "fortification"}
+    n = 0
+    for w in walls:
+        if w["building"] in forts and not w.get("worship"):
+            n += len(w["windows"]) + len(w.get("doors", [])) + len(w.get("shopfronts", []))
+            w.update(windows=[], doors=[], shopfronts=[], floors=0, bays=0, no_windows="fortification")
+    return forts, n
+
+
 def build(ctx):
     p = ctx.params["facades"]
     blds = load(ctx.dep("scene_buildings"))
@@ -398,6 +414,10 @@ def build(ctx):
                         "buttresses": g["buttresses"], "courses": g["courses"]})
             n_church["joined"] += 1
             n_church["windows"] += len(g["windows"])
+    # fortifications (rule 36; the owner's review note of 4 Dec 2026 on the Three Towers Gate, drawn as a house with
+    # rows of shuttered windows): a building entered in landmark_styles.json with kind "fortification" (a gate, a
+    # tower of the walls) keeps none of the house rule's openings; its walls are bare stone
+    forts, n_fort = fortify(out, styles)
     # landmarks as they are (rule 31): a described wall's openings in place of the rule's
     from v2.data.scene import landmarks
     landmark_out = landmarks.apply(out)
@@ -440,6 +460,7 @@ def build(ctx):
             "house_windows_replaced": n_church["house_windows"], "shopfronts_removed_from_churches": n_church["shopfronts"],
             "landmark_walls": sum(v["walls"] for v in landmark_out.values()),
             "landmark_openings": sum(sum(v["openings"].values()) for v in landmark_out.values()),
+            "fortifications": len(forts), "fortification_openings_left_out": n_fort,
             "left_out_for_the_ground": grounded, "gateways": n_gates, "openings_left_out_for_a_gateway": n_gate_lost}
 
 

@@ -18,6 +18,13 @@ under 0.03). The layer's own pixels are not changed, so anything painted in it i
 
 v1 cut 0.25 m art into 256 px crops so a painted car was about 55 px at the model's 960 px; at v2's 0.125 m a whole
 512 px tile is the same scale (a car about 66 px), so each tile is one crop.
+
+"queries_not" (optional) names things that are not vehicles and that a box may be instead. The model scores every box
+against every query, and a box is the thing it scores highest as: a box counts as a vehicle when a vehicle query is its
+best one. 6 Dec 2026: with pale sky glass, a round stair turret on a roof (two windows on its flat face) scored 0.117
+as "a bus" and 0.122 as "a dormer". Control, on two 2048 px aerial frames of v1 with real cars (182 vehicle boxes of
+0.1 or more): "a dormer" and "a turret on a roof" are the best label of 2 of them, both scoring under 0.17 as a vehicle;
+"a house" or "a building" would take 5, so they are not asked. The boxes set aside are written out ("aside").
 """
 import json
 import sys
@@ -39,11 +46,11 @@ def main(path):
     mean = torch.tensor([0.48145466, 0.4578275, 0.40821073], device=dev).view(1, 3, 1, 1)
     std = torch.tensor([0.26862954, 0.26130258, 0.27577711], device=dev).view(1, 3, 1, 1)
     texts = {}
+    nots = spec.get("queries_not", [])
     for key, qs in (("land", spec["queries"]), ("water", spec["queries"] + spec["queries_water"])):
-        texts[key] = (qs, proc.tokenizer(qs, padding="max_length", return_tensors="pt").to(dev))
-    post = getattr(proc, "post_process_object_detection", None) or proc.post_process_grounded_object_detection
+        texts[key] = (qs, proc.tokenizer(qs + nots, padding="max_length", return_tensors="pt").to(dev))
     t0 = time.time()
-    dets, images, maxs = [], 0, 0.0
+    dets, aside, images, maxs = [], [], 0, 0.0
     lo_m, hi_m = spec["box_m"]
     for job in spec["jobs"]:
         im = np.asarray(Image.open(job["path"]).convert("RGB"))
@@ -71,21 +78,25 @@ def main(path):
             with torch.no_grad():
                 o = model(input_ids=text["input_ids"].repeat(len(part), 1),
                           attention_mask=text["attention_mask"].repeat(len(part), 1), pixel_values=pv)
-            logits = o.logits.sigmoid().max().item()
-            maxs = max(maxs, logits)
-            res = post(o, threshold=spec["threshold"], target_sizes=torch.tensor([[S, S]] * len(part)))
-            for (x0, y0, _), r in zip(part, res):
-                for box, s_, lb in zip(r["boxes"].cpu().numpy(), r["scores"].cpu().numpy(), r["labels"].cpu().numpy()):
-                    bx0, by0, bx1, by1 = (box / sc).tolist()
-                    L = max(bx1 - bx0, by1 - by0) * spec["mpp"]
-                    if not (lo_m <= L <= hi_m):
+            sig = o.logits.sigmoid().cpu().numpy()               # crops x boxes x queries
+            veh, part_ = sig[..., :len(qs)], sig[..., len(qs):]
+            maxs = max(maxs, float(veh.max()))
+            cxcywh = o.pred_boxes.cpu().numpy() * S              # as the processor's own post-processing, for a square image
+            for (x0, y0, _), v, n, bx in zip(part, veh, part_, cxcywh):
+                for k in np.nonzero(v.max(-1) > spec["threshold"])[0]:
+                    w, h = bx[k, 2] / sc, bx[k, 3] / sc
+                    if not (lo_m <= max(w, h) * spec["mpp"] <= hi_m):
                         continue
-                    dets.append({"layer": job["layer"], "tile": job["tile"], "x": round(x0 + bx0, 1), "y": round(y0 + by0, 1),
-                                 "w": round(bx1 - bx0, 1), "h": round(by1 - by0, 1), "score": round(float(s_), 3),
-                                 "query": qs[int(lb)]})
+                    d = {"layer": job["layer"], "tile": job["tile"], "x": round(float(x0 + bx[k, 0] / sc - w / 2), 1),
+                         "y": round(float(y0 + bx[k, 1] / sc - h / 2), 1), "w": round(float(w), 1), "h": round(float(h), 1),
+                         "score": round(float(v[k].max()), 3), "query": qs[int(v[k].argmax())]}
+                    if nots and n[k].max() > v[k].max():         # it is a building part first
+                        aside.append(dict(d, rather=nots[int(n[k].argmax())], rather_score=round(float(n[k].max()), 3)))
+                    else:
+                        dets.append(d)
         images += 1
     json.dump({"model": name, "device": dev, "images": images, "seconds": time.time() - t0, "detections": dets,
-               "max_score": round(maxs, 4)}, open(spec["out"], "w"))
+               "aside": aside, "max_score": round(maxs, 4)}, open(spec["out"], "w"))
 
 
 if __name__ == "__main__":

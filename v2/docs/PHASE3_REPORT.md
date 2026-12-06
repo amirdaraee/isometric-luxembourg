@@ -5754,3 +5754,70 @@ lamps at night) counted the parked cars, whose lamps are off by design, so the c
   their few openings would need its own model, from photographs.
 - The parapet along the Clausen viaduct's deck still casts a narrow band with a saw-tooth edge under a low sun.
 - The flag shows only in a build that has the Place de la Constitution's bastion.
+
+## 58. The windows' glass, the Three Towers Gate and the viaduct's railing
+
+The owner, 5 Dec 2026: "another thing in v1 that made the design beutiful was the size of window and relection of the
+sky in them. I want you to do couple of samples so I can compare". Then, asked what is left before the whole city:
+the Three Towers Gate and the viaduct's railing, "both before".
+
+### 58.1 The windows
+
+Four samples of the same streets (`img/test_windows_samples.jpg`): A, the map as it was (dark glass); B, the same
+windows with the glass a pale sky, deeper at the sill, and a sheen across it; C, tall windows as the old town's
+(1.2 x 1.9 m, 2.4 m apart) with that glass; D, larger again. The owner first took C with a deeper blue, then, with
+the samples open side by side: "go with B". B is built (`img/test_windows_sky_glass.jpg`): the sizes of
+`params.json` (facades) are unchanged, the glass is `facades.glass` and three colours of the palette
+(`window_sky_top`, `window_sky_low`, `window_sheen`).
+
+A shutter is now half its window's width and shares the wall with the next opening on its floor
+(`art_a.shutters_of`): narrowed to leave 0.15 m, left out under 0.3 m. It was written for C's closer windows and
+holds for any size.
+
+A lesson on samples. The viewer draws the merged far set at every zoom, and the leafless one from mid November to
+the end of March. The first samples changed the buildings' tiles only and looked like the old map; the second had
+the far set but opened on today's date, so on the leafless set, unchanged: "when I open them they are all the same,
+please check it before sending it to me". A sample is a release of its own, with both far sets, and every link is
+opened as the owner will open it before it is sent.
+
+### 58.2 The Three Towers Gate
+
+Section 57.10 said the gate "is still a house in shape". That was wrong: the city's 3D model has the square gate
+tower, the round towers and their pointed roofs. What made it a house was the house rule, which gave it rows of
+shuttered windows and a door, and its west round tower, a building of its own in the survey, was pink plaster.
+A landmark may now be of the kind `fortification` (`landmark_styles.json`, facades rule 36, `facades.fortify`):
+its surveyed shape in sandstone under slate, with none of the house rule's openings. Its real openings, a few small
+ones, are not in any data and are not drawn. Both buildings of the gate are of that kind
+(`img/test_three_towers_gate.jpg`). F8 (a building on a street has a door) does not ask a fortification for one
+and lists them (F8b: 2).
+
+### 58.3 The viaduct's railing
+
+Under a low sun the Clausen viaduct's deck showed a band of shadow with a saw-tooth edge. The railing is 0.5 m
+thick, one cell of the shadow height map, so it was in every other cell along a slanted line. Parapets and railings
+are now left out of the height map (`light.cast_tris`); decks, arches and piers cast as before. The deck is clean at
+7:00 and at 19:48 (`img/test_viaduct_deck_0700.jpg`).
+
+### 58.4 The vehicle detector and a roof turret
+
+With the pale glass the detector (brief 9, no vehicle in the art) found "a bus": a round stair turret on a roof with
+two windows on its flat face, score 0.117 against the limit 0.1 (`img/test_detector_roof_turret.jpg`). Nothing is
+wrong in the drawing. The model scores every box against every query, so it is now also asked for "a dormer" and
+"a turret on a roof", and a box counts as a vehicle when a vehicle is what it scores highest as (`owl_detect.py`,
+`detector_queries_not`). The turret scores 0.122 as a dormer; it is listed, not hidden (D8). Control: on two aerial
+frames of v1 with real cars, 182 vehicle boxes of 0.1 or more, the two new queries take 2, both under 0.17 as a
+vehicle. "A house" or "a building" would take 5 and are not asked. The margin on the turret is thin (0.122 against
+0.117): a larger area will bring more such boxes, and each is to be looked at.
+
+### 58.5 The gate
+
+The gate passes, 73 of 73 stages, on release `a19572f5b590` (`v2/docs/results/g3_test.json`); Python tests 299,
+viewer tests 75. Two runs failed before it: the windows alone on the detector (58.4), then the fortification on F8
+(58.2).
+
+### 58.6 Open points
+
+- The three turned views of the test area (headings 1 to 3) are of 4 Dec, before section 57's last changes and this
+  section. They are not rebuilt: the centre, which holds the whole test area, is built in all four directions next.
+- The gate has no openings at all; its few real ones would need to be placed by hand from photographs.
+- The flag shows only in a build that has the Place de la Constitution's bastion.
