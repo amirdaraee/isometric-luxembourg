@@ -258,7 +258,7 @@ def check_facades(ctx):
     for w in walls:
         by_b.setdefault(w["building"], []).append(w)
     bmap = {b["id"]: b for b in blds}
-    missing = []
+    missing, forts = [], []
     for bid, ws in by_b.items():
         b = bmap.get(bid)
         if b is None or b["height"] < p["min_wall_height_m"] or b["footprint_m2"] < p["door_min_footprint_m2"]:
@@ -266,9 +266,13 @@ def check_facades(ctx):
         sw = [w for w in ws if w.get("street")]
         # a door left out because it had no ground before it (facades.on_ground) is not a missing door
         # nor is one in whose place a gateway stands (facades.gateway): the way in is the gate
-        if sw and not any(w["doors"] or w.get("gates") or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
+        # nor has a fortification the house rule's door (facades.fortify, rule 36): a tower of a gate has none to the street
+        if sw and all(w.get("no_windows") == "fortification" for w in sw):
+            forts.append(bid)
+        elif sw and not any(w["doors"] or w.get("gates") or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
             missing.append(bid)
     r.at_most("F8", "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b; a gateway is a way in)", len(missing), 0, missing)
+    r.info("F8b", "fortifications on a street, drawn without the house rule's door (rule 36)", forts)
     # F37: a gateway (facades.gateway) lies within its wall, and no opening of the wall touches it
     gw = p["gateway"]
     bad_gate, n_gate = [], 0

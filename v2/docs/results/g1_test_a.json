@@ -271,7 +271,7 @@
     },
     {
      "id": "L5.1/L9.2",
-     "title": "materials darker or lighter in the 3D shadow of the photo's sun (2024-06-15T11:00:00+02:00) than lit next to it by > 5% (median luminance inside surfaces; of 227 compared)",
+     "title": "materials darker or lighter in the 3D shadow of the photo's sun (2024-06-15T11:00:00+02:00) than lit next to it by > 5% (median luminance inside surfaces; of 226 compared)",
      "passed": true,
      "value": 0,
      "threshold": "<= 0",
@@ -287,7 +287,7 @@
       "buildings": 0.0364,
       "structures": 0.0351,
       "water": 0.0,
-      "transport": 0.022
+      "transport": 0.0297
      },
      "threshold": null,
      "severity": "report",
@@ -382,23 +382,23 @@
      "severity": "gate",
      "examples": [
       {
-       "e": 77512.75,
-       "n": 74529.25,
-       "m": 0.3
-      },
-      {
        "e": 77503.75,
        "n": 74544.25,
        "m": 0.3
       },
       {
-       "e": 77544.75,
-       "n": 75659.75,
+       "e": 77512.75,
+       "n": 74529.25,
        "m": 0.3
       },
       {
-       "e": 77531.25,
-       "n": 75933.75,
+       "e": 77510.25,
+       "n": 74494.25,
+       "m": 0.3
+      },
+      {
+       "e": 77450.25,
+       "n": 75923.75,
        "m": 0.3
       }
      ]
@@ -1053,8 +1053,8 @@
      "title": "buildings: v1's seam rule, flagged chunks at the borders and (control) through the tiles' middles, of 3681",
      "passed": true,
      "value": {
-      "borders": 69,
-      "middles": 82.5
+      "borders": 68,
+      "middles": 71.0
      },
      "threshold": null,
      "severity": "report",
@@ -1104,7 +1104,7 @@
     },
     {
      "id": "L8.4",
-     "title": "depth: share of border pixels with a step on one surface, over the share across the tiles' middle lines (9197 of 818423 vs 9037 of 808329; a seam would make it larger)",
+     "title": "depth: share of border pixels with a step on one surface, over the share across the tiles' middle lines (9197 of 818423 vs 9035 of 808370; a seam would make it larger)",
      "passed": true,
      "value": 1.005,
      "threshold": "<= 1.5",
@@ -1124,7 +1124,7 @@
       "car_samples": 466987,
       "transit_samples": 26354,
       "every_s": 20,
-      "audit_s": 399.3
+      "audit_s": 398.0
      },
      "threshold": null,
      "severity": "report",
@@ -1424,7 +1424,7 @@
      "id": "V9",
      "title": "seconds",
      "passed": true,
-     "value": 861.4,
+     "value": 860.0,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1448,89 +1448,89 @@
        "z": 316.49
       },
       {
-       "e": 78007.84,
-       "n": 75813.56,
-       "z": 328.32
+       "e": 78007.94,
+       "n": 75806.3,
+       "z": 329.06
       },
       {
-       "e": 77690.0,
-       "n": 74972.61,
-       "z": 258.23
+       "e": 77690.57,
+       "n": 74974.5,
+       "z": 255.45
       },
       {
-       "e": 77617.88,
-       "n": 74710.4,
+       "e": 77623.62,
+       "n": 74710.67,
        "z": 292.45
       },
       {
        "e": 77549.02,
        "n": 74748.54,
-       "z": 295.51
+       "z": 301.51
       },
       {
-       "e": 77582.58,
-       "n": 74734.96,
-       "z": 312.56
+       "e": 77596.06,
+       "n": 74770.18,
+       "z": 305.26
       },
       {
-       "e": 78182.81,
-       "n": 75332.26,
+       "e": 78180.71,
+       "n": 75328.46,
        "z": 242.64
       },
       {
-       "e": 77473.21,
-       "n": 74985.24,
-       "z": 306.79
+       "e": 77478.46,
+       "n": 74987.51,
+       "z": 307.71
       }
      ]
     },
     {
      "id": "L5.2-windows",
-     "title": "line score, window rows (top and bottom of every window): share of 74962 seen samples (every 0.25 m, of 213381) whose drawn line is within 1.0 px of the model's",
+     "title": "line score, window rows (top and bottom of every window): share of 74830 seen samples (every 0.25 m, of 213243) whose drawn line is within 1.0 px of the model's",
      "passed": true,
-     "value": 0.9963,
+     "value": 0.9919,
      "threshold": ">= 0.95",
      "severity": "gate",
      "examples": [
       {
-       "e": 77326.86,
-       "n": 75031.36,
-       "z": 303.04
+       "e": 77254.42,
+       "n": 74990.51,
+       "z": 300.65
       },
       {
-       "e": 77879.45,
-       "n": 75034.54,
-       "z": 290.51
+       "e": 78281.18,
+       "n": 75381.93,
+       "z": 256.1
       },
       {
-       "e": 77669.52,
-       "n": 75468.86,
-       "z": 255.45
+       "e": 78187.7,
+       "n": 75412.84,
+       "z": 256.28
       },
       {
-       "e": 77407.31,
-       "n": 75337.73,
-       "z": 307.88
+       "e": 77506.04,
+       "n": 74808.21,
+       "z": 297.88
       },
       {
-       "e": 77407.72,
-       "n": 75337.44,
-       "z": 317.48
+       "e": 77584.42,
+       "n": 74840.18,
+       "z": 293.38
       },
       {
-       "e": 78040.34,
-       "n": 75456.47,
-       "z": 263.83
+       "e": 77601.09,
+       "n": 75519.57,
+       "z": 254.34
       },
       {
-       "e": 77657.46,
-       "n": 74847.26,
-       "z": 257.29
+       "e": 77645.31,
+       "n": 74892.67,
+       "z": 252.28
       },
       {
-       "e": 77601.99,
-       "n": 74871.35,
-       "z": 259.29
+       "e": 77723.9,
+       "n": 74734.15,
+       "z": 257.47
       }
      ]
     },
@@ -1645,7 +1645,7 @@
       "model": "google/owlv2-base-patch16-ensemble",
       "device": "mps",
       "images": 986,
-      "seconds": 345.6,
+      "seconds": 324.0,
       "queries": [
        "a car",
        "a parked car",
@@ -1722,10 +1722,32 @@
      "examples": []
     },
     {
-     "id": "D9",
-     "title": "highest score of any query on any tile (below the threshold)",
+     "id": "D8",
+     "title": "boxes of that size the detector scores highest as one of a dormer, a turret on a roof (not vehicles: owl_detect.py)",
      "passed": true,
-     "value": 0.0929,
+     "value": [
+      {
+       "layer": "buildings",
+       "tile": "122_60",
+       "x": 169.7,
+       "y": 382.2,
+       "w": 42.0,
+       "h": 51.4,
+       "score": 0.117,
+       "query": "a bus",
+       "rather": "a dormer",
+       "rather_score": 0.122
+      }
+     ],
+     "threshold": null,
+     "severity": "report",
+     "examples": []
+    },
+    {
+     "id": "D9",
+     "title": "highest score of a vehicle query on any tile",
+     "passed": true,
+     "value": 0.1173,
      "threshold": null,
      "severity": "report",
      "examples": []
@@ -1931,7 +1953,7 @@
      "id": "V8n",
      "title": "coloured pixels lit to the screen's white at 13:00 (what V8 looks at)",
      "passed": true,
-     "value": 44130,
+     "value": 44174,
      "threshold": ">= 1000",
      "severity": "gate",
      "examples": []
@@ -1940,7 +1962,7 @@
      "id": "V8",
      "title": "share of them whose hue is more than 6 degrees from the surface's own (L9.6)",
      "passed": true,
-     "value": 0.0,
+     "value": 0.0005,
      "threshold": "<= 0.001",
      "severity": "gate",
      "examples": []
@@ -1952,7 +1974,7 @@
      "value": [
       0.83,
       3.74,
-      6.3
+      8.37
      ],
      "threshold": null,
      "severity": "report",
@@ -1963,24 +1985,24 @@
      "title": "speed (desktop, this machine's GPU)",
      "passed": true,
      "value": {
-      "first_view_cold_s": 0.1705,
-      "first_view_warm_s": 0.0805,
+      "first_view_cold_s": 0.13689999985694884,
+      "first_view_warm_s": 0.08529999995231628,
       "pan_whole_area": {
-       "fps": 115.22407458733859,
-       "frame_ms_median": 0.2999999523162842,
-       "tiles_missing": 0
-      },
-      "pan_zoom1": {
-       "fps": 120.063900952093,
+       "fps": 116.80726800361667,
        "frame_ms_median": 0.20000004768371582,
        "tiles_missing": 0
       },
-      "pan_fps": 115.22407458733859,
+      "pan_zoom1": {
+       "fps": 119.99100067637967,
+       "frame_ms_median": 0.2999999523162842,
+       "tiles_missing": 0
+      },
+      "pan_fps": 116.80726800361667,
       "throttled": {
        "cpu_slowdown": 4,
        "pan_zoom1": {
-        "fps": 119.70511058353118,
-        "frame_ms_median": 0.5,
+        "fps": 119.93403627861703,
+        "frame_ms_median": 0.7000000476837158,
         "tiles_missing": 0
        }
       },
@@ -1994,7 +2016,7 @@
      "id": "C2a",
      "title": "first view, warm (s)",
      "passed": true,
-     "value": 0.081,
+     "value": 0.085,
      "threshold": "<= 0.5",
      "severity": "gate",
      "examples": []
@@ -2003,7 +2025,7 @@
      "id": "C2b",
      "title": "panning, desktop (frames per second, all layers on, vehicles moving)",
      "passed": true,
-     "value": 115.2,
+     "value": 116.8,
      "threshold": ">= 60",
      "severity": "gate",
      "examples": []
@@ -2015,8 +2037,8 @@
      "value": {
       "cpu_slowdown": 4,
       "pan_zoom1": {
-       "fps": 119.70511058353118,
-       "frame_ms_median": 0.5,
+       "fps": 119.93403627861703,
+       "frame_ms_median": 0.7000000476837158,
        "tiles_missing": 0
       }
      },
@@ -2060,9 +2082,9 @@
      "title": "the same view: requests made, tiles loaded, seconds to the first whole view (this machine)",
      "passed": true,
      "value": {
-      "requests": 354,
+      "requests": 298,
       "tiles": 70,
-      "first_view_s": 0.3505999999046326
+      "first_view_s": 0.40580000019073487
      },
      "threshold": null,
      "severity": "report",
@@ -2093,7 +2115,7 @@
      "id": "C8",
      "title": "the same screen: the dearer of a frame at rest and a frame of a drag, the GPU's work counted (ms)",
      "passed": true,
-     "value": 10.7,
+     "value": 11.2,
      "threshold": "<= 16.7",
      "severity": "gate",
      "examples": []
@@ -2103,10 +2125,10 @@
      "title": "the same: a frame at rest, of a drag, of a zoom, and at rest with every pixel marched (ms); the tiles' textures held (MB)",
      "passed": true,
      "value": [
-      10.7,
-      6.6,
-      9.4,
-      42.6,
+      11.2,
+      6.5,
+      9.6,
+      42.7,
       88
      ],
      "threshold": null,
@@ -2159,7 +2181,7 @@
      "id": "C11",
      "title": "vehicles drawn as their models: pixels of a model's glass or lamps in the first view (a box has none)",
      "passed": true,
-     "value": 156,
+     "value": 151,
      "threshold": ">= 1",
      "severity": "gate",
      "examples": []
@@ -2170,7 +2192,7 @@
      "passed": true,
      "value": {
       "models": 56,
-      "pixels": 777
+      "pixels": 779
      },
      "threshold": null,
      "severity": "report",
@@ -2302,7 +2324,7 @@
      "id": "C17",
      "title": "the water moves: pixels that differ between two frames 1.5 s apart at a weir, the vehicles off",
      "passed": true,
-     "value": 9593,
+     "value": 10377,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2320,7 +2342,7 @@
      "id": "C18",
      "title": "what turns, turns: pixels that differ between two frames 1.5 s apart on Place de la Constitution in December (the big wheel, the roundabouts), by day, the vehicles off",
      "passed": true,
-     "value": 23386,
+     "value": 23195,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2329,7 +2351,7 @@
      "id": "C18a",
      "title": "the festive bulbs twinkle: the same at 18:30",
      "passed": true,
-     "value": 27161,
+     "value": 28427,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2347,7 +2369,7 @@
      "id": "C16",
      "title": "street lamps light what is round them: pixels brighter with them than with ?off=lamplight (23:00)",
      "passed": true,
-     "value": 420589,
+     "value": 420586,
      "threshold": ">= 200",
      "severity": "gate",
      "examples": []
@@ -2725,7 +2747,7 @@
      "title": "openings left out for the ground (windows, doors, shop fronts)",
      "passed": true,
      "value": {
-      "windows": 5848,
+      "windows": 5843,
       "doors": 63,
       "shopfronts": 114
      },
@@ -2803,7 +2825,7 @@
      "id": "F6",
      "title": "share of buildings >= 5 m tall and >= 40 m2 with at least one window",
      "passed": true,
-     "value": 0.9954,
+     "value": 0.9945,
      "threshold": ">= 0.9",
      "severity": "gate",
      "examples": []
@@ -2815,6 +2837,18 @@
      "value": 0,
      "threshold": "<= 0",
      "severity": "gate",
+     "examples": []
+    },
+    {
+     "id": "F8b",
+     "title": "fortifications on a street, drawn without the house rule's door (rule 36)",
+     "passed": true,
+     "value": [
+      "ACT_e984598e-c7a2-4700-9039-bcfe9a96b95e",
+      "ACT_1b25e618-447e-492f-93c4-75a9385ab4f8"
+     ],
+     "threshold": null,
+     "severity": "report",
      "examples": []
     },
     {
@@ -2918,7 +2952,7 @@
      "title": "doors and shop fronts by source",
      "passed": true,
      "value": {
-      "door rule": 1163,
+      "door rule": 1162,
       "shopfront rule": 516,
       "shopfront osm": 342,
       "door osm": 80
@@ -3275,9 +3309,9 @@
      "passed": true,
      "value": [
       29604,
-      9227,
+      9222,
       5492,
-      36927
+      36904
      ],
      "threshold": null,
      "severity": "report",
@@ -4329,24 +4363,24 @@
   }
  },
  "speed": {
-  "first_view_cold_s": 0.1705,
-  "first_view_warm_s": 0.0805,
+  "first_view_cold_s": 0.13689999985694884,
+  "first_view_warm_s": 0.08529999995231628,
   "pan_whole_area": {
-   "fps": 115.22407458733859,
-   "frame_ms_median": 0.2999999523162842,
-   "tiles_missing": 0
-  },
-  "pan_zoom1": {
-   "fps": 120.063900952093,
+   "fps": 116.80726800361667,
    "frame_ms_median": 0.20000004768371582,
    "tiles_missing": 0
   },
-  "pan_fps": 115.22407458733859,
+  "pan_zoom1": {
+   "fps": 119.99100067637967,
+   "frame_ms_median": 0.2999999523162842,
+   "tiles_missing": 0
+  },
+  "pan_fps": 116.80726800361667,
   "throttled": {
    "cpu_slowdown": 4,
    "pan_zoom1": {
-    "fps": 119.70511058353118,
-    "frame_ms_median": 0.5,
+    "fps": 119.93403627861703,
+    "frame_ms_median": 0.7000000476837158,
     "tiles_missing": 0
    }
   },
@@ -4480,5 +4514,5 @@
    }
   }
  },
- "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/3b0a54d22661"
+ "release": "/Users/amirdaraee/00/projects/isometric-luxembourg/data/v2/test/release/a19572f5b590"
 }
