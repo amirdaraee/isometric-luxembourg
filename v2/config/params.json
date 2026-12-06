@@ -25,6 +25,7 @@
  },
  "areas": {
   "test": {"terrain_step_m": 0.5, "margin_m": 150},
+  "centre": {"terrain_step_m": 0.5, "margin_m": 150},
   "commune": {"terrain_step_m": 1.0, "margin_m": 300}
  },
  "terrain": {
