@@ -219,7 +219,8 @@ by the rule, as every building was before.
 `scene_wall_photos` comes before it: the open walls' photos, straightened, as images, and the boxes of a detector
 asked for the windows and doors on each (`fronts.md` rules 6 and 7). It runs the detector once (about 27 minutes
 for the test area's 3,511 walls on the laptop's GPU); what is made of the boxes is `scene_fronts`'s, so changing
-those rules does not run it again.
+those rules does not run it again. From the same pass it keeps what the detector's vision tower holds of each
+wall (`vectors.npz`: 768 numbers a wall), which the reader on the laptop is asked from (`fronts.md` rule 13).
 
 ## Places (`scene_places`)
 v1's 129 landmark cards and 1,035 places, streets and pins, from v1 pixels back to LUREF by the ray inversion on

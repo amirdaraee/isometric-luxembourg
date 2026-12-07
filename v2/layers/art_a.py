@@ -152,6 +152,13 @@ def arch_outline(u0, v0, u1, v1, pointed, n=6, circle=False):
     return pts + [(u0, vs)]
 
 
+# Where nothing was read of a house, how often the rule gives it each dressing: as often as the readings of the test
+# area found it on houses (7 Dec 2026, 275 sure ones: frames 205; bands 55; corner stones 11 of the 188 whose ends
+# were seen; shutters 2 of the 243 where it could be told). Until then every house had frames and bands, 35% corner
+# stones and 45% shutters: the shutters and corner stones the owner saw on houses that have none.
+RULE_SHARES = {"frames": 0.75, "bands": 0.20, "quoins": 0.06, "shutters": 0.01}
+
+
 class Style:
     """One building's materials, chosen once from its id (deterministic)."""
 
@@ -202,7 +209,10 @@ class Style:
             self.trim = B("trim_stone") * (0.97 + 0.05 * h01(bid + "u")) if self.grand else B("trim")
             self.surround = self.trim if self.grand else \
                 np.minimum(mix(B("trim"), B("plinth"), 0.12 if stone else 0.3) * (0.96 + 0.06 * h01(bid + "u")), 255.0)
-            self.frames = self.bands = not self.modern
+            # a well-known building, a church and a grand front keep both; a house by the rule's shares
+            sure = own or church or self.grand
+            self.frames = not self.modern and (sure or h01(bid + "fr") < RULE_SHARES["frames"])
+            self.bands = not self.modern and (sure or h01(bid + "bd") < RULE_SHARES["bands"])
         self.panes = "six" if h01(bid + "p") < 0.4 else "cross"
         rt = 0.93 + 0.12 * h01(bid + "rt")
         if roof_shape == "flat":
@@ -219,13 +229,13 @@ class Style:
         elif read:
             self.quoins = bool(st.get("quoins")) and tname is not None and not self.modern
         else:
-            self.quoins = not self.modern and (self.grand or h01(bid + "q") < 0.35)
+            self.quoins = not self.modern and (self.grand or h01(bid + "q") < RULE_SHARES["quoins"])
         if isinstance(front.get("shutters"), bool):            # seen in the photos, or seen to be without
             self.shutters = front["shutters"] and not self.modern
         elif own or self.grand:                                # a well-known or a grand building: only where its
             self.shutters = bool(known.get("shutters"))        # own entry says so
         else:                                                  # the rule, on houses only
-            self.shutters = h01(bid + "s") < 0.45 and front.get("kind") in (None, "house")
+            self.shutters = h01(bid + "s") < RULE_SHARES["shutters"] and front.get("kind") in (None, "house")
         self.shutter = B(SHUTTERS[int(h01(bid + "sc") * len(SHUTTERS)) % len(SHUTTERS)])
         if read:                                               # as seen on the sharper photos, with their colour;
             self.shutters = st.get("shutters") is True and not self.modern      # none where none could be told

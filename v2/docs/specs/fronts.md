@@ -78,12 +78,32 @@ dressing. The photos hold more than that:
 Measuring a frame's or a corner stone's colour beside the wall's from the same photo was tried and is not used:
 the boxes are not sharp enough to tell a 25 cm frame from the wall beside it.
 
+13. **The reader on the laptop** (`v2/data/scene/reader.py`, `fronts.with_reader`; the owner, 7 Dec 2026, of
+    reading the centre as the test area was read, a million tokens and more for 1,241 buildings: "this is not
+    efficient"). Rules 4 and 11 are readings by a vision model, paid for a building at a time. What they said of
+    the test area is kept, and a small model learns it: the detector of rule 7 gives, from the same pass, what its
+    vision tower holds of each wall photo (768 numbers, `vectors.npz`), and a ridge classifier on those answers
+    three questions. Of a wall: is the photo the wall's own (rule 11's `own`). Of a building: its kind; whether a
+    trim frames its windows. Each answer has a margin, and the margin from which the held-back fifth of the read
+    buildings was answered rightly nine times in ten is kept with the model (`reader.sure_at`): an answer is
+    *sure* from there, and some answers never are.
+    A building with a reading of its own keeps it. Of the others: a seen wall the reader is sure is not its own
+    is not seen; the kind is the reader's where it is sure and the first reading was not; where walls were seen,
+    the windows have a frame where the reader says so (sure or not: a "yes" was right 83 times in 100), in
+    sandstone on a white, cream or beige wall and in white paint on a coloured one (`reader.trim_by_front`: the
+    commonest in the readings, right about six times in ten). The trim's colour, bands, corner stones, shutters,
+    balconies and the ground storey the reader cannot tell (tried: no better than the commonest answer, or never
+    sure); they are not drawn on such a building.
+    The model is `v2/data/structures/fronts_reader.npz`, made by `python -m v2.data.scene.reader train test`
+    after the test area's `scene_wall_photos`; it holds the test's figures (`about`).
+
 **What follows from it.**
 - Layout (`facades.md` rule 10): storeys, bay and window size per building; a glazed front's glass from post to
   post; no windows on a front read as blank.
 - Art (`layer-05-buildings.md`): the facade colour; modern and glazed fronts with plain glazing in thin dark frames
   and no stone surrounds, cornices, quoins or shutters; ashlar on a historic front in yellow sandstone; shutters as
-  seen, and by the old rule (45% of houses) where the photos cannot tell.
+  seen, and by the rule where the photos cannot tell (1% of houses since rule 13: as often as the readings found
+  them; 45% before).
 - Layout (`facades.md` rule 11): a seen wall has its own windows, row by row; a wall of the same building that
   was not seen gets the building's rows at their altitudes; a door the rule placed moves under the nearest seen
   column.

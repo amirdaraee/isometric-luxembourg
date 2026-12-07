@@ -141,3 +141,59 @@ def test_the_art_draws_the_dressings_as_read_and_nothing_by_chance():
     # a building's own entry goes first
     s = Style("a", "hipped", known={"facade": "facade_white", "grand": True, "pediments": True}, front=plain)
     assert s.grand and s.pediments and s.frames and not s.shutters
+
+
+def test_the_reader_on_the_laptop_learns_an_answer_and_knows_when_it_is_sure(tmp_path):
+    from v2.data.scene import reader
+    rng = np.random.default_rng(1)
+    # 200 walls in 16 numbers: the first number says the answer, clearly for some and barely for others
+    y = [bool(i % 2) for i in range(200)]
+    X = rng.normal(0, 1, (200, 16)).astype(np.float32)
+    X[:, 0] = [(1 if v else -1) * (3.0 if i < 100 else 0.3) for i, v in enumerate(y)] + rng.normal(0, 1, 200)
+    g = [f"b{i}" for i in range(200)]
+    pred, marg = reader.crossed(X, y, g, 10.0)
+    sure = reader.sure_margins(pred, marg, y, 0.95, 15)
+    assert sure["True"]["cases"] >= 40 and sure["True"]["right"] >= 0.95 and sure["True"]["cases"] < sure["True"]["said"]
+    m = reader.fit(X, y, 10.0)
+    m["sure"] = {c: s["margin"] for c, s in sure.items()}
+    reader.save({"frames": m}, {"test": 1}, tmp_path / "r.npz")
+    M = reader.load(tmp_path / "r.npz")
+    clear, faint = np.zeros(16, np.float32), np.zeros(16, np.float32)
+    clear[0], faint[0] = 3.0, 0.05
+    assert reader.ask(M, "frames", clear) == (True, True) and reader.ask(M, "frames", faint)[1] is False
+    assert reader.ask(M, "kind", clear) == (None, False) and reader.ask(M, "frames", None) == (None, False)
+    assert reader.load(tmp_path / "none.npz") == {}
+
+
+def test_a_building_nobody_read_is_asked_of_the_reader():
+    yes = {"classes": [False, True], "mu": np.zeros(2, np.float32), "sd": np.ones(2, np.float32),
+           "W": np.array([[-1, 1], [0, 0], [0, 0]], np.float32), "sure": {"True": 0.5, "False": None}}
+    kind = {"classes": ["house", "modern"], "mu": np.zeros(2, np.float32), "sd": np.ones(2, np.float32),
+            "W": np.array([[0, 0], [-1, 1], [0, 0]], np.float32), "sure": {"modern": 1.0, "house": None}}
+    M = {"frames": yes, "kind": kind}
+    rec = {"front": "facade_white", "source": "measured", "kind": None}
+    out = F.with_reader(rec, [np.array([2.0, 2.0])], True, M, P)
+    assert out["kind"] == "modern" and out["kind_by"] == "reader"
+    assert out["style"]["frames"] is True and out["style"]["trim"] == "sandstone" and out["style"]["by"] == "reader"
+    assert out["style"]["bands"] is False and out["style"]["shutters"] is None and out["style"]["quoins"] is None
+    # a coloured wall's trim is white paint; a wall said to be without frames has no trim
+    assert F.with_reader(dict(rec, front="facade_pink"), [np.array([2.0, 0.0])], True, M, P)["style"]["trim"] == "white"
+    assert F.with_reader(rec, [np.array([-2.0, 0.0])], True, M, P)["style"]["trim"] == "none"
+    # no wall seen: its kind only; a sure first reading keeps its kind; nothing without a vector or a model
+    out = F.with_reader(rec, [np.array([2.0, 2.0])], False, M, P)
+    assert out["kind"] == "modern" and "style" not in out
+    assert F.with_reader(dict(rec, source="read", kind="house"), [np.array([2.0, 2.0])], False, M, P)["kind"] == "house"
+    assert F.with_reader(rec, [], True, M, P) is rec and F.with_reader(rec, [np.array([2.0, 2.0])], True, {}, P) is rec
+
+
+def test_the_rule_gives_a_house_its_dressings_as_often_as_the_readings_found_them():
+    from v2.layers.art_a import RULE_SHARES, Style
+    n = 3000
+    S = [Style(f"house{i}", "gabled") for i in range(n)]
+    plain = [s for s in S if not s.stone and not s.grand]
+    for key in ("frames", "bands", "quoins", "shutters"):
+        share = sum(bool(getattr(s, key)) for s in plain) / len(plain)
+        assert abs(share - RULE_SHARES[key]) < 0.03, (key, share)
+    # a well-known building keeps its frames and bands
+    s = Style("a", "hipped", known={"facade": "facade_white"})
+    assert s.frames and s.bands

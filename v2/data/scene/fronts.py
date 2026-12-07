@@ -325,7 +325,7 @@ def seen_walls(photos, p, log=print):
             continue
         G["windows"] = ins
         out.setdefault(m["building"], {"walls": {}})["walls"][m["wall"]] = {
-            **G, "k": m["k"], "L": m["L"], "H": m["H"], **dressings(img, mask, m["ppm"], G, m["L"], g)}
+            **G, "k": m["k"], "L": m["L"], "H": m["H"], "name": name, **dressings(img, mask, m["ppm"], G, m["L"], g)}
     log(f"{sum(len(v['walls']) for v in out.values())} walls of {len(out)} buildings with their windows seen")
     return out
 
@@ -435,7 +435,7 @@ def with_style(rec, st, p):
     (rule 10) stays."""
     if not st or not st.get("sure") or rec is None:
         return rec
-    rec = dict(rec, style={k: st.get(k) for k in STYLE_KEYS})
+    rec = dict(rec, style=dict({k: st.get(k) for k in STYLE_KEYS}, by="read"))
     if st.get("kind") in KINDS:
         rec["kind"] = st["kind"]
     name = p["read_as"].get(str(st.get("wall")), "facade_" + str(st.get("wall")))
@@ -444,8 +444,33 @@ def with_style(rec, st, p):
     return rec
 
 
+def with_reader(rec, vecs, seen, models, p):
+    """Rule 13: a building nobody read, asked of the reader on the laptop (reader.py). vecs: the vectors of its seen
+    walls (its own ones), or of its best photo where no wall was seen. Its kind, where the reader is sure and the
+    first reading did not say it surely. Where walls were seen, whether a trim frames its windows: the trim's
+    colour is a rule by the wall's colour (`reader.trim_by_front`); bands, corner stones, shutters and balconies
+    the reader cannot tell, and they are not drawn."""
+    if rec is None or not vecs or not models:
+        return rec
+    from v2.data.scene.reader import ask
+    x = np.mean(np.asarray(vecs, np.float32), axis=0)
+    rec = dict(rec)
+    kind, sure = ask(models, "kind", x)
+    if sure and kind in KINDS and rec.get("source") != "read":
+        rec["kind"], rec["kind_by"] = kind, "reader"
+    if seen and rec.get("kind") != "blank":
+        frames, sure = ask(models, "frames", x)
+        if frames is not None:
+            r = p["reader"]
+            rec["style"] = {"trim": r["trim_by_front"].get(rec.get("front"), r["trim_else"]) if frames else "none",
+                            "frames": bool(frames), "quoins": None, "bands": False, "shutters": None, "shutter_colour": None,
+                            "balconies": False, "ground": "hidden", "by": "reader", "sure": sure}
+    return rec
+
+
 def build(ctx):
     from v2.config import palette
+    from v2.data.scene import reader
     p = ctx.params["fronts"]
     blds = load(ctx.dep("scene_buildings"))
     M, counts = survey(blds, raw_dir() / BATI, p, palette()["buildings"], ctx.log)
@@ -453,21 +478,39 @@ def build(ctx):
     out = {}
     fps = footprints(blds)
     pal = palette()["buildings"]
-    from v2.data.scene.wallphotos import load_photos
-    S = seen_walls(load_photos(ctx.dep("scene_wall_photos")), p, ctx.log)
+    from v2.data.scene.wallphotos import load_photos, load_vectors
+    photos = load_photos(ctx.dep("scene_wall_photos"))
+    S = seen_walls(photos, p, ctx.log)
     ST = styles()
+    V, RD = load_vectors(ctx.dep("scene_wall_photos")), reader.load()
+    best = {}                                  # a building's best photo (the stage's first of it)
+    for name, m in photos[0].items():
+        best.setdefault(m["building"], name)
     for bi, b in enumerate(blds):
         rec = decide(b, M.get(b["id"]), R.get(b["id"]), p, pal, np.array(fps[bi].centroid.coords[0]))
+        st, own = ST.get(b["id"]), {}
         if b["id"] in S and (rec or {}).get("kind") != "blank":
-            # a wall whose photo shows what stood in front of it (the reading of the dressings says so) is not seen
-            own = {wid: w for wid, w in S[b["id"]]["walls"].items() if wid not in (ST.get(b["id"]) or {}).get("not_own", [])}
+            # a wall whose photo shows what stood in front of it is not seen: the reading of the dressings says so,
+            # or, of a building nobody read, the reader on the laptop where it is sure
+            if st:
+                own = {wid: w for wid, w in S[b["id"]]["walls"].items() if wid not in st.get("not_own", [])}
+            else:
+                own = {wid: w for wid, w in S[b["id"]]["walls"].items() if reader.ask(RD, "own", V.get(w["name"])) != (False, True)}
+                counts["walls_not_their_own_by_reader"] = counts.get("walls_not_their_own_by_reader", 0) + len(S[b["id"]]["walls"]) - len(own)
             counts["walls_not_their_own"] = counts.get("walls_not_their_own", 0) + len(S[b["id"]]["walls"]) - len(own)
             if own:
                 rec = as_seen(b, {"walls": own}, rec, p, pal)
-        rec = with_style(rec, ST.get(b["id"]), p)
+        if st and st.get("sure"):
+            rec = with_style(rec, st, p)
+        else:                                  # nobody read it, or the reading was not sure
+            vecs = [V[w["name"]] for w in own.values() if w["name"] in V] or [V[n] for n in [best.get(b["id"])] if n in V]
+            rec = with_reader(rec, vecs, bool(own), RD, p)
         if rec is not None:
             out[b["id"]] = rec
     counts["styled"] = sum(1 for v in out.values() if v.get("style"))
+    counts["styled_by_reader"] = sum(1 for v in out.values() if (v.get("style") or {}).get("by") == "reader")
+    counts["framed_by_reader"] = sum(1 for v in out.values() if (v.get("style") or {}).get("by") == "reader" and v["style"]["frames"])
+    counts["kinds_by_reader"] = sum(1 for v in out.values() if v.get("kind_by") == "reader")
     counts["seen"] = sum(1 for v in out.values() if v.get("wall_windows"))
     counts["seen_walls"] = sum(len(v.get("wall_windows", {})) for v in out.values())
     counts["seen_windows"] = sum(len(w["windows"]) for v in out.values() for w in v.get("wall_windows", {}).values())

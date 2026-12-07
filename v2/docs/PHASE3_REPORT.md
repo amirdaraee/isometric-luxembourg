@@ -6044,3 +6044,104 @@ value and against 1.1, 1.08, 1.05 (as neutral, but darker: the walls went grey).
 
 The setting is read by the viewer only, but it lies in the light's `sun` group, which the tile stages are keyed on
 (for `sun.wrap`): the four views of the test area were built again for it, their tiles the same as before.
+
+## 62. A reader on the laptop (7 Dec 2026)
+
+Specs: [fronts](specs/fronts.md) rule 13, [layer 5](specs/layer-05-buildings.md), [scene](specs/scene.md).
+
+### 62.1 The owner's word
+
+The test area's fronts were read twice by a vision model in the working session (sections 59 and 60): about 1.2
+and 0.7 million tokens for 1,241 buildings. Asked whether the centre should be read the same way, at a quoted 5 to
+6 million tokens, the owner: "this is not efficient".
+
+The quote was also wrong. The centre has 3,864 buildings, not some 9,000, and the test area's 1,241 lie inside it:
+2,623 are new. The objection stands whatever the number: the cost grows with every building, and the commune is far
+larger than the centre.
+
+So the readings are not repeated. What they said of the test area is in the repository
+(`fronts_read.json`, `fronts_style.json`), and it is used a second time: as the examples a small model on the laptop
+learns from.
+
+### 62.2 What the laptop already sees
+
+The detector that finds the windows (section 60.2) passes every wall photo through its vision tower before it
+answers. `scene_wall_photos` now keeps what the tower sees: per wall, the mean of its patch tokens over the patches
+that lie on the wall, 768 numbers (`vectors.npz`). It costs the detector's run nothing more.
+
+A pilot on the test area's walls asked how much of the readings can be told from those numbers: a ridge classifier
+per question, trained on four fifths of the read buildings and asked about the fifth, five times over, a building's
+walls kept together.
+
+| question | right | by always giving the commonest answer |
+|---|---|---|
+| does the photo show the wall itself, or what stands before it | 0.88 | 0.82 |
+| the kind (house, modern, historic, glazed, blank) | 0.83 | 0.76 |
+| a trim round the windows, or none | 0.75 | 0.66 |
+| the trim's colour | 0.5 to 0.6 | 0.5 |
+| the wall's colour | 0.4 | |
+| bands between the storeys | a "yes" right half the time | |
+
+The first three are worth asking. The trim's colour is not: neither the vectors nor the colours measured round the
+windows tell sandstone from grey or white. The wall's colour is measured in the photo already (section 60.3). Bands,
+balconies and the ground storey had too few cases, or came out no better than the commonest answer.
+
+### 62.3 The reader
+
+`v2/data/scene/reader.py`, trained with `python -m v2.data.scene.reader train test`; the model is 42 KB in the
+repository (`fronts_reader.npz`). To know which wall photos a reading was of, `fronts_style.json` now lists them
+per building (`shown`).
+
+How far an answer is believed is measured, not assumed. Every read building is asked once by a model that never saw
+it; for each answer, the lead over the next answer from which it was right nine times in ten (on fifteen cases or
+more) is kept with the model. Below that lead the answer is given as unsure; where no lead reaches it, never as
+sure.
+
+| question | answer | given | rightly | sure on | right there |
+|---|---|---|---|---|---|
+| own wall (569 walls) | yes | 455 | 0.94 | 455 | 0.94 |
+| | no | 114 | 0.66 | 54 | 0.91 |
+| kind (846 buildings) | house | 697 | 0.86 | 631 | 0.90 |
+| | modern | 113 | 0.68 | 34 | 0.91 |
+| | historic | 33 | 0.58 | never | |
+| | blank | 3 | | never | |
+| frames (374 buildings) | yes | 235 | 0.83 | 141 | 0.90 |
+| | no | 139 | 0.63 | 45 | 0.91 |
+
+How the build uses it, for a building without a sure reading:
+
+- A wall's seen windows are dropped only where the reader is sure the photo shows another building.
+- The kind is taken from the reader where it is sure, and only where the first reading gave none it was sure of.
+- Where windows were seen, the frames are drawn or left out as the reader says, sure or not (the alternative is the
+  rule, which is right less often). The trim's colour is a rule by the wall's colour: sandstone on white, ivory and
+  beige render, white paint on the others. That is the commonest pairing in the readings, right in about six of
+  ten.
+- Bands, corner stones, shutters, balconies and a stone ground storey are not drawn on such a building: nothing on
+  the laptop can tell them, and a guess is what the owner objected to.
+
+A building with a sure reading keeps it untouched.
+
+### 62.4 The rule, as often as the readings
+
+Where no window was seen, the dressings are still a rule by the building's id. Its shares were guesses (frames and
+bands on every house, corner stones on 35%, shutters on 45%); they are now what the 275 sure readings of houses
+found: frames on 75%, bands on 20%, corner stones on 6%, shutters on 1%. Churches, the grand fronts and buildings
+with an own entry keep theirs.
+
+### 62.5 The test area, built again
+
+44 of 44 stages. Nearly every building with seen windows there has a reading, so the reader changes little: 5
+buildings dressed by it, 161 kinds from it, and the rule's new shares on the houses nobody saw. Looked at in the
+viewer at three times the size, on the streets behind the Hôtel de Ville and round the Place d'Armes: no shutters
+or corner stones on the unread houses, the read fronts as before.
+
+The centre is where the reader does its work. It is built with it next, on the laptop, with no tokens spent on
+reading.
+
+### 62.6 Limits and open points
+
+- A "yes" to frames is right in about five of six, a "no" in about two of three.
+- The trim's colour on a building the reader dressed is a rule, right in about six of ten.
+- A historic front is never recognised for sure; such a building is drawn as the first reading or the rule has it.
+- The reader learned from 436 buildings of one district. Other districts' houses may differ; a few hundred more
+  readings from elsewhere, once, would be the way to widen it, not a reading of every building.
