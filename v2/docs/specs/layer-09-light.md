@@ -25,7 +25,7 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
 2. Cast shadows: a pixel is in shadow when the shadow map from the sun sees a nearer surface; shadows are tinted,
    never black. Where the sun does not reach, the sky's light is multiplied by `sun.shade` (v1's deep blue shadow)
    on the ground, on roofs and on trees, and by `sun.wall_shade` on an upright face of a building or a structure:
-   light off the ground reaches a wall, so it stays warm and its windows readable. A roof or a tree's crown never
+   light off the ground reaches a wall, so it stays light and its windows readable. A roof or a tree's crown never
    gets less than `toon.floor` of the sun, so it keeps its colour inside a shadow.
    The shadow height map (0.5 m cells) is read between its cells' centres (owner, 25 Nov 2026: shadows are not
    smooth, a weird pattern on some buildings): the terrain bilinear; a building, a tree or a structure where more
@@ -76,8 +76,10 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
    The sun was yellower in the first cartoon build (a white surface 1.18, 1.12, 0.97): it turned asphalt beige,
    slate grey and the river pale, where v1 keeps each surface's own colour. Since the owner's "other colors can be
    more cartoonish" (26 Nov 2026) the warmth of a wall is in the wall's colour and the sun is nearly white. An
-   upright wall out of the sun is `sun.wall_shade` 1.15, 1.07, 0.96 of the ambient (0.67, 0.62, 0.56 of white):
-   a little warm, so a blue or a green house keeps its colour in shade.
+   upright wall out of the sun is `sun.wall_shade` 1.2, 1.17, 1.12 of the ambient (0.70, 0.68, 0.65 of white):
+   light and nearly without a tint, so a wall keeps its own colour in shade. Until 7 Dec 2026 it was 1.15, 1.07,
+   0.96, a warm light: once the walls had their colours from the wall photos (fronts.md), a white front out of
+   the sun (247, 243, 233) came out at 163, 149, 128, the beige of its beige neighbours; it is 172, 165, 151 now.
 5. **Golden hour** (owner, 10 Nov 2026: brighter and warmer, long soft shadows, buildings readable). Full from 6°
    down to the horizon, easing into day between 6° and 14° (the owner, 26 Nov 2026, of three samples at 20:30 on
    24 June, the sun 10° up: until then it began at 6° and was full from 3.5°, and the long shadows before it were
