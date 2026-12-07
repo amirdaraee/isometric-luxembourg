@@ -6145,3 +6145,59 @@ reading.
 - A historic front is never recognised for sure; such a building is drawn as the first reading or the rule has it.
 - The reader learned from 436 buildings of one district. Other districts' houses may differ; a few hundred more
   readings from elsewhere, once, would be the way to widen it, not a reading of every building.
+
+## 63. The colour of a building nobody read (7 Dec 2026)
+
+Specs: [fronts](specs/fronts.md) rules 5 and 13.
+
+### 63.1 What the centre's first pass showed
+
+The centre's wall photos went through the detector (11,035 photos of 3,427 buildings, 19,132 boxes, 90 minutes),
+and the fronts were decided: 1,143 buildings with their windows seen (1,538 walls, 12,078 windows), 770 dressed by
+the reader, 1,878 kinds from it. And 1,366 of the centre's 3,864 buildings concrete grey.
+
+That was not the reader's doing. A building that was never read got the plain render nearest to its measured
+colour (section 59), and a wall in shade measures dark and blue. In the test area only 94 buildings were decided
+that way, and it did not show; in the centre 2,564 are. Held against the readings, on the test area's 869 read
+buildings:
+
+| a building's colour by | right | far from the read colour (over 60 in the palette) |
+|---|---|---|
+| the nearest plain render to its measure (until now) | 0.21 | 0.35 |
+| plain white for every building | 0.36 | 0.14 |
+| the reader, of its measure | 0.50 | 0.13 |
+
+The build was stopped before its drawing began.
+
+### 63.2 The reader's fourth question
+
+The reader (section 62) is asked a fourth question: which colour would a reading have given this building. It is
+asked of the measured colour (thirteen numbers: the photo's colour, the same without its haze, its chromaticity,
+how warm it is, its share of dark), not of the detector's vectors, which add nothing here. The examples are the read
+colours of the test area: the reading of the dressings where it is sure, else the first. A colour read on fewer
+than fifteen buildings is no answer of its own (it counts as the commoner colour nearest to it): the reader answers
+white, ivory, beige, grey, ochre or brick.
+
+It learns what the rule could not know: that a light, bluish measure is a white wall in shade.
+
+The colour between the windows of a lit wall (section 60.3) was held against the readings too, on 174 buildings:
+right for 0.52, and never far off. It stays as it is.
+
+The centre's fronts, decided again:
+
+| | before | now |
+|---|---|---|
+| white | 1,180 | 2,080 |
+| ivory | 308 | 561 |
+| beige | 265 | 501 |
+| grey | 391 | 298 |
+| concrete | 1,366 | 8 |
+| ochre, brick and the other read colours | 143 | 205 |
+
+### 63.3 Limits
+
+- Half the unread buildings get the colour a reading would have given them. Most of the misses are between white,
+  ivory and beige, which lie close together.
+- The reader says white more often than the readings did (56 against 36 in 100 on the test area): where it cannot
+  tell, white is the likeliest. The centre is drawn whiter than it is.
+- A painted front (pink, rose, blue, butter) is never found by the reader: too few were read to learn from.

@@ -219,8 +219,8 @@
    "max_fill": 3, "col_gap": 0.6, "fill_tol": 0.2, "min_windows": 3, "green_by": 8, "clear_m": 0.6, "ring_m": 0.4, "ring_in_m": 0.08,
    "end_m": 0.6, "min_px": 60, "darker": 0.95, "warmer": 0.03, "head_min_m": 0.5},
   "lit_lum": 170,
-  "reader": {"about": "The reader on the laptop (v2/data/scene/reader.py; fronts.md rule 13). lam: the ridge's shrinkage (of 30, 300 and 3000 the best on the test area's readings). An answer is sure from the margin at which the held-back buildings were answered rightly sure_at of the time, on min_sure cases at least. trim_by_front: the trim's colour where the reader finds one, by the wall's colour (the commonest in the test area's readings: sandstone on a white, cream or beige render, 107 of 202; white paint on the other colours, 31 of 51): a rule, right in about six of ten.",
-             "lam": 300.0, "sure_at": 0.9, "min_sure": 15,
+  "reader": {"about": "The reader on the laptop (v2/data/scene/reader.py; fronts.md rule 13). lam: the ridge's shrinkage (of 30, 300 and 3000 the best on the test area's readings); lam_front: the same for the colour, which is asked of thirteen numbers, not 768. An answer is sure from the margin at which the held-back buildings were answered rightly sure_at of the time, on min_sure cases at least. trim_by_front: the trim's colour where the reader finds one, by the wall's colour (the commonest in the test area's readings: sandstone on a white, cream or beige render, 107 of 202; white paint on the other colours, 31 of 51): a rule, right in about six of ten.",
+             "lam": 300.0, "lam_front": 1.0, "sure_at": 0.9, "min_sure": 15,
              "trim_by_front": {"facade_white": "sandstone", "facade_ivory": "sandstone", "facade_beige": "sandstone"}, "trim_else": "white"},
   "read_min_m2": 40.0, "read_min_height_m": 4.0, "ground_m": 3.6, "floor_range_m": [2.4, 6.0], "bay_range_m": [1.2, 8.0],
   "forms": {"small": [0.9, 1.2], "tall": [1.1, 1.8], "wide": [1.8, 1.45], "band": [2.6, 1.5]}

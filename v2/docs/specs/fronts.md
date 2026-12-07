@@ -32,8 +32,8 @@ tree or car of a photo can reach a layer, and windows stay straight by construct
    storeys, the windows in one storey of one named wall, their form (small, tall, wide, band), shutters (true, false,
    or not to be told), and whether it is sure. The readings are kept in the repository; `by` says what read each
    area and when.
-5. **Decision.** A building's front is its reading where that is sure, else its measure, else none: then the art's
-   rule decides as before. From a sure reading come also the storey heights (the rule's ground floor, the rest of
+5. **Decision.** A building's front is its reading where that is sure, else its measure (since rule 13 the colour
+   the reader on the laptop gives that measure), else none: then the art's rule decides as before. From a sure reading come also the storey heights (the rule's ground floor, the rest of
    the eave height shared by the other storeys; a count the height cannot hold is not believed), the bay (the named
    wall's length over its windows) and the window's size by its form.
 
@@ -84,7 +84,8 @@ the boxes are not sharp enough to tell a 25 cm frame from the wall beside it.
     the test area is kept, and a small model learns it: the detector of rule 7 gives, from the same pass, what its
     vision tower holds of each wall photo (768 numbers, `vectors.npz`), and a ridge classifier on those answers
     three questions. Of a wall: is the photo the wall's own (rule 11's `own`). Of a building: its kind; whether a
-    trim frames its windows. Each answer has a margin, and the margin from which the held-back fifth of the read
+    trim frames its windows. A fourth is asked of a building's measured colour (rules 1 to 3): which palette
+    facade a reading would have given it. Each answer has a margin, and the margin from which the held-back fifth of the read
     buildings was answered rightly nine times in ten is kept with the model (`reader.sure_at`): an answer is
     *sure* from there, and some answers never are.
     A building with a reading of its own keeps it. Of the others: a seen wall the reader is sure is not its own
@@ -94,6 +95,11 @@ the boxes are not sharp enough to tell a 25 cm frame from the wall beside it.
     commonest in the readings, right about six times in ten). The trim's colour, bands, corner stones, shutters,
     balconies and the ground storey the reader cannot tell (tried: no better than the commonest answer, or never
     sure); they are not drawn on such a building.
+    The colour of a building that was never read is the reader's, of its measure (`front_by: reader`), in place
+    of rule 5's nearest plain render: that rule took a wall in shade for concrete (on the test area's 869 read
+    buildings right 21 times in 100, and far from the read colour 35 times; plain white everywhere would be right
+    36 times). The reader is right 50 times in 100 and far off 13 times: white, ivory and beige are close, and it
+    mistakes them for one another. A colour read on fewer than fifteen buildings is no answer of its own.
     The model is `v2/data/structures/fronts_reader.npz`, made by `python -m v2.data.scene.reader train test`
     after the test area's `scene_wall_photos`; it holds the test's figures (`about`).
 

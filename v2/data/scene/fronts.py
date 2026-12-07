@@ -366,8 +366,15 @@ def as_seen(b, seen, rec, p, palette):
 KINDS = ("house", "modern", "glazed", "historic", "blank")
 
 
-def decide(b, measured, reading, p, palette, cen=None):
-    """Rule 6 for one building: its record of fronts.json, or None where neither the reading nor the measure says."""
+def read_front(reading, p):
+    """The palette facade of a reading's colour word, or None where it is none of the classes."""
+    name = p["read_as"].get(str(reading.get("front")), "facade_" + str(reading.get("front")))
+    return name if name in p["classes"] else None
+
+
+def decide(b, measured, reading, p, palette, cen=None, models=None):
+    """Rule 6 for one building: its record of fronts.json, or None where neither the reading nor the measure says.
+    models: the reader on the laptop (reader.load()), asked the colour of a building nobody read."""
     blank = {"kind": None, "shutters": None, "floors": None, "ground_m": None, "floor_m": None, "bay_m": None,
              "window": None, "form": None}
     out = dict(measured or {})
@@ -403,8 +410,12 @@ def decide(b, measured, reading, p, palette, cen=None):
         if reading.get("form") in p["forms"]:
             out["form"], out["window"] = reading["form"], p["forms"][reading["form"]]
         return out
-    if measured:             # never on a sheet: how light its walls are, among the plain renders (shade is no paint)
-        out.update({"front": nearest(measured["true"], p["measure_classes"], palette), "source": "measured", **blank})
+    if measured:             # never on a sheet: the colour the reader on the laptop gives its measure (rule 13);
+        from v2.data.scene.reader import ask, colour_features      # without a reader, the plain render nearest to it
+        name = ask(models or {}, "front", colour_features(measured))[0]
+        out.update({"front": name or nearest(measured["true"], p["measure_classes"], palette), "source": "measured", **blank})
+        if name:
+            out["front_by"] = "reader"
         return out
     return None
 
@@ -487,7 +498,7 @@ def build(ctx):
     for name, m in photos[0].items():
         best.setdefault(m["building"], name)
     for bi, b in enumerate(blds):
-        rec = decide(b, M.get(b["id"]), R.get(b["id"]), p, pal, np.array(fps[bi].centroid.coords[0]))
+        rec = decide(b, M.get(b["id"]), R.get(b["id"]), p, pal, np.array(fps[bi].centroid.coords[0]), RD)
         st, own = ST.get(b["id"]), {}
         if b["id"] in S and (rec or {}).get("kind") != "blank":
             # a wall whose photo shows what stood in front of it is not seen: the reading of the dressings says so,
@@ -511,6 +522,7 @@ def build(ctx):
     counts["styled_by_reader"] = sum(1 for v in out.values() if (v.get("style") or {}).get("by") == "reader")
     counts["framed_by_reader"] = sum(1 for v in out.values() if (v.get("style") or {}).get("by") == "reader" and v["style"]["frames"])
     counts["kinds_by_reader"] = sum(1 for v in out.values() if v.get("kind_by") == "reader")
+    counts["fronts_by_reader"] = sum(1 for v in out.values() if v.get("front_by") == "reader")
     counts["seen"] = sum(1 for v in out.values() if v.get("wall_windows"))
     counts["seen_walls"] = sum(len(v.get("wall_windows", {})) for v in out.values())
     counts["seen_windows"] = sum(len(w["windows"]) for v in out.values() for w in v.get("wall_windows", {}).values())
