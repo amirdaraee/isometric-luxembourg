@@ -6017,6 +6017,30 @@ pediments over the entrance floor's heads, a stone base on the lower street.
 - The detector does not tell an arched opening from one under a pediment; arches are not drawn on houses.
 - Pediments are drawn only where a building's own entry says so.
 - Balconies are read (31 buildings) and not drawn.
-- The Hôtel de Ville's stair and lions are not modelled; its front faces away in the first view direction.
+- The Hôtel de Ville's stair is not modelled (its two lions stand, as monuments); its front faces away in the
+  first view direction.
 - A column the detector adds or loses shows as one window too many or too few on a wall.
-- The centre and the three turned views are not rebuilt.
+- The centre is not rebuilt. The three turned views of the test area were, the same night (section 61).
+
+## 61. A wall out of the sun keeps its colour (7 Dec 2026)
+
+The three turned views of the test area were built after section 60 (44 of 44 stages each, 54 minutes each with two
+workers). The Hôtel de Ville's front shows in the third of them (`heading=2`), and was held against the owner's
+photograph: seven columns of framed windows in two storeys, flat heads on the upper row, pediments on the entrance
+floor, the storey band, the toothed corner stones, the cornice on its dentils, the two lions before it. What the
+photograph has and the map has not: the stair, the door in the middle bay, the chimneys and skylights.
+
+One thing was wrong, and not only there. The front faces north-east: after about ten in the morning it is out of
+the sun, and it was drawn beige. The light on an upright wall out of the sun (`sun.wall_shade`, section 36.2) was
+warm, 1.15, 1.07, 0.96 of the ambient, chosen when the walls' colours were a cartoon's and a warm shade made them
+friendlier. With the walls' colours taken from the wall photos, that light undid the reading: a white front
+(247, 243, 233) came out at 163, 149, 128, and the beige and ivory fronts beside it within a few steps of the same
+colour. A whole street seen from its shaded side was one tan.
+
+`sun.wall_shade` is now 1.2, 1.17, 1.12: the tint of the day's sun itself (a white surface lit 1.20, 1.17, 1.10),
+a little lighter than before. The white front out of the sun is 172, 165, 151: a white wall in shade, and unlike
+its beige neighbour. Tried in the viewer on the square before it and on the streets south of it, against the old
+value and against 1.1, 1.08, 1.05 (as neutral, but darker: the walls went grey).
+
+The setting is read by the viewer only, but it lies in the light's `sun` group, which the tile stages are keyed on
+(for `sun.wrap`): the four views of the test area were built again for it, their tiles the same as before.
