@@ -10,6 +10,15 @@ Chosen by `params.json` art.method (or `V2_ART`); each method builds into its ow
   some buildings where they fit the wall; doors with panels and a fanlight; garage doors; shop fronts with glazing
   bars and a striped awning band. All of it computed per pixel from the pixel's place on its surface, so it is fixed
   to the 3D model; ink outlines where surfaces meet.
+- **A, fronts as the photos show them (6 Dec 2026, the owner of the first build of the centre: "most of the
+  buildings are the same", "I want a true to reality design"; spec [`fronts.md`](fronts.md)):** a building whose
+  front was read off the state model's wall photos has that facade colour (six more palette facades for what the
+  photos show and the cartoon's thirteen lacked: ivory, beige, concrete, slate, dark, brick). A modern or a glazed
+  front is drawn plain: glazing in a thin dark frame (`frame_modern`) with one upright bar where the pane is wide,
+  no stone surround, sill, cornice lines, quoins, banded ground floor or shutters, and a thin coping for an eave
+  cornice. A historic front in yellow sandstone is ashlar. Shutters as seen; where the photos cannot tell (most
+  houses), the old rule's 45% of houses. The floor cornices follow each wall's own storey heights. A building of
+  `landmark_styles.json` and every place of worship keep their own entries.
 - **A, richer (phase 3, after gate G2 chose A):** every building in its own tone of its colour; 13 facade colours
   and 7 roof colours; coursed ashlar on stone buildings, a banded ground floor on some rendered ones, a faint mottle
   on render; a stone surround with a lintel, keystone and sill round every window and a surround and lintel round

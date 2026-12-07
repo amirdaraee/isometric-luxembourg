@@ -391,6 +391,14 @@ class Scene:
         return load_roofs(self.part("roofs"))
 
     @cached_property
+    def fronts(self):
+        """{building id: its front as the wall photos show it} (scene/fronts.py); empty in a scene built without it."""
+        from v2.data.scene.fronts import load_fronts
+        if "fronts" not in self.index["parts"]:
+            return {}
+        return load_fronts(self.part("fronts"))["buildings"]
+
+    @cached_property
     def groundcover(self):
         """The photo's vegetated ground as a grid (scene/groundcover.py), or None in a scene built without it."""
         from v2.data.scene.groundcover import load_grid

@@ -32,7 +32,7 @@ def _with(base, *keys):
 
 
 def graph() -> Graph:
-    from v2.data.scene import buildings, entrances, facades, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
+    from v2.data.scene import buildings, entrances, facades, fronts, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
     from v2.data.fetch import city_trees, city_works, monuments as fetch_monuments, worship as fetch_worship
     from v2.checks import data_checks as dc, repo_checks as rc
     from v2.build import report
@@ -72,8 +72,12 @@ def graph() -> Graph:
         Stage("scene_water", water.build, deps=("fetch_osm_ground",), code=GEO, doc="water polygons and river lines"),
         Stage("scene_buildings", buildings.build, deps=("scene_terrain",), params=_p("buildings"), raw=bati, code=GEO,
               doc="ACT LoD2 buildings: id, roof shape, heights, footprint, walls, mesh"),
+        Stage("scene_fronts", fronts.build, deps=("scene_buildings",), params=_p("fronts"),
+              raw=lambda area: bati(area) + [REPO / "v2/data/structures/fronts_read.json", REPO / "v2/config/palette.json"],
+              code=GEO + ("v2.data.scene.buildings", "v2.data.scene.facades"),
+              doc="each building's front as the state model's wall photos show it: colour, kind, storeys, windows"),
         Stage("scene_facades", facades.build, deps=("scene_buildings", "scene_transport", "fetch_osm_pois", "fetch_osm_worship",
-                                                     "scene_places", "scene_terrain"), params=_p("facades"),
+                                                     "scene_places", "scene_terrain", "scene_fronts"), params=_p("facades"),
               code=GEO + ("v2.data.scene.entrances", "v2.data.scene.worship", "v2.data.scene.church", "v2.data.scene.landmarks"),
               raw=lambda area: [REPO / "v2/data/structures/landmark_styles.json",
                                 REPO / "v2/data/structures/worship_exceptions.json",
@@ -106,7 +110,7 @@ def graph() -> Graph:
               doc="GTFS trams and trains matched onto the rail graph, buses onto the roads"),
         Stage("scene", scene.build, deps=("scene_terrain", "scene_water", "scene_buildings", "scene_facades", "scene_trees",
                                           "scene_places", "scene_transport", "scene_structures", "scene_transit",
-                                          "scene_groundcover", "scene_roofs"),
+                                          "scene_groundcover", "scene_roofs", "scene_fronts"),
               code=GEO + CAM, doc="the scene index: every part, its files, counts and extent"),
     ]
     # ---------------------------------------------------------------- checks (gates)

@@ -57,6 +57,26 @@ crafts and commercial amenities (`fetch_osm_pois`). Parameters: `params.json` fa
     nothing else; F27 how many (report). A dormer's window is a rectangle whatever the dormer's shape; round and
     arched dormers are not told apart.
 
+## Fronts as the photos show them (owner, 6 Dec 2026: "I want a true to reality design")
+
+Code: `v2/data/scene/fronts.py` (the reading, spec [`fronts.md`](fronts.md)) and `facades.layout`. A building whose
+front was read off the state model's wall photos brings its own numbers to rules 3 to 5:
+
+- **Storeys.** `ground_m` and `floor_m` in place of 3.6 and 3.0 m: the storeys counted on one wall, fitted into that
+  wall's eave height (the ground floor as high as the rule's, or as the other storeys where those are higher).
+- **Bays.** `bay_m`, the counted wall's length over its windows in one storey: a wall L long gets round(L / bay_m)
+  windows, centred as before.
+- **Windows.** The size of the form read: small 0.9 × 1.2, tall 1.1 × 1.8, wide 1.8 × 1.45, band 2.6 × 1.5 m (a band
+  runs from bay to bay). A tall window grows with a high storey (0.5 × the storey − 0.3 m). A window never stands
+  higher than its storey holds. A glazed front's glass runs from post to post and from a 0.55 m sill to 1 m under
+  the next floor.
+- **No windows** on a front read as blank (a shed, a garage, a bare wall).
+- **No rule shop fronts** (rule 9) on a front read as historic: a town hall on a shopping street has no shops. OSM's
+  own shops (rule 8) stay.
+
+Each wall's record names the storey heights it was laid out with (`ground_m`, `floor_m`), which the art's floor
+cornices follow.
+
 ## Places of worship (owner's decision, 13 Nov 2026: "Fix facades first")
 
 Code: `v2/data/scene/worship.py` (which buildings), `v2/data/scene/facades.py` (`join_walls`, `church_layout`),
