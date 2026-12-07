@@ -5821,3 +5821,110 @@ viewer tests 75. Two runs failed before it: the windows alone on the detector (5
   section. They are not rebuilt: the centre, which holds the whole test area, is built in all four directions next.
 - The gate has no openings at all; its few real ones would need to be placed by hand from photographs.
 - The flag shows only in a build that has the Place de la Constitution's bastion.
+
+## 59. The centre's first build, and fronts as the wall photos show them (6 and 7 Dec 2026)
+
+Specs: [fronts](specs/fronts.md), [facades](specs/facades.md) ("Fronts as the photos show them"),
+[scene](specs/scene.md) ("Fronts"), [layer 5](specs/layer-05-buildings.md).
+
+### 59.1 The centre's first build
+
+The centre (4.49 km², seven quarters and the test area, 9,461 buildings) was built in its first direction.
+
+- **The machine.** The first run used every core and most of the memory of the owner's laptop ("try to leave some
+  resources on my computer for me as well"). Builds now run at low priority with one or two workers
+  (`V2_WORKERS`), and after a stopped build the pool's orphaned workers are looked for and ended.
+- **A tile draws from its own part of a mesh.** Each tile projected every corner of every mesh of the area: three
+  quarters of a tile's time in the test area, and growing with the area. A mesh now keeps its triangles' pixel
+  boxes in a 512 px grid (`MeshIndex`). The tiles are the same bit for bit; bare trees 0.41 → 0.09 s a tile,
+  buildings 0.43 → 0.19 s.
+- **A big bare slope under a rock face is the face.** The railway's stone-clad embankment east of the Pulvermühl
+  viaduct was drawn as a hatched meadow; steep ground the photo shows bare, joined to a face and 1,500 m² or more,
+  is now part of the face (`cliffs.bare_slopes`).
+- **The viewer's title** names the release's own area.
+
+### 59.2 The owner's review
+
+The owner, of the centre: "most of the buildings are the same from what I can see", "you have to be able to
+recreate the exact building architectures", "the hotel de ville building is white and not like this at all", "I want
+a true to reality design". Five places were named: two glass office buildings on the Boulevard Royal drawn as
+rendered houses with shutters, a corner building with slate drawn down its wall, the Hôtel de Ville in ochre with
+shop fronts, a tower in the park.
+
+The cause is one rule for every wall (layer 5, A): a colour by the building's id out of thirteen, storeys of 3.6 and
+3.0 m, a window every 2.7 m, shutters on 45% of houses. Only the roofs and the forty-odd landmarks came from
+evidence.
+
+**A wrong answer, corrected.** The owner was first told that the state's 3D model holds nothing about walls. That
+was checked against v2's parsed records only. The download itself holds a photo for every wall: 29,554 sheets of
+aerial photos and, for each wall polygon, its place on a sheet (CityGML `ParameterizedTexture`). v1 rendered with
+them; v2 had read only the shapes. 93% of the commune's walls have one; in the test area 25,888 of 26,347.
+
+### 59.3 What the photos can tell
+
+About 10 cm a pixel, from the air. A large clear wall (the Hôtel de Ville, an office tower) reads well. An ordinary
+house front is 60 to 100 pixels wide and blurred. A wall with a building close before it shows that building's roof,
+a tree or a yard instead. Shade is blue-grey.
+
+- Finding windows by code (dark rows and columns) failed even on clear walls.
+- Measuring a colour by code is hazy (median saturation 0.04) and calls shaded walls blue (103 buildings in a first
+  try). It is kept as a fallback, and only between plain renders.
+- OSM does not help: of the centre's 9,461 buildings, 8 have a material, 8 a colour, 1,511 a number of levels.
+- No open oblique imagery or textured mesh of the city was found.
+
+### 59.4 The fronts stage
+
+`scene_fronts` (`v2/data/scene/fronts.py`): each wall's photo is straightened into the wall's frame, the walls that
+were open to the camera are kept, and the best three walls of each building go on sheets, six buildings a sheet. A
+vision model reads each building into fixed words: front (a palette facade), kind (house, modern, glazed, historic,
+blank), storeys, the windows across one storey of a named wall, their form, shutters, and whether it is sure. The
+readings are kept in `v2/data/structures/fronts_read.json`.
+
+As for the roofs, a photo classes and counts and is never a colour or a picture: a wall still gets a palette colour
+and the layout's rectangles.
+
+What follows:
+- **Layout.** Storeys fitted into the eave height of the wall they were counted on (a ground floor of 3.6 m or an
+  equal share when the storeys are tall), the bay from the named wall's length over its windows, the window's size
+  from its form. A glazed front has glass from post to post. A front read as blank has no windows. The rule's shop
+  fronts are taken off a historic front.
+- **Art.** The read colour; modern and glazed fronts with plain glazing in thin dark frames and no surrounds,
+  cornices, quoins or shutters; ashlar on a historic front in sandstone. A read "cream" is a new, paler
+  `facade_ivory`: the palette's cream was too yellow for it. Six more facades: ivory, beige, concrete, slate, dark,
+  brick.
+- Landmarks with their own entry and places of worship keep it.
+
+### 59.5 The test area
+
+| | buildings |
+|---|---|
+| in the area | 1,241 |
+| put on sheets (182 sheets) | 1,089 |
+| read and sure | 863 |
+| read, not sure: the colour only | 226 |
+| by measure | 94 |
+| no front: the old rule | 58 |
+| storeys believed | 664 |
+| windows across believed | 811 |
+
+Fronts: white 359, ivory 266, beige 212, grey 144, concrete 64, brick 35, sandstone 33, pale yellow 17, pink 12,
+dark 12, rose 11, slate 8, others 10. Kinds among the sure: house 663, modern 123, historic 57, blank 12, glazed 8.
+
+The Hôtel de Ville is now ivory, three tall storeys, seven tall windows across, no shop fronts.
+
+The reading was done by eight readers in the working session, about 150,000 tokens each: 1.2 million tokens for
+1,089 buildings. The centre has about eight times as many.
+
+The whole test area was rebuilt in its first direction (43 stages). Tests: 306 pass.
+
+### 59.6 Limits and open points
+
+- **Shutters** cannot be told at this sharpness: unknown for 756 of the 863. Houses keep the old rule (45%).
+- **Doors and shop fronts** stand on the rule's bays, and ground floors are often hidden in the photos.
+- **Colour is coarse**: white, cream, beige, grey, sandstone, brick or a strong paint. Ornament is not read.
+- The town is mostly white, cream and beige, as it is; the buildings now differ by storeys, windows and kind more
+  than by colour.
+- The corner building whose slate runs down its wall: the 3D model stores that sloping surface as roof. Not solved.
+- The Boulevard Royal's glass buildings lie outside the test area: they change when the centre is read.
+- The centre and the three turned views are not rebuilt with fronts. The centre in the viewer is the old rule's.
+- From before: station canopies, footbridge arches, ink specks, hatching on steep ground.

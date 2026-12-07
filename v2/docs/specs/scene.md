@@ -209,6 +209,13 @@ Not known: whether the photo's roofs are moved off their footprints by the build
 stated to be a true orthophoto). The inset and the median guard against it; on the 40 warmest roofs looked at, the
 footprint's centre lay on the roof.
 
+## Fronts (`scene_fronts`)
+
+Each building's walls as the state model's own photos show them: the facade colour, the kind of front, the storeys
+and the spacing and form of the windows (the owner, 6 Dec 2026: "I want a true to reality design"). Spec:
+[`fronts.md`](fronts.md). The layout (`scene_facades`) and the art read it; a building with no front here is drawn
+by the rule, as every building was before.
+
 ## Places (`scene_places`)
 v1's 129 landmark cards and 1,035 places, streets and pins, from v1 pixels back to LUREF by the ray inversion on
 v1's own terrain (camera.md), then given the LiDAR 2024 height and v2 pixels; v1 pixels are kept for links.

@@ -357,6 +357,19 @@ class Renderer:
             green = vegetated(gc, float(T["e0"]) + (jj + 0.5) * step, float(T["n0"]) + (ii + 0.5) * step)
             strip[ii[green], jj[green]] = False
         zone = face | strip
+        # a big bare steep slope that runs on from a face is the face (cliffs.bare_slopes): the photo's reading again
+        if gc is not None:
+            from v2.data.scene.groundcover import vegetated
+            ii, jj = np.nonzero((np.asarray(T["slope"], float) >= params()["terrain"]["steep_deg"]) & ~zone)
+            ee, nn = float(T["e0"]) + (jj + 0.5) * step, float(T["n0"]) + (ii + 0.5) * step
+            seen = np.load(self.scene.part("groundcover") / "groundcover.npz")["photo"] > 0      # where the photo is
+            gi, gj = (np.round(a).astype(int) for a in gc.ij(ee, nn))
+            ok = (gi >= 0) & (gi < seen.shape[0]) & (gj >= 0) & (gj < seen.shape[1])
+            ok[ok] = seen[gi[ok], gj[ok]]
+            bare = np.zeros(zone.shape, bool)
+            bare[ii, jj] = ok & ~vegetated(gc, ee, nn)
+            more = cliffs.bare_slopes(zone, bare, step)
+            zone, face = zone | more, face | more
         low = cliffs.tall_faces(zone, face & (cliffs.face_height(T["mnt"], step) < cliffs.LOW_FACE_M), step)
         r = max(int(round(cliffs.ZONE["wall_reach_m"] / step)), 1)
         yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
@@ -601,10 +614,8 @@ class Renderer:
         if len(W3["T"]):
             zb = np.full((H, W), np.inf)
             tb = np.full((H, W), -1, np.int64)
-            px, py, dd = project(W3["V"][:, 0], W3["V"][:, 1], W3["V"][:, 2])
-            P = np.column_stack([px - tile.px0, py - tile.py0])
-            sel = self._tris_in_tile(P, W3["T"], tile)
-            raster_tris(P, dd - 0.15, W3["T"][sel], W, H, zb, tb)   # 15 cm towards the camera: on the terrain step
+            sel, P, dd, Tl = self._mesh_in_tile(W3, tile)
+            raster_tris(P, dd - 0.15, Tl, W, H, zb, tb)             # 15 cm towards the camera: on the terrain step
             got = tb >= 0
             tsel = sel[tb[got]]
             near = zb[got] < depth[got] + 1.0          # a wall stands on a step the 0.5 m terrain rounds off
@@ -613,9 +624,10 @@ class Renderer:
             near &= ~self.rock_at(t)[0][got]
             gi = np.flatnonzero(got.ravel())[near]
             tt = tsel[near]
-            nrm, _ = G.tri_normals(W3["V"], W3["T"])
+            nrm, _ = G.tri_normals(W3["V"], W3["T"][sel])
+            nrm = nrm[tb[got][near]]
             cols = np.array([colour_of(c) for c in W3["col_keys"]])
-            nn = nrm[tt] * np.sign(-(nrm[tt] @ VIEW))[:, None]
+            nn = nrm * np.sign(-(nrm @ VIEW))[:, None]
             # the faces' stone: coursed masonry on built walls, bedded rock on cliffs and embankments (from each
             # pixel's place on the face); the top band stays ink
             from v2.layers.common import unproject
@@ -987,19 +999,17 @@ class Renderer:
         # bridge decks, with their own depth; their surface from the deck canvas at the deck point's (u, f)
         D = self.decks
         if len(D["T"]):
-            px, py, dd = project(D["V"][:, 0], D["V"][:, 1], D["V"][:, 2])
-            P = np.column_stack([px - tile.px0, py - tile.py0])
-            sel = self._tris_in_tile(P, D["T"], tile)
+            sel, P, dd, Tl = self._mesh_in_tile(D, tile)
             if len(sel):
                 zb = np.full((H, W), np.inf)
                 tb = np.full((H, W), -1, np.int64)
-                raster_tris(P, dd, D["T"][sel], W, H, zb, tb)
+                raster_tris(P, dd, Tl, W, H, zb, tb)
                 got = tb >= 0
                 if got.any():
                     tt = sel[tb[got]]
                     rr, cc = np.nonzero(got)
                     cx, cy = cc + 0.5, rr + 0.5
-                    wts = bary(P, D["T"], tt, cx, cy)
+                    wts = bary(P, Tl, tb[got], cx, cy)
                     Vt = D["V"][D["T"][tt]]
                     wp = (wts[..., None] * Vt).sum(1)
                     c = cam()
@@ -1027,28 +1037,28 @@ class Renderer:
                     idv[hu & (cid > 0)] = cid[hu & (cid > 0)]
                     ids.reshape(-1)[gi] = idv
                     depth.reshape(-1)[gi] = zb.reshape(-1)[gi]
-                    nrm, _ = G.tri_normals(D["V"], D["T"])
-                    nn = nrm[tt[use]] * np.sign(-(nrm[tt[use]] @ VIEW) + 1e-12)[:, None]   # the side seen
+                    nrm, _ = G.tri_normals(D["V"], D["T"][sel])
+                    nrm = nrm[tb[got][use]]
+                    nn = nrm * np.sign(-(nrm @ VIEW) + 1e-12)[:, None]                     # the side seen
                     normal.reshape(-1, 3)[gi] = nn
                     k.reshape(-1)[gi] = 2
         # tunnel portals: dark arch faces where they face the camera
         Pm = self.portals
         if len(Pm["T"]):
-            px, py, dd = project(Pm["V"][:, 0], Pm["V"][:, 1], Pm["V"][:, 2])
-            P = np.column_stack([px - tile.px0, py - tile.py0])
-            nrm, _ = G.tri_normals(Pm["V"], Pm["T"])
-            sel = self._tris_in_tile(P, Pm["T"], tile)
+            sel, P, dd, Tl = self._mesh_in_tile(Pm, tile)
             if len(sel):
+                nrm, _ = G.tri_normals(Pm["V"], Pm["T"][sel])
                 zb = np.full((H, W), np.inf)
                 tb = np.full((H, W), -1, np.int64)
-                raster_tris(P, dd, Pm["T"][sel], W, H, zb, tb)
+                raster_tris(P, dd, Tl, W, H, zb, tb)
                 got = tb >= 0
                 tt = sel[tb[got]]
                 near = zb[got] < depth[got]
                 gi = np.flatnonzero(got.ravel())[near]
                 rgb.reshape(-1, 3)[gi] = np.round(pal("ink", "line")).astype(np.uint8)
                 depth.reshape(-1)[gi] = zb.reshape(-1)[gi]
-                nn = nrm[tt[near]] * np.sign(-(nrm[tt[near]] @ VIEW))[:, None]
+                nrm = nrm[tb[got][near]]
+                nn = nrm * np.sign(-(nrm @ VIEW))[:, None]
                 normal.reshape(-1, 3)[gi] = nn
                 k.reshape(-1)[gi] = 3
                 ids.reshape(-1)[gi] = (Pm["obj"][tt[near]].astype(np.uint32) + 1) << 8 | CLASS["portal"]
@@ -1056,11 +1066,15 @@ class Renderer:
         return out
 
     # ---------------------------------------------------------------- meshes (layers 5 and 6 placeholders)
-    def _tris_in_tile(self, P, T, tile):
-        x = P[T, 0]
-        y = P[T, 1]
-        s = tile.size
-        return np.flatnonzero((x.max(1) >= 0) & (x.min(1) < s) & (y.max(1) >= 0) & (y.min(1) < s))
+    def _mesh_in_tile(self, M, tile):
+        """The part of mesh M a tile sees: (sel, P, dd, T). sel: the rows of M["T"] whose pixel box is on the tile,
+        in rising order; P, dd: the tile-frame pixel coordinates and the view depths of the corners they use; T:
+        those triangles as rows of P (T[i] is M["T"][sel[i]]). See MeshIndex."""
+        idx = self.__dict__.setdefault("_mesh_index", {})
+        got = idx.get(id(M))
+        if got is None or got[0] is not M:
+            got = idx[id(M)] = (M, MeshIndex(M))
+        return got[1].on(tile)
 
     def _mesh_layer(self, tile, meshes, outline=True, shader=None) -> LayerTile:
         """Rasterise meshes (dicts from geometry) with flat palette colours (albedo, no light) and ink outlines
@@ -1075,13 +1089,11 @@ class Renderer:
         for mi, M in enumerate(meshes):
             if not len(M["T"]):
                 continue
-            px, py, dd = project(M["V"][:, 0], M["V"][:, 1], M["V"][:, 2])
-            P = np.column_stack([px - tile.px0, py - tile.py0])
-            sel = self._tris_in_tile(P, M["T"], tile)
-            nrm, _ = G.tri_normals(M["V"], M["T"])
+            sel, P, dd, Tl = self._mesh_in_tile(M, tile)
+            nrm, _ = G.tri_normals(M["V"], M["T"][sel])
             if len(sel):
                 bias = M.get("bias")
-                raster_tris(P, dd, M["T"][sel], W, H, zb, tb, tri_offset=off,
+                raster_tris(P, dd, Tl, W, H, zb, tb, tri_offset=off,
                             bias=None if bias is None else bias[sel])
             colours = np.array([colour_of(c) for c in M["col_keys"]])
             biases.append(np.zeros(len(sel)) if M.get("bias") is None else M["bias"][sel])
@@ -1090,7 +1102,7 @@ class Renderer:
             cols.append(colours[M["col"][sel]])
             cls.append(M["cls"][sel])
             obj.append(M["obj"][sel])
-            nrms.append(nrm[sel])
+            nrms.append(nrm)
             src.append(np.column_stack([np.full(len(sel), mi), sel]))
             off += len(sel)
         if off == 0:
@@ -1432,6 +1444,71 @@ class Renderer:
     # ---------------------------------------------------------------- dispatch
     def layer(self, name, tile) -> LayerTile:
         return getattr(self, name)(tile)
+
+
+# ------------------------------------------------------------------------------------------------ meshes
+class MeshIndex:
+    """Which triangles of a mesh a tile sees, without going over the whole mesh for each tile.
+
+    A mesh holds a whole area's geometry (every tree's limbs, every building's walls) and a tile sees a few
+    thousandths of it. Until 6 Dec 2026 each tile projected every corner of the mesh, took every triangle's normal
+    and tested every triangle's box: three quarters of a tile's time in the test area (1.6 km2), and a time that
+    grew with the area (the centre, 4.5 km2: 1.1 s a tile of bare trees for the test area's 0.4 s).
+
+    The index is made once per mesh: each triangle's pixel box (in whole pixels, a pixel wider than it is: float32
+    holds that exactly), and for each cell of a 512 px grid the triangles whose box is in it. A tile takes the
+    triangles of its cells, drops those whose box misses it, projects the corners of the rest and tests them as
+    before. The values are the ones the whole mesh's projection gave: the same triangles in the same order, the
+    same coordinates."""
+    CELL = 512
+
+    def __init__(self, M):
+        self.M = M
+        V, T = M["V"], M["T"]
+        px, py, _ = project(V[:, 0], V[:, 1], V[:, 2])
+        x, y = px[T], py[T]
+        box = np.column_stack([np.floor(x.min(1)) - 1, np.ceil(x.max(1)) + 1,
+                               np.floor(y.min(1)) - 1, np.ceil(y.max(1)) + 1])
+        box[~np.isfinite(box).all(1)] = (0, -1, 0, -1)             # a triangle with no place is in no cell
+        self.box = box.astype(np.float32)
+        c = np.floor(box / self.CELL).astype(np.int64)             # its cells: columns c[0]..c[1], rows c[2]..c[3]
+        nx, ny = np.maximum(c[:, 1] - c[:, 0] + 1, 0), np.maximum(c[:, 3] - c[:, 2] + 1, 0)
+        reps = nx * ny
+        self.c0 = int(c[:, 0].min()) if len(c) else 0
+        self.r0 = int(c[:, 2].min()) if len(c) else 0
+        self.nc = int(c[:, 1].max()) - self.c0 + 1 if len(c) else 0
+        self.nr = int(c[:, 3].max()) - self.r0 + 1 if len(c) else 0
+        tri = np.repeat(np.arange(len(T)), reps)
+        j = np.arange(len(tri)) - np.repeat(np.cumsum(reps) - reps, reps)
+        nxr = np.maximum(np.repeat(nx, reps), 1)
+        key = (np.repeat(c[:, 2], reps) + j // nxr - self.r0) * self.nc + np.repeat(c[:, 0], reps) + j % nxr - self.c0
+        order = np.argsort(key, kind="stable")
+        self.tri = tri[order].astype(np.int32)
+        self.ptr = np.searchsorted(key[order], np.arange(self.nr * self.nc + 1))
+
+    def on(self, tile):
+        s, C = tile.size, self.CELL
+        a0 = max(int(np.floor((tile.px0 - 2) / C)) - self.c0, 0)
+        a1 = min(int(np.floor((tile.px0 + s + 2) / C)) - self.c0, self.nc - 1)
+        b0 = max(int(np.floor((tile.py0 - 2) / C)) - self.r0, 0)
+        b1 = min(int(np.floor((tile.py0 + s + 2) / C)) - self.r0, self.nr - 1)
+        none = np.zeros(0, np.int64), np.zeros((0, 2)), np.zeros(0), np.zeros((0, 3), np.int64)
+        if a0 > a1 or b0 > b1:
+            return none
+        cand = np.unique(np.concatenate([self.tri[self.ptr[r * self.nc + a0]:self.ptr[r * self.nc + a1 + 1]]
+                                         for r in range(b0, b1 + 1)])).astype(np.int64)
+        b = self.box[cand]
+        cand = cand[(b[:, 1] >= tile.px0) & (b[:, 0] <= tile.px0 + s) & (b[:, 3] >= tile.py0) & (b[:, 2] <= tile.py0 + s)]
+        if not len(cand):
+            return none
+        vs, inv = np.unique(self.M["T"][cand], return_inverse=True)
+        V = self.M["V"][vs]
+        px, py, dd = project(V[:, 0], V[:, 1], V[:, 2])
+        P = np.column_stack([px - tile.px0, py - tile.py0])
+        T = inv.reshape(-1, 3)
+        x, y = P[T, 0], P[T, 1]
+        ok = (x.max(1) >= 0) & (x.min(1) < s) & (y.max(1) >= 0) & (y.min(1) < s)
+        return cand[ok], P, dd, T[ok]
 
 
 # ------------------------------------------------------------------------------------------------ crowns

@@ -39,6 +39,13 @@ Windows are known positions, straight by construction (PLAN_V2 section 6). For e
   9. Fortifications (rule 36; the owner's review note of 4 Dec 2026). A building entered in
      v2/data/structures/landmark_styles.json with kind "fortification" (a gate or a tower of the walls) is no house:
      its walls keep none of the rule's windows, doors or shop fronts ("no_windows": "fortification").
+ 10. Fronts as the photos show them (the owner, 6 Dec 2026: "I want a true to reality design"). The state model
+     has a photo of every wall; fronts.py reads from them, per building, the storeys, the spacing and the form of
+     the windows. Where a building has them, rules 3 and 4 take the storey heights (ground_m, floor_m), the bay
+     (bay_m: the wall gets round(L / bay_m) windows) and the window's size from there; a glazed front's glass runs
+     from post to post and from a low sill to the slab; a front with no window in its photos gets none; a grand
+     (historic) front gets no shop fronts by the shopping-street rule (OSM's own shops stay). A wall's record names
+     the storey heights used ("ground_m", "floor_m"), for the art's floor lines.
 Output facades.json: per wall {building, wall id, base [e, n, z] x 2, normal [e, n], length, height, floors, bays,
 party, windows: [[u0, v0, u1, v1], ...]}; a church's walls also "worship" (the head of its windows) and "house_rule"
 (what the house rule had given the wall: see `build`), its joined walls "merged", windows with their kind
@@ -97,26 +104,46 @@ def eave_height(poly: Polygon, L: float) -> float:
     return min(tops) if tops else 0.0
 
 
-def layout(poly, L, H, p):
-    """The window rectangles (u0, v0, u1, v1) of one wall."""
-    if H >= p["ground_floor_m"]:
-        floors = 1 + int(math.floor((H - p["ground_floor_m"]) / p["floor_m"] + 0.35))
+def layout(poly, L, H, p, seen=None):
+    """The window rectangles (u0, v0, u1, v1) of one wall. `seen`: the building's front as its photos show it
+    (fronts.py; rule 10): its storey heights, its windows' spacing and size in place of the rule's."""
+    seen = seen or {}
+    gf, fm = seen.get("ground_m") or p["ground_floor_m"], seen.get("floor_m") or p["floor_m"]
+    if H >= gf:
+        floors = 1 + int(math.floor((H - gf) / fm + 0.35))
     else:
         floors = 1
     floors = max(1, min(p["max_floors"], floors))
+    ww, wh = seen.get("window") or (p["window_w_m"], p["window_h_m"])
+    if seen.get("floor_m") and seen.get("form") == "tall":     # tall windows grow with a high storey (a town hall's)
+        wh = max(wh, 0.5 * fm - 0.3)
+        ww = max(ww, 0.25 * wh + 0.65)
     usable = L - 2 * p["edge_margin_m"]
-    bays = int(usable // p["bay_m"]) if usable >= p["bay_m"] else (1 if L >= p["window_w_m"] + 2 * p["inset_m"] else 0)
-    bays = max(bays, 0)
+    if seen.get("bay_m"):                      # the spacing seen: as many windows as it gives this wall
+        bays = int(round(L / seen["bay_m"])) if usable >= min(seen["bay_m"], ww + 0.4) else 0
+        bays = min(bays, int(usable // (min(ww, 0.9) + 0.3))) if usable > 0 else 0
+    else:
+        bays = int(usable // p["bay_m"]) if usable >= p["bay_m"] else 0
+    if bays <= 0:
+        bays = 1 if L >= min(ww, p["window_w_m"]) + 2 * p["inset_m"] else 0
     wins = []
     if bays:
         pitch = usable / bays if usable > 0 else L
-        lines = [0.0] + [p["ground_floor_m"] + (k - 1) * p["floor_m"] for k in range(1, floors)]
+        if seen.get("kind") == "glazed" or seen.get("form") == "band":
+            ww = pitch - (0.25 if seen.get("kind") == "glazed" else 0.12)      # glass from post to post
+        ww = min(ww, pitch - 0.25) if bays > 1 else min(ww, L - 2 * p["inset_m"] - 0.1)
+        sill = p["sill_m"]
+        if seen.get("kind") == "glazed":
+            sill, wh = 0.55, fm - 1.0                                          # glass from a low sill to the slab
+        lines = [0.0] + [gf + (k - 1) * fm for k in range(1, floors)]
         shrink = poly.buffer(-p["inset_m"], join_style=2)
-        for v in lines:
+        for i_, v in enumerate(lines):
+            top = (lines[i_ + 1] if i_ + 1 < len(lines) else v + (gf if i_ == 0 else fm))
+            h = max(0.5, min(wh, top - v - sill - 0.3))
             for i in range(bays):
                 cu = L / 2 + (i - (bays - 1) / 2) * pitch
-                r = (cu - p["window_w_m"] / 2, v + p["sill_m"], cu + p["window_w_m"] / 2, v + p["sill_m"] + p["window_h_m"])
-                if not shrink.is_empty and shrink.contains(box(*r)):
+                r = (cu - ww / 2, v + sill, cu + ww / 2, v + sill + h)
+                if ww >= 0.4 and not shrink.is_empty and shrink.contains(box(*r)):
                     wins.append([round(x, 3) for x in r])
     return floors, bays, wins
 
@@ -289,6 +316,8 @@ def build(ctx):
     p = ctx.params["facades"]
     blds = load(ctx.dep("scene_buildings"))
     fps = footprints(blds)
+    from v2.data.scene.fronts import load_fronts
+    seen_of = load_fronts(ctx.dep("scene_fronts"))["buildings"]    # rule 10: each building as its photos show it
     walls = []
     for bi, b in enumerate(blds):
         cen = np.array(fps[bi].centroid.coords[0])
@@ -330,13 +359,17 @@ def build(ctx):
             reason = "low"
         elif w["flat"] > 0.5:
             reason = "not planar"
-        floors, bays, wins = (0, 0, []) if reason else layout(w["poly"], w["L"], H, p)
+        seen = seen_of.get(w["building"]) or {}
+        if not reason and seen.get("kind") == "blank":
+            reason = "blank in the photos"
+        floors, bays, wins = (0, 0, []) if reason else layout(w["poly"], w["L"], H, p, seen)
         n_win += len(wins)
         out.append({"building": w["building"], "wall": w["wall"], "base": [[round(x, 3) for x in q] for q in w["base"]],
                     "normal": [round(float(x), 4) for x in w["n"]], "length": round(w["L"], 3), "height": round(H, 3),
                     "outline": [[round(x, 3), round(y, 3)] for x, y in w["poly"].exterior.coords] if w["poly"].geom_type == "Polygon" else [],
                     "floors": floors, "bays": bays, "party": bool(party[i]), "no_windows": reason, "windows": wins,
-                    "b": w["b"]})
+                    "ground_m": seen.get("ground_m") or p["ground_floor_m"], "floor_m": seen.get("floor_m") or p["floor_m"],
+                    "grand": seen.get("kind") == "historic", "b": w["b"]})
     # doors and shop fronts (entrances.py): OSM entrances and shops, else the street-door and commercial-street rules
     from v2.data.scene import entrances
     import json as _json
@@ -344,8 +377,20 @@ def build(ctx):
     pois = _json.loads((ctx.dep("fetch_osm_pois") / "pois.json").read_text())
     from v2.data.scene.grid import Grid
     terrain = Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt")
+    had = {i: [list(r) for r in w["windows"]] for i, w in enumerate(out) if w["grand"]}
     ds, unplaced, commercial = entrances.place(out, blds, fps, graph, pois, p,
                                                ground=lambda w, r: stands(w, r, terrain, p["on_ground"]))
+    # rule 10: a grand front has no shop fronts by the shopping-street rule: they go, and the windows they took
+    # come back where no door or shop of OSM's stands
+    for i, wins in had.items():
+        w = out[i]
+        keep = [r for r in w["shopfronts"] if not str(r[4]).startswith("rule:commercial")]
+        if len(keep) < len(w["shopfronts"]):
+            w["shopfronts"] = keep
+            taken = [r[:4] for r in list(w["doors"]) + keep]
+            w["windows"] = [r for r in wins if not any(r[0] < t[2] and t[0] < r[2] and r[1] < t[3] and t[1] < r[3] for t in taken)]
+    for w in out:
+        w.pop("grand", None)
     # places of worship (rule 6): the church rule on their walls, in place of what the house rule gave
     from v2.data.scene import church, worship
     styles = worship.load_styles()

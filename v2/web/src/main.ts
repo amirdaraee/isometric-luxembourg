@@ -42,6 +42,11 @@ async function main() {
     idx = await fetchJSON<ReleaseIndex>("index.json");
   }
   setPacked(idx.packed);
+  // the area's own name in the title (it read "test area" over the centre, 6 Dec 2026)
+  const areaName = ({ test: "test area", centre: "the centre" } as Record<string, string>)[idx.area] ?? idx.area;
+  document.title = `Isometric Luxembourg v2 (${areaName})`;
+  const h1 = document.querySelector("#panel h1");
+  if (h1) h1.textContent = `Isometric Luxembourg v2 · ${areaName}`;
   const comp = new Compositor(canvas, idx);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const size = () => comp.resize(Math.round(canvas.clientWidth * dpr), Math.round(canvas.clientHeight * dpr));

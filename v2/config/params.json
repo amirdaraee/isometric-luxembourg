@@ -25,6 +25,7 @@
  },
  "areas": {
   "test": {"terrain_step_m": 0.5, "margin_m": 150},
+  "centre": {"terrain_step_m": 0.5, "margin_m": 150},
   "commune": {"terrain_step_m": 1.0, "margin_m": 300}
  },
  "terrain": {
@@ -199,6 +200,17 @@
   "sigma_m": 5.0,
   "share": 0.35,
   "min_area_m2": 20.0
+ },
+ "fronts": {
+  "about": "What a building's walls look like, read from the state model's own wall photos (v2/data/scene/fronts.py; the owner, 6 Dec 2026: \"I want a true to reality design\"). ppm: pixels a metre of the straightened wall photo; fit_px: how far (sheet pixels) the wall's corners may lie from one affine fit. open_at_m: the distances in front of a wall that must be free of buildings; min_open: the share of them that are. top_share: the upper part of a wall that is measured. A wall is measured from min_len_m by min_height_m and min_px of photo, with less than max_green of greenery (green over red and blue by green_by). body_lo, body_hi: the wall's body, as shares of its luminance; dark_ratio: darker than this share of the body is glass. lit_share: the share (by area) of a building's measured walls, the lightest first, that give its colour. white: the photo's sunlit white wall; chroma: how much stronger a colour is without the photo's haze. classes: the palette facades a building can be; read_as: the palette facade of a read word where it is not facade_ and the word (a cream wall in the photos is paler than the cartoon's cream). measure_classes: the facades a building that was never read can be, by how light its walls are. read_min_m2, read_min_height_m: the buildings put on sheets to be read. ground_m: the ground floor's height under a read front of two storeys or more. floor_range_m, bay_range_m: a read storey height or window spacing outside these is not believed. forms: a window's width and height (m) by the form read.",
+  "ppm": 8, "fit_px": 3.0, "open_at_m": [4.0, 9.0], "min_open": 0.5, "top_share": 0.6,
+  "min_len_m": 3.0, "min_height_m": 3.0, "min_px": 400, "green_by": 8, "max_green": 0.3,
+  "body_lo": 0.35, "body_hi": 0.9, "dark_ratio": 0.72, "lit_share": 0.5,
+  "white": [196, 194, 188], "chroma": 2.5,
+  "classes": ["facade_white", "facade_ivory", "facade_cream", "facade_beige", "facade_grey", "facade_concrete", "facade_slate", "facade_dark", "facade_ochre", "facade_yellow", "facade_butter", "facade_apricot", "facade_terracotta", "facade_pink", "facade_rose", "facade_brick", "facade_blue", "facade_sage", "facade_green"],
+  "read_as": {"cream": "facade_ivory"}, "measure_classes": ["facade_white", "facade_ivory", "facade_beige", "facade_grey", "facade_concrete"],
+  "read_min_m2": 40.0, "read_min_height_m": 4.0, "ground_m": 3.6, "floor_range_m": [2.4, 6.0], "bay_range_m": [1.2, 8.0],
+  "forms": {"small": [0.9, 1.2], "tall": [1.1, 1.8], "wide": [1.8, 1.45], "band": [2.6, 1.5]}
  },
  "roofs": {
   "about": "Each building's roof covering, classed from the orthophoto (v2/data/scene/roofs.py; the photo classes, it never colours). inset_m: the footprint is drawn in by this before the photo is read. crown_grow_m: not read within this of a surveyed crown. min_lum: darker points are shadow. min_px: fewer readable points and the roof is not read (the art's rule decides). Warmth is (r - b) / (r + g + b). tile_warm, tile_share: a pitched roof is tile where its median warmth and this share of its points reach tile_warm; tile_bright: bright tile from here, brown tile under. slate_dark_lum, slate_blue, slate_warm: a slate roof's shade by its median luminance and warmth (the quartiles of the test area's roofs). flat_green: a flat roof is planted from this median excess green; flat_gravel: under gravel from this warmth.",

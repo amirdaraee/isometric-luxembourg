@@ -627,3 +627,58 @@ def test_parapets_and_railings_are_left_out_of_the_shadow_height_map():
     mesh = {"T": T, "cls": np.array([CLASS["deck"], CLASS["parapet"], CLASS["pier"], CLASS["parapet"]], np.int16)}
     assert cast_tris(mesh).tolist() == T[[0, 2]].tolist()
     assert cast_tris({"T": T}).tolist() == T.tolist()
+
+
+def test_mesh_index_gives_what_the_whole_mesh_gave():
+    """MeshIndex (6 Dec 2026): a tile's triangles, their order, their pixel coordinates and their depths are those
+    of projecting the whole mesh and testing every triangle's box, as each tile did before."""
+    from types import SimpleNamespace
+
+    from v2.layers.common import cam, project
+    from v2.layers.render import MeshIndex
+    rng = np.random.default_rng(5)
+    oe, on = cam()["origin_en"]
+    k = 4000
+    centre = np.column_stack([oe + rng.uniform(-300, 300, k), on + rng.uniform(-300, 300, k), rng.uniform(230, 330, k)])
+    size = np.where(rng.random(k) < 0.02, 120.0, 2.0)[:, None, None]      # a few triangles cross several tiles
+    V = (centre[:, None, :] + rng.uniform(-1, 1, (k, 3, 3)) * size).reshape(-1, 3)
+    T = np.arange(3 * k).reshape(-1, 3)
+    T[::7, 0] = T[1::7, 1][:len(T[::7])]                                  # corners shared between triangles
+    V[T[11]] = np.nan                                                     # a triangle with no place
+    M = {"V": V, "T": T}
+    px, py, dd = project(V[:, 0], V[:, 1], V[:, 2])
+    x0, x1, y0, y1 = np.nanmin(px), np.nanmax(px), np.nanmin(py), np.nanmax(py)
+    index, seen = MeshIndex(M), 0
+    tiles = [(512 * i, 512 * j, 512) for i in range(int(x0 // 512) - 1, int(x1 // 512) + 2)
+             for j in range(int(y0 // 512) - 1, int(y1 // 512) + 2)]
+    tiles += [(int(rng.uniform(x0, x1)), int(rng.uniform(y0, y1)), s) for s in (64, 300, 640, 1024) for _ in range(6)]
+    for a, b, s in tiles:
+        P = np.column_stack([px - a, py - b])
+        x, y = P[T, 0], P[T, 1]
+        with np.errstate(invalid="ignore"):
+            sel = np.flatnonzero((x.max(1) >= 0) & (x.min(1) < s) & (y.max(1) >= 0) & (y.min(1) < s))
+        got, P1, d1, T1 = index.on(SimpleNamespace(px0=a, py0=b, size=s))
+        assert np.array_equal(got, sel)
+        assert np.array_equal(P1[T1], P[T[sel]]) and np.array_equal(d1[T1], dd[T[sel]])
+        seen += len(sel)
+    assert seen > k                                                       # the tiles do hold the mesh
+    empty = MeshIndex({"V": np.zeros((0, 3)), "T": np.zeros((0, 3), np.int64)}).on(SimpleNamespace(px0=0, py0=0, size=512))
+    assert [len(a) for a in empty] == [0, 0, 0, 0]
+
+
+def test_a_big_bare_slope_under_a_face_is_the_face():
+    """cliffs.bare_slopes (6 Dec 2026): bare steep ground joined to a rock face is the face where the patch is big
+    (a clad embankment), with its small gaps; a small patch, a green slope and a bare slope off the face stay."""
+    from v2.layers import cliffs
+    step = 0.5
+    zone = np.zeros((400, 400), bool)
+    zone[300:310, 20:380] = True                                          # a face along the top
+    bare = np.zeros_like(zone)
+    bare[200:300, 40:200] = True                                          # 50 m x 80 m of bare slope under it
+    bare[240:246, 100:106] = False                                        # ... with a 3 m gap in it
+    bare[290:300, 300:320] = True                                         # a small bare patch under the face
+    bare[20:120, 40:200] = True                                           # as big, but not joined to a face
+    add = cliffs.bare_slopes(zone, bare, step)
+    assert add[200:300, 40:200].all() and not add[zone].any()
+    assert not add[290:300, 300:320].any() and not add[20:120, 40:200].any()
+    assert not cliffs.bare_slopes(zone, np.zeros_like(zone), step).any()
