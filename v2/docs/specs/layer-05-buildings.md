@@ -27,10 +27,16 @@ Chosen by `params.json` art.method (or `V2_ART`); each method builds into its ow
   or one read with sandstone frames and corner stones) has its dressings in sandstone (`trim_stone`): corner
   stones long and short in turn with their joints, window frames 0.22 m wide, storey bands 0.26 m high, a
   cornice with a row of dentils under it; no shutters unless its own entry says so. Where a building's dressings
-  were read, its trim is the read one (`trim_stone`, `trim_grey`, `trim_white`, `trim_red`, or none), frames,
+  were read (or told by the reader on the laptop, `fronts.md` rule 13: then frames only), its trim is the read
+  one (`trim_stone`, `trim_grey`, `trim_white`, `trim_red`, or none), frames,
   bands and corner stones are as read, and nothing is by the building's id; shutters are those seen, in their
   colour (`shutter_white` and `shutter_brown` are new), and none where none could be told. A base storey read as
   stone, or entered so, is sandstone ashlar under the building's first storey line.
+- **A, the rule as often as the readings (7 Dec 2026):** where nothing was read of a house, the rule gave it
+  frames and storey bands always, corner stones on 35% and shutters on 45%. The readings of the test area found,
+  on 275 houses: frames on 75%, bands on 20%, corner stones on 6%, shutters on 1%. The rule now gives each as
+  often as that (`art_a.RULE_SHARES`), by the building's id. A well-known building, a church and a grand front
+  keep their frames and bands.
 - **A, richer (phase 3, after gate G2 chose A):** every building in its own tone of its colour; 13 facade colours
   and 7 roof colours; coursed ashlar on stone buildings, a banded ground floor on some rendered ones, a faint mottle
   on render; a stone surround with a lintel, keystone and sill round every window and a surround and lintel round

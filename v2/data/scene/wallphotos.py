@@ -194,7 +194,7 @@ def build(ctx):
     # the detector, in its own environment (torch and transformers; the model from the local cache)
     spec = ctx.write_json("detect.json", {"folder": str(folder), "names": list(meta), "queries": p["queries"],
                                           "threshold": p["threshold"], "min_side_px": int(p["crop_min_m"] * p["ppm"]),
-                                          "out": str(ctx.out / "raw.json")})
+                                          "out": str(ctx.out / "raw.json"), "vectors": str(ctx.out / "vectors.npz")})
     cmd = ["uv", "run", "--offline", "--no-project", "--with", "torch", "--with", "transformers", "--with", "pillow",
            "--with", "numpy", "python", "-I", str(Path(__file__).with_name("wall_detect.py")), str(spec)]
     env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
@@ -222,3 +222,13 @@ def load_photos(folder):
     """(walls.json, boxes.json, the folder of the images) of a scene_wall_photos output."""
     folder = Path(folder)
     return json.loads((folder / "walls.json").read_text()), json.loads((folder / "boxes.json").read_text()), folder / "walls"
+
+
+def load_vectors(folder):
+    """{image name: what the detector's vision tower holds of that wall (768 numbers)} of a scene_wall_photos output
+    (wall_detect.py "vectors"); {} for an output from before them."""
+    f = Path(folder) / "vectors.npz"
+    if not f.exists():
+        return {}
+    z = np.load(f)
+    return dict(zip((str(n) for n in z["names"]), z["patch"].astype(np.float32)))
