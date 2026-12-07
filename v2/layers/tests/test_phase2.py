@@ -185,7 +185,7 @@ def test_a_crown_s_colours_follow_up_and_never_the_sun():
 def test_a_well_known_building_gets_its_own_materials():
     from v2.layers.art_a import landmark_styles
     known = landmark_styles()
-    assert known and all(set(v) <= {"name", "stone", "facade", "roof", "kind", "windows", "clad", "stone_parts", "quoins"} for v in known.values())
+    assert known and all(set(v) <= {"name", "stone", "facade", "roof", "kind", "windows", "clad", "stone_parts", "quoins", "grand", "pediments", "base"} for v in known.values())
     assert all(v.get("kind", "place_of_worship") in ("place_of_worship", "fortification") and v.get("windows", "round") in ("round", "pointed")
                for v in known.values())
     assert landmark_styles("kinds")["fortification"]["stone"] is True

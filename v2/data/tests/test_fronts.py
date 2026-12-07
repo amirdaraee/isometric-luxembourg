@@ -78,3 +78,66 @@ def test_the_layout_follows_a_buildings_seen_storeys_and_windows():
     # a glazed front: glass from post to post
     _, bays, wins = layout(poly, 12.0, 12.6, PF, {"kind": "glazed", "ground_m": 3.6, "floor_m": 3.0, "bay_m": 2.0})
     assert bays == 6 and all(w[2] - w[0] > 1.5 for w in wins)
+
+
+def boxes_grid(cols, rows, w=1.2, h=1.8, label=0, score=0.3):
+    return [[c - w / 2, v, c + w / 2, v + h, score, label] for v in rows for c in cols]
+
+
+def test_a_walls_windows_are_the_detectors_boxes_set_straight():
+    g = P["grid"]
+    B = boxes_grid([2.0, 5.0, 8.0, 11.0], [4.5, 8.0])
+    B[1][1] += 0.12                                            # a box a little off its row
+    del B[6]                                                   # a window the detector missed (behind a flag)
+    B.append([6.0, 0.2, 8.0, 2.4, 0.2, 0])                     # a van at the wall's foot: one box, a stray
+    G = F.grid(B, 13.0, g)
+    assert [r[2] for r in G["rows"]] == [4, 4] and len(G["windows"]) == 8 and G["pitch"] == 3.0
+    assert len({w[1] for w in G["windows"]}) == 2 and all(abs(w[2] - w[0] - 1.2) < 1e-6 for w in G["windows"])
+    assert F.grid([[1.0, 1.0, 2.0, 2.5, 0.3, 0]], 13.0, g) is None          # one window on a long wall: not believed
+    assert F.grid([[1.0, 1.0, 2.0, 2.5, 0.05, 0]] * 4, 13.0, g) is None     # under the score
+
+
+def test_a_window_boxed_whole_gives_its_glass_and_its_head():
+    g = P["grid"]
+    # a row of windows in stone frames with pediments: two boxed by their glass, the others whole
+    whole = boxes_grid([3.0, 7.0, 15.0, 19.0], [6.0], w=3.2, h=5.2, label=2)
+    glass = boxes_grid([11.0, 23.0], [6.4], w=1.8, h=3.5)
+    lamps = boxes_grid([5.0, 9.0, 13.0], [9.0], w=0.6, h=1.2)   # between them, lamps on the wall
+    G = F.grid(whole + glass + lamps, 26.0, g)
+    assert len(G["rows"]) == 1 and G["rows"][0][2] == 6
+    v0, v1, n, head, _ = G["rows"][0]
+    assert (v0, v1) == (6.4, 9.9) and abs(G["win"][0] - 1.8) < 1e-6 and abs(head - 1.3) < 1e-6
+
+
+def test_a_wall_that_was_not_seen_gets_its_buildings_rows():
+    from v2.data.scene.facades import layout_rows
+    poly = Polygon([(0, 0), (12, 0), (12, 14), (0, 14)])
+    seen = {"rows_z": [[101.0, 103.0, 0.0], [305.0, 307.4, 1.2], [309.0, 311.4, 0.0]], "window": [1.4, 2.4], "bay_m": 3.0}
+    floors, bays, wins = layout_rows(poly, 12.0, 300.0, seen, PF)       # the first row lies under this wall's foot
+    assert (floors, bays) == (2, 4) and sorted({w[1] for w in wins}) == [5.0, 9.0] and all(abs(w[2] - w[0] - 1.4) < 1e-6 for w in wins)
+
+
+def test_the_reading_of_the_dressings_goes_into_the_record_where_it_is_sure():
+    rec = {"front": "facade_white", "source": "read", "kind": "house", "colour_by": "the wall between the windows"}
+    st = {"wall": "cream", "kind": "historic", "trim": "sandstone", "frames": True, "quoins": True, "bands": True,
+          "shutters": False, "shutter_colour": None, "balconies": False, "ground": "stone", "sure": True}
+    out = F.with_style(rec, st, P)
+    # between two plain renders the measure between the windows stays; the kind and the dressings are the reading's
+    assert out["front"] == "facade_white" and out["kind"] == "historic" and out["style"]["trim"] == "sandstone"
+    assert F.with_style(rec, dict(st, wall="pink"), P)["front"] == "facade_pink"
+    assert F.with_style(rec, dict(st, sure=False), P) is rec and F.with_style(None, st, P) is None
+
+
+def test_the_art_draws_the_dressings_as_read_and_nothing_by_chance():
+    from v2.layers.art_a import B, Style
+    plain = {"front": "facade_white", "kind": "house", "style": {"trim": "none", "frames": False, "quoins": None, "bands": False, "shutters": True, "shutter_colour": "brown"}}
+    for bid in ("a", "b", "c", "d", "e", "f"):
+        s = Style(bid, "gabled", front=plain)
+        assert not (s.frames or s.bands or s.quoins or s.rustic or s.grand) and s.shutters
+        assert np.allclose(s.shutter, B("shutter_brown"))
+    grand = {"front": "facade_white", "kind": "house", "style": {"trim": "sandstone", "frames": True, "quoins": True, "bands": True, "shutters": None}}
+    s = Style("a", "hipped", front=grand)
+    assert s.grand and s.frames and s.bands and s.quoins and not s.shutters and np.allclose(s.surround, s.trim)
+    # a building's own entry goes first
+    s = Style("a", "hipped", known={"facade": "facade_white", "grand": True, "pediments": True}, front=plain)
+    assert s.grand and s.pediments and s.frames and not s.shutters

@@ -216,6 +216,11 @@ and the spacing and form of the windows (the owner, 6 Dec 2026: "I want a true t
 [`fronts.md`](fronts.md). The layout (`scene_facades`) and the art read it; a building with no front here is drawn
 by the rule, as every building was before.
 
+`scene_wall_photos` comes before it: the open walls' photos, straightened, as images, and the boxes of a detector
+asked for the windows and doors on each (`fronts.md` rules 6 and 7). It runs the detector once (about 27 minutes
+for the test area's 3,511 walls on the laptop's GPU); what is made of the boxes is `scene_fronts`'s, so changing
+those rules does not run it again.
+
 ## Places (`scene_places`)
 v1's 129 landmark cards and 1,035 places, streets and pins, from v1 pixels back to LUREF by the ray inversion on
 v1's own terrain (camera.md), then given the LiDAR 2024 height and v2 pixels; v1 pixels are kept for links.
