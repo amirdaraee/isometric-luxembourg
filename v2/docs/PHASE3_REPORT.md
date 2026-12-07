@@ -5928,3 +5928,95 @@ The whole test area was rebuilt in its first direction (43 stages). Tests: 306 p
 - The Boulevard Royal's glass buildings lie outside the test area: they change when the centre is read.
 - The centre and the three turned views are not rebuilt with fronts. The centre in the viewer is the old rule's.
 - From before: station canopies, footbridge arches, ink specks, hatching on steep ground.
+
+## 60. Openings and dressings as the wall photos show them (7 Dec 2026)
+
+Specs: [fronts](specs/fronts.md) rules 6 to 12, [facades](specs/facades.md) rule 11,
+[layer 5](specs/layer-05-buildings.md), [scene](specs/scene.md).
+
+### 60.1 The owner's review of section 59
+
+The owner, of the test area rebuilt with the readings of section 59: "nope not correct, now that you have the
+accurate descriptions, do everything right, color, windows, doors, roofs and so on"; and, with a photograph of the
+Hôtel de Ville's front: "your hotel de ville is nothing like this", "just a sample".
+
+The photograph shows white render, sandstone corner stones, window frames with flat heads above and pediments over
+the entrance floor's openings, storey bands, a cornice on dentils, seven bays, two storeys over a stair. Section
+59's Hôtel de Ville was ivory, with three rows of windows 1.1 m wide in bare wall. What section 59 read was too
+little: a colour word, a count of storeys and of windows across one wall. The size and place of every window were
+still a rule's, and so was every dressing (a pale frame round every window, corner stones on 35% of buildings and a
+banded ground floor on 30% by the building's id, shutters on 45% of houses).
+
+### 60.2 Windows from the photos
+
+A detector that takes its queries as words (OWLv2, already on the laptop for the vehicle check; nothing downloaded,
+nothing paid) finds the windows on a clear wall photo: on the Hôtel de Ville all of them, on all four walls. A new
+stage, `scene_wall_photos`, writes the open walls' photos (3,511 walls of 1,075 buildings in the test area) and runs
+it on them: 6,809 boxes in 27 minutes.
+
+The boxes are set straight, wall by wall (`fronts.grid`): rows by height and size, each row with one sill, one head
+and one width; strays dropped; gaps of whole pitches filled; columns shared between rows. A window in a stone frame
+is boxed whole by some queries and by its glass by others: the difference above the glass is the *head*.
+
+The Hôtel de Ville's front comes out as two rows of seven windows, 1.8 by 3.5 m, 4.06 m apart, each with a head of
+1.5 m: as the photograph shows it.
+
+| | test area |
+|---|---|
+| buildings with windows seen | 379 of 1,241 |
+| walls with their own windows | 546 |
+| windows seen | 4,747 |
+| other walls of those buildings, laid out by the seen rows | 2,608 |
+| buildings with a head over a row | 28 |
+| doors moved under a seen column | 120 |
+
+Measuring a frame's or a corner stone's colour from the same photo was tried (medians round the boxes, at the wall's
+ends) and dropped: the boxes are not sharp enough to tell a 25 cm frame from the wall beside it.
+
+### 60.3 The colour between the windows
+
+With the windows known, a wall's colour can be measured where there is only wall. On a lit wall that measure decides
+between the plain renders: 180 buildings. The Hôtel de Ville, read as "cream" in section 59, measures white.
+
+### 60.4 The dressings, read
+
+The seen walls of the 436 buildings with boxes went on 109 sheets, enlarged three times, and were read by five
+readers in the working session (about 140,000 tokens each, 696,000 in all) into fixed words: wall, kind, trim,
+frames, quoins, bands, shutters and their colour, balconies, ground storey, and whether each photo shows the
+building's own wall. 380 were sure.
+
+- 102 walls of 96 buildings show what stood in front of them (a roof with dormers, the house across the yard):
+  their boxes are not used. Without this, a house would have had its neighbour's dormers for windows.
+- Trim: none 127, sandstone 111, white 82, grey 57, red 3. Frames round the windows on 249, bands on 81, corner
+  stones on 17.
+- **Shutters: seen on 2, seen to be absent on 344.** The old rule gave them to 45% of houses.
+- Ground storey: hidden 163, plain 148, shop 46, arches 16, stone 7.
+
+Where a building's dressings were read, nothing is by its id any more.
+
+### 60.5 The art
+
+A window with a head: wide jambs, a frieze, a cornice slab. A grand front: sandstone corner stones long and short
+in turn, frames, storey bands, a cornice on dentils. A base storey in ashlar where read or entered. Corner stones
+are left off walls under 2.5 m (a pier 1 m wide was all stripes).
+
+The Hôtel de Ville has an entry of its own in `landmark_styles.json`, from the owner's photograph: white, grand,
+pediments over the entrance floor's heads, a stone base on the lower street.
+
+### 60.6 Roofs and doors
+
+- **Roofs** are from the orthophoto since 26 Nov (`scene_roofs`: slate in four shades, tile, flat grey, gravel,
+  planted; 1,219 of 1,241 read). Nothing was changed. Not drawn: skylights, lead flats, a chimney's own colour.
+- **Doors**: the photos are from the air and ground floors are hidden on 163 of the 380 read buildings. A door
+  stays where OSM maps it or the rule puts it; on a seen wall it now stands under a real column of windows.
+
+### 60.7 Limits and open points
+
+- Two thirds of the buildings (862) have no wall clear enough for the detector. They keep section 59's reading, or
+  the rule.
+- The detector does not tell an arched opening from one under a pediment; arches are not drawn on houses.
+- Pediments are drawn only where a building's own entry says so.
+- Balconies are read (31 buildings) and not drawn.
+- The Hôtel de Ville's stair and lions are not modelled; its front faces away in the first view direction.
+- A column the detector adds or loses shows as one window too many or too few on a wall.
+- The centre and the three turned views are not rebuilt.

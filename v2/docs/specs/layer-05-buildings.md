@@ -19,6 +19,18 @@ Chosen by `params.json` art.method (or `V2_ART`); each method builds into its ow
   cornice. A historic front in yellow sandstone is ashlar. Shutters as seen; where the photos cannot tell (most
   houses), the old rule's 45% of houses. The floor cornices follow each wall's own storey heights. A building of
   `landmark_styles.json` and every place of worship keep their own entries.
+- **A, the dressings as the photos show them (7 Dec 2026, the owner with a photograph of the Hôtel de Ville:
+  "your hotel de ville is nothing like this", "do everything right, color, windows, doors, roofs"; spec
+  [`fronts.md`](fronts.md) rules 6 to 12):** a window whose row has a stone head in its wall's photo gets wide
+  jambs (0.3 m), a frieze and a cornice slab wider than the frame; on a building entered with `pediments`, a
+  pediment over the slab of a wall's lowest row. A *grand* front (the reading's "historic", a building's own entry,
+  or one read with sandstone frames and corner stones) has its dressings in sandstone (`trim_stone`): corner
+  stones long and short in turn with their joints, window frames 0.22 m wide, storey bands 0.26 m high, a
+  cornice with a row of dentils under it; no shutters unless its own entry says so. Where a building's dressings
+  were read, its trim is the read one (`trim_stone`, `trim_grey`, `trim_white`, `trim_red`, or none), frames,
+  bands and corner stones are as read, and nothing is by the building's id; shutters are those seen, in their
+  colour (`shutter_white` and `shutter_brown` are new), and none where none could be told. A base storey read as
+  stone, or entered so, is sandstone ashlar under the building's first storey line.
 - **A, richer (phase 3, after gate G2 chose A):** every building in its own tone of its colour; 13 facade colours
   and 7 roof colours; coursed ashlar on stone buildings, a banded ground floor on some rendered ones, a faint mottle
   on render; a stone surround with a lintel, keystone and sill round every window and a surround and lintel round

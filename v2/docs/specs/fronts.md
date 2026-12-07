@@ -37,19 +37,77 @@ tree or car of a photo can reach a layer, and windows stay straight by construct
    the eave height shared by the other storeys; a count the height cannot hold is not believed), the bay (the named
    wall's length over its windows) and the window's size by its form.
 
+**The wall photos and the detector** (code: `v2/data/scene/wallphotos.py`, `wall_detect.py`; stage
+`scene_wall_photos`; the owner, 7 Dec 2026, with a photograph of the Hôtel de Ville beside the first result: "your
+hotel de ville is nothing like this", "do everything right, color, windows, doors, roofs"). The reading's few words
+gave a building its storeys and a count of windows; their size and place stayed a rule's, and so did every stone
+dressing. The photos hold more than that:
+
+6. **Photos.** The open walls of 4 by 4 m or more of every building of 40 m² and 4 m or more, the best six of
+   each, are written as images at 12 px a metre.
+7. **Detector.** OWLv2 (an open-vocabulary detector, from the local cache, in its own environment; nothing
+   downloaded, nothing paid) is asked on each for "a window", "a door", "an arched window", "a shop window" and
+   "a balcony". A wall is cut into square crops as high as itself, enlarged to the model's 960 px. A box counts
+   under the query it scores highest as. The boxes are kept as they come, in metres in the wall's frame.
+8. **Grid** (`fronts.grid`). The boxes of a window's size are gathered into rows by their height on the wall and
+   their size. A row of one box on a long wall is a stray (a van, a sign) and goes; of two rows in one storey the
+   one of more windows stays (lamps between windows). In a row every window gets the row's sill, head and width:
+   their medians, so a row is straight by construction. The pitch is the usual distance between neighbours; a gap
+   of whole pitches inside a row is filled, and a row with half the wall's columns or more gets the others (a
+   window behind a flag or a tree).
+9. **Heads.** A window in a stone frame with a head over it is boxed whole by some queries and by its glass by
+   others. Where a row has both, its size is the glass's and what the whole boxes add above is the *head* (m); a
+   row boxed whole throughout takes the wall's glass width.
+10. **The building** (`fronts.as_seen`). Its main wall is the seen wall of most windows: its rows, as altitudes,
+   are the building's storeys, its pitch the bay, its window the size. The colour of the wall *between* the
+   windows of its best lit seen wall (lit: 170 or more of 255) decides between the plain renders (white, ivory,
+   beige, grey, concrete): the reading tells a painted or a stone front from a plain one, the measure between the
+   windows how light and how warm a plain one is.
+
+11. **Reading the dressings** (`fronts.style_sheets`, `v2/data/structures/fronts_style.json`). The seen walls of
+   every building whose windows were seen (up to two, enlarged three times) go on sheets, four buildings a sheet,
+   and a vision model reads each into fixed words: the wall's colour between the windows, the kind, the trim
+   (none, sandstone, grey, white, red), whether it frames the windows, runs up the corners (quoins) and in bands
+   between the storeys, shutters and their colour, balconies, the ground storey (shop, arches, stone, plain,
+   hidden), and for each wall whether its photo shows the building's own wall or what stood in front of it (a
+   roof with dormers, the house across the yard).
+12. **With the dressings** (`fronts.with_style`). A wall whose photo is not its own is not seen. A sure reading
+   gives the record its `style`, its kind and its wall's colour (between two plain renders the measure of rule 10
+   stays).
+
+Measuring a frame's or a corner stone's colour beside the wall's from the same photo was tried and is not used:
+the boxes are not sharp enough to tell a 25 cm frame from the wall beside it.
+
 **What follows from it.**
 - Layout (`facades.md` rule 10): storeys, bay and window size per building; a glazed front's glass from post to
   post; no windows on a front read as blank.
 - Art (`layer-05-buildings.md`): the facade colour; modern and glazed fronts with plain glazing in thin dark frames
   and no stone surrounds, cornices, quoins or shutters; ashlar on a historic front in yellow sandstone; shutters as
   seen, and by the old rule (45% of houses) where the photos cannot tell.
+- Layout (`facades.md` rule 11): a seen wall has its own windows, row by row; a wall of the same building that
+  was not seen gets the building's rows at their altitudes; a door the rule placed moves under the nearest seen
+  column.
+- Art: over a window whose row has a head, a wide stone frame, a frieze and a cornice slab. A *grand* front (the
+  reading's "historic", or a building's own entry) has its dressings in sandstone: corner stones long and short in
+  turn, window frames, storey bands, a cornice on dentils.
+- Art, where the dressings were read: the trim's colour, frames, bands and corner stones as read, and none by
+  chance (no banded ground floor, no corner stones by the building's id); shutters where they were seen, in their
+  colour, and none where none could be told; a base storey in bare stone where the ground storey was read as
+  stone. A front with sandstone frames and corner stones is drawn as a grand one. Balconies are read and not yet
+  drawn.
+- Layout: no shop fronts by the shopping-street rule where the ground storey was read as plain, stone or arches.
 - A building entered in `landmark_styles.json`, and every place of worship, keeps its own entry: those were set
-  from better sources.
+  from better sources. An entry may now say `grand`, `pediments` (a pediment over the heads of a wall's lowest
+  row) and `base: stone` (the base storey in bare sandstone). The Hôtel de Ville has one, from the owner's
+  photograph.
 
 **Limits.** The photos are from the air and small: an ordinary house front is 60 to 100 pixels wide. They tell a
 wall's colour roughly (white, cream, grey, sandstone, brick, a strong paint), its storeys and its windows across;
 they do not tell shutters, doors, shop signs or ornament. Ground floors are often hidden. Of the test area's 1,241
 buildings, 1,089 were put on sheets.
 
-**Output.** `fronts.json`: `{"buildings": {id: {"front", "source": "read" | "measured", "kind", "floors",
-"ground_m", "floor_m", "bay_m", "window", "form", "shutters", "rgb", "true", "dark", "walls"}}, "counts"}`.
+**Output.** `scene_wall_photos`: `walls.json`, `walls/<name>.png`, `boxes.json`. `fronts.json`: `{"buildings":
+{id: {"front", "source": "read" | "read, not sure" | "measured" | "seen", "kind", "floors", "ground_m", "floor_m",
+"bay_m", "window", "form", "shutters", "rgb", "true", "dark", and where its windows were seen "rows_z" (sill and
+head altitudes and the head over them), "lines_z", "body", "colour_by", "seen_walls", "wall_windows": {wall id:
+{"windows", "heads"}}}}, "counts"}`.

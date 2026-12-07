@@ -89,6 +89,9 @@ def dots(u, v, size, *seed):
 ROOF_STROKE = {"every": 0.9, "width": 0.14, "gain": 1.22, "course": 0.14}
 FLAT_ROOFS = ("roof_flat", "roof_flat_gravel", "roof_flat_green")
 SHUTTERS = ["shutter_green", "shutter_blue", "shutter_red", "shutter_grey"]
+SHUTTERS_SEEN = SHUTTERS + ["shutter_white", "shutter_brown"]
+# the dressings of a front as read off its photos (fronts rule 12): the palette colour of each trim
+TRIMS = {"sandstone": "trim_stone", "grey": "trim_grey", "white": "trim_white", "red": "trim_red"}
 DOORS = ["door_green", "door_red", "door_blue", "door_wood"]
 AWNINGS = ["awning_red", "awning_green", "awning_blue", "awning_yellow"]
 OPEN_KIND = {"window": 0, "door": 1, "garage": 2, "shopfront": 3, "shutter": 4, "church": 5, "portal": 6,
@@ -159,6 +162,11 @@ class Style:
         # `front`: the building's walls as the state model's photos show them (scene/fronts.py), or None: then the
         # rule decides, as it did for every building before 6 Dec 2026
         own = "facade" in known or "stone" in known
+        seen_kind = (front or {}).get("kind")
+        st = (front or {}).get("style") or {}      # the dressings read off the building's seen walls (fronts rule 12)
+        # a base storey in bare stone, under the first storey line: its own entry, or the reading of its ground storey
+        self.base_z = (front or {}).get("lines_z", [None])[0] if (front or {}).get("lines_z") and \
+            (known.get("base") == "stone" or ("base" not in known and st.get("ground") == "stone")) else None
         front = {} if (own or church or not front) else front
         self.church = church                   # the walls of a place of worship
         self.seen = front.get("front")         # the palette facade the photos show
@@ -174,8 +182,27 @@ class Style:
         # the building's own tone: every house a little lighter or darker than its neighbour of the same colour
         self.stone = stone
         self.wall = np.minimum((B("wall_stone") if stone else B(self.facade)) * (0.93 + 0.11 * h01(bid + "t")), 255.0)
-        self.rustic = (not stone) and not church and not self.modern and h01(bid + "g") < 0.3
-        self.surround = np.minimum(mix(B("trim"), B("plinth"), 0.12 if stone else 0.3) * (0.96 + 0.06 * h01(bid + "u")), 255.0)
+        # a grand front (a town hall, a ministry, a school; the photos' reading, or the building's own entry): its
+        # dressings in sandstone (corner stones, window frames with their heads, the cornice and its dentils)
+        self.grand = bool(known.get("grand", seen_kind == "historic")) and not stone and not church
+        self.pediments = bool(known.get("pediments"))
+        # where the dressings were read, they are as read and nothing is by chance: the trim's stone or paint, and
+        # whether it frames the windows, runs in bands between the storeys and up the corners
+        tname = TRIMS.get(st.get("trim")) if st and "trim" not in known else None
+        read = bool(st) and not own and not church
+        self.rustic = (not stone) and not church and not self.modern and not self.grand and not read and h01(bid + "g") < 0.3
+        if read:
+            self.trim = B(tname) * (0.97 + 0.05 * h01(bid + "u")) if tname else B("trim")
+            self.surround = self.trim
+            self.frames = bool(st.get("frames")) and tname is not None and not self.modern
+            self.bands = bool(st.get("bands")) and tname is not None and not self.modern
+            if not self.grand:
+                self.grand = st.get("trim") == "sandstone" and bool(st.get("frames")) and bool(st.get("quoins")) and not stone
+        else:
+            self.trim = B("trim_stone") * (0.97 + 0.05 * h01(bid + "u")) if self.grand else B("trim")
+            self.surround = self.trim if self.grand else \
+                np.minimum(mix(B("trim"), B("plinth"), 0.12 if stone else 0.3) * (0.96 + 0.06 * h01(bid + "u")), 255.0)
+            self.frames = self.bands = not self.modern
         self.panes = "six" if h01(bid + "p") < 0.4 else "cross"
         rt = 0.93 + 0.12 * h01(bid + "rt")
         if roof_shape == "flat":
@@ -187,12 +214,23 @@ class Style:
                         by_share([(n, s) for n, _, s in ROOFS], h01(bid + "r")))            # then the rule
             courses = next(c for n, c, _ in ROOFS if n == name)
             self.roof, self.courses, self.roof_name = B(name) * rt, courses, name
-        self.quoins = bool(known["quoins"]) if "quoins" in known else (not self.modern and h01(bid + "q") < 0.35)
+        if "quoins" in known:
+            self.quoins = bool(known["quoins"])
+        elif read:
+            self.quoins = bool(st.get("quoins")) and tname is not None and not self.modern
+        else:
+            self.quoins = not self.modern and (self.grand or h01(bid + "q") < 0.35)
         if isinstance(front.get("shutters"), bool):            # seen in the photos, or seen to be without
             self.shutters = front["shutters"] and not self.modern
+        elif own or self.grand:                                # a well-known or a grand building: only where its
+            self.shutters = bool(known.get("shutters"))        # own entry says so
         else:                                                  # the rule, on houses only
             self.shutters = h01(bid + "s") < 0.45 and front.get("kind") in (None, "house")
         self.shutter = B(SHUTTERS[int(h01(bid + "sc") * len(SHUTTERS)) % len(SHUTTERS)])
+        if read:                                               # as seen on the sharper photos, with their colour;
+            self.shutters = st.get("shutters") is True and not self.modern      # none where none could be told
+            if "shutter_" + str(st.get("shutter_colour")) in SHUTTERS_SEEN:
+                self.shutter = B("shutter_" + st["shutter_colour"])
         self.door = B(DOORS[int(h01(bid + "d") * len(DOORS)) % len(DOORS)])
         self.awning = B(AWNINGS[int(h01(bid + "a") * len(AWNINGS)) % len(AWNINGS)])
 
@@ -247,6 +285,13 @@ class ArtA:
         self.w_extra = {wi: (np.array(w.get("buttresses") or [], float).reshape(-1, 4), np.array(w.get("courses") or [], float))
                         for wi, w in enumerate(walls) if w.get("merged")}
         self.w_door = [np.array([r[:4] for r in w["doors"]], float).reshape(-1, 4) for w in walls]
+        # the stone head over each window (m; 0 without), where the wall's photo shows one (facades rule 11), and
+        # whether the window stands in the wall's lowest row
+        self.w_head, self.w_low = [], []
+        for w, wn in zip(walls, self.w_win):
+            hd = dict((round(float(a), 3), float(b)) for a, b in w.get("heads") or [])
+            self.w_head.append(np.array([hd.get(round(float(r[1]), 3), 0.0) for r in wn], float))
+            self.w_low.append(wn[:, 1] <= wn[:, 1].min() + 1e-6 if len(wn) else np.zeros(0, bool))
         self.tri_wall = self._wall_of_tris(bmesh)
         self.bmesh = bmesh
         self._levels = {}
@@ -441,7 +486,6 @@ class ArtA:
                     t = self.tex(nm, u[mm], v[mm])
                     if t is not None:
                         c[mm] = t
-            trim = B("trim")
             sty = [self.church[b] if k else self.styles[b] for b, k in zip(bi[has], ch)]
             if sp[has].any():
                 q = sp[has]
@@ -449,7 +493,15 @@ class ArtA:
                 sty = [self.stone_parts[b][1] if k else x for x, b, k in zip(sty, bi[has], q)]
             # the wall's own surface: coursed ashlar on stone buildings; on render a faint mottle and, on some
             # buildings, a banded ground floor
-            stone_w = np.array([x.stone for x in sty], bool)
+            trim = np.array([getattr(x, "trim", B("trim")) for x in sty]).reshape(-1, 3)
+            grand = np.array([getattr(x, "grand", False) for x in sty], bool)
+            frm = np.array([getattr(x, "frames", True) for x in sty], bool)       # stone round the openings
+            bnd = np.array([getattr(x, "bands", True) for x in sty], bool)        # a band at every storey line
+            # a building's base storey in bare stone, under its first storey line (its own entry: base "stone")
+            bz = np.array([x.base_z if getattr(x, "base_z", None) is not None else -1e9 for x in sty], float)
+            base_st = P[has, 2] < bz
+            c[base_st] = B("wall_stone")
+            stone_w = np.array([x.stone for x in sty], bool) | base_st
             t, j = slabs(u[stone_w], v[stone_w], 0.8, 0.36, joint=0.05, tone=0.05 * GRAIN, seed=31)
             c[stone_w] *= (t * (1 - 0.1 * j))[:, None]
             rend = ~stone_w
@@ -463,15 +515,22 @@ class ArtA:
             c[(v >= 0.7) & (v < 0.82)] *= 0.86                               # the plinth's top edge
             # a cornice line at each floor line of the layout (3.6 m, then every 3.0 m; a building's own storeys
             # where its photos show them) below the eave; a modern front has none, and a thin coping for a cornice
-            fl = (v > gf - 0.6) & (v < H - 0.6) & band(v - gf, fm, 0.16) & ~ch & ~mod
-            c[fl] = mix(c[fl], trim, 0.55) * 0.97
-            c[(v > gf - 0.6) & (v < H - 0.6) & band(v - gf + 0.14, fm, 0.08) & ~ch & ~mod] *= 0.86   # its shadowless underside line
-            eave = (v > np.where(mod, H - 0.16, H - 0.42)) & (v <= H + 0.02) & (H > 2.5)
-            c[eave] = np.where(mod[eave][:, None], mix(c[eave], trim, 0.5), trim)
-            c[(v > H - 0.52) & (v <= H - 0.42) & (H > 2.5) & ~mod] *= 0.82
+            fl = (v > gf - 0.6) & (v < H - 0.6) & (band(v - gf, fm, 0.16) | (grand & band(v - gf, fm, 0.26))) & ~ch & bnd
+            c[fl] = np.where(grand[fl][:, None], trim[fl], mix(c[fl], trim[fl], 0.55) * 0.97)
+            c[(v > gf - 0.6) & (v < H - 0.6) & band(v - gf + 0.14, fm, 0.08) & ~ch & bnd & ~grand] *= 0.86   # its shadowless underside line
+            eave = (v > np.where(mod, H - 0.16, np.where(grand, H - 0.55, H - 0.42))) & (v <= H + 0.02) & (H > 2.5)
+            c[eave] = np.where(mod[eave][:, None], mix(c[eave], trim[eave], 0.5), trim[eave])
+            c[(v > H - 0.52) & (v <= H - 0.42) & (H > 2.5) & ~mod & ~grand] *= 0.82
+            # a grand front's cornice: a row of dentils under it, and the frieze they stand on
+            dent = grand & (v > H - 0.9) & (v <= H - 0.55) & (H > 5.0)
+            c[dent] = trim[dent] * np.where((np.floor(u[dent] / 0.32) % 2 == 0) & (v[dent] > H[dent] - 0.78), 0.72, 0.93)[:, None]
             q = np.array([x.quoins for x in sty], bool)
-            corner = q & ((u < 0.5) | (u > L - 0.5)) & (np.floor(v / 0.4) % 2 == 0) & (v > 0.7) & (v < H - 0.45)
-            c[corner] = mix(c[corner], trim, 0.8)
+            # corner stones: every second course on a house; on a grand front long and short stones in turn
+            qw = np.where(np.floor(v / 0.45) % 2 == 0, 0.8, 0.5)
+            corner = q & (L > 2.5) & (v > 0.7) & (v < H - np.where(grand, 0.9, 0.45)) & \
+                np.where(grand, (u < qw) | (u > L - qw), ((u < 0.5) | (u > L - 0.5)) & (np.floor(v / 0.4) % 2 == 0))
+            c[corner] = np.where(grand[corner][:, None], trim[corner] * np.where(band(v[corner], 0.45, 0.05), 0.82, 1.0)[:, None],
+                                 mix(c[corner], trim[corner], 0.8))
             # stone round the openings: jambs, a lintel with a keystone and a sill at every window; jambs and a
             # lintel at every door (the opening itself is drawn over it by its own quad)
             sur = np.zeros(len(w), bool)
@@ -487,13 +546,27 @@ class ArtA:
                 sh = np.ones(len(g))
                 if len(wn):
                     u0, v0, u1, v1 = wn[:, 0][None], wn[:, 1][None], wn[:, 2][None], wn[:, 3][None]
-                    box = (uu > u0 - 0.15) & (uu < u1 + 0.15) & (vv > v0 - 0.05) & (vv < v1 + 0.24)
+                    # a window with a stone head over it (seen in its photo): wide jambs, a frieze, a cornice slab
+                    # wider than the frame; on a building entered with pediments, a pediment over the slab of the
+                    # windows of the wall's lowest row. A grand front's other windows: a wider frame
+                    hd = np.minimum(self.w_head[w[g[0]]], 1.6)[None]
+                    headed = hd >= 0.5
+                    jw = np.where(headed, 0.3, 0.22 if grand[g[0]] else 0.15)
+                    slab0 = v1 + np.where(headed, 0.5 * hd, 0.24)
+                    box = (uu > u0 - jw) & (uu < u1 + jw) & (vv > v0 - 0.05) & (vv < slab0)
+                    slab = headed & (uu > u0 - jw - 0.25) & (uu < u1 + jw + 0.25) & (vv >= slab0) & (vv < slab0 + 0.18)
+                    ped = np.zeros_like(slab)
+                    if sty[g[0]].pediments:
+                        half = (u1 - u0) / 2 + jw + 0.25
+                        rise = np.maximum(0.45 * hd, 0.4) * (1 - np.abs(uu - (u0 + u1) / 2) / half)
+                        ped = headed & self.w_low[w[g[0]]][None] & (vv >= slab0 + 0.18) & (vv < slab0 + 0.18 + rise)
                     if self.w_church[w[g[0]]]:                 # an arched window has its stone frame in its own
                         box = np.zeros_like(box)               # outline (openings_rgb); the wall draws its sill
                     sill = (uu > u0 - 0.24) & (uu < u1 + 0.24) & (vv > v0 - 0.17) & (vv <= v0 - 0.03)
-                    key = box & (np.abs(uu - (u0 + u1) / 2) < 0.11) & (vv > v1)
-                    under = sill & (vv < v0 - 0.12)
-                    hit |= (box | sill).any(1)
+                    key = box & ~headed & (np.abs(uu - (u0 + u1) / 2) < 0.11) & (vv > v1)
+                    under = (sill & (vv < v0 - 0.12)) | (box & headed & (vv > slab0 - 0.1)) | \
+                        (ped & (vv < slab0 + 0.18 + np.maximum(rise - 0.12, 0.0)) if sty[g[0]].pediments else np.zeros_like(box))
+                    hit |= (box | sill | slab | ped).any(1)
                     sh = np.where(key.any(1) | under.any(1), 0.88, sh)
                 if len(dr):
                     u0, v0, u1, v1 = dr[:, 0][None], dr[:, 1][None], dr[:, 2][None], dr[:, 3][None]
@@ -501,8 +574,8 @@ class ArtA:
                     top = box & (vv > v1 + 0.2)
                     hit |= box.any(1)
                     sh = np.where(top.any(1), 0.88, sh)
-                sur[g] = hit & ~mod[g]                          # a modern front: glass set in the wall, no stone round it
-                shade[g] = np.where(mod[g], 1.0, sh)
+                sur[g] = hit & frm[g]                           # a modern front: glass set in the wall, no stone round it
+                shade[g] = np.where(frm[g], sh, 1.0)
             # a church's joined walls: a corbel table under the eave, string courses, buttresses with a set-off.
             # A buttress is the wall's own stone, a little lighter, drawn by its outline and the lines of its
             # set-off and cap: a wide strip in another stone would be a second colour inside the trim's material

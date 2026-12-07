@@ -340,3 +340,13 @@ crossing is still drawn in slate and stone: materials are per building (landmark
     openings within 0.3 m of the gate are left out, and the gate is the building's way in for rule 8. Layer 5
     draws it as a tunnel's mouth is drawn (`geometry.portal_mesh`), on the walls that face the camera. Places of
     worship and landmarks keep their walls as described. 42 gates on 23 buildings in the test area. Check F37.
+
+## Openings as the photos show them (rule 11)
+
+Where the detector found a wall's windows on its photo (`fronts.md`, rules 6 to 10), the wall has those windows,
+row by row, in place of the floors, bays and window size of the rule, also where the party-wall or short-wall
+rule had left it without. `heads`: the rows whose windows have a stone head over them, and its height. A wall of
+such a building that was not seen gets the building's rows at their altitudes, as many windows as the building's
+bay gives it, of the building's window size (`layout_rows`). The storey lines lie under the rows' sills
+(`ground_m`, `floor_m` per wall). A door placed by rule moves under the nearest seen column within
+`door_snap_m`, and the windows it had taken at its old place come back.
