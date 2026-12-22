@@ -6201,3 +6201,31 @@ The centre's fronts, decided again:
 - The reader says white more often than the readings did (56 against 36 in 100 on the test area): where it cannot
   tell, white is the likeliest. The centre is drawn whiter than it is.
 - A painted front (pink, rose, blue, butter) is never found by the reader: too few were read to learn from.
+
+## 64. Painted from the photos: a sample of the square (23 Dec 2026)
+
+**Asked.** The owner: "I want to redo a sample part of the map to make it close to reality as possible. 1- do a review of
+what we already have 2- look at why I do not like the current result 3- apply the change and one shot it."
+
+**Review.** The state model's photos were rendered from the map's own camera and laid beside the drawing, same place, same
+pixels. The shapes agree. The surfaces do not: a photo was used to class and to count, and what it showed was thrown
+away. The Cercle's hall windows and loggia were a house's window grid, a brick front flat pink, a sandstone front cream,
+every roof one slate; zinc, glass roofs, rooflights and terraces were missing. A two-pixel near-black outline and
+near-black shadows added the look of a cartoon.
+
+**Changed** (`specs/photo-paint.md`), in a new small area, `square` (Place Guillaume II, 190 x 230 m):
+- walls and roofs painted from their own photos, cleaned of haze, shade and trees, flattened into patches;
+- 31 fronts surveyed by eye off the straightened photos (windows, arches, shops, cornices, corner stones); the other
+  walls take the detector's boxes as they are, and nothing is filled in by a rule;
+- a thinner, softer outline, lighter shadows, and the square's paving in pale stone.
+
+**Checked.** All 45 stages build; 321 tests pass (6 new). Seen in the viewer at zoom 1.2 and 3, at 13:00 and 22:30, beside
+the photo render: no tile missing.
+
+**Not right yet.**
+- Ground floors behind trees and stalls are drawn plain: `unseen` in the survey says where.
+- A front without a survey is soft close up (the brick house's middle bay and the cream house beside it; houses west of
+  the Hotel de Ville). Small specks stay on some roofs.
+- Only heading 0 is built. 52 of the area's 284 walls at its cut edge had no detector findings to reuse.
+- The survey by eye does not scale to the commune. The paint does: it took 21 s for 267 buildings, without a reading.
+- The gate's checks have not been run on this area.

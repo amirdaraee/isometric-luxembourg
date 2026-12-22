@@ -380,6 +380,12 @@ def release(ctx):
     from v2.config import CONFIG
     idx["config"] = json.loads((CONFIG / "light.json").read_text())
     idx["palette"] = json.loads((CONFIG / "palette.json").read_text())
+    # an area painted from its photos has its own light and ink (light.json "painted"; specs/photo-paint.md)
+    painted = idx["config"].pop("painted", {})
+    if sc.paint is not None:
+        for part in ("look", "sun"):
+            idx["config"][part].update(painted[part])
+        idx["palette"]["ink"]["outline"]["rgb"] = painted["outline"]
     idx["polygon_en"] = [list(map(lambda v: round(v, 2), p)) for p in sc.polygon.exterior.coords]
     # the big files the viewer reads whole, also deflated beside themselves (<name>.z): 11 MB of the first visit's
     # 35 MB is these, and a static host sends a .bin or a .json as it is (the owner, 3 Dec 2026: "you have to wait

@@ -26,6 +26,7 @@ from shapely.strtree import STRtree
 from v2.layers import detail
 from v2.layers import geometry as G
 from v2.layers import tree_forms
+from v2.config import params
 from v2.config.camera import from_uf, to_uf
 from v2.layers.common import (C30, CLASS, LINE, R2, S30, VIEW, cam, grain, ink_mask, pal, project)
 from v2.layers.raster import HeightField, bary, raster_ellipsoids, raster_tris, terrain_scan
@@ -239,6 +240,8 @@ class Renderer:
     def __init__(self, scene, ground_osm=None, transport_osm=None, omit=frozenset(), art=None):
         from v2.config.art import art_method
         self.scene = scene
+        from v2.layers import common
+        common.PAINTED = params()["photo_paint"]["palette"] if getattr(scene, "paint", None) is not None else {}
         self.art = art or art_method()
         self.ground_osm_path = ground_osm
         self.transport_osm_path = transport_osm
@@ -1169,7 +1172,8 @@ class Renderer:
             eh = np.zeros((H, W), bool); eh[:, :-1] = (gdh | dz) & (got[:, :-1] | got[:, 1:])
             ev = np.zeros((H, W), bool); ev[:-1, :] = (gdv | dzy) & (got[:-1, :] | got[1:, :])
             e2 = ink_mask(eh, ev, right_nearer, down_nearer) & got
-            rgb[e2] = rgb[e2] * 0.35 + ink * 0.65
+            soft = params()["photo_paint"]["ink"] if self._paint is not None and meshes is self.building_meshes else 0.65
+            rgb[e2] = rgb[e2] * (1 - soft) + ink * soft
         n = np.zeros((H, W, 3))
         nn = nr[t]
         nn = nn * np.sign(-(nn @ VIEW) + 1e-12)[:, None]          # the side seen by the camera
@@ -1245,11 +1249,57 @@ class Renderer:
                     sc_ = pcls[on_b]
                     sc_[cm] = CLASS["trim"]
                     pcls[on_b] = sc_
+            if self._paint is not None:
+                sub = self._painted(P_, x_, y_, sub, kind, bi)
             rgb[on_b] = sub
         on_o = mi == 1
         if on_o.any():
-            rgb[on_o], pcls[on_o] = A.openings_rgb(o, ti[on_o], P[on_o], o["open_bld"][ti[on_o]])
+            body = None
+            if self._paint is not None:                  # the wall's own colour round each opening, as painted
+                ob = o["open_bld"][ti[on_o]]
+                _, _, d = project(P[on_o][:, 0], P[on_o][:, 1], P[on_o][:, 2])
+                _, body, ok = self._paint.at(px[on_o], py[on_o], d, params()["photo_paint"]["same_m"])
+                body = np.where(ok[:, None], body, np.array([A.styles[i].wall for i in ob]).reshape(-1, 3))
+            rgb[on_o], pcls[on_o] = A.openings_rgb(o, ti[on_o], P[on_o], o["open_bld"][ti[on_o]], body)
         return rgb, pcls
+
+    @property
+    def _paint(self):
+        """The area's photo paint; None for an area without one, and for a renderer made without a scene."""
+        return getattr(getattr(self, "scene", None), "paint", None)
+
+    def _painted(self, P, px, py, drawn, kind, bi):
+        """The buildings' own photos in place of the drawn materials (scene/photopaint.py), where the photo's
+        surface is this one. A wall carried down to the ground past the model's foot has no photo: it takes the
+        colour of its own building's paint."""
+        _, _, d = project(P[:, 0], P[:, 1], P[:, 2])
+        rgb, _, ok = self._paint.at(px, py, d, params()["photo_paint"]["same_m"])
+        left = ~ok & (kind == 2)
+        for b in np.unique(bi[left]):
+            c = self._paint_of(int(b))
+            if c is not None:
+                drawn[left & (bi == b)] = c
+        return np.where(ok[:, None], rgb, drawn)
+
+    def _paint_of(self, b):
+        """A building's wall colour as painted: the median of its painted walls' own colours (None: none is seen)."""
+        got = self.__dict__.setdefault("_paint_walls", {})
+        if b not in got:
+            by = self.__dict__.setdefault("_walls_by_b", {})
+            if not by:
+                for w in self.scene.facades["walls"]:
+                    if not w.get("dormer"):
+                        by.setdefault(w["building"], []).append(w)
+            cols = []
+            for w in by.get(self.scene.buildings[b]["id"], []):
+                (e0, n0, z0), (e1, n1, _) = w["base"]
+                u, v = (a.ravel() for a in np.meshgrid(np.linspace(0.1, 0.9, 7), np.linspace(0.1, 0.9, 7)))
+                px, py, d = project(e0 + (e1 - e0) * u, n0 + (n1 - n0) * u, z0 + w["height"] * v)
+                _, body, ok = self._paint.at(px, py, d, params()["photo_paint"]["same_m"])
+                cols.append(body[ok])
+            cols = np.concatenate(cols) if cols else np.zeros((0, 3))
+            got[b] = np.median(cols, axis=0) if len(cols) >= 8 else None
+        return got[b]
 
     def buildings(self, tile) -> LayerTile:
         """Layer 5 by the art method (config art_method): "a" the inked code render with generated detail

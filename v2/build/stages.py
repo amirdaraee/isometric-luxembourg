@@ -32,7 +32,7 @@ def _with(base, *keys):
 
 
 def graph() -> Graph:
-    from v2.data.scene import buildings, entrances, facades, fronts, wallphotos, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
+    from v2.data.scene import buildings, entrances, facades, fronts, wallphotos, photopaint, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
     from v2.data.fetch import city_trees, city_works, monuments as fetch_monuments, worship as fetch_worship
     from v2.checks import data_checks as dc, repo_checks as rc
     from v2.build import report
@@ -81,13 +81,19 @@ def graph() -> Graph:
               code=GEO + ("v2.data.scene.buildings", "v2.data.scene.facades", "v2.data.scene.wallphotos", "v2.data.scene.reader"),
               doc="each building's front as the state model's wall photos show it: colour, kind, storeys, windows"),
         Stage("scene_facades", facades.build, deps=("scene_buildings", "scene_transport", "fetch_osm_pois", "fetch_osm_worship",
-                                                     "scene_places", "scene_terrain", "scene_fronts"), params=_p("facades"),
-              code=GEO + ("v2.data.scene.entrances", "v2.data.scene.worship", "v2.data.scene.church", "v2.data.scene.landmarks"),
+                                                     "scene_places", "scene_terrain", "scene_fronts", "scene_wall_photos"),
+              params=_p("facades", "photo_paint"),
+              code=GEO + ("v2.data.scene.drawn", "v2.data.scene.entrances", "v2.data.scene.worship", "v2.data.scene.church", "v2.data.scene.landmarks"),
               raw=lambda area: [REPO / "v2/data/structures/landmark_styles.json",
                                 REPO / "v2/data/structures/worship_exceptions.json",
-                                REPO / "v2/data/structures/landmark_facades.json"],
+                                REPO / "v2/data/structures/landmark_facades.json",
+                                REPO / "v2/data/structures/fronts_drawn.json"],
               doc="facade layout per wall: floors, windows, doors and shop fronts; the church rule on places of worship; "
                   "the openings of landmarks as they are"),
+        Stage("scene_photo_paint", photopaint.build, deps=("scene_buildings",), params=_with(_detail, "photo_paint"),
+              raw=lambda area: bati(area) + [v1_work() / "buildings.npz", REPO / "v2/data/scene/photo_paint_gl.py"],
+              code=GEO + CAM + ("v2.data.scene.buildings",),
+              doc="the buildings' paint from the state model's own photos, seen by the map's camera"),
         Stage("scene_trees", trees.build, deps=("fetch_trees", "scene_buildings", "scene_water", "scene_terrain",
                                                 "fetch_osm_ground", "fetch_osm_transport", "fetch_city_trees", "scene_transport"),
               params=_p("trees", "terrain"), code=GEO + ("v2.data.scene.tree_species", "v2.layers.cliffs"),
@@ -114,7 +120,7 @@ def graph() -> Graph:
               doc="GTFS trams and trains matched onto the rail graph, buses onto the roads"),
         Stage("scene", scene.build, deps=("scene_terrain", "scene_water", "scene_buildings", "scene_facades", "scene_trees",
                                           "scene_places", "scene_transport", "scene_structures", "scene_transit",
-                                          "scene_groundcover", "scene_roofs", "scene_fronts"),
+                                          "scene_groundcover", "scene_roofs", "scene_fronts", "scene_photo_paint"),
               code=GEO + CAM, doc="the scene index: every part, its files, counts and extent"),
     ]
     # ---------------------------------------------------------------- checks (gates)
@@ -197,7 +203,7 @@ def _detail(area):
 # and the light's groups that only the viewer reads (out of the release's index). No stage that draws tiles reads
 # them, so none is built again when one changes (graph.JsonPart; tested in v2/build/tests/test_graph.py).
 MODEL_PAINTS = ("vehicles", "events", "monuments", "furniture", "works")
-VIEWER_LIGHT = ("night", "water", "cutaway", "seasons", "xray", "moving", "airy", "weather")
+VIEWER_LIGHT = ("night", "water", "cutaway", "seasons", "xray", "moving", "airy", "weather", "painted")
 # The palette's groups only the cutaways paint with (v2/layers/cutaways.py, interiors.py): the cutaway stages take
 # them, no other tile stage does.
 CUTAWAY_PAINTS = ("cutaway",)

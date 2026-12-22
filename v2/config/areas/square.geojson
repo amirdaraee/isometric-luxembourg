@@ -1,0 +1,40 @@
+{
+ "type": "FeatureCollection",
+ "name": "square",
+ "about": "A sample (23 Dec 2026): Place Guillaume II, the Hotel de Ville, the Cercle Cite and part of Place d'Armes, 190 by 230 m, square to the first heading. The buildings here are painted from the state model's own photos (specs/photo-paint.md).",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Place Guillaume II"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       6.130037,
+       49.609631
+      ],
+      [
+       6.131895,
+       49.610839
+      ],
+      [
+       6.129644,
+       49.612301
+      ],
+      [
+       6.127786,
+       49.611092
+      ],
+      [
+       6.130037,
+       49.609631
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

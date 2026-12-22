@@ -11,6 +11,7 @@ Status of each check: **built** (implemented and run in Phase 0), **phase N** (w
 | [conventions.md](conventions.md) | Words, units, tile format and the check numbering used by every spec |
 | [camera.md](camera.md) | Projection and map-pixel coordinates (kept from v1) |
 | [scene.md](scene.md) | The scene: terrain, water, buildings, trees, places |
+| [photo-paint.md](photo-paint.md) | Buildings painted from the state model's photos, openings drawn over them (sample area) |
 | [facades.md](facades.md) | Facade layout: floors and windows per wall |
 | [transport-graph.md](transport-graph.md) | Roads, rail and tram graph with height profiles; transit matching |
 | [structures.md](structures.md) | Bridges and the modelled viaducts |

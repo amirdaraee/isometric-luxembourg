@@ -920,6 +920,9 @@ def layer_cutaways(ctx):
     sc = Scene(ctx.dep("scene"))
     C = Cutaways(sc, ctx.params)
     miss = C.missing()
+    # a landmark that lies wholly outside a small area has no cutaway there; one half in it is a mistake
+    out = {n for n, ids in miss.items() if set(ids) >= set(C.cuts["landmarks"][n]["buildings"])}
+    miss = {n: ids for n, ids in miss.items() if n not in out}
     if miss:
         raise RuntimeError(f"landmarks of cutaways.json not in the scene of area {ctx.area}: {miss}")
     levels = levels_for(sc.tiles)
@@ -929,6 +932,8 @@ def layer_cutaways(ctx):
                      "landmark's painted interior where \"interior\" says so", "landmarks": {}}
     summary = {}
     for name, lm in C.cuts["landmarks"].items():
+        if name in out:
+            continue
         m = C.model(name)
         folder = ctx.out / "tiles" / name
         idx0, px = {}, {k: 0 for k in KIND}

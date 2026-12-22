@@ -81,6 +81,10 @@
   "snow_on_models": 0.45,
   "snow_on_ways": 0.3
  },
+ "painted": {
+  "about": "What an area painted from its photos changes (specs/photo-paint.md; the owner, 23 Dec 2026: close to reality). The outline is one pixel nearly always (look.ink_wide_scale) and a dark warm grey, not a black: the photo's own edges carry the drawing. A shadow is a tone of what it falls on, not a night (sun.shade). Read by the release only.",
+  "look": {"ink_wide_scale": [2.4, 9.0]}, "sun": {"shade": [0.50, 0.545, 0.68]}, "outline": [58, 52, 56]
+ },
  "look": {"about": "ink_wide_scale: the outline (palette ink.outline) is 1 px on the nearer side of a silhouette; from the first scale (screen px per map px) up it gets 1 px on the farther side too, from the second a second px on the nearer side.",
           "sat_max": 0.76, "lum_min": 0.035, "lum_max": 0.97, "ink_depth_m": 1.2, "ink_normal_cos": 0.86, "ink_wide_scale": [0.4, 0.75],
           "limb_ink_about": "A leafless tree's limb is thinner than two outlines: inked in black, a wood of bare trees was a thicket of black sticks (the owner, 2 Dec 2026: 'so ugly'), though each tree's own colours were its bark's. In the leafless months a trunk's or a limb's outline is limb_ink of its own lit colour, and nothing behind a limb is inked for it.",

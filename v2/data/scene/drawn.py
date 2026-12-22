@@ -1,0 +1,122 @@
+"""Scene: the openings of an area painted from its photos (spec: v2/docs/specs/photo-paint.md).
+
+The paint (photopaint.py) already shows a front's windows, softly: the photos hold 10 cm a pixel. Here they get their
+crisp drawing, at the places the evidence gives and nowhere else:
+  1. a wall surveyed by hand (v2/data/structures/fronts_drawn.json) has the rows entered there;
+  2. another wall has the boxes the detector found on its photo (scene_wall_photos), one by one, a row's set to one
+     sill, one head and one width; none is filled in;
+  3. a wall with neither has no drawn opening: the paint shows what the photo shows. The rule's windows go.
+A dormer's window, a church's walls and a described landmark's keep what they have.
+
+A surveyed row: {"kind", "v": [sill, head], "u": [centres], "w": width, ...}, metres in the wall's frame (facades
+rule 1: u from the wall's left end seen from outside, v from its lowest point). kind: window, arch (a round head),
+segment (a flat arch), shop, door, gate (an arched way), band (a glazed strip). Optional: "frame" and "stone" (palette
+names under buildings), "bars" [upright, level], "surround" (m, 0 none), "head" (a lintel or cornice over it, m),
+"sill" (m), "rail" (a balustrade's height, m), "glass" ("sky" or "dark").
+kind "field": a plain part of the wall, {"r": [u0, v0, u1, v1], "colour"}: a cornice, a corner stone, a flower box, or
+the wall's own colour ("wall") over what stood in front of it in the photo. Later rows lie over earlier ones.
+A wall's record gets "drawn": [{"r": [u0, v0, u1, v1], ...the row's look}], and "windows", "doors", "shopfronts" the
+same rectangles by kind, so the night's lights are where the windows are.
+"""
+from __future__ import annotations
+
+import json
+
+import numpy as np
+
+from v2.config import V2
+from v2.data.scene.wallphotos import load_photos
+
+DEFAULT = {"frame": "trim_white", "stone": None, "bars": [1, 1], "surround": 0.0, "head": 0.0, "sill": 0.0, "rail": 0.0, "glass": "sky"}
+DOORS, SHOPS = ("door", "gate"), ("shop",)
+BOX = {0: "window", 2: "window", 4: "window"}          # the detector's queries that are a window (params wall_photos.queries)
+
+
+def survey() -> dict:
+    return json.loads((V2 / "data" / "structures" / "fronts_drawn.json").read_text())["walls"]
+
+
+def rows_of(entry, L):
+    """A surveyed wall's openings: [{"r", "kind", ...look}]."""
+    out = []
+    for row in entry["rows"]:
+        if row["kind"] == "field":
+            r = row["r"]
+            out.append({**DEFAULT, "kind": "field", "colour": row["colour"],
+                        "r": [round(float(x), 3) for x in (max(r[0], 0), max(r[1], 0), min(r[2], L), r[3])]})
+            continue
+        look = {**DEFAULT, **entry.get("look", {}), **{k: v for k, v in row.items() if k not in ("u", "v", "w")}}
+        for u in row["u"]:
+            r = [u - row["w"] / 2, row["v"][0], u + row["w"] / 2, row["v"][1]]
+            if r[0] < 0.02 or r[2] > L - 0.02:
+                raise ValueError(f"an opening outside its wall ({entry.get('name')}): {r} of {L:.2f}")
+            out.append({"r": [round(float(x), 3) for x in r], **look})
+    return out
+
+
+def seen(boxes, L, H, least=0.16):
+    """Rule 2: the detector's window boxes, the better of two that overlap, each row set straight."""
+    W = sorted((b for b in boxes if b[5] in BOX and b[4] >= least and 0.45 < b[2] - b[0] < 3.2 and 0.6 < b[3] - b[1] < 4.2
+                and b[0] > 0.05 and b[2] < L - 0.05 and b[1] > 0.3 and b[3] < H - 0.05), key=lambda b: -b[4])
+    keep = []
+    for b in W:
+        a = (b[2] - b[0]) * (b[3] - b[1])
+        for k in keep:
+            i = max(0, min(b[2], k[2]) - max(b[0], k[0])) * max(0, min(b[3], k[3]) - max(b[1], k[1]))
+            if i > 0.25 * min(a, (k[2] - k[0]) * (k[3] - k[1])):
+                break
+        else:
+            keep.append(b)
+    rows = []
+    for b in sorted(keep, key=lambda b: b[1] + b[3]):
+        for r in rows:
+            m0, m1 = np.median([x[1] for x in r]), np.median([x[3] for x in r])
+            if abs(b[1] - m0) < 0.45 and abs(b[3] - m1) < 0.45:
+                r.append(b)
+                break
+        else:
+            rows.append([b])
+    out = []
+    for r in rows:
+        v0, v1 = (float(np.median([x[i] for x in r])) for i in (1, 3))
+        w = float(np.median([x[2] - x[0] for x in r]))
+        for b in r:
+            c = (b[0] + b[2]) / 2
+            ww = w if abs((b[2] - b[0]) - w) < 0.35 * w else b[2] - b[0]
+            # a box holds the frame's outer edge or a little more: the opening is a hand inside it
+            q = [max(c - ww / 2 + 0.05, 0.03), v0 + 0.05, min(c + ww / 2 - 0.05, L - 0.03), v1 - 0.05]
+            out.append({"r": [round(float(x), 3) for x in q], "kind": "window", **DEFAULT,
+                        "bars": [2 if ww > 1.9 else 1, 1 if (v1 - v0) > 1.3 * ww else 0]})
+    return out
+
+
+def apply(walls, photos, p) -> dict:
+    """In place: rules 1 to 3 on the wall records. Returns the counts."""
+    meta, boxes, _ = load_photos(photos)
+    at = {(m["building"], m["wall"], round(m["L"], 1)): n for n, m in meta.items()}
+    known, used = survey(), set()
+    n = {"drawn_by_survey": 0, "drawn_by_photo": 0, "openings_drawn": 0}
+    for w in walls:
+        if w.get("dormer") or w.get("worship") or w.get("landmark") or w.get("merged"):
+            continue
+        L, H = float(w["length"]), float(w["height"])
+        e = known.get(w["wall"])
+        if e is not None and abs(e["L"] - L) < 0.05:
+            used.add(w["wall"])
+            d = rows_of(e, L)
+            if any(x["kind"] == "gate" for x in d):
+                w.pop("gates", None)                     # the way through the house as surveyed, not by the rule
+            n["drawn_by_survey"] += 1
+        else:
+            name = at.get((w["building"], w["wall"], round(L, 1)))
+            d = seen(boxes.get(name, []), L, H) if name else []
+            n["drawn_by_photo"] += bool(d)
+        for g in w.get("gates", []):
+            d = [x for x in d if x["r"][2] < g["u"] - g["width"] / 2 or x["r"][0] > g["u"] + g["width"] / 2 or x["r"][1] > g["foot"] + g["height"]]
+        w["drawn"] = d
+        w["windows"] = [x["r"] for x in d if x["kind"] not in DOORS + SHOPS + ("field",)]
+        w["doors"] = [x["r"] + ["survey"] for x in d if x["kind"] in DOORS]
+        w["shopfronts"] = [x["r"] + ["survey"] for x in d if x["kind"] in SHOPS]
+        n["openings_drawn"] += sum(x["kind"] != "field" for x in d)
+    n["surveyed_walls_not_here"] = len(set(known) - used)
+    return n

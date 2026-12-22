@@ -191,6 +191,8 @@ def build(ctx):
                           "H": round(img.shape[0] / p["ppm"], 3), "open": round(float(op), 3), "ppm": p["ppm"]}
     ctx.write_json("walls.json", meta)
     ctx.log(f"{len(meta)} wall photos of {len({m['building'] for m in meta.values()})} buildings")
+    if reuse(ctx, p, meta):
+        return {"walls": len(meta), "buildings": len({m["building"] for m in meta.values()}), "reused": True}
     # the detector, in its own environment (torch and transformers; the model from the local cache)
     spec = ctx.write_json("detect.json", {"folder": str(folder), "names": list(meta), "queries": p["queries"],
                                           "threshold": p["threshold"], "min_side_px": int(p["crop_min_m"] * p["ppm"]),
@@ -199,6 +201,11 @@ def build(ctx):
            "--with", "numpy", "python", "-I", str(Path(__file__).with_name("wall_detect.py")), str(spec)]
     env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     r = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if r.returncode != 0 and reuse(ctx, p, meta, least=0.75):
+        # the detector's environment is not here (its packages are gone from the cache): an earlier build's findings
+        # serve; the walls it lacks are those at this area's cut edge, which look open only because of the cut
+        (ctx.out / "detect.json").unlink()
+        return {"walls": len(meta), "buildings": len({m["building"] for m in meta.values()}), "reused": True, "partly": True}
     if r.returncode != 0:
         sys.stdout.write(r.stdout[-3000:])
         raise RuntimeError("the wall detector failed")
@@ -216,6 +223,40 @@ def build(ctx):
     return {"walls": len(meta), "buildings": len({m["building"] for m in meta.values()}),
             "boxes": sum(len(v) for v in boxes.values()), "walls_with_boxes": sum(1 for v in boxes.values() if v),
             "seconds": raw["seconds"], "device": raw["device"]}
+
+
+def reuse(ctx, p, meta, least=1.0) -> bool:
+    """The detector's boxes and vectors for these walls from a build of any area that has them all (or the share `least` of them), made with the same
+    parameters from the same photos (the centre holds every wall of a smaller area in it). False where none has."""
+    from v2.config import v2_data
+    for m in sorted(v2_data().glob("*/scene_wall_photos/*/manifest.json")):
+        d = json.loads(m.read_text())
+        f = m.parent
+        if d.get("status") != "ok" or d["params"].get("wall_photos") != p or not (f / "vectors.npz").exists():
+            continue
+        if any(r.get("sha256") and r["path"].endswith("wall_detect.py") and r["sha256"] != _sha(Path(__file__).with_name("wall_detect.py"))
+               for r in d["raw"]):
+            continue
+        walls, boxes, _ = load_photos(f)
+        at = {(w["building"], w["wall"], w["k"], w["L"], w["H"]): n for n, w in walls.items()}
+        src = {n: at.get((w["building"], w["wall"], w["k"], w["L"], w["H"])) for n, w in meta.items()}
+        have = sum(v is not None for v in src.values())
+        if have < least * len(src):
+            continue
+        ctx.write_json("boxes.json", {n: boxes.get(o, []) if o else [] for n, o in src.items()})
+        z = np.load(f / "vectors.npz")
+        row = {str(n): i for i, n in enumerate(z["names"])}
+        keep = [n for n, o in src.items() if o in row]
+        idx = np.array([row[src[n]] for n in keep], int)
+        np.savez_compressed(ctx.out / "vectors.npz", **{k: (np.array(keep) if k == "names" else z[k][idx]) for k in z.files})
+        ctx.log(f"the detector's findings for {have} of {len(src)} walls taken from {f.parent.parent.name}/{f.name}")
+        return True
+    return False
+
+
+def _sha(path):
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def load_photos(folder):

@@ -95,7 +95,7 @@ TRIMS = {"sandstone": "trim_stone", "grey": "trim_grey", "white": "trim_white", 
 DOORS = ["door_green", "door_red", "door_blue", "door_wood"]
 AWNINGS = ["awning_red", "awning_green", "awning_blue", "awning_yellow"]
 OPEN_KIND = {"window": 0, "door": 1, "garage": 2, "shopfront": 3, "shutter": 4, "church": 5, "portal": 6,
-             "traceried": 7, "rose": 8, "oculus": 9, "belfry": 10, "entrance": 11}
+             "traceried": 7, "rose": 8, "oculus": 9, "belfry": 10, "entrance": 11, "drawn": -1}
 CHURCH_KINDS = {"lancet": "church", "traceried": "traceried", "rose": "rose", "oculus": "oculus", "belfry": "belfry"}
 ROUND_KINDS = ("rose", "oculus")
 HEAD = {None: 0, "round": 1, "pointed": 2, "circle": 3, "flat": 4}
@@ -390,10 +390,13 @@ class ArtA:
                 out.append((u1 + 0.05, v0, u1 + 0.05 + right, v1))
             return [s for s in out if outline.buffer(-0.05).contains(box(*s))]
 
-        def add(w, bi, r, k, cls, pointed=None, shape=None):
+        spec, specs = [], []
+
+        def add(w, bi, r, k, cls, pointed=None, shape=None, look=None, off_m=None):
             c = np.array(window_world(w, [float(x) for x in r[:4]]), float)
             nx, ny = w["normal"]
-            off = np.array([nx * offset, ny * offset, 0.0])
+            by = offset if off_m is None else off_m
+            off = np.array([nx * by, ny * by, 0.0])
             c = c + off
             n = 2
             if pointed is not None and shape is None:
@@ -409,6 +412,9 @@ class ArtA:
                 n = len(pts) - 2
                 M.add(V, [[0, i, i + 1] for i in range(1, n + 1)], cls, bi, "buildings.window")
             kind.extend([OPEN_KIND[k]] * n)
+            if look is not None:
+                specs.append(look)
+            spec.extend([len(specs) - 1 if look is not None else -1] * n)
             frame.extend([np.r_[c[0], c[1] - c[0], c[3] - c[0]]] * n)
             bld.extend([bi] * n)
             head.extend([HEAD[shape]] * n)
@@ -423,6 +429,19 @@ class ArtA:
             if bi is None:
                 continue
             st = self.styles[bi]
+            if "drawn" in w:                                   # an area painted from its photos (scene/drawn.py)
+                for xi, x in enumerate(w["drawn"]):
+                    offset_ = 0.02 + 0.0004 * xi               # later ones lie over earlier ones
+                    u0, v0, u1, v1 = x["r"]
+                    if x["kind"] == "field":
+                        add(w, bi, x["r"], "drawn", CLASS["building"], look=x, off_m=offset_)
+                        continue
+                    s = x["surround"]
+                    low = 0.0 if x["kind"] in ("door", "gate", "shop") else x["sill"]
+                    add(w, bi, [u0 - s, v0 - low, u1 + s, v1 + max(s, x["head"])], "drawn",
+                        CLASS["door" if x["kind"] in ("door", "gate") else "shopfront" if x["kind"] == "shop" else "window"],
+                        shape="round" if x["kind"] in ("arch", "gate") else None, look={**x, "low": low}, off_m=offset_)
+                continue
             outline = Polygon(w["outline"]) if len(w.get("outline", [])) >= 4 else None
             shut = st.shutters and outline is not None and outline.is_valid and not w.get("dormer")
             if w.get("worship"):
@@ -461,6 +480,7 @@ class ArtA:
         out["open_kind"] = np.array(kind, np.int8)
         out["frame"] = np.array(frame, float).reshape(-1, 9)
         out["open_bld"] = np.array(bld, np.int64)
+        out["spec"], self.specs = np.array(spec, np.int64), specs
         out["tone"] = np.array(tone, np.int64)
         out["head"] = np.array(head, np.int8)                  # 0 a rectangle, 1 a round head, 2 a pointed, 3 a circle, 4 a flat one (a church's)
         return out
@@ -779,7 +799,7 @@ class ArtA:
             rgb[k] = np.minimum(c, 255.0)
         return on_rim
 
-    def openings_rgb(self, O, ti, P, bi):
+    def openings_rgb(self, O, ti, P, bi, body=None):
         """Opening pixels from their local (s, t) across and up the rectangle (metres): (albedo, class). Each part is
         a material of its own for the shadow detector (L5.1): glass "window", frames, bars and sills "trim", door
         panels "door", shutters "shutter", awnings "shopfront"."""
@@ -880,7 +900,79 @@ class ArtA:
         rgb[m] = c[m]
         cls[m & ~aw & bars] = CLASS["door"]                  # the shop's painted frame
         cls[m & ~aw & ~bars] = CLASS["window"]
+        for si in np.unique(O["spec"][ti][k == OPEN_KIND["drawn"]]):
+            m = (O["spec"][ti] == si) & (k == OPEN_KIND["drawn"])
+            rgb[m], cls[m] = self.drawn_rgb(self.specs[si], s[m], t[m], float(W[m][0]), float(H[m][0]), int(O["tone"][ti][m][0]),
+                                            self.styles[int(bi[m][0])].wall if body is None else np.median(body[m], axis=0))
         return rgb, cls
+
+    def drawn_rgb(self, x, s, t, W, H, tone, wall):
+        """An opening of an area painted from its photos (scene/drawn.py), from (s, t) metres across and up its
+        outer rectangle (the surround, the sill and the head in it): (albedo, class)."""
+        tone_ = np.array(params()["photo_paint"]["wall_tone"])    # surveyed colours in the paint's own key
+
+        def col(name):
+            if name in (None, "wall"):
+                return wall
+            return np.array([int(name[i:i + 2], 16) for i in (1, 3, 5)], float) * tone_ if name[0] == "#" else B(name)
+        if x["kind"] == "field":
+            return np.tile(col(x["colour"]), (len(s), 1)), np.full(len(s), CLASS["building" if x["colour"] == "wall" else "trim"])
+        G = params()["facades"]["glass"]
+        sw, low, head = x["surround"], x["low"], max(x["surround"], x["head"])
+        a, b = s - sw, t - low                                   # across and up the opening itself
+        w, h = W - 2 * sw, H - low - head
+        kind = x["kind"]
+        stone, frame = col(x["stone"]), col(x["frame"])
+        if kind in ("arch", "gate"):                             # how far inside the opening's edge
+            ts = h - w / 2
+            d = np.where(b > ts, w / 2 - np.hypot(a - w / 2, b - ts), np.minimum(a, w - a))
+        elif kind == "segment":
+            rise = 0.14 * w
+            R = (w * w / 4 + rise * rise) / (2 * rise)
+            d = np.minimum(np.minimum(a, w - a), R - np.hypot(a - w / 2, b - (h - R)))
+        else:
+            d = np.minimum(np.minimum(a, w - a), h - b)
+        up = np.clip(b / max(h, 1e-6), 0, 1)
+        gl = mix(B("window_sky_low"), B("window_sky_top"), (up ** G["curve"])[:, None])
+        sh = (a / max(w, 1e-6) - 0.3) + 0.55 * (up - 0.5)
+        gl = mix(gl, B("window_sheen"), (G["sheen"] * (np.abs(sh) < G["sheen_w"]))[:, None])
+        gl = gl * (0.5 if x["glass"] == "dark" else 0.9) * (0.92 + 0.16 * float(ihash(np.array([tone]), 51)[0]))
+        gl = gl * np.where(d < 0.2, 0.86, 1.0)[:, None]          # the reveal: glass lies behind the wall's face
+        n_up, n_lv = x["bars"]
+        f = 0.075 if kind != "band" else 0.06
+        bars = (d < f) | (b < f)
+        for i in range(1, n_up + 1):
+            bars |= np.abs(a - w * i / (n_up + 1)) < 0.04
+        if n_lv == 1:                                            # one level bar: a transom, in the upper third
+            bars |= np.abs(b - (h - w / 2 if kind in ("arch", "gate") else 0.7 * h)) < 0.04
+        else:
+            for i in range(1, n_lv + 1):
+                bars |= np.abs(b - h * i / (n_lv + 1)) < 0.035
+        c = np.where(bars[:, None], frame, gl)
+        cls = np.where(bars, CLASS["trim"], CLASS["window"])
+        if kind in ("door", "gate"):
+            leaf = b < (h - w / 2 if kind == "gate" else 0.78 * h)
+            wood = frame * np.where((np.abs(a - w / 2) < 0.03) | (d < 0.09) | band(b, 0.95, 0.05, phase=0.2), 0.72, 1.0)[:, None]
+            dark = kind == "gate" and x["glass"] == "dark"       # an open way through the house
+            c = np.where(leaf[:, None], B("window") * 0.45 if dark else wood, B("window") * 0.45 if dark else c)
+            cls = np.where(leaf, CLASS["door"], cls)
+        if x["rail"] > 0:                                        # a balustrade before the opening's foot
+            r = b < x["rail"]
+            rail = stone if x["stone"] else B("frame_modern")
+            post = (np.mod(a, 0.3) < 0.15) | (b > x["rail"] - 0.12) | (b < 0.08)
+            c = np.where((r & post)[:, None], rail, np.where(r[:, None], c * 0.7, c))
+            cls = np.where(r & post, CLASS["trim"], cls)
+        out = d < 0
+        c = np.where(out[:, None], stone, c)
+        cls = np.where(out, CLASS["trim"], cls)
+        if head > sw:                                            # a lintel, its slab lighter at the top
+            top = b > h
+            c = np.where((top & (b > h + head - 0.1))[:, None], np.minimum(stone * 1.08, 255), c)
+            c = np.where((top & (b < h + 0.07))[:, None], stone * 0.82, c)
+        if low > 0:
+            c = np.where((b < 0)[:, None], np.minimum(stone * 1.05, 255), c)
+            cls = np.where(b < 0, CLASS["trim"], cls)
+        return c, cls
 
     def church_rgb(self, O, ti, k, s, t, W, H, bi):
         """A place of worship's windows and doors, from (s, t) metres across and up their rectangle: (albedo,

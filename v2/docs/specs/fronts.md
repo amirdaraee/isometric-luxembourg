@@ -10,6 +10,9 @@ of aerial photos and, for every wall polygon, its place on a sheet (CityGML `Par
 About 10 cm a pixel. v1 painted over a render of them. The readings in
 `v2/data/structures/fronts_read.json`. Parameters: `params.json` fronts.
 
+**Superseded in part.** An area listed in params `photo_paint.areas` is painted from these photos instead
+(`photo-paint.md`, 23 Dec 2026); the principle below holds for the others.
+
 **Principle.** As for the roofs (`scene.md`, "Roofs"): a photo is used to class and to count, never as a colour or a
 picture. A wall gets one of the palette's facade colours and its windows are the layout's rectangles, so no shadow,
 tree or car of a photo can reach a layer, and windows stay straight by construction (PLAN_V2 section 6).

@@ -571,6 +571,9 @@ def build(ctx):
     mesh = np.load(ctx.dep("scene_buildings") / "mesh.npz")
     dorm = dormer_fronts(mesh["verts"], mesh["tris"], mesh["tri_kind"], mesh["tri_bld"], mesh["origin_en"], blds, p)
     out.extend(dorm)
+    # an area painted from the photos (specs/photo-paint.md): the openings are the photos' too, never a rule's
+    from v2.data.scene import drawn
+    n_drawn = drawn.apply(out, ctx.dep("scene_wall_photos"), p) if ctx.area in ctx.params["photo_paint"]["areas"] else {}
     ctx.write_json("facades.json", {"rule": p, "walls": out, "unplaced_entrances": unplaced,
                                     "commercial_streets": commercial, "worship": worship_out, "landmarks": landmark_out,
                                     "worship_exceptions": worship.load_exceptions()})
@@ -587,7 +590,7 @@ def build(ctx):
             "landmark_walls": sum(v["walls"] for v in landmark_out.values()),
             "landmark_openings": sum(sum(v["openings"].values()) for v in landmark_out.values()),
             "fortifications": len(forts), "fortification_openings_left_out": n_fort,
-            "left_out_for_the_ground": grounded, "gateways": n_gates, "openings_left_out_for_a_gateway": n_gate_lost}
+            "left_out_for_the_ground": grounded, "gateways": n_gates, "openings_left_out_for_a_gateway": n_gate_lost, **n_drawn}
 
 
 def gateways(walls, fps, graph, p):
