@@ -573,7 +573,7 @@ def build(ctx):
     out.extend(dorm)
     # an area painted from the photos (specs/photo-paint.md): the openings are the photos' too, never a rule's
     from v2.data.scene import drawn
-    n_drawn = drawn.apply(out, ctx.dep("scene_wall_photos"), p) if ctx.area in ctx.params["photo_paint"]["areas"] else {}
+    n_drawn = drawn.apply(out, ctx.dep("scene_wall_photos"), p, _json.loads((ctx.dep("scene_openings") / "openings.json").read_text())) if ctx.area in ctx.params["photo_paint"]["areas"] else {}
     ctx.write_json("facades.json", {"rule": p, "walls": out, "unplaced_entrances": unplaced,
                                     "commercial_streets": commercial, "worship": worship_out, "landmarks": landmark_out,
                                     "worship_exceptions": worship.load_exceptions()})

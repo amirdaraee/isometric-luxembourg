@@ -32,9 +32,9 @@ def _with(base, *keys):
 
 
 def graph() -> Graph:
-    from v2.data.scene import buildings, entrances, facades, fronts, wallphotos, photopaint, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
+    from v2.data.scene import buildings, entrances, facades, fronts, openings, wallphotos, photopaint, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
     from v2.data.fetch import city_trees, city_works, monuments as fetch_monuments, worship as fetch_worship
-    from v2.checks import data_checks as dc, repo_checks as rc
+    from v2.checks import data_checks as dc, openings_checks as oc, repo_checks as rc
     from v2.build import report
 
     S = []
@@ -80,8 +80,12 @@ def graph() -> Graph:
                                            REPO / "v2/data/structures/fronts_reader.npz", REPO / "v2/config/palette.json"],
               code=GEO + ("v2.data.scene.buildings", "v2.data.scene.facades", "v2.data.scene.wallphotos", "v2.data.scene.reader"),
               doc="each building's front as the state model's wall photos show it: colour, kind, storeys, windows"),
+        Stage("scene_openings", openings.build, deps=("scene_buildings",), params=_p("openings", "photo_paint"),
+              raw=lambda area: bati(area) + [REPO / "v2/data/structures/openings_reader.npz", REPO / "v2/data/structures/openings_reader.json"],
+              code=GEO + ("v2.data.scene.buildings", "v2.data.scene.facades", "v2.data.scene.wallphotos", "v2.data.scene.front_reader"),
+              doc="every wall's openings read off its photo, how sure each reading is, and the list of the unsure"),
         Stage("scene_facades", facades.build, deps=("scene_buildings", "scene_transport", "fetch_osm_pois", "fetch_osm_worship",
-                                                     "scene_places", "scene_terrain", "scene_fronts", "scene_wall_photos"),
+                                                     "scene_places", "scene_terrain", "scene_fronts", "scene_wall_photos", "scene_openings"),
               params=_p("facades", "photo_paint"),
               code=GEO + ("v2.data.scene.drawn", "v2.data.scene.entrances", "v2.data.scene.worship", "v2.data.scene.church", "v2.data.scene.landmarks"),
               raw=lambda area: [REPO / "v2/data/structures/landmark_styles.json",
@@ -134,6 +138,11 @@ def graph() -> Graph:
               doc="terrain complete; buildings sit on it"),
         Stage("check_buildings", dc.check_buildings, deps=("scene_buildings",), **chk, doc="closed, valid, non-overlapping footprints"),
         Stage("check_facades", dc.check_facades, deps=("scene_facades", "scene_buildings", "scene_terrain"), **chk, doc="facade layout sanity"),
+        Stage("check_openings", oc.check_openings, deps=("scene_openings", "scene_facades"), kind="check", params=_p("openings", "photo_paint"),
+              raw=lambda area: [REPO / "v2/data/structures/openings_reader.npz", REPO / "v2/data/structures/openings_reader.json",
+                                REPO / "v2/data/structures/fronts_drawn.json"],
+              code=GEO + ("v2.checks.framework", "v2.data.scene.drawn", "v2.data.scene.front_reader"),
+              doc="the reader's card, its agreement with the survey, and that every wall is accounted for"),
         Stage("check_trees", dc.check_trees, deps=("scene_trees", "scene_buildings", "scene_water", "scene_terrain", "scene_transport"), **chk,
               doc="no trees inside buildings or water or on a cliff's face; crowns, heights and species by their rules"),
         Stage("check_groundcover", dc.check_groundcover, deps=("scene_groundcover", "scene_buildings", "fetch_osm_ground"),

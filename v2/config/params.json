@@ -29,6 +29,9 @@
   "centre": {"terrain_step_m": 0.5, "margin_m": 150},
   "commune": {"terrain_step_m": 1.0, "margin_m": 300}
  },
+ "openings": {"about": "The front reader (v2/data/scene/openings.py; specs/front-reader.md): the walls it looks at, and when a wall without a found opening counts as blank (no pixel likelier than blank_most, less than tree_most of it behind leaves). How sure a reading must be stands in its card, v2/data/structures/openings_reader.json. check: what the build asks of the reader and of what is drawn (openings_checks.py).",
+  "least_len_m": 1.4, "least_height_m": 2.5, "fit_px": 3.0, "open_at_m": [4.0, 9.0], "min_open": 0.5, "blank_most": 0.35, "tree_most": 0.35,
+  "check": {"right": 0.9, "found": 0.75, "survey_agrees": 0.85}},
  "photo_paint": {
   "about": "The buildings painted from the state model's own photos (specs/photo-paint.md; the owner, 23 Dec 2026: 'redo a sample part of the map to make it close to reality as possible'). areas: where. lo, hi: the haze's level and the brightest render's, per channel; sat: the colour the haze washed out. wall_gain, roof_gain: how far a plane may be brought to the building's lit colour, wall_even, roof_even: how much of that is done. plain: a colour this near the wall's own (of 255) is the wall's own, one this far is kept.",
   "areas": ["square"],

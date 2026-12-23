@@ -3,8 +3,10 @@
 The paint (photopaint.py) already shows a front's windows, softly: the photos hold 10 cm a pixel. Here they get their
 crisp drawing, at the places the evidence gives and nowhere else:
   1. a wall surveyed by hand (v2/data/structures/fronts_drawn.json) has the rows entered there;
-  2. another wall has the boxes the detector found on its photo (scene_wall_photos), one by one, a row's set to one
-     sill, one head and one width; none is filled in;
+  2. another wall has the openings the front reader is sure of (scene_openings, specs/front-reader.md), else the boxes
+     the detector found on its photo (scene_wall_photos), one by one, a row's set to one sill, one head and one width;
+     none is filled in;
+     An entrance mapped in OSM keeps its door on such a wall;
   3. a wall with neither has no drawn opening: the paint shows what the photo shows. The rule's windows go.
 A dormer's window, a church's walls and a described landmark's keep what they have.
 
@@ -23,6 +25,7 @@ from __future__ import annotations
 import json
 
 import numpy as np
+from shapely.geometry import Polygon, box
 
 from v2.config import V2
 from v2.data.scene.wallphotos import load_photos
@@ -90,6 +93,17 @@ def seen(boxes, L, H, least=0.16):
     return out
 
 
+def read(rec, L, H):
+    """Rule 2, from the front reader: the openings of a wall it is sure of (openings.py "read")."""
+    grown = [[b[0] - 0.05, b[1] - 0.05, b[2] + 0.05, b[3] + 0.05, max(b[4], 0.16), 0] for b in rec["boxes"]]
+    out = seen(grown, L, H)
+    for b in rec["boxes"]:                               # a glazed strip: wider than any window
+        r = [max(b[0], 0.05), max(b[1], 0.3), min(b[2], L - 0.05), min(b[3], H - 0.05)]
+        if b[2] - b[0] >= 3.1 and r[3] - r[1] > 0.5 and not any(x["r"][0] < r[2] and x["r"][2] > r[0] and x["r"][1] < r[3] and x["r"][3] > r[1] for x in out):
+            out.append({"r": [round(float(x), 3) for x in r], "kind": "band", **DEFAULT, "bars": [max(int((r[2] - r[0]) / 1.0), 1), 0]})
+    return out
+
+
 def fits(e, w) -> bool:
     """Whether a survey's entry is of this piece of its wall."""
     if abs(e["L"] - w["length"]) > 0.05 or abs(e.get("H", w["height"]) - w["height"]) > 0.2:
@@ -97,15 +111,18 @@ def fits(e, w) -> bool:
     return "at" not in e or max(abs(a - b) for a, b in zip(e["at"], w["base"][0])) < 0.3
 
 
-def apply(walls, photos, p) -> dict:
+def apply(walls, photos, p, openings=()) -> dict:
     """In place: rules 1 to 3 on the wall records. Returns the counts."""
     meta, boxes, _ = load_photos(photos)
     at = {(m["building"], m["wall"], round(m["L"], 1)): n for n, m in meta.items()}
     known, used = survey(), set()
+    said = {}
+    for r in openings:
+        said.setdefault((r["building"], r["wall"], round(r["L"], 1)), []).append(r)
     pieces = {}
     for k in known:
         pieces.setdefault(k.split("#")[0], []).append(k)
-    n = {"drawn_by_survey": 0, "drawn_by_photo": 0, "openings_drawn": 0}
+    n = {"drawn_by_survey": 0, "drawn_by_reader": 0, "mapped_doors_kept": 0, "drawn_by_photo": 0, "openings_drawn": 0}
     for w in walls:
         if w.get("dormer") or w.get("worship") or w.get("landmark") or w.get("merged"):
             continue
@@ -121,14 +138,29 @@ def apply(walls, photos, p) -> dict:
                 w.pop("gates", None)                     # the way through the house as surveyed, not by the rule
             n["drawn_by_survey"] += 1
         else:
-            name = at.get((w["building"], w["wall"], round(L, 1)))
-            d = seen(boxes.get(name, []), L, H) if name else []
-            n["drawn_by_photo"] += bool(d)
+            mid = [(a + b) / 2 for a, b in zip(w["base"][0], w["base"][1])] if "base" in w else None
+            r = min(said.get((w["building"], w["wall"], round(L, 1)), []), default=None,
+                    key=lambda r: abs(r["mid"][0] - mid[0]) + abs(r["mid"][1] - mid[1]) if mid else 0)
+            if r is not None and r["state"] == "read":
+                d = read(r, L, H)
+                n["drawn_by_reader"] += bool(d)
+            else:
+                name = at.get((w["building"], w["wall"], round(L, 1)))
+                d = seen(boxes.get(name, []), L, H) if name else []
+                n["drawn_by_photo"] += bool(d)
+            if d and len(w.get("outline", [])) >= 4:     # a gable or a slanting wall: only what lies on it
+                shape = Polygon(w["outline"]).buffer(0.05)
+                d = [x for x in d if shape.contains(box(*x["r"]))]
+            # an entrance someone mapped (OSM) is evidence too: its door stays, and a window read over it goes
+            ways = [q for q in w.get("doors", []) if len(q) > 4 and str(q[4]).startswith("osm:")]
+            d = [x for x in d if not any(x["r"][0] < q[2] + 0.05 and x["r"][2] > q[0] - 0.05 and x["r"][1] < q[3] + 0.05 for q in ways)]
+            d += [{**DEFAULT, "r": [round(float(v), 3) for v in q[:4]], "kind": "door", "bars": [0, 0], "source": q[4:]} for q in ways]
+            n["mapped_doors_kept"] += len(ways)
         for g in w.get("gates", []):
             d = [x for x in d if x["r"][2] < g["u"] - g["width"] / 2 or x["r"][0] > g["u"] + g["width"] / 2 or x["r"][1] > g["foot"] + g["height"]]
         w["drawn"] = d
         w["windows"] = [x["r"] for x in d if x["kind"] not in DOORS + SHOPS + ("field",)]
-        w["doors"] = [x["r"] + ["survey"] for x in d if x["kind"] in DOORS]
+        w["doors"] = [x["r"] + x.get("source", ["survey", "door"]) for x in d if x["kind"] in DOORS]
         w["shopfronts"] = [x["r"] + ["survey"] for x in d if x["kind"] in SHOPS]
         n["openings_drawn"] += sum(x["kind"] != "field" for x in d)
     n["surveyed_walls_not_here"] = len(set(known) - used)

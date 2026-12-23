@@ -199,7 +199,8 @@ def check_facades(ctx):
     r.info("F30b", "openings left out for the ground (windows, doors, shop fronts)", fm.get("left_out_for_the_ground"))
     outside, overlap, misrow, party_win, bad_floors = [], [], [], [], []
     lines = lambda n: [0.0] + [p["ground_floor_m"] + (k - 1) * p["floor_m"] for k in range(1, n)]  # noqa: E731
-    for w in walls:
+    ruled = [w for w in walls if "drawn" not in w]              # openings read off the photos: check_openings is theirs
+    for w in ruled:
         if not w["windows"]:
             continue
         if w["party"]:
@@ -290,7 +291,7 @@ def check_facades(ctx):
     on_party = [w["wall"] for w in walls if w["party"] and (w.get("doors") or w.get("shopfronts"))]
     r.at_most("F9", "doors or shop fronts on a party (shared) wall", len(on_party), 0, on_party)
     high, outside, floating, clash = [], [], [], []
-    for w in walls:
+    for w in ruled:
         if not (w.get("doors") or w.get("shopfronts")):
             continue
         poly = Polygon(w["outline"]) if len(w["outline"]) >= 4 else None

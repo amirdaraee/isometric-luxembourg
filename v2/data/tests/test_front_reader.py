@@ -1,0 +1,118 @@
+"""The front reader and its guard rails (v2/docs/specs/front-reader.md)."""
+import hashlib
+
+import numpy as np
+
+from v2.checks.openings_checks import clashes
+from v2.config import params
+from v2.data.scene import drawn, openings
+from v2.data.scene import front_reader as fr
+
+
+def chance(rects, H=160, W=200):
+    """The chances a perfect reader gives for these openings (metres)."""
+    p = np.zeros((2, H, W), np.float32)
+    for u0, v0, u1, v1 in rects:
+        for k, c in ((0, 0), (1, fr.CORE)):
+            p[k, round(H - (v1 - c) * fr.PPM):round(H - (v0 + c) * fr.PPM), round((u0 + c) * fr.PPM):round((u1 - c) * fr.PPM)] = 1
+    return p
+
+
+def test_two_windows_side_by_side_stay_two():
+    want = [[2, 3, 3, 5], [3, 3, 4, 5]]
+    got = sorted(fr.boxes(chance(want)))
+    assert len(got) == 2
+    assert np.abs(np.array(got)[:, :4] - want).max() < 0.08
+
+
+def test_a_clean_reading_is_surer_than_a_smeared_one():
+    p = chance([[2, 3, 3, 5]])
+    q = p.copy()
+    q[0][q[0] == 0] = 0.3
+    assert fr.sureness(p, fr.boxes(p)) > 0.9 > fr.sureness(q, fr.boxes(q))
+    assert fr.sureness(p, []) == 0
+
+
+def test_the_score_counts_found_missed_and_wrong():
+    t = [([2, 3, 3, 5], False), ([5, 3, 6, 5], False)]
+    assert fr.score(t, [[2, 3, 3, 5, 1], [8, 3, 9, 5, 1]]) == (1, 2, 1)
+
+
+def test_a_strip_read_pane_by_pane_is_read():
+    panes = [[u, 3, u + 0.9, 4.2, 1] for u in range(1, 9)]
+    assert fr.score([([1, 3, 9, 4.2], True)], panes) == (1, 1, 0)
+    assert fr.score([([1, 3, 9, 4.2], True)], panes[:2]) == (0, 1, 2)
+
+
+def test_every_wall_gets_one_of_four_states():
+    p, card = params()["openings"], {"least_sure": 0.8}
+    base = {"open": 1.0, "boxes": [[1, 1, 2, 2, 0.9]], "sure": 0.9, "most": 0.9, "tree": 0.0}
+    say = lambda **k: openings.state({**base, **k}, p, card)  # noqa: E731
+    assert say() == "read"
+    assert say(sure=0.7) == "unsure"
+    assert say(open=0.1) == "hidden"
+    assert say(boxes=[], most=0.1) == "blank"
+    assert say(boxes=[], most=0.45) == "unsure"
+    assert say(boxes=[], most=0.1, tree=0.8) == "unsure"
+
+
+def test_an_unsure_reading_is_not_drawn(monkeypatch, tmp_path):
+    (tmp_path / "walls.json").write_text("{}")
+    (tmp_path / "boxes.json").write_text("{}")
+    monkeypatch.setattr(drawn, "survey", lambda: {})
+    rec = {"building": "b", "wall": "w", "L": 8.0, "mid": [4, 0, 0], "boxes": [[2, 3, 3, 5, 0.9]]}
+    for state, n in (("read", 1), ("unsure", 0), ("hidden", 0)):
+        w = {"building": "b", "wall": "w", "length": 8.0, "height": 9.0, "base": [[0, 0, 0], [8, 0, 0]], "windows": [[1, 1, 2, 2]]}
+        drawn.apply([w], tmp_path, {}, [{**rec, "state": state}])
+        assert len(w["windows"]) == n
+
+
+def test_a_sure_opening_is_drawn_where_it_was_read():
+    d = drawn.read({"boxes": [[2, 3, 3, 5, 0.9], [4, 6, 8.5, 7.2, 0.9]]}, 10, 9)
+    assert [x["kind"] for x in d] == ["window", "band"]
+    assert np.allclose(d[0]["r"], [2, 3, 3, 5], atol=0.02)
+
+
+def test_openings_off_the_wall_or_on_another_are_caught():
+    w = lambda *r: {"length": 8.0, "outline": [[0, 0], [8, 0], [8, 9], [4, 12], [0, 9]], "drawn": [{"kind": "window", "r": list(x)} for x in r]}  # noqa: E731
+    assert not clashes(w((1, 1, 2, 2), (3, 1, 4, 2)))
+    assert clashes(w((7.5, 1, 8.5, 2)))
+    assert not clashes(w((3.5, 9.5, 4.5, 10.5)))         # in the gable
+    assert clashes(w((0.5, 9.5, 1.5, 10.5)))             # over the eave, beside the gable
+    assert clashes(w((1, 1, 2, 2), (1.5, 1, 2.5, 2)))
+
+
+def test_the_card_belongs_to_the_weights():
+    c = fr.card()
+    assert c["sha256"] == hashlib.sha256(fr.WEIGHTS.read_bytes()).hexdigest()
+    assert c["accepted"]["right"] >= params()["openings"]["check"]["right"]
+
+
+def test_the_reader_reads_the_same_every_time():
+    rng = np.random.default_rng(0)
+    img, mask = rng.integers(0, 255, (70, 90, 3), np.uint8), np.ones((70, 90), bool)
+    nets = fr.load()[:1]
+    a, b = fr.chances(img, mask, nets), fr.chances(img, mask, nets)
+    assert a.shape == (2, 70, 90) and np.array_equal(a, b)
+
+
+def test_a_box_as_wide_as_two_of_its_row_is_two_windows():
+    row = [[u, 3, u + 1, 5, 0.9] for u in (1, 3, 5)] + [[7, 3.1, 9, 5.1, 0.9]]
+    got = fr.in_rows(row)
+    assert len(got) == 5 and len({(b[1], b[3]) for b in got}) == 1
+
+
+def test_a_doubtful_box_in_no_row_and_no_column_is_dropped():
+    row = [[u, 3, u + 1, 5, 0.9] for u in (1, 3, 5)]
+    assert len(fr.in_rows(row + [[7, 8, 8, 9, 0.6]])) == 3
+    assert len(fr.in_rows(row + [[7, 8, 8, 9, 0.95]])) == 4
+
+
+def test_a_mapped_entrance_keeps_its_door_and_the_rules_guess_goes(monkeypatch, tmp_path):
+    (tmp_path / "walls.json").write_text("{}")
+    (tmp_path / "boxes.json").write_text("{}")
+    monkeypatch.setattr(drawn, "survey", lambda: {})
+    w = {"building": "b", "wall": "w", "length": 8.0, "height": 9.0, "windows": [],
+         "doors": [[1, 0, 2, 2.2, "osm:7", "door"], [5, 0, 6, 2.2, "rule", "door"]]}
+    drawn.apply([w], tmp_path, {})
+    assert [d[4] for d in w["doors"]] == ["osm:7"] and [x["kind"] for x in w["drawn"]] == ["door"]

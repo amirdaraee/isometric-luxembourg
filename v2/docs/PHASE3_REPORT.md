@@ -6283,3 +6283,29 @@ morning shade. In the area's photos a north or west wall has some 55 % of the li
 45 %. A building's colours now come from all four sides at once, and a shaded side is given back what the shade took
 (spec, rule 4). The front view changed with it, a little.
 
+## 65. Reading the fronts without a hand (23 Dec 2026)
+
+**Asked.** "Build the pipeline for an accurate replicating the 3d version of the city fully that can be reliable and
+have no mistake (with guard rails and tests)"; rented hardware once the test area is approved.
+
+**Measured first.** Against the 137 surveyed wall pieces (1,105 openings) the detector in use found 24 % of the openings; 90 %
+of what it drew was there.
+
+**Built.** The front reader (`specs/front-reader.md`): a small network taught on the survey, run in numpy; stage
+`scene_openings`, a record for every wall; stage `check_openings`, the guard rails; tests.
+
+**Its card, on buildings it was not taught.** Openings in view: 76 % found, 78 % of its findings right. All openings,
+those hidden by trees and later work too: 72 % and 74 %. On the 36 of 137 fronts it is surest of: 90 % and 90 %
+(88 % and 86 % with the hidden ones counted). Only readings that sure are drawn.
+
+**On the square.** Of the 341 walls in view that were not surveyed: 12 read, 103 blank, 226 unsure and on the list. So a
+third is settled without a hand. That is too little for the city: the reader needs to be better before it is let loose.
+
+**Found by the guard rails.** The painted area had lost every entrance mapped in OSM (kept now); a window read off a
+slanting wall (now dropped).
+
+**Still failing in gate G0 on the square**, which had never been run there: F30 (8 surveyed openings the ground covers
+or leaves hanging), F8 (93 buildings with no door on the street: none is known, and none is invented), F28 (landmark
+descriptions; the cathedral is cut by this area's edge), GC2 and G4 (ground cover and tram connection). The last three
+look like the edge of a small area; to be confirmed on the test area.
+
