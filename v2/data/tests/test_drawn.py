@@ -79,3 +79,11 @@ def test_a_wall_with_drawn_windows_takes_the_plain_paint(tmp_path):
     rgb, body, ok = Paint(tmp_path).at(np.array([11, 12, 12, 99]), np.array([21, 21, 21, 21]), np.array([5.0, 5.0, 9.0, 5.0]),
                                        0.5, np.array([False, True, False, False]))
     assert rgb[:2, 0].tolist() == [10, 20] and body[0, 0] == 30 and ok.tolist() == [True, True, False, False]
+
+
+def test_two_pieces_of_one_wall_are_told_apart_by_where_they_start():
+    a = {"length": 6.24, "height": 10.44, "base": [[0.0, 0.0, 300.0], [0.0, 6.24, 300.0]]}
+    b = {"length": 6.23, "height": 10.44, "base": [[0.0, 6.24, 300.0], [0.0, 12.47, 300.0]]}
+    e = {"L": 6.24, "H": 10.44, "at": [0.0, 0.0, 300.0]}
+    assert drawn.fits(e, a) and not drawn.fits(e, b)
+    assert drawn.fits({"L": 6.24}, b)                      # an entry without a place goes by its size alone

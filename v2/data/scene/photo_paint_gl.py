@@ -108,7 +108,12 @@ def body_colours(col, planes, walls, plane, bld, upright, p):
             cooler = (rf[0] / max(rf[2], 0.05)) - (own[k][0] / max(own[k][2], 0.05))
             r = np.clip(rf / np.maximum(own[k], 0.05), 1 / hi, hi) ** float(np.clip(cooler / 0.12, 0, 1))
             r = r ** (p["wall_even"] if wall else p["roof_even"])
-            out[k] = (np.clip(own[k] * r, 0, 1), r)
+            c = np.clip(own[k] * r, 0, 1)
+            # a small wall (a dormer's front, a box's side) has too few pixels to tell its colour: mostly its building's
+            if wall and size[k] < p["small_wall_px"] and np.abs((c - c.mean()) - (rf - rf.mean())).max() < 0.12:
+                c = 0.25 * c + 0.75 * rf
+                r = c / np.maximum(own[k], 0.05)
+            out[k] = (c, r)
     return out
 
 
@@ -289,6 +294,7 @@ def shapes(col, body, planes, walls, axes_, p):
     edge[:, 1:] |= planes[:, 1:] != planes[:, :-1]
     edge[1:] |= planes[1:] != planes[:-1]
     clean, plain, kept = b.copy(), b.copy(), 0
+    size = np.bincount(planes.ravel())
     disc = {w: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (w, w)) for w in (3, p["shape_open"])}
     for kind, m0 in enumerate(kinds):
         for wall in (False, True):
@@ -307,6 +313,8 @@ def shapes(col, body, planes, walls, axes_, p):
                 sl = (slice(y0, y + h + 6), slice(x0, x + w + 6))
                 me = lab[sl] == i
                 pid = np.bincount(planes[sl][me]).argmax()
+                if wall and a > p["shape_wall_most"] * size[pid]:
+                    continue                             # most of a small wall: the wall itself, lit otherwise
                 A = axes_[int(pid) - 1]
                 yy, xx = np.nonzero(me)
                 pts = np.column_stack([xx, yy]).astype(float)
@@ -340,6 +348,8 @@ def shapes(col, body, planes, walls, axes_, p):
                 f = (f > 0) & (planes[sl] == pid)
                 # never darker than half its surface: deeper is a gap in the photo, and reads as a hole
                 q = np.maximum(np.median(c[sl][me], axis=0), 0.5 * np.median(b[sl][me], axis=0))
+                if wall:                                 # a sunlit part of a wall in shade, raised with it, burns out
+                    q = np.minimum(q, p["shape_wall_light"] * np.median(b[sl][me], axis=0))
                 clean[sl][f] = q
                 if not wall:
                     plain[sl][f] = q

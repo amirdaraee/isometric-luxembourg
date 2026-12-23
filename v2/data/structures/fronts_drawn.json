@@ -2222,6 +2222,82 @@
      "stone": "#e2d9c6",
      "glass": "dark",
      "frame": "frame_modern"
+    },
+    {
+     "kind": "window",
+     "v": [
+      21.35,
+      22.7
+     ],
+     "w": 1.0,
+     "u": [
+      3.88
+     ],
+     "surround": 0.12,
+     "sill": 0.1,
+     "stone": "#e2d9c6",
+     "bars": [
+      1,
+      1
+     ],
+     "out": -0.4
+    },
+    {
+     "kind": "window",
+     "v": [
+      21.35,
+      22.7
+     ],
+     "w": 1.0,
+     "u": [
+      9.46
+     ],
+     "surround": 0.12,
+     "sill": 0.1,
+     "stone": "#e2d9c6",
+     "bars": [
+      1,
+      1
+     ],
+     "out": -0.33
+    },
+    {
+     "kind": "window",
+     "v": [
+      21.35,
+      22.7
+     ],
+     "w": 1.0,
+     "u": [
+      14.92
+     ],
+     "surround": 0.12,
+     "sill": 0.1,
+     "stone": "#e2d9c6",
+     "bars": [
+      1,
+      1
+     ],
+     "out": -0.25
+    },
+    {
+     "kind": "window",
+     "v": [
+      21.35,
+      22.7
+     ],
+     "w": 1.0,
+     "u": [
+      20.52
+     ],
+     "surround": 0.12,
+     "sill": 0.1,
+     "stone": "#e2d9c6",
+     "bars": [
+      1,
+      1
+     ],
+     "out": -0.16
     }
    ]
   },
@@ -6507,6 +6583,2101 @@
      ],
      "glass": "dark",
      "frame": "frame_modern"
+    }
+   ]
+  },
+  "ID_bbb4affd-38f6-4350-9810-3ecedcadd476#10.5@77338,75150": {
+   "name": "the peach house, left half",
+   "building": "ACT_d90129e5-2f08-480a-b684-e5bd8170ed93",
+   "L": 10.52,
+   "H": 14.15,
+   "at": [
+    77338.145,
+    75149.74,
+    304.31
+   ],
+   "look": {},
+   "unseen": "stalls stand before the foot of the arches; the arch over the joint of the two halves is drawn with a flat head",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      10.52,
+      1.4
+     ],
+     "colour": "#b6b09f"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      11.0,
+      10.52,
+      11.25
+     ],
+     "colour": "#e6d3bb"
+    },
+    {
+     "kind": "window",
+     "v": [
+      12.2,
+      13.95
+     ],
+     "w": 1.1,
+     "u": [
+      2.4,
+      5.6,
+      8.05
+     ],
+     "surround": 0.14,
+     "sill": 0.14,
+     "stone": "#e6d3bb",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.1,
+      10.2
+     ],
+     "w": 1.1,
+     "u": [
+      2.4,
+      5.6,
+      8.05
+     ],
+     "surround": 0.14,
+     "sill": 0.14,
+     "stone": "#e6d3bb",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      12.2,
+      13.95
+     ],
+     "w": 0.5,
+     "u": [
+      10.12
+     ],
+     "surround": 0.08,
+     "sill": 0.14,
+     "stone": "#e6d3bb",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.1,
+      10.2
+     ],
+     "w": 0.5,
+     "u": [
+      10.12
+     ],
+     "surround": 0.08,
+     "sill": 0.14,
+     "stone": "#e6d3bb",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "segment",
+     "v": [
+      1.7,
+      5.6
+     ],
+     "w": 1.9,
+     "u": [
+      2.45
+     ],
+     "surround": 0.2,
+     "stone": "#e6d3bb",
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    },
+    {
+     "kind": "segment",
+     "v": [
+      1.7,
+      5.6
+     ],
+     "w": 2.8,
+     "u": [
+      6.1
+     ],
+     "surround": 0.2,
+     "stone": "#e6d3bb",
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    },
+    {
+     "kind": "shop",
+     "v": [
+      1.7,
+      5.5
+     ],
+     "w": 1.7,
+     "u": [
+      9.63
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      15.0,
+      16.45
+     ],
+     "w": 1.0,
+     "u": [
+      5.6
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#e6d3bb",
+     "bars": [
+      1,
+      1
+     ],
+     "out": -0.2
+    },
+    {
+     "kind": "window",
+     "v": [
+      15.0,
+      16.45
+     ],
+     "w": 1.0,
+     "u": [
+      8.0
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#e6d3bb",
+     "bars": [
+      1,
+      1
+     ],
+     "out": -0.17
+    }
+   ]
+  },
+  "ID_bbb4affd-38f6-4350-9810-3ecedcadd476#10.5@77349,75151": {
+   "name": "the peach house, right half",
+   "building": "ACT_d90129e5-2f08-480a-b684-e5bd8170ed93",
+   "L": 10.52,
+   "H": 14.27,
+   "at": [
+    77348.586,
+    75150.996,
+    304.31
+   ],
+   "look": {},
+   "unseen": "see the left half",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      10.52,
+      1.4
+     ],
+     "colour": "#b6b09f"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      11.0,
+      10.52,
+      11.25
+     ],
+     "colour": "#e6d3bb"
+    },
+    {
+     "kind": "field",
+     "r": [
+      4.5,
+      6.3,
+      6.7,
+      6.6
+     ],
+     "colour": "#cf9f8e"
+    },
+    {
+     "kind": "window",
+     "v": [
+      12.2,
+      13.95
+     ],
+     "w": 1.1,
+     "u": [
+      3.2,
+      5.8,
+      8.25
+     ],
+     "surround": 0.14,
+     "sill": 0.14,
+     "stone": "#e6d3bb",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.1,
+      10.2
+     ],
+     "w": 1.1,
+     "u": [
+      3.2,
+      5.8,
+      8.25
+     ],
+     "surround": 0.14,
+     "sill": 0.14,
+     "stone": "#e6d3bb",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      12.2,
+      13.95
+     ],
+     "w": 0.5,
+     "u": [
+      0.29
+     ],
+     "surround": 0.08,
+     "sill": 0.14,
+     "stone": "#e6d3bb",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.1,
+      10.2
+     ],
+     "w": 0.5,
+     "u": [
+      0.29
+     ],
+     "surround": 0.08,
+     "sill": 0.14,
+     "stone": "#e6d3bb",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "segment",
+     "v": [
+      1.6,
+      5.6
+     ],
+     "w": 2.9,
+     "u": [
+      3.65
+     ],
+     "surround": 0.2,
+     "stone": "#e6d3bb",
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    },
+    {
+     "kind": "segment",
+     "v": [
+      1.7,
+      5.6
+     ],
+     "w": 2.9,
+     "u": [
+      7.75
+     ],
+     "surround": 0.2,
+     "stone": "#e6d3bb",
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    },
+    {
+     "kind": "shop",
+     "v": [
+      1.7,
+      5.5
+     ],
+     "w": 0.88,
+     "u": [
+      0.48
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      15.0,
+      16.45
+     ],
+     "w": 1.0,
+     "u": [
+      5.5
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#e6d3bb",
+     "bars": [
+      1,
+      1
+     ],
+     "out": -0.1
+    }
+   ]
+  },
+  "ID_d1e9a856-7753-47d5-8957-98531bd4709b#10.1@77227,75274": {
+   "name": "the white house behind the tree",
+   "building": "ACT_ff75d216-e559-4f8d-be34-0e2cd3e76cd7",
+   "L": 10.11,
+   "H": 17.75,
+   "at": [
+    77226.801,
+    75273.744,
+    306.94
+   ],
+   "look": {},
+   "unseen": "a tree hides the lower left: its windows are carried on from the right",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      10.11,
+      14.0
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.8,
+      16.3
+     ],
+     "w": 1.15,
+     "u": [
+      3.35,
+      6.0,
+      8.65
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      11.7,
+      13.2
+     ],
+     "w": 1.15,
+     "u": [
+      3.35,
+      6.0,
+      8.65
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.7,
+      10.2
+     ],
+     "w": 1.15,
+     "u": [
+      3.35,
+      6.0,
+      8.65
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_98c13c3f-5b68-4632-8bc4-95b797eb166f#20.6@77215,75047": {
+   "name": "the long pale block",
+   "building": "ACT_a61d7dbe-7404-4e49-995d-06c6769e7464",
+   "L": 20.61,
+   "H": 20.12,
+   "at": [
+    77215.235,
+    75047.232,
+    298.46
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      9.0,
+      14.95
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "band",
+     "v": [
+      18.0,
+      19.4
+     ],
+     "w": 2.3,
+     "u": [
+      6.75,
+      10.15,
+      13.85,
+      17.9
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "surround": 0.08,
+     "sill": 0.1,
+     "stone": "trim_white"
+    },
+    {
+     "kind": "band",
+     "v": [
+      15.2,
+      16.4
+     ],
+     "w": 2.3,
+     "u": [
+      6.75,
+      10.15,
+      13.85,
+      17.9
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "surround": 0.08,
+     "sill": 0.1,
+     "stone": "trim_white"
+    }
+   ]
+  },
+  "ID_d6f58813-575c-4aab-8f4f-12b741fca909#9.5@77100,75157": {
+   "name": "the white office house with the balcony",
+   "building": "ACT_1b960e6a-cd9c-452d-952b-04bc70b58130",
+   "L": 9.47,
+   "H": 21.35,
+   "at": [
+    77100.316,
+    75156.908,
+    301.38
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      2.6,
+      10.9
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      18.25,
+      9.47,
+      18.5
+     ],
+     "colour": "#b6b09f"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      18.5,
+      9.47,
+      19.6
+     ],
+     "colour": "#e2dccd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      16.9,
+      18.05
+     ],
+     "w": 0.95,
+     "u": [
+      1.95,
+      4.1,
+      6.05,
+      8.1
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.1,
+      15.1
+     ],
+     "w": 0.95,
+     "u": [
+      1.95,
+      4.1,
+      6.05,
+      8.1
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      11.1,
+      12.1
+     ],
+     "w": 0.95,
+     "u": [
+      1.95,
+      4.1,
+      6.05,
+      8.1
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "band",
+     "v": [
+      19.95,
+      20.95
+     ],
+     "w": 1.7,
+     "u": [
+      1.6
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "glass": "dark"
+    },
+    {
+     "kind": "band",
+     "v": [
+      19.95,
+      20.95
+     ],
+     "w": 5.6,
+     "u": [
+      6.3
+     ],
+     "bars": [
+      5,
+      0
+     ],
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_34c3f575-6d34-4ee0-8ca5-4a515f19c347#8.8@77158,75210": {
+   "name": "the white house with the garden",
+   "building": "ACT_ad5850e6-579c-428e-bbcb-4ad4b3daf612",
+   "L": 8.78,
+   "H": 10.92,
+   "at": [
+    77157.601,
+    75209.986,
+    303.9
+   ],
+   "look": {},
+   "unseen": "a tree hides the lower right: carried on from the left",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      8.78,
+      8.0
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.4,
+      9.7
+     ],
+     "w": 1.15,
+     "u": [
+      1.9,
+      4.0,
+      6.0,
+      8.05
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.2,
+      6.45
+     ],
+     "w": 1.15,
+     "u": [
+      1.9,
+      4.0,
+      6.0,
+      8.05
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      2.0,
+      3.3
+     ],
+     "w": 1.15,
+     "u": [
+      1.9,
+      4.0,
+      6.0,
+      8.05
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      1,
+      0
+     ]
+    }
+   ]
+  },
+  "ID_c0495c67-085c-474a-a846-82f4fc39cb48#11.9@77216,75134": {
+   "name": "the white house and its roof terrace",
+   "building": "ACT_eca08587-039b-4113-8ec3-64610c5c4623",
+   "L": 11.91,
+   "H": 13.62,
+   "at": [
+    77216.292,
+    75134.016,
+    302.13
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      4.2,
+      0,
+      11.91,
+      10.9
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      11.5,
+      13.2
+     ],
+     "w": 0.9,
+     "u": [
+      1.65,
+      3.0
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.5,
+      10.1
+     ],
+     "w": 0.9,
+     "u": [
+      1.65,
+      3.0
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      11.4,
+      12.8
+     ],
+     "w": 1.0,
+     "u": [
+      6.7
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "band",
+     "v": [
+      9.7,
+      11.8
+     ],
+     "w": 2.4,
+     "u": [
+      10.3
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_be109344-4ac3-450a-83c4-a671fcd10f25#10.2@77128,75160": {
+   "name": "the low white house with two shops",
+   "building": "ACT_0d871d3b-7509-473b-b81f-21aba8a6da58",
+   "L": 10.18,
+   "H": 8.07,
+   "at": [
+    77127.763,
+    75160.35,
+    301.65
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      2.0,
+      8.07
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.5,
+      7.1
+     ],
+     "w": 1.1,
+     "u": [
+      2.25,
+      3.8,
+      5.4
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.5,
+      2.8
+     ],
+     "w": 1.7,
+     "u": [
+      3.0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.5,
+      2.8
+     ],
+     "w": 2.6,
+     "u": [
+      5.75
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      2,
+      0
+     ]
+    }
+   ]
+  },
+  "ID_0441469e-d3f7-45cd-a343-506bc376df4c#9.2@77232,75049": {
+   "name": "the pale back house",
+   "building": "ACT_8ed43c55-b87b-43d6-a1a3-b67f5030608b",
+   "L": 9.2,
+   "H": 19.33,
+   "at": [
+    77232.266,
+    75048.778,
+    298.92
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      17.6,
+      18.9
+     ],
+     "w": 1.1,
+     "u": [
+      1.4
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      17.6,
+      18.9
+     ],
+     "w": 1.7,
+     "u": [
+      4.55
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      2,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      17.6,
+      18.9
+     ],
+     "w": 1.1,
+     "u": [
+      7.6
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.1,
+      15.4
+     ],
+     "w": 2.3,
+     "u": [
+      1.4
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      2,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.1,
+      15.4
+     ],
+     "w": 1.7,
+     "u": [
+      4.5
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      2,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.4,
+      15.7
+     ],
+     "w": 1.1,
+     "u": [
+      7.6
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      1,
+      0
+     ]
+    }
+   ]
+  },
+  "ID_90bd30b0-ce5d-461c-a511-88edd04987c4#9.0@77223,75048": {
+   "name": "the pale back house, the other half",
+   "building": "ACT_8ed43c55-b87b-43d6-a1a3-b67f5030608b",
+   "L": 9.0,
+   "H": 19.33,
+   "at": [
+    77223.277,
+    75048.226,
+    298.92
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      17.6,
+      18.9
+     ],
+     "w": 0.9,
+     "u": [
+      0.75
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      17.6,
+      18.9
+     ],
+     "w": 1.7,
+     "u": [
+      4.3
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      2,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      17.6,
+      18.9
+     ],
+     "w": 1.2,
+     "u": [
+      7.9
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.2,
+      15.3
+     ],
+     "w": 0.9,
+     "u": [
+      0.75
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.2,
+      15.3
+     ],
+     "w": 1.7,
+     "u": [
+      4.3
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      2,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.6,
+      15.7
+     ],
+     "w": 2.6,
+     "u": [
+      7.4
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "bars": [
+      2,
+      0
+     ]
+    }
+   ]
+  },
+  "ID_649b7b70-d3b5-4a12-8318-92d6b513362f#7.1@77270,75219": {
+   "name": "the round-cornered house, left",
+   "building": "ACT_9e10d6e5-90eb-448b-b471-a844b3b8511a",
+   "L": 7.1,
+   "H": 21.38,
+   "at": [
+    77270.14,
+    75218.713,
+    300.05
+   ],
+   "look": {},
+   "unseen": "seen too slantwise to measure: the windows carried on from the pieces beside it",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      7.1,
+      21.38
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      17.3,
+      18.6
+     ],
+     "w": 0.85,
+     "u": [
+      3.6,
+      5.8
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.4,
+      15.7
+     ],
+     "w": 0.85,
+     "u": [
+      3.6,
+      5.8
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      11.1,
+      12.3
+     ],
+     "w": 0.85,
+     "u": [
+      3.6,
+      5.8
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_649b7b70-d3b5-4a12-8318-92d6b513362f#3.5@77277,75221": {
+   "name": "the round-cornered house, middle",
+   "building": "ACT_9e10d6e5-90eb-448b-b471-a844b3b8511a",
+   "L": 3.55,
+   "H": 21.37,
+   "at": [
+    77276.972,
+    75220.637,
+    300.05
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      17.3,
+      18.6
+     ],
+     "w": 0.85,
+     "u": [
+      0.55,
+      2.3
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.4,
+      15.7
+     ],
+     "w": 0.85,
+     "u": [
+      0.55,
+      2.3
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      11.1,
+      12.3
+     ],
+     "w": 0.85,
+     "u": [
+      0.55,
+      2.3
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_649b7b70-d3b5-4a12-8318-92d6b513362f#3.5@77280,75222": {
+   "name": "the round-cornered house, right",
+   "building": "ACT_9e10d6e5-90eb-448b-b471-a844b3b8511a",
+   "L": 3.54,
+   "H": 21.34,
+   "at": [
+    77280.392,
+    75221.575,
+    300.05
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      17.3,
+      18.6
+     ],
+     "w": 0.85,
+     "u": [
+      0.55,
+      2.3
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.4,
+      15.7
+     ],
+     "w": 0.85,
+     "u": [
+      0.55,
+      2.3
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      11.1,
+      12.3
+     ],
+     "w": 0.85,
+     "u": [
+      0.55,
+      2.3
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_abd891ad-6238-4ff7-917a-f711a6fe553c#9.2@77266,75009": {
+   "name": "the glazed top storey",
+   "building": "ACT_4c4465e9-c1ea-4849-a9f9-bebf2a60d151",
+   "L": 9.18,
+   "H": 24.63,
+   "at": [
+    77266.238,
+    75008.963,
+    298.85
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      22.1,
+      23.9
+     ],
+     "w": 6.4,
+     "u": [
+      4.25
+     ],
+     "bars": [
+      4,
+      0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_2ac0197f-6662-42af-9167-f823721a86f2#7.1@77234,75244": {
+   "name": "the grey gable",
+   "building": "ACT_b74afec3-53e7-4724-85d4-982c352c7189",
+   "L": 7.1,
+   "H": 13.06,
+   "at": [
+    77234.417,
+    75244.3,
+    310.46
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      10.2,
+      12.1
+     ],
+     "w": 1.05,
+     "u": [
+      4.6
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.8,
+      8.4
+     ],
+     "w": 1.1,
+     "u": [
+      4.6
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "ID_ac7cfea4-54b9-4de7-81a2-3e885f3f995d#12.7@77216,75226": {
+   "name": "the low white top storey",
+   "building": "ACT_c0ab13a8-7c7d-4066-ba54-1c65dc9308be",
+   "L": 12.68,
+   "H": 3.25,
+   "at": [
+    77216.094,
+    75226.48,
+    323.752
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      1.2,
+      2.45
+     ],
+     "w": 2.2,
+     "u": [
+      1.95
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "band",
+     "v": [
+      0.95,
+      2.4
+     ],
+     "w": 2.2,
+     "u": [
+      6.4
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "band",
+     "v": [
+      1.45,
+      2.45
+     ],
+     "w": 2.2,
+     "u": [
+      10.4
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f"
+    }
+   ]
+  },
+  "ID_416f0c1a-d6e8-4103-8b27-f4ae31a1074e#6.2@77123,75159": {
+   "name": "the house with stone window crosses, left",
+   "building": "ACT_4d730fb7-22e0-4a85-8fa0-d3df528a59a4",
+   "L": 6.24,
+   "H": 10.44,
+   "at": [
+    77123.055,
+    75158.559,
+    305.651
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      7.3,
+      9.6
+     ],
+     "w": 0.8,
+     "u": [
+      0.95
+     ],
+     "surround": 0.2,
+     "sill": 0.1,
+     "stone": "#cfb996"
+    },
+    {
+     "kind": "window",
+     "v": [
+      3.1,
+      5.4
+     ],
+     "w": 0.8,
+     "u": [
+      0.95
+     ],
+     "surround": 0.2,
+     "sill": 0.1,
+     "stone": "#cfb996"
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.6,
+      10.25
+     ],
+     "w": 0.6,
+     "u": [
+      2.6,
+      3.45
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#cfb996",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      2.2,
+      6.3,
+      3.7,
+      7.7
+     ],
+     "colour": "#8b8f9b"
+    }
+   ]
+  },
+  "ID_416f0c1a-d6e8-4103-8b27-f4ae31a1074e#6.2@77123,75165": {
+   "name": "the house with stone window crosses, right",
+   "building": "ACT_4d730fb7-22e0-4a85-8fa0-d3df528a59a4",
+   "L": 6.23,
+   "H": 10.44,
+   "at": [
+    77123.159,
+    75164.793,
+    305.651
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      7.4,
+      9.6
+     ],
+     "w": 0.95,
+     "u": [
+      2.75,
+      4.2
+     ],
+     "surround": 0.2,
+     "sill": 0.1,
+     "stone": "#cfb996"
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.2,
+      5.4
+     ],
+     "w": 0.8,
+     "u": [
+      4.35
+     ],
+     "surround": 0.15,
+     "sill": 0.1,
+     "stone": "#cfb996"
+    }
+   ]
+  },
+  "ID_ab9b49e6-0e3c-4417-87fe-ef92d5485792#6.8@77218,75240": {
+   "name": "the glazed upper storeys",
+   "building": "ACT_087e38ed-2814-4cc0-9e2d-e6e193aaf97c",
+   "L": 6.82,
+   "H": 16.13,
+   "at": [
+    77217.793,
+    75239.51,
+    305.76
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      14.6,
+      15.9
+     ],
+     "w": 6.5,
+     "u": [
+      3.4
+     ],
+     "bars": [
+      6,
+      0
+     ],
+     "glass": "sky"
+    },
+    {
+     "kind": "band",
+     "v": [
+      11.8,
+      14.4
+     ],
+     "w": 6.5,
+     "u": [
+      3.4
+     ],
+     "bars": [
+      5,
+      1
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_34c3f575-6d34-4ee0-8ca5-4a515f19c347#5.0@77153,75210": {
+   "name": "the white annexe",
+   "building": "ACT_ad5850e6-579c-428e-bbcb-4ad4b3daf612",
+   "L": 4.98,
+   "H": 7.37,
+   "at": [
+    77152.64,
+    75209.573,
+    303.9
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      5.3,
+      6.4
+     ],
+     "w": 4.0,
+     "u": [
+      2.5
+     ],
+     "bars": [
+      8,
+      0
+     ],
+     "surround": 0.08,
+     "stone": "#b6b09f",
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_7f1f37f2-9280-4076-89ec-bac9882ce7e4#8.1@77216,75073": {
+   "name": "the pale brown house",
+   "building": "ACT_c807158c-7c93-442c-a33b-d99de535bdcc",
+   "L": 8.12,
+   "H": 15.43,
+   "at": [
+    77215.953,
+    75073.36,
+    299.13
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      13.6,
+      15.1
+     ],
+     "w": 1.5,
+     "u": [
+      0.95
+     ],
+     "bars": [
+      3,
+      1
+     ],
+     "surround": 0.08,
+     "stone": "trim_white"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.1,
+      15.2
+     ],
+     "w": 1.15,
+     "u": [
+      3.95,
+      6.0
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.8,
+      12.0
+     ],
+     "w": 1.15,
+     "u": [
+      3.95,
+      6.0
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.1,
+      15.2
+     ],
+     "w": 0.75,
+     "u": [
+      7.65
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.8,
+      12.0
+     ],
+     "w": 0.75,
+     "u": [
+      7.65
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_b1c4027d-05b3-4f98-9bf4-4bac0798a9bb#2.4@77150,75208": {
+   "name": "the white house's narrow front",
+   "building": "ACT_96d49365-158f-41a4-bfe5-5ec837085586",
+   "L": 2.39,
+   "H": 15.17,
+   "at": [
+    77150.295,
+    75207.621,
+    303.61
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      11.9,
+      13.1
+     ],
+     "w": 0.9,
+     "u": [
+      0.6
+     ],
+     "surround": 0.08,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.5,
+      9.7
+     ],
+     "w": 0.9,
+     "u": [
+      0.6
+     ],
+     "surround": 0.08,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.2,
+      6.4
+     ],
+     "w": 0.9,
+     "u": [
+      0.6
+     ],
+     "surround": 0.08,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.1,
+      3.4
+     ],
+     "w": 1.1,
+     "u": [
+      0.75
+     ],
+     "bars": [
+      1,
+      1
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_8493c832-4aab-4d61-92c6-a799de8ab660#1.9@77145,75206": {
+   "name": "the white house's other narrow front",
+   "building": "ACT_96d49365-158f-41a4-bfe5-5ec837085586",
+   "L": 1.91,
+   "H": 15.17,
+   "at": [
+    77145.334,
+    75206.476,
+    303.61
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      11.9,
+      13.1
+     ],
+     "w": 0.75,
+     "u": [
+      1.42
+     ],
+     "surround": 0.08,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.5,
+      9.7
+     ],
+     "w": 0.75,
+     "u": [
+      1.42
+     ],
+     "surround": 0.08,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.3,
+      6.5
+     ],
+     "w": 0.75,
+     "u": [
+      1.42
+     ],
+     "surround": 0.08,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.1,
+      3.4
+     ],
+     "w": 0.9,
+     "u": [
+      1.38
+     ],
+     "bars": [
+      1,
+      1
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_986baaf5-0638-4093-9735-20e1e2fff51f#11.8@77216,75083": {
+   "name": "the long white back front",
+   "building": "ACT_cde5b837-eab4-4c70-9d4b-4c2b90ff3ef4",
+   "L": 11.82,
+   "H": 11.25,
+   "at": [
+    77215.658,
+    75082.755,
+    299.95
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      10.0,
+      10.7
+     ],
+     "w": 0.5,
+     "u": [
+      0.8
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.0,
+      10.7
+     ],
+     "w": 0.8,
+     "u": [
+      4.4
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.6,
+      10.7
+     ],
+     "w": 0.55,
+     "u": [
+      7.0
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "ID_984bb595-c481-433a-a8ca-cd5cc34ebe85#2.7@77302,75164": {
+   "name": "the side of the cream house",
+   "building": "ACT_821f5b51-7b1d-4ffa-a79b-d8d6a75f7883",
+   "L": 2.74,
+   "H": 9.94,
+   "at": [
+    77301.965,
+    75164.046,
+    308.616
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      2.74,
+      4.9
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.7,
+      9.3
+     ],
+     "w": 0.62,
+     "u": [
+      0.45
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.0,
+      6.4
+     ],
+     "w": 0.62,
+     "u": [
+      0.45
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.7,
+      9.3
+     ],
+     "w": 0.7,
+     "u": [
+      1.55
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.0,
+      6.4
+     ],
+     "w": 0.7,
+     "u": [
+      1.55
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_c371a714-2967-4d43-878f-7e9fb2d9c795#7.2@77184,75123": {
+   "name": "the little gable",
+   "building": "ACT_42b465ed-9bcd-4beb-af5a-99190f3041a5",
+   "L": 7.22,
+   "H": 16.77,
+   "at": [
+    77183.89,
+    75122.86,
+    300.49
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      15.1,
+      15.8
+     ],
+     "w": 0.8,
+     "u": [
+      2.25,
+      4.8
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd",
+     "bars": [
+      1,
+      0
+     ]
     }
    ]
   }

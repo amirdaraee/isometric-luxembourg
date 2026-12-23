@@ -22,7 +22,8 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
    refine first" and "too much like a photo"): a surface is one flat colour. What differs enough and is large enough to be a thing
    (a rooflight, a glass or zinc part, a terrace) is one flat shape on it: a true rectangle along the surface's level
    and slope where it nearly fills one, else, if large and not ragged, its outline straightened. On a wall only
-   window-like rectangles stay. The rest, stains, specks, trees, a spire that stood in front, is gone.
+   window-like rectangles stay, none much lighter than the wall (`shape_wall_light`: a sunlit part of a shaded wall burns
+   out when the wall is raised) and none that is most of it. A wall of few pixels takes mostly its building's colour. The rest, stains, specks, trees, a spire that stood in front, is gone.
 
 **The layer** (`render._painted`): a building's pixel takes the paint where the photo's surface is the one drawn
 (within `same_m`), else the drawn material. A wall with drawn openings takes its plain colour, without shapes. On a
@@ -32,7 +33,8 @@ plain roof the drawn courses of the slates show (`slates`). Ink inside a buildin
 arches, shops and doors, and plain fields such as cornices and corner stones, read by eye off the straightened photo);
 2. else the detector's boxes on that wall's photo, a row set straight, none filled in; 3. else nothing drawn over the
 paint. The rule's windows, doors and shop fronts go. Dormers, churches and described landmarks keep theirs. An entry
-says under `unseen` what no photo shows and is drawn plain.
+says under `unseen` what no photo shows and is drawn plain. A wall in several flat pieces has an entry a piece,
+known by length, height and where it starts (`at`).
 
 **Look** (light.json `painted`, params `photo_paint.palette`): a thinner, softer outline, lighter shadows, and the
 squares in the pale stone they are laid in. Each release carries its own light and palette, so other areas keep theirs.

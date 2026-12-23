@@ -6249,3 +6249,21 @@ included, which turned a brick front beige and a yellow one grey; it now comes o
 **Not right yet.** Fronts nobody surveyed keep only the windows that are clear in the photo (the peach house at the right
 edge lost its arches). On the Cercle, one dormer is too white and three have no proper window. Hidden ground floors are
 still drawn plain. The gate's checks and the turned views are not run.
+
+### Third round, the same day: the leftovers
+
+**Asked.** "Fix the leftovers first": the peach house's arches, the Cercle's dormers, the unmeasured houses at the edges.
+
+**Changed.** 26 more fronts surveyed, 79 in all. Two flat pieces of one wall with the same size are told apart by where
+they start (`at`). A great gable that is no wall of its own in the model (the Cercle's, the peach house's) has its window
+from the wall below it, set back (`out` below zero) and above its top.
+
+**Found on the way.** The Cercle's white dormer: its front lies within 0.25 m of the facade's plane, so it was raised
+with the shaded facade and burnt out. A light patch on a wall is now at most 1.06 of the wall's own colour, and one that
+covers most of its wall is the wall. A wall of few pixels takes mostly its building's colour.
+
+**Checked.** 45 of 45 stages; 324 tests pass; seen at zoom 1.2 and 3, at 13:00 and 22:30, no tile missing.
+
+**Not right yet.** Small pieces of back walls between roofs are plain. Hidden ground floors are a guess. One arch of the
+peach house lies over the joint of its two pieces and has a flat head. The Cercle's first and last great gables are
+greyer than the others. The gate's checks and the turned views are not run.

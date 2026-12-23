@@ -90,20 +90,31 @@ def seen(boxes, L, H, least=0.16):
     return out
 
 
+def fits(e, w) -> bool:
+    """Whether a survey's entry is of this piece of its wall."""
+    if abs(e["L"] - w["length"]) > 0.05 or abs(e.get("H", w["height"]) - w["height"]) > 0.2:
+        return False
+    return "at" not in e or max(abs(a - b) for a, b in zip(e["at"], w["base"][0])) < 0.3
+
+
 def apply(walls, photos, p) -> dict:
     """In place: rules 1 to 3 on the wall records. Returns the counts."""
     meta, boxes, _ = load_photos(photos)
     at = {(m["building"], m["wall"], round(m["L"], 1)): n for n, m in meta.items()}
     known, used = survey(), set()
+    pieces = {}
+    for k in known:
+        pieces.setdefault(k.split("#")[0], []).append(k)
     n = {"drawn_by_survey": 0, "drawn_by_photo": 0, "openings_drawn": 0}
     for w in walls:
         if w.get("dormer") or w.get("worship") or w.get("landmark") or w.get("merged"):
             continue
         L, H = float(w["length"]), float(w["height"])
-        # a wall in several flat pieces has one entry a piece: "<id>#<its length>"
-        key = next((k for k in (w["wall"], f'{w["wall"]}#{L:.1f}') if k in known), None)
+        # a wall in several flat pieces has one entry a piece, "<id>#<anything>", told apart by length, height and where
+        # its left end stands ("at")
+        key = next((k for k in pieces.get(w["wall"], []) if fits(known[k], w)), None)
         e = known.get(key)
-        if e is not None and abs(e["L"] - L) < 0.05 and abs(e.get("H", H) - H) < 0.2:
+        if e is not None:
             used.add(key)
             d = rows_of(e, L)
             if any(x["kind"] == "gate" for x in d):
