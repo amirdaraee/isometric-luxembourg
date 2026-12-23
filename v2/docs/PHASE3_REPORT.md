@@ -6267,3 +6267,19 @@ covers most of its wall is the wall. A wall of few pixels takes mostly its build
 **Not right yet.** Small pieces of back walls between roofs are plain. Hidden ground floors are a guess. One arch of the
 peach house lies over the joint of its two pieces and has a flat head. The Cercle's first and last great gables are
 greyer than the others. The gate's checks and the turned views are not run.
+
+### Fourth round, the same day: a metal roof, and the other three sides
+
+**Asked.** "Do option 2" (the three turned views of the square) "and this roof does not seem right" (the rounded metal
+roof behind the Cercle).
+
+**The roof.** It is polished sheet metal in some four hundred flats, and each had taken what it mirrored for its colour.
+It is now one drawn shell (`landmark_styles.json`, `clad` with a `shell`; layer 5's spec).
+
+**The turned views.** Built with `V2_HEADING` 1, 2 and 3. 56 more fronts surveyed, 135 in all.
+
+**Found on the way.** Seen from behind, walls were dark blue, teal or brown and north roofs near black: the photos'
+morning shade. In the area's photos a north or west wall has some 55 % of the light of a sunny one, a north roof some
+45 %. A building's colours now come from all four sides at once, and a shaded side is given back what the shade took
+(spec, rule 4). The front view changed with it, a little.
+

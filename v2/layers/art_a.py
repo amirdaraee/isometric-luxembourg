@@ -251,6 +251,23 @@ SHUTTER_GAP_M = 0.15                 # the wall kept between two neighbouring wi
 CROWN_SKY = (0.5, 2.2, 0.2)          # a tuft that sees less sky is darker: strength, curve; and one that sees more, lighter
 
 
+def shell_tone(e, n, z, sh):
+    """The tones of a rounded shell of polished sheets, from its middle (e, n, m) and altitude z. Its photo shows what
+    it mirrors, and its model is hundreds of small flats; drawn, it is one metal in a few even bands from its foot
+    ("levels", "tones"), a thin light line along its shoulder, and the sheets' seams running up to it."""
+    lv, w = np.asarray(sh["levels"], float), 0.35
+    t = np.full(len(z), float(sh["tones"][0]))
+    for a, x, y in zip(lv, sh["tones"][:-1], sh["tones"][1:]):
+        t += (y - x) * np.clip((z - a) / w + 0.5, 0, 1)
+    he, hn = sh["half"]
+    side = np.abs(e) / he > np.abs(n) / hn                                   # which face: its seams stand along it
+    c = np.where(side, n * he / np.maximum(np.abs(e), 0.3), e * hn / np.maximum(np.abs(n), 0.3))
+    c = np.abs((c / sh["seam_m"] + 0.5) % 1 - 0.5) * sh["seam_m"]
+    seam = (c < 0.05) & (z < sh["shoulder"])
+    t = np.where(seam, t * 0.88, t)
+    return np.where(np.abs(z - sh["shoulder"]) < 0.09, t * 1.12, t)
+
+
 class ArtA:
     """Per-pixel materials of method A for one scene."""
 
@@ -306,8 +323,8 @@ class ArtA:
         self.bmesh = bmesh
         self._levels = {}
         # parts of a well-known building in sheet metal (landmark_styles.json, clad): per building index
-        self.clad_parts = {bi: [(float(c["centre"][0]), float(c["centre"][1]), float(c["radius"]), float(c["above"]),
-                                 B(c["colour"])) for c in known[b["id"]]["clad"]]
+        self.clad_parts = {bi: [(float(c["centre"][0]), float(c["centre"][1]), float(c.get("radius", 0)), float(c["above"]),
+                                 B(c["colour"]), c.get("shell")) for c in known[b["id"]]["clad"]]
                            for bi, b in enumerate(scene.buildings) if known.get(b["id"], {}).get("clad")}
         # parts of a rendered well-known building left in bare stone (landmark_styles.json, stone_parts): per
         # building index, their outlines on the ground (a hand's width wider) and the building's style in stone
@@ -663,13 +680,16 @@ class ArtA:
 
     def clad(self, bi, P, px, py):
         """Where a building's pixels lie in one of its sheet-metal parts (landmark_styles.json, clad), and their
-        colour: (mask, rgb of the masked). Walls and roofs alike; plain, with the paper's grain."""
+        colour: (mask, rgb of the masked). Walls and roofs alike; plain, with the paper's grain. A part with a
+        "shell" is a rounded one of polished sheets: see `shell_tone`."""
         m = np.zeros(len(bi), bool)
         rgb = np.zeros((len(bi), 3))
         for b in set(np.unique(bi).tolist()) & set(self.clad_parts):
-            for ce, cn, r, z0, col in self.clad_parts[b]:
-                q = (bi == b) & (P[:, 2] >= z0) & (np.hypot(P[:, 0] - ce, P[:, 1] - cn) <= r)
-                rgb[q] = col
+            for ce, cn, r, z0, col, sh in self.clad_parts[b]:
+                e, n = P[:, 0] - ce, P[:, 1] - cn
+                near = np.hypot(e, n) <= r if sh is None else (np.abs(e) <= sh["half"][0]) & (np.abs(n) <= sh["half"][1])
+                q = (bi == b) & (P[:, 2] >= z0) & near
+                rgb[q] = col if sh is None else np.asarray(col) * shell_tone(e[q], n[q], P[q, 2], sh)[:, None]
                 m |= q
         return m, rgb[m] * gp(px[m], py[m], 0.03 * GRAIN, 17)[:, None]
 

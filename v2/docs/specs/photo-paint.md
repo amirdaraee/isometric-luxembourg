@@ -18,6 +18,11 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
 4. *A surface's colour* is the most common one of the pixels the map sees of it, a lit pixel counting for more. A
    surface bluer than its building's lit ones stood in shade, and is brought to their colour within bounds. One as warm
    as they are is another material and stays.
+   A building's colours are taken from the pixels of all four views, so they are the same from every side. The photos
+   were taken on a sunny morning (`photo_sun`, as the walls' own brightness shows): a surface turned from that sun
+   (`photo_shade`) is given back what the shade took, the median over all buildings of the sunny side's colour over the
+   shaded one's, and is then the sunny side's colour unless clearly warmer (another material). The model does not say
+   which way a wall faces: it faces the side it is seen from.
 5. *Clean surfaces* (the owner, 23 Dec 2026, of the first sample, which kept a smoothed photo: a mixture of "closer,
    refine first" and "too much like a photo"): a surface is one flat colour. What differs enough and is large enough to be a thing
    (a rooflight, a glass or zinc part, a terrace) is one flat shape on it: a true rectangle along the surface's level
@@ -44,3 +49,4 @@ squares in the pale stone they are laid in. Each release carries its own light a
 - A great patch of shade on a roof can pass for a shape.
 - Where no camera saw (a narrow street's foot, behind trees), the paint is the wall's plain colour.
 - The paint is one per heading; the survey of a wall serves the headings that see it.
+- Polished sheet metal mirrors: a part listed under `clad` in `landmark_styles.json` keeps its drawn colour, not the paint's.

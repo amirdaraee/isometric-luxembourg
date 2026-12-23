@@ -54,7 +54,26 @@ void main(){
 }"""
 
 
-def body_colours(col, planes, walls, plane, bld, upright, p):
+def seen_round(draw, T, mpp, nrm):
+    """The pixels of the four views, one after another: (colours, surface numbers, wall or not). `nrm`, the surfaces'
+    normals, are turned outward in place: a wall is seen from the side it faces, and the model does not say which. A building's colours
+    are the same from every side, and its sunny side tells the colour of the one in shade."""
+    r = math.sqrt(0.5)
+    out, facing = [], np.zeros(len(nrm))
+    for ax in ((r, r, -r, r), (-r, r, -r, -r), (-r, -r, r, -r), (r, -r, r, r)):
+        u = T[..., 0] * ax[0] + T[..., 1] * ax[1]
+        sy = (T[..., 0] * ax[2] + T[..., 1] * ax[3]) * 0.5 + T[..., 2] * math.cos(math.radians(30))
+        W, H = int((u.max() - u.min()) / mpp) + 2, int((sy.max() - sy.min()) / mpp) + 2
+        c, _, k, w = draw(ax, (u.min(), sy.min(), u.min() + W * mpp, sy.min() + H * mpp), W, H, 2)
+        on = k > 0
+        out.append((c[on], k[on], w[on]))
+        facing -= np.bincount(k[on] - 1, minlength=len(nrm)) * (nrm[:, 0] * ax[2] + nrm[:, 1] * ax[3])
+    nrm[(facing < 0) & (np.abs(nrm[:, 2]) < 0.3)] *= -1
+    nrm[(nrm[:, 2] < 0) & (np.abs(nrm[:, 2]) >= 0.3)] *= -1
+    return [np.concatenate(x) for x in zip(*out)]
+
+
+def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
     """Rule 2, from the pixels the map's camera sees: {surface: (its plain colour, the gain that gives it)}. A
     surface's own colour is its most common one, a lit pixel counting for more than a dark one."""
     flat = planes.ravel()
@@ -82,11 +101,26 @@ def body_colours(col, planes, walls, plane, bld, upright, p):
             own[int(k) - 1] = v
     size = np.bincount(flat, minlength=int(plane.max()) + 2)[1:]            # what is seen of each, px
     first = np.unique(plane, return_index=True)[1]
-    out, of_b = {}, {}
+    out, of_b, raised = {}, {}, {}
     for i in first:
         of_b.setdefault((int(bld[i]), bool(upright[i])), []).append(int(plane[i]))
+    # the photos were taken on a sunny morning: which surfaces stood in their own shade, and what that took from them,
+    # per channel (over all buildings: the lit side's colour over the shaded one's)
+    dim = nrm @ np.asarray(p["photo_sun"]) < p["photo_shade"]
+    took = {}
     for (_, wall), g in of_b.items():
-        big = sorted((k for k in g if k in own and size[k] >= p["ref_min_px"]), key=lambda k: -own[k].mean())
+        a, b = ([k for k in g if k in own and size[k] >= p["ref_min_px"] and dim[k] == t] for t in (False, True))
+        if a and b:
+            took.setdefault(wall, []).append(np.median([own[k] for k in a], axis=0) / np.median([own[k] for k in b], axis=0))
+    took = {w: np.maximum(np.median(x, axis=0), 1) for w, x in took.items() if len(x) >= 5}
+    for (_, wall), g in of_b.items():
+        big = sorted((k for k in g if k in own and size[k] >= p["ref_min_px"] and not dim[k]), key=lambda k: -own[k].mean())
+        if not big:                                      # no sunny side: the shaded ones, given back what the shade took
+            for k in (k for k in g if k in own and dim[k]):
+                own[k] = np.clip(own[k] * took.get(wall, 1), 0, 0.92)
+                own[k][2] = min(own[k][2], own[k][0] * (0.92 if wall else 1.08))
+                raised[k] = took.get(wall, np.ones(3))
+            big = sorted((k for k in g if k in own and size[k] >= p["ref_min_px"]), key=lambda k: -own[k].mean())
         if not big:
             big = sorted((k for k in g if k in own), key=lambda k: -size[k])[:1]
         # the lit colour: the brighter surfaces that hold a quarter of what is seen of the building
@@ -103,6 +137,16 @@ def body_colours(col, planes, walls, plane, bld, upright, p):
             if k not in own:
                 out[k] = (rf, np.ones(3))
                 continue
+            if dim[k] and k not in raised and ref:
+                # in its own shade: given back what the shade took; unless that is clearly warmer than the sunny side
+                # (another material), it is the sunny side's colour
+                c = np.clip(own[k] * took.get(wall, 1), 0, 0.95)
+                warmer = c[0] / max(c[2], 0.05) - rf[0] / max(rf[2], 0.05)
+                t = float(np.clip((warmer - 0.15) / 0.25, 0, 1)) * (1 if size[k] >= p["small_wall_px"] else 0.3)
+                even = c * rf.mean() / max(c.mean(), 0.05)
+                c = np.clip(rf * (1 - t) + (0.5 * c + 0.5 * even) * t, 0, 1)
+                out[k] = (c, np.clip(c / np.maximum(own[k], 0.05), 0.4, 3.5))
+                continue
             # a surface in shade is bluer than the lit one; one as warm as it is another material (a sandstone front,
             # a brick one) and stays as it is
             cooler = (rf[0] / max(rf[2], 0.05)) - (own[k][0] / max(own[k][2], 0.05))
@@ -113,7 +157,7 @@ def body_colours(col, planes, walls, plane, bld, upright, p):
             if wall and size[k] < p["small_wall_px"] and np.abs((c - c.mean()) - (rf - rf.mean())).max() < 0.12:
                 c = 0.25 * c + 0.75 * rf
                 r = c / np.maximum(own[k], 0.05)
-            out[k] = (c, r)
+            out[k] = (c, r * raised.get(k, 1))
     return out
 
 
@@ -134,6 +178,7 @@ def main():
     u = T[..., 0] * ax[0] + T[..., 1] * ax[1]
     sy = (T[..., 0] * ax[2] + T[..., 1] * ax[3]) * 0.5 + T[..., 2] * math.cos(math.radians(30))
     m = (u.max(1) > fr[0]) & (u.min(1) < fr[2]) & (sy.max(1) > fr[1]) & (sy.min(1) < fr[3]) & (kind != 0)
+    m = np.isin(bld, np.unique(bld[m])) & (kind != 0)    # whole buildings: their surfaces are the same from every side
     T, tex, kind, bld = T[m].astype(np.float64), tex[m], kind[m], bld[m]
     n = np.cross(T[:, 1, :3] - T[:, 0, :3], T[:, 2, :3] - T[:, 0, :3])
     area = np.linalg.norm(n, axis=1) / 2
@@ -151,49 +196,63 @@ def main():
                            np.repeat(plane[:, None, None].astype(float), 3, 1)], axis=2).astype("f4")
     prog = ctx.program(vertex_shader=VS, fragment_shader=FS)
     prog["dr"].value = (-30000, 30000)
-    prog["ax"].value = tuple(ax)
     for a, b in (("lo", tuple(p["lo"])), ("hi", tuple(p["hi"])), ("sat", p["sat"]), ("cool", p["cool"]), ("gam", p["gamma"])):
         prog[a].value = b
     vao = ctx.vertex_array(prog, [(ctx.buffer(vert.tobytes()), "3f 2f 3f 3f 1f 1f", "p", "uv", "gain", "body", "wall", "plane")])
-    paint = np.zeros((H, W, 3), np.uint8)
-    depth, planes = np.full((H, W), np.inf, np.float32), np.zeros((H, W), np.int32)
-    walls = np.zeros((H, W), bool)
-    B, pad = 1024, 32                                    # blocks, each with a margin, so no seam shows between them
     cut = np.r_[0, np.flatnonzero(tex[1:] != tex[:-1]) + 1, len(tex)]
-    bu, bs = u[m][o], sy[m][o]
-    S_ = (B + 2 * pad)
-    att = [ctx.texture((S_ * ss, S_ * ss), 4), ctx.texture((S_ * ss, S_ * ss), 4), ctx.texture((S_ * ss, S_ * ss), 4, dtype="f4")]
-    fb = ctx.framebuffer(att, ctx.depth_renderbuffer((S_ * ss, S_ * ss)))
-    for by in range(0, H, B):
-        for bx in range(0, W, B):
-            f = (fr[0] + (bx - pad) * mpp, fr[3] - (by + B + pad) * mpp, fr[0] + (bx + B + pad) * mpp, fr[3] - (by - pad) * mpp)
-            prog["frame"].value = f
-            see = (bu.max(1) > f[0]) & (bu.min(1) < f[2]) & (bs.max(1) > f[1]) & (bs.min(1) < f[3])
-            fb.use()
-            ctx.clear(0, 0, 0, 0)
-            for a, b in zip(cut[:-1], cut[1:]):
-                if not see[a:b].any():
-                    continue
-                q = int(tex[a])
-                prog["tex"].value = 1.0 if q >= 0 else 0.0
-                (texs.get(q) if q >= 0 else texs.colour((200, 200, 200))).use(0)
-                vao.render(vertices=int(b - a) * 3, first=int(a) * 3)
-            N = S_ * ss
-            c = np.frombuffer(att[0].read(), np.uint8).reshape(N, N, 4)[::-1].astype(np.float32)
-            bd = np.frombuffer(att[1].read(), np.uint8).reshape(N, N, 4)[::-1]
-            z = np.frombuffer(att[2].read(), np.float32).reshape(N, N, 4)[::-1]
-            hit = c[..., 3:] / 255.0
-            cov = cv2.resize(hit[..., 0], (S_, S_), interpolation=cv2.INTER_AREA)
-            col = cv2.resize(c[..., :3] * hit, (S_, S_), interpolation=cv2.INTER_AREA) / np.maximum(cov, 1e-3)[..., None]
-            mid = ss // 2
-            bd, pl, z, on = bd[mid::ss, mid::ss], z[mid::ss, mid::ss, 1], z[mid::ss, mid::ss, 0], hit[mid::ss, mid::ss, 0] > 0
-            y2, x2 = min(B, H - by), min(B, W - bx)
-            sl = (slice(pad, pad + y2), slice(pad, pad + x2))
-            paint[by:by + y2, bx:bx + x2] = np.clip(col, 0, 255)[sl]
-            planes[by:by + y2, bx:bx + x2] = np.where(on, np.round(pl), 0)[sl]
-            walls[by:by + y2, bx:bx + x2] = (on & (bd[..., 3] > 200))[sl]
-            depth[by:by + y2, bx:bx + x2] = np.where(on, z, np.inf)[sl]
-    body = body_colours(paint, planes, walls, plane, bld[o], upright, p)
+
+    def draw(ax, fr, W, H, ss):
+        """The photos seen by a camera: (paint, depth, surface numbers from 1, wall or not), (H, W)."""
+        mpp = (fr[2] - fr[0]) / W
+        prog["ax"].value = tuple(ax)
+        bu = T[..., 0] * ax[0] + T[..., 1] * ax[1]
+        bs = (T[..., 0] * ax[2] + T[..., 1] * ax[3]) * 0.5 + T[..., 2] * math.cos(math.radians(30))
+        paint = np.zeros((H, W, 3), np.uint8)
+        depth, planes = np.full((H, W), np.inf, np.float32), np.zeros((H, W), np.int32)
+        walls = np.zeros((H, W), bool)
+        B, pad = 1024, 32                                    # blocks, each with a margin, so no seam shows between them
+        S_ = (B + 2 * pad)
+        att = [ctx.texture((S_ * ss, S_ * ss), 4), ctx.texture((S_ * ss, S_ * ss), 4), ctx.texture((S_ * ss, S_ * ss), 4, dtype="f4")]
+        fb = ctx.framebuffer(att, ctx.depth_renderbuffer((S_ * ss, S_ * ss)))
+        for by in range(0, H, B):
+            for bx in range(0, W, B):
+                f = (fr[0] + (bx - pad) * mpp, fr[3] - (by + B + pad) * mpp, fr[0] + (bx + B + pad) * mpp, fr[3] - (by - pad) * mpp)
+                prog["frame"].value = f
+                see = (bu.max(1) > f[0]) & (bu.min(1) < f[2]) & (bs.max(1) > f[1]) & (bs.min(1) < f[3])
+                fb.use()
+                ctx.clear(0, 0, 0, 0)
+                for a, b in zip(cut[:-1], cut[1:]):
+                    if not see[a:b].any():
+                        continue
+                    q = int(tex[a])
+                    prog["tex"].value = 1.0 if q >= 0 else 0.0
+                    (texs.get(q) if q >= 0 else texs.colour((200, 200, 200))).use(0)
+                    vao.render(vertices=int(b - a) * 3, first=int(a) * 3)
+                N = S_ * ss
+                c = np.frombuffer(att[0].read(), np.uint8).reshape(N, N, 4)[::-1].astype(np.float32)
+                bd = np.frombuffer(att[1].read(), np.uint8).reshape(N, N, 4)[::-1]
+                z = np.frombuffer(att[2].read(), np.float32).reshape(N, N, 4)[::-1]
+                hit = c[..., 3:] / 255.0
+                cov = cv2.resize(hit[..., 0], (S_, S_), interpolation=cv2.INTER_AREA)
+                col = cv2.resize(c[..., :3] * hit, (S_, S_), interpolation=cv2.INTER_AREA) / np.maximum(cov, 1e-3)[..., None]
+                mid = ss // 2
+                bd, pl, z, on = bd[mid::ss, mid::ss], z[mid::ss, mid::ss, 1], z[mid::ss, mid::ss, 0], hit[mid::ss, mid::ss, 0] > 0
+                y2, x2 = min(B, H - by), min(B, W - bx)
+                sl = (slice(pad, pad + y2), slice(pad, pad + x2))
+                paint[by:by + y2, bx:bx + x2] = np.clip(col, 0, 255)[sl]
+                planes[by:by + y2, bx:bx + x2] = np.where(on, np.round(pl), 0)[sl]
+                walls[by:by + y2, bx:bx + x2] = (on & (bd[..., 3] > 200))[sl]
+                depth[by:by + y2, bx:bx + x2] = np.where(on, z, np.inf)[sl]
+        fb.release()
+        for a in att:
+            a.release()
+        return paint, depth, planes, walls
+
+    paint, depth, planes, walls = draw(ax, fr, W, H, ss)
+    nrm = np.zeros((int(plane.max()) + 1, 3))
+    np.add.at(nrm, plane, (n * area[:, None])[o])
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-9)[:, None]
+    body = body_colours(*seen_round(draw, T, mpp * 2, nrm), plane, bld[o], upright, nrm, p)
     n = int(plane.max()) + 1
     B_, G_ = np.zeros((n + 1, 3), np.float32), np.ones((n + 1, 3), np.float32)
     for k, (c, r) in body.items():

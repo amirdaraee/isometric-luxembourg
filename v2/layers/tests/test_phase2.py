@@ -219,6 +219,20 @@ def test_a_part_in_sheet_metal_is_one_palette_colour_inside_its_cylinder_and_now
     assert np.abs(rgb / pal("buildings", c["colour"]) - 1).max() < 0.05                 # the colour, with the paper's grain
 
 
+def test_a_rounded_shell_is_one_metal_in_bands_with_a_light_shoulder():
+    """landmark_styles.json, clad with a shell: darker at its foot than on its top, whatever way it faces, the light
+    line along its shoulder the lightest place of its side."""
+    from v2.layers.art_a import landmark_styles, shell_tone
+    sh = next(c["shell"] for v in landmark_styles().values() for c in v.get("clad", []) if "shell" in c)
+    assert len(sh["tones"]) == len(sh["levels"]) + 1
+    z = np.array([sh["levels"][0] - 1, sh["shoulder"] - 1, sh["shoulder"], sh["levels"][-1] + 1])
+    e = np.full(4, 0.5 * sh["seam_m"])                                      # between two seams
+    a, b = shell_tone(e, np.full(4, sh["half"][1]), z, sh), shell_tone(e, np.full(4, -sh["half"][1]), z, sh)
+    assert np.allclose(a, b) and a[0] < a[1] < a[2] and a[0] < a[3]
+    on_seam = shell_tone(np.zeros(1), np.array([sh["half"][1]]), z[1:2], sh)
+    assert on_seam[0] < a[1]
+
+
 def test_a_rendered_buildings_part_in_bare_stone_is_stone_inside_its_outline_and_render_outside():
     """landmark_styles.json, stone_parts: the walls of a rendered building that stand in the part's outline on the
     ground are sandstone; its other walls are its facade colour; another building there is not touched."""

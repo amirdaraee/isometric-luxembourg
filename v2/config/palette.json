@@ -109,6 +109,7 @@
   "roof_slate_blue": {"rgb": [94, 110, 142], "src": "v2 phase 3 (v1's slate, the blue roofs of the photo; owner 26 Nov 2026)"},
   "roof_slate_warm": {"rgb": [106, 110, 128], "src": "v2 phase 3 (v1's slate, the grey roofs of the photo; owner 26 Nov 2026)"},
   "roof_tile_brown": {"rgb": [140, 86, 64], "src": "v2 phase 3 (brown tile)"},
+  "roof_metal": {"rgb": [162, 170, 180], "src": "v2 phase 3 (polished sheet metal: the shell on the roofs by the Cercle Cite, 23 Dec 2026)"},
   "roof_copper": {"rgb": [116, 168, 148], "src": "v2 phase 3 (copper sheet gone green: a spire, a lantern)"},
   "trim":        {"rgb": [246, 230, 187], "src": "v2 phase 3 (window frames, cornices, quoins: a warm white; owner 26 Nov 2026)"},
   "plinth":      {"rgb": [193, 163, 113], "src": "v2 phase 3 (sandstone base course, in v1's tone)"},

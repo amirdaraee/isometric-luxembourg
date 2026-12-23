@@ -1240,6 +1240,7 @@ class Renderer:
                 pc[~vert] = CLASS["roof"]
                 sc_[part] = pc
                 pcls[on_b] = sc_
+            metal = np.zeros(len(P_), bool)
             if A.clad_parts:
                 # a part in sheet metal: its walls and roofs one colour, a material of its own (class trim: the
                 # shadow detector and a painting's colours take a building's walls and roofs apart from it)
@@ -1249,8 +1250,11 @@ class Renderer:
                     sc_ = pcls[on_b]
                     sc_[cm] = CLASS["trim"]
                     pcls[on_b] = sc_
+                metal = cm
             if self._paint is not None:
+                own = sub[metal]                          # sheet metal mirrors: its photo is not its colour
                 sub = self._painted(P_, x_, y_, sub, kind, bi, A.tri_wall[tb_], n_)
+                sub[metal] = own
             rgb[on_b] = sub
         on_o = mi == 1
         if on_o.any():
