@@ -49,3 +49,16 @@ def test_paint_that_holds_the_photos_light_stops_the_build():
     photopaint.even([[200, 0.8], [200, 0.77], [5, 0.3], [200, 0.82]], P)
     with pytest.raises(RuntimeError, match="light"):
         photopaint.even([[200, 0.8], [200, 0.55]], P)
+
+
+def test_a_window_like_shape_has_its_walls_hue_and_none_is_lighter():
+    wall = np.array([230, 215, 190], np.float32)
+    body = np.tile(wall, (200, 200, 1))
+    col = body.copy()
+    col[40:70, 40:60] = (60, 120, 130)                   # a teal reflection
+    col[40:70, 120:140] = (255, 255, 250)                # a sunlit patch
+    on = np.ones((200, 200), np.int32)
+    clean, _, kept = gl.shapes(col, body, on, on > 0, [np.array([[16.0, 0], [0, -16.0]])], P)
+    seen = clean[55, 50]
+    assert kept == 1 and np.allclose(clean[55, 130], wall)
+    assert seen.mean() < wall.mean() - 20 and np.allclose(seen / seen.mean(), wall / wall.mean(), atol=0.02)

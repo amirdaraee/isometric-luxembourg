@@ -36,8 +36,8 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
    refine first" and "too much like a photo"): a surface is one flat colour. What differs enough and is large enough to be a thing
    (a rooflight, a glass or zinc part, a terrace) is one flat shape on it: a true rectangle along the surface's level
    and slope where it nearly fills one, else, if large and not ragged, its outline straightened. On a wall only
-   window-like rectangles stay, none much lighter than the wall (`shape_wall_light`: a sunlit part of a shaded wall burns
-   out when the wall is raised) and none that is most of it. A wall of few pixels takes mostly its building's colour. The rest, stains, specks, trees, a spire that stood in front, is gone.
+   window-like rectangles darker than the wall stay, in the wall's own hue (the photo's was a reflection's: orange, teal
+   and purple squares stood on the palace), and none that is most of it. A wall of few pixels takes mostly its building's colour. The rest, stains, specks, trees, a spire that stood in front, is gone.
 
 **The layer** (`render._painted`): a building's pixel takes the paint where the photo's surface is the one drawn
 (within `same_m`), else the drawn material. A wall with drawn openings takes its plain colour, without shapes. On a

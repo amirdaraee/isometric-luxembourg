@@ -31,6 +31,12 @@ def _with(base, *keys):
     return f
 
 
+def _chances(area):
+    """What the front reader's look at the walls depends on: of the paint's settings only where it is on, so that a
+    change of a colour does not read every wall again (79 minutes in the test area, 23 Dec 2026)."""
+    return {"wall_chances": params()["wall_chances"], "photo_paint": {"areas": params()["photo_paint"]["areas"]}}
+
+
 def graph() -> Graph:
     from v2.data.scene import buildings, entrances, facades, fronts, openings, wallphotos, photopaint, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
     from v2.data.fetch import city_trees, city_works, monuments as fetch_monuments, worship as fetch_worship
@@ -80,7 +86,7 @@ def graph() -> Graph:
                                            REPO / "v2/data/structures/fronts_reader.npz", REPO / "v2/config/palette.json"],
               code=GEO + ("v2.data.scene.buildings", "v2.data.scene.facades", "v2.data.scene.wallphotos", "v2.data.scene.reader"),
               doc="each building's front as the state model's wall photos show it: colour, kind, storeys, windows"),
-        Stage("scene_wall_chances", openings.look, deps=("scene_buildings",), params=_p("wall_chances", "photo_paint"),
+        Stage("scene_wall_chances", openings.look, deps=("scene_buildings",), params=_chances,
               raw=lambda area: bati(area) + [REPO / "v2/data/structures/openings_reader.npz", REPO / "v2/data/scene/front_reader_net.py"],
               code=GEO + ("v2.data.scene.buildings", "v2.data.scene.facades", "v2.data.scene.wallphotos", "v2.data.scene.front_reader"),
               doc="the front reader's look at every wall in view: each pixel's chance of being an opening"),

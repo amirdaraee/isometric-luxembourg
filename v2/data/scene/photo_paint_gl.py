@@ -393,7 +393,7 @@ def shapes(col, body, planes, walls, axes_, p):
     disc = {w: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (w, w)) for w in (3, p["shape_open"])}
     for kind, m0 in enumerate(kinds):
         for wall in (False, True):
-            if wall and kind == 2:                       # another hue on a wall is a tree's or a neighbour's
+            if wall and kind:                            # lighter, or of another hue: a tree's, a neighbour's, no window
                 continue
             m = (m0 & on & ~edge & (walls == wall)).astype(np.uint8)
             o = disc[3 if wall else p["shape_open"]]
@@ -443,8 +443,9 @@ def shapes(col, body, planes, walls, axes_, p):
                 f = (f > 0) & (planes[sl] == pid)
                 # never darker than half its surface: deeper is a gap in the photo, and reads as a hole
                 q = np.maximum(np.median(c[sl][me], axis=0), 0.5 * np.median(b[sl][me], axis=0))
-                if wall:                                 # a sunlit part of a wall in shade, raised with it, burns out
-                    q = np.minimum(q, p["shape_wall_light"] * np.median(b[sl][me], axis=0))
+                if wall:                                 # how dark is the window's; its hue is a reflection's: the wall's own
+                    own = np.median(b[sl][me], axis=0)
+                    q = own * min(q.mean() / max(own.mean(), 1), 1.0)
                 clean[sl][f] = q
                 if not wall:
                     plain[sl][f] = q

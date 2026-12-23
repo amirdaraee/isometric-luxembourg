@@ -50,6 +50,11 @@ is on a list.
 The least sureness is chosen on the same held-out fronts it is reported on, so `accepted` flatters it a little; a front
 from another quarter may read worse than the square's, and only a survey there can tell.
 
+**Not to be done: a lower limit** (tried 23 Dec 2026). In the test area 498 walls of 5 m and more read between 0.60 and the
+limit. Thirty of them looked at with the reader's boxes drawn on them seemed 88 % right; the held-out surveyed fronts in
+the same band are 72 % right (34 fronts, 236 openings), and a limit of 0.64 would bring all that is drawn to 86 %. An eye
+that sees the answer first is too kind. More lessons raise the sureness; the limit stays.
+
 ## Teaching it again
 
     python -m v2.data.scene.front_reader_data lessons <area> data.npz
