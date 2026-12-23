@@ -4,7 +4,8 @@ One record for every wall that is worth a look (a photo, least_len_m by least_he
 in silence:
   read     the reader is as sure as its card asks: its openings are drawn
   unsure   it is not: nothing it says is drawn; the wall is on the list (review.json), the largest first
-  blank    it is sure there is a wall and sees no opening on it
+  blank    nothing on the photo looks like an opening: a bare wall, or a photo of what stands before it (the reader
+           does not tell these apart: of six looked at, four or more were a roof or a tree)
   hidden   another building stands close before it: its photo shows that one, not the wall
 openings.json: [{"building", "wall", "L", "H", "mid", "state", "sure", "tree", "boxes"}], boxes in metres in the wall's
 frame. A wall surveyed by hand is read too: the survey is what is drawn, and the check compares the two.

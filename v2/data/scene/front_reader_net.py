@@ -36,7 +36,10 @@ class Tower:
     def __init__(s):
         from transformers import Owlv2ForObjectDetection
         s.dev = device()
-        s.net = Owlv2ForObjectDetection.from_pretrained("google/owlv2-base-patch16-ensemble", local_files_only=True).to(s.dev).eval().owlv2.vision_model
+        s.net = Owlv2ForObjectDetection.from_pretrained("google/owlv2-base-patch16-ensemble", local_files_only=True).owlv2.vision_model
+        s.half = torch.float32 if s.dev == "cpu" else torch.float16
+        s.net = s.net.to(s.dev, s.half).eval()
+        s.net.encoder.layers = s.net.encoder.layers[:11]                      # what lies deeper is not used
         s.mean = torch.tensor([0.4815, 0.4578, 0.4082], device=s.dev).view(1, 3, 1, 1)
         s.std = torch.tensor([0.2686, 0.2613, 0.2758], device=s.dev).view(1, 3, 1, 1)
 
@@ -49,17 +52,20 @@ class Tower:
 
         def starts(n):
             return [0] if n <= SIDE else [int(round(a)) for a in np.linspace(0, n - SIDE, int(np.ceil((n - SIDE) / (SIDE * 0.6))) + 1)]
-        for a in starts(h):
-            for b in starts(w):
-                c, q = np.zeros((SIDE, SIDE, 3), np.float32), x[a:a + SIDE, b:b + SIDE]
-                c[:q.shape[0], :q.shape[1]] = q
-                t = F.interpolate(torch.tensor(c, device=s.dev).permute(2, 0, 1)[None], size=(960, 960), mode="bicubic").clamp(0, 1)
-                with torch.no_grad():
-                    hs = s.net(pixel_values=(t - s.mean) / s.std, output_hidden_states=True).hidden_states
-                    f = torch.cat([F.layer_norm(hs[k][0, 1:], (768,)) for k in (6, 11)], 1).reshape(60, 60, 1536).cpu().numpy()
+        at = [(a, b) for a in starts(h) for b in starts(w)]
+        for g in range(0, len(at), 4):
+            c = np.zeros((len(at[g:g + 4]), SIDE, SIDE, 3), np.float32)
+            for n, (a, b) in enumerate(at[g:g + 4]):
+                q = x[a:a + SIDE, b:b + SIDE]
+                c[n, :q.shape[0], :q.shape[1]] = q
+            t = F.interpolate(torch.tensor(c, device=s.dev).permute(0, 3, 1, 2), size=(960, 960), mode="bicubic").clamp(0, 1)
+            with torch.no_grad():
+                hs = s.net(pixel_values=((t - s.mean) / s.std).to(s.half), output_hidden_states=True).hidden_states
+                f = torch.cat([F.layer_norm(hs[k][:, 1:].float(), (768,)) for k in (6, 11)], 2).reshape(-1, 60, 60, 1536).cpu().numpy()
+            for n, (a, b) in enumerate(at[g:g + 4]):
                 yy, xx = (np.arange(gh) + 0.5) * CELL * PPM - a, (np.arange(gw) + 0.5) * CELL * PPM - b
                 i, j = np.flatnonzero((yy >= 0) & (yy < SIDE)), np.flatnonzero((xx >= 0) & (xx < SIDE))
-                acc[np.ix_(i, j)] += f[np.ix_((yy[i] / SIDE * 60).astype(int), (xx[j] / SIDE * 60).astype(int))]
+                acc[np.ix_(i, j)] += f[n][np.ix_((yy[i] / SIDE * 60).astype(int), (xx[j] / SIDE * 60).astype(int))]
                 cnt[np.ix_(i, j)] += 1
         return acc / np.maximum(cnt, 1)
 

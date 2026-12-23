@@ -36,7 +36,7 @@
   "check": {"right": 0.9, "found": 0.75, "survey_agrees": 0.85}},
  "photo_paint": {
   "about": "The buildings painted from the state model's own photos (specs/photo-paint.md; the owner, 23 Dec 2026: 'redo a sample part of the map to make it close to reality as possible'). areas: where. lo, hi: the haze's level and the brightest render's, per channel; sat: the colour the haze washed out. wall_gain, roof_gain: how far a plane may be brought to the building's lit colour, wall_even, roof_even: how much of that is done. plain: a colour this near the wall's own (of 255) is the wall's own, one this far is kept.",
-  "areas": ["square"],
+  "areas": ["square", "test"],
   "supersample": 3, "lo": [0.16, 0.19, 0.235], "hi": [0.895, 0.90, 0.90], "sat": 1.3, "cool": 0.75, "gamma": 1.12, "roof_tone": [0.86, 0.87, 0.94], "wall_tone": [0.915, 0.925, 1.0], "shadow_px": 13, "tree_px": 150,
   "body_min_px": 12, "small_wall_px": 1000, "photo_sun": [0.5, -0.5, 0.707], "photo_shade": 0.3, "shape_wall_most": 0.4, "shape_wall_light": 1.06, "ref_min_px": 750, "body_least": [0.2, 0.09], "wall_gain": 1.8, "roof_gain": 1.45, "wall_even": 0.85, "roof_even": 0.6,
   "no_photo_wall": [0.86, 0.83, 0.76], "no_photo_roof": [0.52, 0.55, 0.60],

@@ -71,6 +71,6 @@ def check_openings(ctx):
     r.at_most("O5", "walls with an opening off the wall or on another", len(bad), 0, bad)
     r.info("O6", "walls by how their openings are known", count)
     r.info("O7", "walls without a usable photo", [len(lost), seen, lost[:5]])
-    r.info("O8", "share of the walls seen that are drawn, or known blank, without a hand in it",
-           round((count["read"] + count["blank"]) / max(sum(count[k] for k in ("read", "blank", "unsure")), 1), 3))
+    r.info("O8", "of the walls looked at and not surveyed, the share read; the share where nothing was found (blank, or a photo of something else)",
+           [round(count[k] / max(sum(count[j] for j in ("read", "blank", "unsure")), 1), 3) for k in ("read", "blank")])
     return r.result()

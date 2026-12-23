@@ -6323,3 +6323,9 @@ the unsure walls are 7 % of the wall in the front view and 16, 19 and 14 % in th
 For a quarter without a survey the held-out figure is the guide: about half the fronts, with some 60 % of the
 openings, would be drawn without a hand. The look takes about a second a wall on the laptop (576 walls, 580 s).
 
+**Outside the square.** Forty walls of over 40 m2 drawn at random in the test area, none of a building of the square,
+judged by eye beside the reader's boxes (so not blind). Read 10, unsure 24, blank 6. On the 10 read: about 78 of 81
+boxes right (one door taken for a window among them), two or three openings missed. Of the 6 blank at least 4 are photos
+of something else, so "blank" says only that nothing was found. The sureness carries over; the share read, a quarter,
+is lower than on the surveyed fronts, which were picked for being seen on the map.
+
