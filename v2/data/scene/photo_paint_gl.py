@@ -88,8 +88,10 @@ def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
         c = px[g[:: max(1, len(g) // 20000)]].astype(np.float32) / 255
         if walls.ravel()[g[0]]:
             leaf = (c[:, 1] > c[:, 0] * 1.03) & (c[:, 1] > c[:, 2] * 1.2)
-            if (~leaf).sum() > 0.15 * len(c):
-                c = c[~leaf]
+            leaf |= (c.mean(1) < 0.4) & (c[:, 1] > c[:, 0] * 0.93) & (c[:, 1] > c[:, 2] * 1.2)      # leaves in shade: olive
+            if (~leaf).sum() <= 0.15 * len(c):
+                continue                                 # a photo of the tree before it: the wall takes its building's colour
+            c = c[~leaf]
         q = np.floor(c * 16).astype(int)
         w = 0.35 + c.mean(1)
         code = q[:, 0] * 289 + q[:, 1] * 17 + q[:, 2]
@@ -106,7 +108,9 @@ def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
         of_b.setdefault((int(bld[i]), bool(upright[i])), []).append(int(plane[i]))
     # the photos were taken on a sunny morning: which surfaces stood in their own shade, and what that took from them,
     # per channel (over all buildings: the lit side's colour over the shaded one's)
-    dim = nrm @ np.asarray(p["photo_sun"]) < p["photo_shade"]
+    up = np.zeros(len(nrm), bool)
+    up[plane[upright]] = True
+    dim = nrm @ np.asarray(p["photo_sun"]) < np.where(up, p["photo_shade_wall"], p["photo_shade"])
     took = {}
     for (_, wall), g in of_b.items():
         a, b = ([k for k in g if k in own and size[k] >= p["ref_min_px"] and dim[k] == t] for t in (False, True))
@@ -119,6 +123,7 @@ def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
             for k in (k for k in g if k in own and dim[k]):
                 own[k] = np.clip(own[k] * took.get(wall, 1), 0, 0.92)
                 own[k][2] = min(own[k][2], own[k][0] * (0.92 if wall else 1.08))
+                own[k][1] = min(own[k][1], own[k][0] * (0.98 if wall else 1.08))
                 raised[k] = took.get(wall, np.ones(3))
             big = sorted((k for k in g if k in own and size[k] >= p["ref_min_px"]), key=lambda k: -own[k].mean())
         if not big:
@@ -132,10 +137,26 @@ def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
                 break
         rf = np.average([own[k] for k in ref], axis=0, weights=[size[k] for k in ref]) if ref else \
             np.array(p["no_photo_wall"] if wall else p["no_photo_roof"])
+        # a dark wall is dark, not shaded, when two walls towards different sides of the sun are: one alone may stand in
+        # a neighbour's shade, or the valley's
+        sun = [k for k in g if wall and k in own and size[k] >= p["dark_wall_px"] and not dim[k] and own[k].mean() < p["dark_wall"]]
+        dark = {a for a in sun for b in sun if nrm[a] @ nrm[b] < 0.7 and np.abs(own[a] - own[b]).max() < 0.12}
+        if wall and ref and rf.mean() < p["dark_wall"] and not dark:
+            rf = rf * max(1.0, min(float(np.mean(took.get(wall, 1))), p["shade_lift_to"] / max(rf.mean(), 0.05)))
+            rf = np.minimum(rf, rf[0] * np.array([1, 0.98, 0.92]))      # the sky's blue and the trees' green, lifted with it
         hi = p["wall_gain"] if wall else p["roof_gain"]
         for k in g:
             if k not in own:
                 out[k] = (rf, np.ones(3))
+                continue
+            if k in dark or (dark and dim[k] and own[k].mean() < p["dark_wall"]):
+                out[k] = (own[k], np.ones(3))
+                continue
+            tint = np.abs(own[k] / max(own[k].mean(), 0.05) - rf / max(rf.mean(), 0.05)).max()
+            if wall and own[k].mean() < rf.mean() and tint < p["same_tint"]:
+                # darker and of the same tint: the same wall in some shade, its own or a neighbour's
+                c = 0.85 * rf + 0.15 * own[k] * rf.mean() / max(own[k].mean(), 0.05)
+                out[k] = (c, np.clip(c / np.maximum(own[k], 0.05), 0.4, 3.5))
                 continue
             if dim[k] and k not in raised and ref:
                 # in its own shade: given back what the shade took; unless that is clearly warmer than the sunny side
@@ -159,6 +180,17 @@ def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
                 r = c / np.maximum(own[k], 0.05)
             out[k] = (c, r * raised.get(k, 1))
     return out
+
+
+def by_direction(body, nrm, size, upright_planes, p):
+    """How light the painted walls are by the way they face, eight directions: [[walls, median lightness], ...]. The
+    paint holds no light of its own, so the way a wall faces must not show in it (photopaint.even)."""
+    k = np.array([k for k in body if upright_planes[k] and size[k] >= p["ref_min_px"]], int)
+    if not len(k):
+        return [[0, 0.0]] * 8
+    way = ((np.degrees(np.arctan2(nrm[k, 0], nrm[k, 1])) + 22.5) % 360 // 45).astype(int)
+    light = np.array([np.mean(body[i][0]) for i in k])
+    return [[int((way == w).sum()), round(float(np.median(light[way == w])), 3) if (way == w).any() else 0.0] for w in range(8)]
 
 
 def main():
@@ -252,7 +284,11 @@ def main():
     nrm = np.zeros((int(plane.max()) + 1, 3))
     np.add.at(nrm, plane, (n * area[:, None])[o])
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-9)[:, None]
-    body = body_colours(*seen_round(draw, T, mpp * 2, nrm), plane, bld[o], upright, nrm, p)
+    seen4 = seen_round(draw, T, mpp * 2, nrm)
+    body = body_colours(*seen4, plane, bld[o], upright, nrm, p)
+    ups = np.zeros(len(nrm), bool)
+    ups[plane[upright]] = True
+    ways = by_direction(body, nrm, np.bincount(seen4[1].ravel(), minlength=len(nrm) + 1)[1:], ups, p)
     n = int(plane.max()) + 1
     B_, G_ = np.zeros((n + 1, 3), np.float32), np.ones((n + 1, 3), np.float32)
     for k, (c, r) in body.items():
@@ -266,7 +302,7 @@ def main():
     for name, im in (("paint", clean), ("plain", plain), ("body", bodyim[..., :3])):
         cv2.imwrite(str(out / f"{name}.png"), np.clip(im * tone, 0, 255).astype(np.uint8)[:, :, ::-1])
     np.save(out / "depth.npy", depth)
-    print(json.dumps({"planes": len(body), "buildings": len(np.unique(bld)), "triangles": len(T), "shapes": kept}))
+    print(json.dumps({"planes": len(body), "buildings": len(np.unique(bld)), "triangles": len(T), "shapes": kept, "walls_by_direction": ways}))
 
 
 def brush(col, bd, on, p):

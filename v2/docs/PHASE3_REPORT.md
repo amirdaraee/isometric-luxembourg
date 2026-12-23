@@ -6329,3 +6329,13 @@ boxes right (one door taken for a window among them), two or three openings miss
 of something else, so "blank" says only that nothing was found. The sureness carries over; the share read, a quarter,
 is lower than on the surveyed fronts, which were picked for being seen on the map.
 
+### The test area, first look
+
+The reader settled 642 of the 5,957 walls looked at and not surveyed (11 %), left 3,813 unsure, and found nothing on
+1,502. `check_openings` stopped on four walls where a row's common width ran close windows together; fixed. Trusting
+single windows on unsure walls was measured on the held-out fronts and rejected: right on 78 %.
+
+Seen on the map, colour mattered more than windows: whole streets were dark grey, brown or green. The photos' sun was
+taken to stand south-east and stood nearly south, and shade thrown by neighbours, trees and the valley was read as the
+houses' colour. Median lightness of the walls by the way they face, three quarters of the area: 0.54 to 0.80 before,
+0.78 to 0.82 after. The build now stops when that spread passes 0.1.

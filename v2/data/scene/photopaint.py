@@ -49,8 +49,18 @@ def build(ctx):
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode:
         raise RuntimeError("the photo paint failed:\n" + r.stdout[-3000:])
+    said = json.loads(r.stdout.strip().splitlines()[-1])
+    even(said["walls_by_direction"], p)
     ctx.write_json("paint.json", {"on": True, "art_px": box})
-    return {"on": True, "art_px": box, **json.loads(r.stdout.strip().splitlines()[-1])}
+    return {"on": True, "art_px": box, **said}
+
+
+def even(ways, p):
+    """The guard rail on the colours: walls are as light whichever way they face, or the photos' own light was taken for
+    the houses' colour (23 Dec 2026: the sun was assumed south-east, stood south, and a third of the streets came out dark)."""
+    v = [m for n, m in ways if n >= p["even_least_walls"]]
+    if len(v) > 1 and max(v) - min(v) > p["even_most"]:
+        raise RuntimeError(f"the paint holds the photos' light: median lightness of the walls by direction, N to NW: {ways}")
 
 
 def pipeline() -> Path:

@@ -23,6 +23,15 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
    (`photo_shade`) is given back what the shade took, the median over all buildings of the sunny side's colour over the
    shaded one's, and is then the sunny side's colour unless clearly warmer (another material). The model does not say
    which way a wall faces: it faces the side it is seen from.
+   *Shade that is not the wall's own* (the test area, 23 Dec 2026: whole streets came out dark). The sun had been taken
+   to stand south-east; by the walls' own brightness it stood nearly south (165 degrees), and is set so. A neighbour, a
+   tree or the valley shades walls that face it too, so: a wall darker than its building's lit colour and of the same
+   tint (`same_tint`) is the same wall in shade; a building dark all round is lifted (`shade_lift_to`), without the blue
+   or green the shade held, unless two walls towards different sides of the sun are dark (`dark_wall`): then it is a
+   dark house. A wall whose photo is mostly leaves, sunlit or olive in shade, has no colour of its own and takes its
+   building's.
+   *Guard rail*: the median lightness of the walls may not differ by more than `even_most` between the eight ways they
+   face (those with `even_least_walls`), or the build stops.
 5. *Clean surfaces* (the owner, 23 Dec 2026, of the first sample, which kept a smoothed photo: a mixture of "closer,
    refine first" and "too much like a photo"): a surface is one flat colour. What differs enough and is large enough to be a thing
    (a rooflight, a glass or zinc part, a terrace) is one flat shape on it: a true rectangle along the surface's level
