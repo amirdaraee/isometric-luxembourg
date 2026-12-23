@@ -12,7 +12,7 @@ A surveyed row: {"kind", "v": [sill, head], "u": [centres], "w": width, ...}, me
 rule 1: u from the wall's left end seen from outside, v from its lowest point). kind: window, arch (a round head),
 segment (a flat arch), shop, door, gate (an arched way), band (a glazed strip). Optional: "frame" and "stone" (palette
 names under buildings), "bars" [upright, level], "surround" (m, 0 none), "head" (a lintel or cornice over it, m),
-"sill" (m), "rail" (a balustrade's height, m), "glass" ("sky" or "dark").
+"sill" (m), "out" (how far before the wall the part it is on stands, m), "rail" (a balustrade's height, m), "glass" ("sky" or "dark").
 kind "field": a plain part of the wall, {"r": [u0, v0, u1, v1], "colour"}: a cornice, a corner stone, a flower box, or
 the wall's own colour ("wall") over what stood in front of it in the photo. Later rows lie over earlier ones.
 A wall's record gets "drawn": [{"r": [u0, v0, u1, v1], ...the row's look}], and "windows", "doors", "shopfronts" the
@@ -42,7 +42,7 @@ def rows_of(entry, L):
     for row in entry["rows"]:
         if row["kind"] == "field":
             r = row["r"]
-            out.append({**DEFAULT, "kind": "field", "colour": row["colour"],
+            out.append({**DEFAULT, "kind": "field", "colour": row["colour"], **({"out": row["out"]} if "out" in row else {}),
                         "r": [round(float(x), 3) for x in (max(r[0], 0), max(r[1], 0), min(r[2], L), r[3])]})
             continue
         look = {**DEFAULT, **entry.get("look", {}), **{k: v for k, v in row.items() if k not in ("u", "v", "w")}}
@@ -100,9 +100,11 @@ def apply(walls, photos, p) -> dict:
         if w.get("dormer") or w.get("worship") or w.get("landmark") or w.get("merged"):
             continue
         L, H = float(w["length"]), float(w["height"])
-        e = known.get(w["wall"])
-        if e is not None and abs(e["L"] - L) < 0.05:
-            used.add(w["wall"])
+        # a wall in several flat pieces has one entry a piece: "<id>#<its length>"
+        key = next((k for k in (w["wall"], f'{w["wall"]}#{L:.1f}') if k in known), None)
+        e = known.get(key)
+        if e is not None and abs(e["L"] - L) < 0.05 and abs(e.get("H", H) - H) < 0.2:
+            used.add(key)
             d = rows_of(e, L)
             if any(x["kind"] == "gate" for x in d):
                 w.pop("gates", None)                     # the way through the house as surveyed, not by the rule

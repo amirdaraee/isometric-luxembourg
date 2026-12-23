@@ -1,6 +1,7 @@
 """The openings of an area painted from its photos (v2/data/scene/drawn.py)."""
 import json
 
+import numpy as np
 import pytest
 
 from v2.data.scene import drawn
@@ -53,3 +54,28 @@ def test_the_survey_file_reads_and_every_opening_lies_in_its_wall():
     assert walls
     for w in walls.values():
         assert drawn.rows_of(w, w["L"])
+
+
+def test_a_wall_in_pieces_takes_each_piece_its_own_entry(tmp_path, monkeypatch):
+    (tmp_path / "walls.json").write_text("{}")
+    (tmp_path / "boxes.json").write_text("{}")
+    row = {"kind": "window", "v": [1, 2], "w": 1}
+    monkeypatch.setattr(drawn, "survey", lambda: {"w#4.6": {"L": 4.64, "H": 13.9, "rows": [{**row, "u": [1, 3]}]},
+                                                  "w#2.2": {"L": 2.18, "H": 13.9, "rows": [{**row, "u": [1.1]}]}})
+    ws = [{"building": "b", "wall": "w", "length": a, "height": h, "windows": [], "doors": [], "shopfronts": []}
+          for a, h in ((4.64, 13.89), (2.18, 13.93), (2.18, 2.36))]
+    drawn.apply(ws, tmp_path, {})
+    assert [len(w["windows"]) for w in ws] == [2, 1, 0]          # the third is another piece of the same length
+
+
+def test_a_wall_with_drawn_windows_takes_the_plain_paint(tmp_path):
+    from PIL import Image
+
+    from v2.data.scene.photopaint import Paint
+    (tmp_path / "paint.json").write_text(json.dumps({"art_px": [10, 20, 14, 24]}))
+    for name, c in (("paint", 10), ("plain", 20), ("body", 30)):
+        Image.new("RGB", (4, 4), (c, c, c)).save(tmp_path / f"{name}.png")
+    np.save(tmp_path / "depth.npy", np.full((4, 4), 5.0, np.float32))
+    rgb, body, ok = Paint(tmp_path).at(np.array([11, 12, 12, 99]), np.array([21, 21, 21, 21]), np.array([5.0, 5.0, 9.0, 5.0]),
+                                       0.5, np.array([False, True, False, False]))
+    assert rgb[:2, 0].tolist() == [10, 20] and body[0, 0] == 30 and ok.tolist() == [True, True, False, False]

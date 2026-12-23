@@ -6229,3 +6229,23 @@ the photo render: no tile missing.
 - Only heading 0 is built. 52 of the area's 284 walls at its cut edge had no detector findings to reuse.
 - The survey by eye does not scale to the commune. The paint does: it took 21 s for 267 buildings, without a reading.
 - The gate's checks have not been run on this area.
+
+### Second round, the same day: drawn, not photographed
+
+**Asked.** Shown the first sample, the owner chose a mixture of two answers: "Closer, refine first" (fix the soft fronts
+and the roof specks) and "Too much like a photo" (keep the real colours and windows, flatten walls and roofs into
+cleaner drawn surfaces).
+
+**Changed.** A surface is one flat colour, its most common one; what is kept on it (rooflights, glass, zinc, terraces) is
+a clean shape, a true rectangle where it nearly is one; the slates' courses are drawn again, faintly. The surveyed
+fronts went from 31 to 53, the brick house's bay and the cream house among them.
+
+**Found on the way.** A wall's triangles were taken for separate surfaces (a rounded normal times a national coordinate),
+so a flat wall had streaks. A wall's colour was sampled from its whole photo sheet, the roofs standing in front of it
+included, which turned a brick front beige and a yellow one grey; it now comes only from the pixels the map sees.
+
+**Checked.** 45 of 45 stages; 323 tests pass; seen at zoom 1.2 and 3, at 13:00 and 22:30, no tile missing.
+
+**Not right yet.** Fronts nobody surveyed keep only the windows that are clear in the photo (the peach house at the right
+edge lost its arches). On the Cercle, one dormer is too white and three have no proper window. Hidden ground floors are
+still drawn plain. The gate's checks and the turned views are not run.

@@ -8,11 +8,14 @@ Run by photopaint.py in v1's environment (moderngl and OpenCV): python photo_pai
 1. Haze. The photos were taken from the air: their blacks are lifted and blue. Each channel is stretched from the
    haze's level to the brightest render's (`lo`, `hi`), and the colour the haze washed out is brought back (`sat`).
 2. The photo's own light. A building's faces were lit differently when the plane passed. Each plane's body colour (the
-   lighter half of its pixels) is brought to the building's best lit plane of its kind, by a gain within bounds, so
+   most common of the pixels the map sees) is brought to the building's best lit plane of its kind, by a gain within bounds, so
    the map's own sun does the lighting.
 3. Trees and cars in front of a wall. Green on a wall is not the wall: it takes the wall's body colour.
-4. Paint. Colours near the body become it (a plain wall is one clean fill), the rest is smoothed inside its edges and
-   the edges are sharpened: what is left are a front's windows, mouldings, seams and rooflights as patches of colour.
+4. Clean surfaces (shapes). A plane is one flat colour, its body's. What differs enough and is large enough to be a
+   thing (a rooflight, a glass or a zinc part, a terrace, a stone ground floor) is one flat shape on it, its outline
+   drawn straight, its colour its own median. Stains, specks and the photo's grain are gone (the owner, 23 Dec 2026, of
+   the smoothed photo: "too much like a photo").
+  plain.png   the same without shapes on walls: for a wall whose windows are drawn over it
 """
 import json
 import math
@@ -24,17 +27,17 @@ import moderngl
 import numpy as np
 
 VS = """#version 410
-in vec3 p; in vec2 uv; in vec3 gain; in vec3 body; in float wall;
+in vec3 p; in vec2 uv; in vec3 gain; in vec3 body; in float wall; in float plane;
 uniform vec4 frame; uniform vec2 dr; uniform vec4 ax;
-out vec2 vuv; out vec3 vg; out vec3 vb; out float vd; out float vw;
+out vec2 vuv; out vec3 vg; out vec3 vb; out float vd; out float vw; flat out float vp;
 void main(){
   float u = p.x*ax.x + p.y*ax.y, f = p.x*ax.z + p.y*ax.w;
   float sy = f*0.5 + p.z*0.8660254037844386, d = f*0.8660254037844386 - p.z*0.5;
   gl_Position = vec4((u-frame.x)/(frame.z-frame.x)*2.-1., (sy-frame.y)/(frame.w-frame.y)*2.-1., (d-dr.x)/(dr.y-dr.x)*2.-1., 1.);
-  vuv = uv; vg = gain; vb = body; vd = d; vw = wall;
+  vuv = uv; vg = gain; vb = body; vd = d; vw = wall; vp = plane;
 }"""
 FS = """#version 410
-in vec2 vuv; in vec3 vg; in vec3 vb; in float vd; in float vw;
+in vec2 vuv; in vec3 vg; in vec3 vb; in float vd; in float vw; flat in float vp;
 uniform sampler2D t; uniform float tex; uniform vec3 lo; uniform vec3 hi; uniform float sat; uniform float cool; uniform float gam;
 layout(location=0) out vec4 c; layout(location=1) out vec4 b; layout(location=2) out vec4 z;
 void main(){
@@ -47,17 +50,66 @@ void main(){
   float dark = 1. - smoothstep(.12, .42, l), blue = smoothstep(1.02, 1.30, a.b/max(a.r, .02));
   a = mix(a, a*vec3(1.75, 1.5, 1.2) + .03, dark*blue*(1.-vw)*.8);
   c = vec4(clamp(mix(vb, a, tex), 0., 1.), 1.);
-  b = vec4(vb, vw > .5 ? 1. : .5); z = vec4(vd, 0., 0., 1.);
+  b = vec4(vb, vw > .5 ? 1. : .5); z = vec4(vd, vp + 1., 0., 1.);
 }"""
 
 
-def graded(a, p):
-    lo, hi = np.array(p["lo"]), np.array(p["hi"])
-    a = np.clip((a - lo) / (hi - lo), 0, 1)
-    m = a.mean(-1, keepdims=True)
-    t = np.clip((a[..., :1] - a[..., 2:] + 0.03) / 0.07, 0, 1)
-    t = t * t * (3 - 2 * t)
-    return np.clip(m + (a - m) * (p["cool"] + (p["sat"] - p["cool"]) * t), 0, 1) ** p["gamma"]
+def body_colours(col, planes, walls, plane, bld, upright, p):
+    """Rule 2, from the pixels the map's camera sees: {surface: (its plain colour, the gain that gives it)}. A
+    surface's own colour is its most common one, a lit pixel counting for more than a dark one."""
+    flat = planes.ravel()
+    o = np.argsort(flat, kind="stable")
+    o = o[np.searchsorted(flat[o], 1):]
+    ks, start = np.unique(flat[o], return_index=True)
+    px = col.reshape(-1, 3)
+    own = {}
+    for k, g in zip(ks, np.split(o, start[1:])):
+        if len(g) < p["body_min_px"]:
+            continue
+        c = px[g[:: max(1, len(g) // 20000)]].astype(np.float32) / 255
+        if walls.ravel()[g[0]]:
+            leaf = (c[:, 1] > c[:, 0] * 1.03) & (c[:, 1] > c[:, 2] * 1.2)
+            if (~leaf).sum() > 0.15 * len(c):
+                c = c[~leaf]
+        q = np.floor(c * 16).astype(int)
+        w = 0.35 + c.mean(1)
+        code = q[:, 0] * 289 + q[:, 1] * 17 + q[:, 2]
+        h = np.bincount(code, weights=w)
+        m = np.argmax(h)
+        near = np.abs(c - (np.array([m // 289, m // 17 % 17, m % 17]) + 0.5) / 16).max(1) < 0.075
+        v = np.median(c[near], axis=0) if near.any() else np.median(c, axis=0)
+        if v.mean() > p["body_least"][0 if walls.ravel()[g[0]] else 1]:                   # darker is a gap no light reached, not a colour
+            own[int(k) - 1] = v
+    size = np.bincount(flat, minlength=int(plane.max()) + 2)[1:]            # what is seen of each, px
+    first = np.unique(plane, return_index=True)[1]
+    out, of_b = {}, {}
+    for i in first:
+        of_b.setdefault((int(bld[i]), bool(upright[i])), []).append(int(plane[i]))
+    for (_, wall), g in of_b.items():
+        big = sorted((k for k in g if k in own and size[k] >= p["ref_min_px"]), key=lambda k: -own[k].mean())
+        if not big:
+            big = sorted((k for k in g if k in own), key=lambda k: -size[k])[:1]
+        # the lit colour: the brighter surfaces that hold a quarter of what is seen of the building
+        tot, acc, ref = sum(size[k] for k in big) or 1.0, 0.0, []
+        for k in big:
+            ref.append(k)
+            acc += size[k]
+            if acc > 0.25 * tot:
+                break
+        rf = np.average([own[k] for k in ref], axis=0, weights=[size[k] for k in ref]) if ref else \
+            np.array(p["no_photo_wall"] if wall else p["no_photo_roof"])
+        hi = p["wall_gain"] if wall else p["roof_gain"]
+        for k in g:
+            if k not in own:
+                out[k] = (rf, np.ones(3))
+                continue
+            # a surface in shade is bluer than the lit one; one as warm as it is another material (a sandstone front,
+            # a brick one) and stays as it is
+            cooler = (rf[0] / max(rf[2], 0.05)) - (own[k][0] / max(own[k][2], 0.05))
+            r = np.clip(rf / np.maximum(own[k], 0.05), 1 / hi, hi) ** float(np.clip(cooler / 0.12, 0, 1))
+            r = r ** (p["wall_even"] if wall else p["roof_even"])
+            out[k] = (np.clip(own[k] * r, 0, 1), r)
+    return out
 
 
 def main():
@@ -84,86 +136,23 @@ def main():
     upright = np.abs(n[:, 2]) < 0.3
     texs = v1.Textures(ctx, names)
 
-    # every triangle's colours at a few places; every plane's body colour
-    rng = np.random.default_rng(7)
-    r1, r2 = np.sqrt(rng.random(48)), rng.random(48)
-    bar = np.column_stack([1 - r1, r1 * (1 - r2), r1 * r2])
-    import io
-    from PIL import Image
-    samples = np.full((len(T), 48, 3), np.nan)
-    for ti in np.unique(tex[tex >= 0]):
-        im = np.asarray(Image.open(io.BytesIO(texs.zip.read(str(names[ti])))).convert("RGB"))
-        g = np.flatnonzero(tex == ti)
-        q = np.einsum("sk,tkc->tsc", bar, T[g][:, :, 3:5])
-        px = np.clip((np.mod(q[..., 0], 1.0) * im.shape[1]).astype(int), 0, im.shape[1] - 1)
-        py = np.clip(((1 - np.mod(q[..., 1], 1.0)) * im.shape[0]).astype(int), 0, im.shape[0] - 1)
-        samples[g] = im[py, px] / 255.0
-    S = graded(samples, p)
-    key = np.column_stack([bld, upright, np.round(n[:, 0] * 8), np.round(n[:, 1] * 8), np.round(np.abs(n[:, 2]) * 8),
-                           np.round((n * T[:, 0, :3]).sum(1) * 2)]).astype(np.int64)
-    _, plane = np.unique(key, axis=0, return_inverse=True)
-    plane = plane.ravel()
-    body, size, up = {}, {}, {}
-    for k in np.unique(plane):
-        g = np.flatnonzero(plane == k)
-        size[k], up[k] = area[g].sum(), bool(upright[g[0]])
-        w = np.repeat(area[g], 48)
-        c = S[g].reshape(-1, 3)
-        ok = np.isfinite(c[:, 0])
-        green = (c[:, 1] > c[:, 0] * 1.07) & (c[:, 1] > c[:, 2] * 1.2)
-        if (ok & ~green).sum() >= 12:
-            ok &= ~green
-        if not ok.any():
-            continue
-        c, w = c[ok], w[ok]
-        l = c.mean(1)
-        o = np.argsort(l)
-        cw = np.cumsum(w[o]) / w.sum()
-        sel = o[(cw > 0.5) & (cw < 0.93)] if len(o) > 6 else o
-        body[k] = np.median(c[sel], axis=0) if len(sel) else np.median(c, axis=0)
-    gain = np.ones((len(T), 3))
-    flat = np.zeros((len(T), 3))
-    of_b = {}
-    for k in np.unique(plane):
-        of_b.setdefault(int(bld[np.flatnonzero(plane == k)[0]]), []).append(k)
-    for ks in of_b.values():
-        for wall in (True, False):
-            g = [k for k in ks if up[k] == wall]
-            big = sorted((k for k in g if k in body and size[k] >= p["ref_min_m2"]), key=lambda k: -body[k].mean())
-            if not big:
-                big = sorted((k for k in g if k in body), key=lambda k: -size[k])[:1]
-            # the lit colour: the brighter planes that hold a fifth of the building's, by area
-            tot, acc, ref = sum(size[k] for k in big) or 1.0, 0.0, []
-            for k in big:
-                ref.append(k); acc += size[k]
-                if acc > 0.2 * tot:
-                    break
-            rf = np.average([body[k] for k in ref], axis=0, weights=[size[k] for k in ref]) if ref else \
-                np.array(p["no_photo_wall"] if wall else p["no_photo_roof"])
-            hi = p["wall_gain"] if wall else p["roof_gain"]
-            for k in g:
-                t = plane == k
-                if k in body:
-                    # a plane in shade is bluer than the lit one; one as warm as it is another material (a sandstone
-                    # front, a brick one) and stays as it is
-                    cooler = (rf[0] / max(rf[2], 0.05)) - (body[k][0] / max(body[k][2], 0.05))
-                    r = np.clip(rf / np.maximum(body[k], 0.05), 1 / hi, hi) ** float(np.clip(cooler / 0.12, 0, 1))
-                    r = r ** (p["wall_even"] if wall else p["roof_even"])
-                    gain[t], flat[t] = r, np.clip(body[k] * r, 0, 1)
-                else:
-                    flat[t] = rf
+    plane = planes_of(T[..., :3], n, area, bld)
+    axes_ = plane_axes(T[..., :3], n, area, plane, ax, mpp)
+    gain, flat = np.ones((len(T), 3)), np.zeros((len(T), 3))
     o = np.lexsort((plane, tex))
-    T, tex, gain, flat, upright = T[o], tex[o], gain[o], flat[o], upright[o]
+    T, tex, gain, flat, upright, plane = T[o], tex[o], gain[o], flat[o], upright[o], plane[o]
     vert = np.concatenate([T, np.repeat(gain[:, None], 3, 1), np.repeat(flat[:, None], 3, 1),
-                           np.repeat(upright[:, None, None].astype(float), 3, 1)], axis=2).astype("f4")
+                           np.repeat(upright[:, None, None].astype(float), 3, 1),
+                           np.repeat(plane[:, None, None].astype(float), 3, 1)], axis=2).astype("f4")
     prog = ctx.program(vertex_shader=VS, fragment_shader=FS)
     prog["dr"].value = (-30000, 30000)
     prog["ax"].value = tuple(ax)
     for a, b in (("lo", tuple(p["lo"])), ("hi", tuple(p["hi"])), ("sat", p["sat"]), ("cool", p["cool"]), ("gam", p["gamma"])):
         prog[a].value = b
-    vao = ctx.vertex_array(prog, [(ctx.buffer(vert.tobytes()), "3f 2f 3f 3f 1f", "p", "uv", "gain", "body", "wall")])
-    paint, bodyim = np.zeros((H, W, 3), np.uint8), np.zeros((H, W, 4), np.uint8)
-    depth = np.full((H, W), np.inf, np.float32)
+    vao = ctx.vertex_array(prog, [(ctx.buffer(vert.tobytes()), "3f 2f 3f 3f 1f 1f", "p", "uv", "gain", "body", "wall", "plane")])
+    paint = np.zeros((H, W, 3), np.uint8)
+    depth, planes = np.full((H, W), np.inf, np.float32), np.zeros((H, W), np.int32)
+    walls = np.zeros((H, W), bool)
     B, pad = 1024, 32                                    # blocks, each with a margin, so no seam shows between them
     cut = np.r_[0, np.flatnonzero(tex[1:] != tex[:-1]) + 1, len(tex)]
     bu, bs = u[m][o], sy[m][o]
@@ -192,18 +181,28 @@ def main():
             cov = cv2.resize(hit[..., 0], (S_, S_), interpolation=cv2.INTER_AREA)
             col = cv2.resize(c[..., :3] * hit, (S_, S_), interpolation=cv2.INTER_AREA) / np.maximum(cov, 1e-3)[..., None]
             mid = ss // 2
-            bd, z, on = bd[mid::ss, mid::ss], z[mid::ss, mid::ss, 0], hit[mid::ss, mid::ss, 0] > 0
-            col = brush(col, bd, on, p)
+            bd, pl, z, on = bd[mid::ss, mid::ss], z[mid::ss, mid::ss, 1], z[mid::ss, mid::ss, 0], hit[mid::ss, mid::ss, 0] > 0
             y2, x2 = min(B, H - by), min(B, W - bx)
             sl = (slice(pad, pad + y2), slice(pad, pad + x2))
-            paint[by:by + y2, bx:bx + x2] = col[sl]
-            tone = np.where(bd[..., 3:] > 200, np.array(p["wall_tone"]), np.array(p["roof_tone"]))
-            bodyim[by:by + y2, bx:bx + x2, :3] = np.clip(bd[..., :3] * tone, 0, 255)[sl]
+            paint[by:by + y2, bx:bx + x2] = np.clip(col, 0, 255)[sl]
+            planes[by:by + y2, bx:bx + x2] = np.where(on, np.round(pl), 0)[sl]
+            walls[by:by + y2, bx:bx + x2] = (on & (bd[..., 3] > 200))[sl]
             depth[by:by + y2, bx:bx + x2] = np.where(on, z, np.inf)[sl]
-    cv2.imwrite(str(out / "paint.png"), paint[:, :, ::-1])
-    cv2.imwrite(str(out / "body.png"), bodyim[:, :, 2::-1])
+    body = body_colours(paint, planes, walls, plane, bld[o], upright, p)
+    n = int(plane.max()) + 1
+    B_, G_ = np.zeros((n + 1, 3), np.float32), np.ones((n + 1, 3), np.float32)
+    for k, (c, r) in body.items():
+        B_[k + 1], G_[k + 1] = np.asarray(c) * 255, r
+    bodyim = B_[planes]
+    seen = planes > 0
+    paint = np.clip(paint * G_[planes], 0, 255)
+    paint = brush(paint, np.concatenate([bodyim, np.where(walls, 255, 0)[..., None]], axis=2), seen, p)
+    clean, plain, kept = shapes(paint, bodyim[..., :3], planes, walls, axes_, p)
+    tone = np.where(walls[..., None], np.array(p["wall_tone"], np.float32), np.array(p["roof_tone"], np.float32))
+    for name, im in (("paint", clean), ("plain", plain), ("body", bodyim[..., :3])):
+        cv2.imwrite(str(out / f"{name}.png"), np.clip(im * tone, 0, 255).astype(np.uint8)[:, :, ::-1])
     np.save(out / "depth.npy", depth)
-    print(json.dumps({"planes": len(body), "buildings": len(of_b), "triangles": len(T)}))
+    print(json.dumps({"planes": len(body), "buildings": len(np.unique(bld)), "triangles": len(T), "shapes": kept}))
 
 
 def brush(col, bd, on, p):
@@ -232,15 +231,120 @@ def brush(col, bd, on, p):
     x = np.where(on[..., None], c, b).astype(np.uint8)
     for _ in range(p["smooth"]):
         x = cv2.bilateralFilter(x, 7, p["smooth_tone"], 3)
-    x = cv2.pyrMeanShiftFiltering(x, 4, p["patch_tone"], maxLevel=0).astype(np.float32)
-    far = np.abs(x - b).max(-1)
-    lo, hi = np.where(wall, p["wall_plain"][0], p["roof_plain"][0]), np.where(wall, p["wall_plain"][1], p["roof_plain"][1])
-    t = np.clip((far - lo) / np.maximum(hi - lo, 1e-3), 0, 1)
-    t = np.where(wall, p["wall_keep"], p["roof_keep"]) * (1 - t) + t
-    x = b + (x - b) * t[..., None]
-    x = x * np.where(wall[..., None], np.array(p["wall_tone"], np.float32), np.array(p["roof_tone"], np.float32))
-    x = x + p["sharpen"] * (x - cv2.GaussianBlur(x, (0, 0), 1.5))
-    return np.clip(x, 0, 255).astype(np.uint8)
+    return cv2.pyrMeanShiftFiltering(x, 4, p["patch_tone"], maxLevel=0)
+
+
+def planes_of(P, n, area, bld):
+    """A number for every triangle: the flat surface it is part of. Measured from its building's own middle (a national
+    coordinate times a rounded normal parts the triangles of one wall); the greatest triangle left starts a surface."""
+    out = np.full(len(P), -1)
+    k = 0
+    for b in np.unique(bld):
+        g = np.flatnonzero(bld == b)
+        c = P[g].reshape(-1, 3).mean(0)
+        q = P[g].mean(1) - c
+        left = np.ones(len(g), bool)
+        for i in np.argsort(-area[g]):
+            if not left[i]:
+                continue
+            m = left & (n[g] @ n[g[i]] > 0.985) & (np.abs((q - q[i]) @ n[g[i]]) < 0.25)
+            m[i] = True
+            out[g[m]] = k
+            left[m] = False
+            k += 1
+    return out
+
+
+def plane_axes(P, n, area, plane, ax, mpp):
+    """{surface: (2, 2)}: its level direction and the one up its slope, as they lie in the picture (px a metre)."""
+    out = {}
+    first = np.unique(plane, return_index=True)[1]
+    big = {}
+    for i in np.argsort(area):
+        big[plane[i]] = i
+    for i in first:
+        k = plane[i]
+        i = big[k]
+        h = np.array([-n[i][1], n[i][0], 0.0])
+        if np.linalg.norm(h) < 0.12:                    # a flat roof has no slope: its longest edge gives the direction
+            e = P[i][[1, 2, 0]] - P[i]
+            h = e[np.argmax(np.linalg.norm(e, axis=1))] * [1, 1, 0]
+        h = h / max(np.linalg.norm(h), 1e-9)
+        g = np.cross(n[i], h)
+        out[int(k)] = np.array([[v[0] * ax[0] + v[1] * ax[1], -((v[0] * ax[2] + v[1] * ax[3]) * 0.5 + v[2] * 0.8660254)]
+                                for v in (h, g)]) / mpp
+    return out
+
+
+def shapes(col, body, planes, walls, axes_, p):
+    """Rule 4 on the whole picture: (clean, plain, how many shapes)."""
+    c, b = col.astype(np.float32), body.astype(np.float32)
+    on = planes > 0
+    l, lb = c.mean(-1), b.mean(-1)
+    hue = np.abs((c - l[..., None]) - (b - lb[..., None])).max(-1)
+    k = np.where(walls, p["shape_wall"], p["shape_roof"])
+    kinds = ((l < lb - k), (l > lb + k), (hue > p["shape_hue"]) & (np.abs(l - lb) <= k))
+    # a plane's edge parts the shapes of two planes
+    edge = np.zeros_like(on)
+    edge[:, 1:] |= planes[:, 1:] != planes[:, :-1]
+    edge[1:] |= planes[1:] != planes[:-1]
+    clean, plain, kept = b.copy(), b.copy(), 0
+    disc = {w: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (w, w)) for w in (3, p["shape_open"])}
+    for kind, m0 in enumerate(kinds):
+        for wall in (False, True):
+            if wall and kind == 2:                       # another hue on a wall is a tree's or a neighbour's
+                continue
+            m = (m0 & on & ~edge & (walls == wall)).astype(np.uint8)
+            o = disc[3 if wall else p["shape_open"]]
+            m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, o), cv2.MORPH_CLOSE, o)
+            n, lab, st, _ = cv2.connectedComponentsWithStats((m & on & ~edge & (walls == wall)).astype(np.uint8), connectivity=4)
+            least = p["shape_wall_px"] if wall else p["shape_min_px"]
+            for i in range(1, n):
+                x, y, w, h, a = st[i]
+                if a < least:
+                    continue
+                x0, y0 = max(x - 6, 0), max(y - 6, 0)
+                sl = (slice(y0, y + h + 6), slice(x0, x + w + 6))
+                me = lab[sl] == i
+                pid = np.bincount(planes[sl][me]).argmax()
+                A = axes_[int(pid) - 1]
+                yy, xx = np.nonzero(me)
+                pts = np.column_stack([xx, yy]).astype(float)
+                poly = None
+                if abs(np.linalg.det(A)) > 1.0:
+                    q = pts @ np.linalg.inv(A)           # metres along the surface's level and up its slope
+                    lo, hi = np.percentile(q, [4, 96], axis=0)
+                    ext = (hi - lo) / 0.92
+                    fill = a / max(ext[0] * ext[1] * abs(np.linalg.det(A)), 1)
+                    square = fill > p["shape_fill"]
+                    if wall and not (square and 0.45 < ext[0] < 4.5 and 0.6 < ext[1] < 4.5):
+                        continue                         # on a wall only what has a window's or a door's form
+                    if square:
+                        mid = (lo + hi) / 2
+                        e = ext * min(1.0, math.sqrt(fill)) / 2 if not wall else ext / 2
+                        poly = [np.array([(mid + e * np.array(t)) @ A for t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]).round()
+                                .astype(np.int32).reshape(-1, 1, 2)]
+                elif wall:
+                    continue
+                if poly is None:
+                    hull = cv2.convexHull(np.column_stack([xx, yy]).astype(np.int32))
+                    if a < p["shape_odd_px"] or a < 0.86 * max(cv2.contourArea(hull), 1):
+                        continue                         # a stain, or the picture of a spire that stood in front
+                    cs, _ = cv2.findContours(me.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+                    poly = [cv2.approxPolyDP(r, p["shape_straight"], True) for r in cs if len(r) > 8]
+                    poly = [r for r in poly if len(r) >= 3]
+                if not poly:
+                    continue
+                f = np.zeros(me.shape, np.uint8)
+                cv2.fillPoly(f, poly, 1)
+                f = (f > 0) & (planes[sl] == pid)
+                # never darker than half its surface: deeper is a gap in the photo, and reads as a hole
+                q = np.maximum(np.median(c[sl][me], axis=0), 0.5 * np.median(b[sl][me], axis=0))
+                clean[sl][f] = q
+                if not wall:
+                    plain[sl][f] = q
+                kept += 1
+    return clean, plain, kept
 
 
 if __name__ == "__main__":

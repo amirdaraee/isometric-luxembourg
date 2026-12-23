@@ -3206,6 +3206,33 @@
      "colour": "#b6b09f"
     },
     {
+     "kind": "field",
+     "r": [
+      0,
+      14.95,
+      7.34,
+      18.0
+     ],
+     "colour": "#6f7a84"
+    },
+    {
+     "kind": "band",
+     "v": [
+      15.6,
+      17.3
+     ],
+     "w": 5.4,
+     "u": [
+      3.67
+     ],
+     "bars": [
+      4,
+      0
+     ],
+     "frame": "trim_white",
+     "glass": "dark"
+    },
+    {
      "kind": "window",
      "v": [
       11.0,
@@ -4683,6 +4710,16 @@
       0,
       0,
       3.65,
+      16.0
+     ],
+     "colour": "#bd8468"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      3.65,
       4.0
      ],
      "colour": "#d8c6ac"
@@ -4904,6 +4941,1572 @@
      "surround": 0.06,
      "stone": "#dcd2bd",
      "frame": "trim_white"
+    }
+   ]
+  },
+  "ID_655f2b6e-3102-4b73-afba-acec6fa2802a#4.6": {
+   "name": "the brick house, the bay",
+   "building": "ACT_3f202ff6-37bb-4aee-a1df-eaa214c1f34e",
+   "L": 4.642,
+   "H": 13.89,
+   "look": {},
+   "unseen": "the shop front was behind a blind in the photo",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      4.64,
+      13.9
+     ],
+     "colour": "#bd8468"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      4.64,
+      4.0
+     ],
+     "colour": "#d8c6ac"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      4.0,
+      4.64,
+      4.95
+     ],
+     "colour": "#d9c2a0"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      9.2,
+      4.64,
+      9.7
+     ],
+     "colour": "#d9c2a0"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      12.1,
+      4.64,
+      12.55
+     ],
+     "colour": "#d9c2a0"
+    },
+    {
+     "kind": "window",
+     "v": [
+      12.7,
+      13.75
+     ],
+     "w": 1.05,
+     "u": [
+      0.8,
+      2.25,
+      3.62
+     ],
+     "surround": 0.1,
+     "sill": 0.15,
+     "stone": "#e6d2b2",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.1,
+      11.9
+     ],
+     "w": 1.05,
+     "u": [
+      0.8,
+      2.25,
+      3.62
+     ],
+     "surround": 0.1,
+     "sill": 0.15,
+     "stone": "#e6d2b2",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      6.0,
+      7.95
+     ],
+     "w": 1.05,
+     "u": [
+      0.8,
+      2.25,
+      3.62
+     ],
+     "surround": 0.1,
+     "sill": 0.15,
+     "stone": "#e6d2b2",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.3,
+      3.7
+     ],
+     "w": 2.9,
+     "u": [
+      2.3
+     ],
+     "frame": "door_wood",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_655f2b6e-3102-4b73-afba-acec6fa2802a#2.2": {
+   "name": "the brick house, right of the bay",
+   "building": "ACT_3f202ff6-37bb-4aee-a1df-eaa214c1f34e",
+   "L": 2.18,
+   "H": 13.93,
+   "look": {},
+   "unseen": "the door is seen in part",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      2.18,
+      13.9
+     ],
+     "colour": "#bd8468"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      2.18,
+      4.0
+     ],
+     "colour": "#d8c6ac"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      4.0,
+      2.18,
+      4.5
+     ],
+     "colour": "#5b5148"
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.1,
+      11.7
+     ],
+     "w": 0.8,
+     "u": [
+      1.2
+     ],
+     "surround": 0.15,
+     "head": 0.3,
+     "sill": 0.2,
+     "stone": "#e6d2b2"
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.4,
+      7.8
+     ],
+     "w": 0.8,
+     "u": [
+      1.2
+     ],
+     "surround": 0.15,
+     "head": 0.3,
+     "sill": 0.2,
+     "stone": "#e6d2b2"
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.1,
+      3.2
+     ],
+     "w": 1.1,
+     "u": [
+      1.2
+     ],
+     "frame": "door_red",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_3cfa97b4-55e9-4a47-8046-6098d396ac4c#10.5": {
+   "name": "the brick house, the gable",
+   "building": "ACT_3f202ff6-37bb-4aee-a1df-eaa214c1f34e",
+   "L": 10.467,
+   "H": 4.66,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      2.05,
+      3.35
+     ],
+     "w": 0.42,
+     "u": [
+      4.82,
+      5.5,
+      6.18,
+      6.86
+     ],
+     "bars": [
+      0,
+      1
+     ],
+     "surround": 0.1,
+     "stone": "#e6d2b2",
+     "glass": "sky",
+     "out": 0.95
+    }
+   ]
+  },
+  "ID_3f8c6031-07b2-48e6-aaa9-e34ebbf369ac#6.5": {
+   "name": "the cream house",
+   "building": "ACT_0975fdf8-d2df-485c-8fce-9e06e4fdec05",
+   "L": 6.471,
+   "H": 8.72,
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0.7,
+      0,
+      5.9,
+      0.5
+     ],
+     "colour": "#b6b09f"
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.05,
+      2.4
+     ],
+     "w": 0.62,
+     "u": [
+      1.3,
+      2.05,
+      3.1,
+      3.82,
+      4.88,
+      5.6
+     ],
+     "surround": 0.07,
+     "bars": [
+      0,
+      1
+     ],
+     "stone": "trim_white",
+     "sill": 0.08
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.35,
+      5.6
+     ],
+     "w": 0.62,
+     "u": [
+      1.3,
+      2.05,
+      3.1,
+      3.82,
+      4.88,
+      5.6
+     ],
+     "surround": 0.07,
+     "bars": [
+      0,
+      1
+     ],
+     "stone": "trim_white",
+     "sill": 0.08
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.75,
+      8.4
+     ],
+     "w": 0.55,
+     "u": [
+      1.3,
+      2.05,
+      3.1,
+      3.82,
+      4.88,
+      5.6
+     ],
+     "surround": 0.07,
+     "bars": [
+      0,
+      0
+     ],
+     "stone": "trim_white"
+    }
+   ]
+  },
+  "ID_339dbfe8-7982-41cf-9ed7-614f9b172bad": {
+   "name": "the cream house, the lower front",
+   "building": "ACT_0975fdf8-d2df-485c-8fce-9e06e4fdec05",
+   "L": 3.662,
+   "look": {},
+   "unseen": "behind a red blind in the photo: drawn plain",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      3.7,
+      7.4
+     ],
+     "colour": "#dcd2bd"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      4.3,
+      3.7,
+      4.7
+     ],
+     "colour": "#b6b09f"
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.3,
+      4.0
+     ],
+     "w": 3.2,
+     "u": [
+      1.85
+     ],
+     "frame": "door_red",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.3,
+      6.9
+     ],
+     "w": 0.8,
+     "u": [
+      0.95,
+      2.75
+     ],
+     "surround": 0.1,
+     "stone": "trim_white"
+    }
+   ]
+  },
+  "ID_e64868a0-cf00-49e6-ab4c-887cc0890c0b": {
+   "name": "the cream house behind the row",
+   "building": "ACT_d6c3abca-3986-40ff-a59f-86fd5f6ea878",
+   "L": 14.135,
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      14.1,
+      4.2
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      12.45,
+      14.25
+     ],
+     "w": 1.1,
+     "u": [
+      1.4,
+      3.75,
+      6.15,
+      8.15,
+      10.55,
+      13.0
+     ],
+     "surround": 0.15,
+     "sill": 0.1,
+     "bars": [
+      1,
+      1
+     ],
+     "stone": "#cfc6b4"
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.25,
+      11.1
+     ],
+     "w": 1.1,
+     "u": [
+      1.4,
+      3.75,
+      6.15,
+      8.15,
+      10.55,
+      13.0
+     ],
+     "surround": 0.15,
+     "sill": 0.1,
+     "bars": [
+      1,
+      1
+     ],
+     "stone": "#cfc6b4"
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.55,
+      7.35
+     ],
+     "w": 1.0,
+     "u": [
+      3.9,
+      6.15,
+      8.15,
+      10.55,
+      13.0
+     ],
+     "surround": 0.15,
+     "sill": 0.1,
+     "bars": [
+      1,
+      1
+     ],
+     "stone": "#cfc6b4"
+    }
+   ]
+  },
+  "ID_c4f4b540-825d-4ea1-8b16-5e26b2787a39": {
+   "name": "the white house, Place d'Armes",
+   "building": "ACT_4a192201-68ff-451e-a806-7bd4eb873568",
+   "L": 14.026,
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      14.0,
+      8.4
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      12.6,
+      14.5
+     ],
+     "w": 1.05,
+     "u": [
+      1.05,
+      3.85,
+      6.2,
+      8.6,
+      11.6
+     ],
+     "surround": 0.12,
+     "head": 0.12,
+     "sill": 0.1,
+     "bars": [
+      1,
+      2
+     ],
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.1,
+      11.35
+     ],
+     "w": 1.05,
+     "u": [
+      1.05,
+      3.85,
+      6.2,
+      8.6,
+      11.6
+     ],
+     "surround": 0.12,
+     "head": 0.25,
+     "sill": 0.1,
+     "bars": [
+      1,
+      2
+     ],
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_45f16098-cd99-4ee2-b493-743d1c689578": {
+   "name": "the slim grey house",
+   "building": "ACT_a106f252-65ab-4e38-947f-2cc7d2eec20d",
+   "L": 4.462,
+   "look": {},
+   "unseen": "the shop front stands behind stalls",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      4.5,
+      3.6
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "band",
+     "v": [
+      13.3,
+      14.3
+     ],
+     "w": 2.2,
+     "u": [
+      2.0
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "surround": 0.06,
+     "stone": "trim_white",
+     "frame": "frame_modern",
+     "glass": "dark"
+    },
+    {
+     "kind": "band",
+     "v": [
+      10.8,
+      11.85
+     ],
+     "w": 2.2,
+     "u": [
+      2.0
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "surround": 0.06,
+     "stone": "trim_white",
+     "frame": "frame_modern",
+     "glass": "dark"
+    },
+    {
+     "kind": "band",
+     "v": [
+      8.05,
+      9.1
+     ],
+     "w": 2.2,
+     "u": [
+      2.0
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "surround": 0.06,
+     "stone": "trim_white",
+     "frame": "frame_modern",
+     "glass": "dark"
+    },
+    {
+     "kind": "band",
+     "v": [
+      4.3,
+      6.2
+     ],
+     "w": 3.4,
+     "u": [
+      2.05
+     ],
+     "bars": [
+      3,
+      0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.3,
+      3.2
+     ],
+     "w": 3.7,
+     "u": [
+      2.2
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_19e36200-f9e6-4aef-b3bd-a337132ed025": {
+   "name": "the narrow white house",
+   "building": "ACT_6a3247ba-7deb-47bc-8bb0-51617e681df3",
+   "L": 2.821,
+   "look": {},
+   "unseen": "below the first floor behind roofs and stalls: carried down",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      2.8,
+      6.7
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      13.6,
+      14.6
+     ],
+     "w": 0.95,
+     "u": [
+      1.2
+     ],
+     "surround": 0.1,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.4,
+      11.8
+     ],
+     "w": 0.95,
+     "u": [
+      1.2
+     ],
+     "surround": 0.1,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.3,
+      8.6
+     ],
+     "w": 0.95,
+     "u": [
+      1.2
+     ],
+     "surround": 0.1,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.4,
+      5.9
+     ],
+     "w": 0.95,
+     "u": [
+      1.2
+     ],
+     "surround": 0.1,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.3,
+      3.3
+     ],
+     "w": 2.2,
+     "u": [
+      1.4
+     ],
+     "frame": "door_green",
+     "glass": "dark",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_30e87fd5-7d47-4d19-9168-58de58fff2af": {
+   "name": "the white house with the green top",
+   "building": "ACT_5361f941-a983-48ca-8419-ae2b2937b4ea",
+   "L": 4.721,
+   "look": {},
+   "unseen": "the ground floor is seen askew",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      4.7,
+      9.8
+     ],
+     "colour": "#d9dcda"
+    },
+    {
+     "kind": "band",
+     "v": [
+      10.3,
+      12.5
+     ],
+     "w": 1.85,
+     "u": [
+      2.25
+     ],
+     "bars": [
+      1,
+      1
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    },
+    {
+     "kind": "window",
+     "v": [
+      11.3,
+      12.3
+     ],
+     "w": 0.45,
+     "u": [
+      0.72
+     ],
+     "bars": [
+      0,
+      0
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.7,
+      9.55
+     ],
+     "w": 0.75,
+     "u": [
+      1.95
+     ],
+     "bars": [
+      0,
+      0
+     ],
+     "surround": 0.06,
+     "stone": "trim_white"
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.1,
+      6.7
+     ],
+     "w": 0.95,
+     "u": [
+      1.9
+     ],
+     "surround": 0.1,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.3,
+      6.5
+     ],
+     "w": 0.5,
+     "u": [
+      3.55
+     ],
+     "bars": [
+      0,
+      1
+     ],
+     "surround": 0.06,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.3,
+      3.3
+     ],
+     "w": 4.0,
+     "u": [
+      2.35
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_5d5faed7-3556-47d7-8cc5-3debbadacc34": {
+   "name": "the slim white house beside it",
+   "building": "ACT_d50431e3-a9a0-4126-8933-1ff7bd51190f",
+   "L": 2.256,
+   "look": {},
+   "unseen": "the lowest storeys carried down",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      2.3,
+      6.2
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      12.9,
+      13.8
+     ],
+     "w": 1.0,
+     "u": [
+      0.75
+     ],
+     "surround": 0.12,
+     "stone": "#b6b09f",
+     "sill": 0.1
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.4,
+      11.9
+     ],
+     "w": 1.0,
+     "u": [
+      0.75
+     ],
+     "surround": 0.12,
+     "stone": "#b6b09f",
+     "sill": 0.1
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.6,
+      9.2
+     ],
+     "w": 1.0,
+     "u": [
+      0.75
+     ],
+     "surround": 0.12,
+     "stone": "#b6b09f",
+     "sill": 0.1
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.7,
+      6.1
+     ],
+     "w": 1.0,
+     "u": [
+      0.75
+     ],
+     "surround": 0.12,
+     "stone": "#b6b09f",
+     "sill": 0.1
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.3,
+      3.6
+     ],
+     "w": 1.9,
+     "u": [
+      1.15
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_c7535b08-d28d-49e7-af2a-8a9543c5d8e0": {
+   "name": "the yellow side front",
+   "building": "ACT_925784a6-ed02-468a-b0f1-fda53104a106",
+   "L": 3.445,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      13.1,
+      13.85
+     ],
+     "w": 0.8,
+     "u": [
+      1.7
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.3,
+      11.4
+     ],
+     "w": 0.8,
+     "u": [
+      1.7
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.4,
+      8.6
+     ],
+     "w": 0.8,
+     "u": [
+      1.7
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.6,
+      5.5
+     ],
+     "w": 0.8,
+     "u": [
+      1.7
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_32fd026e-2c75-4826-961e-f785f29d9d10": {
+   "name": "the brick back house",
+   "building": "ACT_63bfb722-69c5-45f4-a186-52526f05811d",
+   "L": 11.054,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      18.3,
+      19.8
+     ],
+     "w": 0.95,
+     "u": [
+      6.8
+     ],
+     "surround": 0.12,
+     "sill": 0.15,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.8,
+      16.5
+     ],
+     "w": 0.95,
+     "u": [
+      6.8
+     ],
+     "surround": 0.12,
+     "sill": 0.15,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.9,
+      12.7
+     ],
+     "w": 0.95,
+     "u": [
+      6.8
+     ],
+     "surround": 0.12,
+     "sill": 0.15,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      18.3,
+      19.8
+     ],
+     "w": 0.95,
+     "u": [
+      8.75
+     ],
+     "surround": 0.12,
+     "sill": 0.15,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.8,
+      16.5
+     ],
+     "w": 0.95,
+     "u": [
+      8.75
+     ],
+     "surround": 0.12,
+     "sill": 0.15,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.9,
+      12.7
+     ],
+     "w": 0.95,
+     "u": [
+      8.75
+     ],
+     "surround": 0.12,
+     "sill": 0.15,
+     "stone": "#dcd2bd"
+    },
+    {
+     "kind": "window",
+     "v": [
+      18.0,
+      19.7
+     ],
+     "w": 0.95,
+     "u": [
+      2.55
+     ],
+     "surround": 0.12,
+     "sill": 0.15,
+     "stone": "#dcd2bd"
+    }
+   ]
+  },
+  "ID_7f5ac003-56bd-49e0-9ccc-1132960f4149": {
+   "name": "the white house's side",
+   "building": "ACT_68e39921-c92f-428c-9614-8615970570f8",
+   "L": 3.068,
+   "look": {},
+   "unseen": "the ground floor stands behind trees or stalls in the photo: a plain shop front is drawn, not surveyed",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      3.1,
+      4.0
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.4,
+      6.3
+     ],
+     "w": 0.95,
+     "u": [
+      1.5
+     ],
+     "surround": 0.12,
+     "stone": "#b6b09f",
+     "sill": 0.1
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.3,
+      3.4
+     ],
+     "w": 2.4,
+     "u": [
+      1.55
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_0a016d5a-5fa0-4418-b37f-9e54155a020c": {
+   "name": "the low white house",
+   "building": "ACT_553cf16c-83af-447d-852c-055991b81563",
+   "L": 10.989,
+   "look": {},
+   "unseen": "the ground floor and its left end stand behind trees: carried on",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      11.0,
+      6.6
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      3.7,
+      11.0,
+      4.1
+     ],
+     "colour": "#b6b09f"
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.7,
+      6.2
+     ],
+     "w": 1.0,
+     "u": [
+      1.3,
+      3.3,
+      5.1,
+      6.95,
+      9.15
+     ],
+     "surround": 0.1,
+     "sill": 0.1,
+     "stone": "#b6b09f"
+    },
+    {
+     "kind": "shop",
+     "v": [
+      0.3,
+      3.5
+     ],
+     "w": 3.2,
+     "u": [
+      2.0,
+      5.5,
+      9.0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark",
+     "bars": [
+      2,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_69aef24c-a524-429c-aaf2-0c704399e44c": {
+   "name": "the white side front",
+   "building": "ACT_6cf50fe1-cc9c-4c39-9a70-3205df7329f4",
+   "L": 3.622,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      8.9,
+      9.8
+     ],
+     "w": 0.55,
+     "u": [
+      1.6
+     ],
+     "bars": [
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      3.9,
+      5.6
+     ],
+     "w": 0.95,
+     "u": [
+      1.65
+     ],
+     "surround": 0.1,
+     "stone": "#b6b09f"
+    }
+   ]
+  },
+  "ID_564ac4fc-0334-46b0-94c8-a9427b35f834": {
+   "name": "the grey side front",
+   "building": "ACT_a61d7dbe-7404-4e49-995d-06c6769e7464",
+   "L": 4.113,
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      17.8,
+      19.3
+     ],
+     "w": 2.2,
+     "u": [
+      2.0
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    },
+    {
+     "kind": "band",
+     "v": [
+      14.9,
+      16.2
+     ],
+     "w": 2.2,
+     "u": [
+      2.0
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    },
+    {
+     "kind": "band",
+     "v": [
+      11.8,
+      13.1
+     ],
+     "w": 2.2,
+     "u": [
+      2.0
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    },
+    {
+     "kind": "band",
+     "v": [
+      8.8,
+      10.2
+     ],
+     "w": 2.2,
+     "u": [
+      2.0
+     ],
+     "bars": [
+      2,
+      0
+     ],
+     "frame": "frame_modern",
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_569dab91-1acb-4b5d-9e9b-e6c4858ee062": {
+   "name": "the bank's pillared front",
+   "building": "ACT_7bb83160-e04b-4cdd-bb2c-37ff7d88d553",
+   "L": 2.142,
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      16.1,
+      20.2
+     ],
+     "w": 1.45,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    },
+    {
+     "kind": "band",
+     "v": [
+      10.1,
+      14.7
+     ],
+     "w": 1.0,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    }
+   ]
+  },
+  "ID_51fe118a-0137-4784-bb2a-8ad1b1f5b1f6": {
+   "name": "the bank's pillared front",
+   "building": "ACT_7bb83160-e04b-4cdd-bb2c-37ff7d88d553",
+   "L": 2.122,
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      16.1,
+      20.2
+     ],
+     "w": 1.45,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    },
+    {
+     "kind": "band",
+     "v": [
+      10.1,
+      14.7
+     ],
+     "w": 1.0,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    }
+   ]
+  },
+  "ID_c64c0d1b-8b32-4238-8c0f-a9778d0c05c3": {
+   "name": "the bank's pillared front",
+   "building": "ACT_7bb83160-e04b-4cdd-bb2c-37ff7d88d553",
+   "L": 2.016,
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      16.1,
+      20.2
+     ],
+     "w": 1.45,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    },
+    {
+     "kind": "band",
+     "v": [
+      10.1,
+      14.7
+     ],
+     "w": 1.0,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    }
+   ]
+  },
+  "ID_533c5c07-144e-488d-9d31-2b9f02aa6569": {
+   "name": "the bank's pillared front",
+   "building": "ACT_7bb83160-e04b-4cdd-bb2c-37ff7d88d553",
+   "L": 2.011,
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      16.1,
+      20.2
+     ],
+     "w": 1.45,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    },
+    {
+     "kind": "band",
+     "v": [
+      10.1,
+      14.7
+     ],
+     "w": 1.0,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    }
+   ]
+  },
+  "ID_20b1d4af-4406-4bc6-b985-cd63e5e9b6f7": {
+   "name": "the bank's pillared front",
+   "building": "ACT_7bb83160-e04b-4cdd-bb2c-37ff7d88d553",
+   "L": 2.132,
+   "look": {},
+   "rows": [
+    {
+     "kind": "band",
+     "v": [
+      16.1,
+      20.2
+     ],
+     "w": 1.45,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
+    },
+    {
+     "kind": "band",
+     "v": [
+      10.1,
+      14.7
+     ],
+     "w": 1.0,
+     "u": [
+      1.05
+     ],
+     "bars": [
+      0,
+      2
+     ],
+     "glass": "dark",
+     "frame": "frame_modern"
     }
    ]
   }

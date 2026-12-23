@@ -431,7 +431,7 @@ class ArtA:
             st = self.styles[bi]
             if "drawn" in w:                                   # an area painted from its photos (scene/drawn.py)
                 for xi, x in enumerate(w["drawn"]):
-                    offset_ = 0.02 + 0.0004 * xi               # later ones lie over earlier ones
+                    offset_ = 0.02 + 0.0004 * xi + x.get("out", 0.0)               # later ones lie over earlier ones
                     u0, v0, u1, v1 = x["r"]
                     if x["kind"] == "field":
                         add(w, bi, x["r"], "drawn", CLASS["building"], look=x, off_m=offset_)

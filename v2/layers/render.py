@@ -1250,7 +1250,7 @@ class Renderer:
                     sc_[cm] = CLASS["trim"]
                     pcls[on_b] = sc_
             if self._paint is not None:
-                sub = self._painted(P_, x_, y_, sub, kind, bi)
+                sub = self._painted(P_, x_, y_, sub, kind, bi, A.tri_wall[tb_], n_)
             rgb[on_b] = sub
         on_o = mi == 1
         if on_o.any():
@@ -1268,18 +1268,37 @@ class Renderer:
         """The area's photo paint; None for an area without one, and for a renderer made without a scene."""
         return getattr(getattr(self, "scene", None), "paint", None)
 
-    def _painted(self, P, px, py, drawn, kind, bi):
+    def _painted(self, P, px, py, drawn, kind, bi, wi, nrm):
         """The buildings' own photos in place of the drawn materials (scene/photopaint.py), where the photo's
         surface is this one. A wall carried down to the ground past the model's foot has no photo: it takes the
         colour of its own building's paint."""
         _, _, d = project(P[:, 0], P[:, 1], P[:, 2])
-        rgb, _, ok = self._paint.at(px, py, d, params()["photo_paint"]["same_m"])
+        p = params()["photo_paint"]
+        rgb, body, ok = self._paint.at(px, py, d, p["same_m"], (kind == 2) & (wi >= 0) & self._drawn_walls[wi])
+        roof = (kind == 1) & (np.abs(rgb - body).max(-1) < 3)     # the slates' courses, drawn on the plain roof
+        if roof.any():
+            own = np.array([self.art_a.styles[i].roof for i in bi[roof]]).reshape(-1, 3).mean(-1)
+            rgb[roof] *= np.clip(1 + p["slates"] * (drawn[roof].mean(-1) / np.maximum(own, 1) - 1), 0.8, 1.15)[:, None]
+        # a roof behind something that is not drawn here (a spire of the next area): its own surface's colour beside it
+        hid = ~ok & (kind == 1)
+        if hid.any():
+            key = np.column_stack([bi, np.round(nrm * 6)]).astype(np.int64)
+            for q in np.unique(key[hid], axis=0):
+                same = (key == q).all(1)
+                if (same & ok).sum() >= 24:
+                    rgb[same & hid] = np.median(body[same & ok], axis=0)
+                    ok = ok | (same & hid)
         left = ~ok & (kind == 2)
         for b in np.unique(bi[left]):
             c = self._paint_of(int(b))
             if c is not None:
                 drawn[left & (bi == b)] = c
         return np.where(ok[:, None], rgb, drawn)
+
+    @cached_property
+    def _drawn_walls(self):
+        """(walls,) bool: walls with drawn openings, whose paint is the plain colour."""
+        return np.array([sum(x["kind"] != "field" for x in w.get("drawn", [])) >= 2 for w in self.scene.facades["walls"]] + [False])
 
     def _paint_of(self, b):
         """A building's wall colour as painted: the median of its painted walls' own colours (None: none is seen)."""

@@ -14,14 +14,19 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
 1. Every wall and roof polygon with its place on a photo sheet is seen by the art camera, at the art's pixels.
 2. *Haze*: each channel is stretched from the haze's level; a warm colour gets back what the haze washed out, a cool one
    (mostly sky) is held back.
-3. *The photo's own light*: a plane bluer than its building's lit planes stood in shade, and is brought to their colour
-   within bounds. One as warm as they are is another material and stays.
-4. *What stood in front*: green on a wall takes the wall's own colour, and so does a wide dark blue patch on a roof (a
-   shadow; a rooflight is narrower).
-5. *Brush*: what is near the plane's own colour becomes it, the rest is smoothed inside its edges and sharpened.
+3. *Surfaces*: the triangles of one flat surface are one, measured from the building's own middle.
+4. *A surface's colour* is the most common one of the pixels the map sees of it, a lit pixel counting for more. A
+   surface bluer than its building's lit ones stood in shade, and is brought to their colour within bounds. One as warm
+   as they are is another material and stays.
+5. *Clean surfaces* (the owner, 23 Dec 2026, of the first sample, which kept a smoothed photo: a mixture of "closer,
+   refine first" and "too much like a photo"): a surface is one flat colour. What differs enough and is large enough to be a thing
+   (a rooflight, a glass or zinc part, a terrace) is one flat shape on it: a true rectangle along the surface's level
+   and slope where it nearly fills one, else, if large and not ragged, its outline straightened. On a wall only
+   window-like rectangles stay. The rest, stains, specks, trees, a spire that stood in front, is gone.
 
 **The layer** (`render._painted`): a building's pixel takes the paint where the photo's surface is the one drawn
-(within `same_m`), else the drawn material. Ink inside a building is lighter (`ink`).
+(within `same_m`), else the drawn material. A wall with drawn openings takes its plain colour, without shapes. On a
+plain roof the drawn courses of the slates show (`slates`). Ink inside a building is lighter (`ink`).
 
 **The openings** (`v2/data/scene/drawn.py`): 1. a surveyed wall (`v2/data/structures/fronts_drawn.json`: rows of windows,
 arches, shops and doors, and plain fields such as cornices and corner stones, read by eye off the straightened photo);
@@ -33,6 +38,7 @@ says under `unseen` what no photo shows and is drawn plain.
 squares in the pale stone they are laid in. Each release carries its own light and palette, so other areas keep theirs.
 
 **Limits.**
-- The photos hold about 10 cm a pixel: without a drawn opening a front is soft close up.
+- A front with neither a survey nor boxes has plain rectangles for windows, and only where the photo is clear.
+- A great patch of shade on a roof can pass for a shape.
 - Where no camera saw (a narrow street's foot, behind trees), the paint is the wall's plain colour.
 - The paint is one per heading; the survey of a wall serves the headings that see it.
