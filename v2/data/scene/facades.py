@@ -71,44 +71,7 @@ from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 from v2.data.scene.buildings import footprints, load
-
-
-def wall_frame(ring, centre):
-    """(origin, u axis, normal, (u, v) polygon, length, z0) of a 3D wall ring, normal pointing away from centre."""
-    p = np.asarray(ring, float)
-    if len(p) < 4:
-        return None
-    xy = p[:, :2]
-    # the wall's horizontal direction: the longest horizontal extent of its points
-    c = xy.mean(axis=0)
-    _, _, vt = np.linalg.svd(xy - c, full_matrices=False)
-    u = vt[0]
-    if np.linalg.norm(u) < 1e-9:
-        return None
-    nrm = np.array([u[1], -u[0]])
-    if np.dot(c - centre, nrm) < 0:
-        nrm = -nrm
-    # u runs so that the normal is to its right (u x n = +z): looking at the wall from outside, u goes left to right
-    if u[0] * nrm[1] - u[1] * nrm[0] > 0:
-        u = -u
-    s = (xy - c) @ u
-    o = c + u * s.min()
-    us = (xy - o) @ u
-    z0 = float(p[:, 2].min())
-    vs = p[:, 2] - z0
-    flat = float(np.abs((xy - o) @ nrm).max())          # how far the wall's points are from its plane
-    return o, u, nrm, Polygon(np.column_stack((us, vs))), float(us.max()), z0, flat
-
-
-def eave_height(poly: Polygon, L: float) -> float:
-    """Lowest top of the outline along the wall (a gable rises above it, so it is the eave)."""
-    tops = []
-    for f in np.linspace(0.02, 0.98, 25):
-        line = LineString([(f * L, -1), (f * L, 1e4)])
-        x = poly.intersection(line)
-        if not x.is_empty:
-            tops.append(x.bounds[3])
-    return min(tops) if tops else 0.0
+from v2.data.scene.frames import eave_height, wall_frame
 
 
 def layout(poly, L, H, p, seen=None):
@@ -573,7 +536,8 @@ def build(ctx):
     out.extend(dorm)
     # an area painted from the photos (specs/photo-paint.md): the openings are the photos' too, never a rule's
     from v2.data.scene import drawn
-    n_drawn = drawn.apply(out, ctx.dep("scene_wall_photos"), p, _json.loads((ctx.dep("scene_openings") / "openings.json").read_text())) if ctx.area in ctx.params["photo_paint"]["areas"] else {}
+    n_drawn = drawn.apply(out, ctx.dep("scene_wall_photos"), p, _json.loads((ctx.dep("scene_openings") / "openings.json").read_text()),
+                          lambda w: on_ground([w], terrain, p["on_ground"])) if ctx.area in ctx.params["photo_paint"]["areas"] else {}
     ctx.write_json("facades.json", {"rule": p, "walls": out, "unplaced_entrances": unplaced,
                                     "commercial_streets": commercial, "worship": worship_out, "landmarks": landmark_out,
                                     "worship_exceptions": worship.load_exceptions()})

@@ -73,4 +73,15 @@ def check_openings(ctx):
     r.info("O7", "walls without a usable photo", [len(lost), seen, lost[:5]])
     r.info("O8", "of the walls looked at and not surveyed, the share read; the share where nothing was found (blank, or a photo of something else)",
            [round(count[k] / max(sum(count[j] for j in ("read", "blank", "unsure")), 1), 3) for k in ("read", "blank")])
+    kinds, mixed = {}, []
+    for w in walls:
+        if w.get("landmark") or w.get("worship"):
+            continue
+        d = [x for x in w.get("drawn", []) if x["kind"] in OPEN]
+        for x in d:
+            kinds[x.get("guess", "known")] = kinds.get(x.get("guess", "known"), 0) + 1
+        if len({"guess" in x for x in d}) > 1:
+            mixed.append([w["wall"], w["building"]])
+    r.at_most("O9", "walls with guessed windows among known ones", len(mixed), 0, mixed)
+    r.info("O10", "windows by what they go by: known (surveyed or read), or a guess from the reader, the house, the rule", kinds)
     return r.result()

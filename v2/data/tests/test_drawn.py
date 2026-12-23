@@ -32,7 +32,7 @@ def test_a_surveyed_row_stays_in_its_wall():
         drawn.rows_of(e, 5)
 
 
-def test_apply_takes_the_survey_then_the_photo_then_nothing(tmp_path, monkeypatch):
+def test_apply_takes_the_survey_then_the_photo_then_a_guess(tmp_path, monkeypatch):
     def wall(i, **k):
         return {"building": "b", "wall": i, "length": 8.0, "height": 9.0, "windows": [[1, 1, 2, 2]], "doors": [], "shopfronts": [], **k}
     (tmp_path / "walls.json").write_text(json.dumps({"0": {"building": "b", "wall": "photo", "L": 8.0}}))
@@ -46,7 +46,7 @@ def test_apply_takes_the_survey_then_the_photo_then_nothing(tmp_path, monkeypatc
     known, photo, neither, dormer = ws
     assert len(known["windows"]) == 2 and len(known["doors"]) == 1 and "gates" not in known
     assert known["drawn"][0]["r"][2] == 8.0                  # a field ends with its wall
-    assert len(photo["windows"]) == 1 and neither["windows"] == [] and dormer["windows"] == [[1, 1, 2, 2]]
+    assert len(photo["windows"]) == 1 and [x["guess"] for x in neither["drawn"]] == ["rule"] and dormer["windows"] == [[1, 1, 2, 2]]
 
 
 def test_the_survey_file_reads_and_every_opening_lies_in_its_wall():

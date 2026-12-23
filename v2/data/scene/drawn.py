@@ -7,7 +7,11 @@ crisp drawing, at the places the evidence gives and nowhere else:
      the detector found on its photo (scene_wall_photos), one by one, a row's set to one sill, one head and one width;
      none is filled in;
      An entrance mapped in OSM keeps its door on such a wall;
-  3. a wall with neither has no drawn opening: the paint shows what the photo shows. The rule's windows go.
+  3. a wall with neither gets typical openings, each marked "guess" (the owner, 23 Dec 2026, of walls whose photo shows
+     a roof, a tree or the road: "typical windows, marked"), by the best there is to go by (`guess`): "reader", what the
+     front reader saw and was nearly sure of; "house", the rows and the window of the building's known walls; "rule",
+     the facade rule's for a building of its height and kind. A party wall stays bare. A door or a shop front of the
+     rule stays, as a guess, where no known opening stands in its place.
 A dormer's window, a church's walls and a described landmark's keep what they have.
 
 A surveyed row: {"kind", "v": [sill, head], "u": [centres], "w": width, ...}, metres in the wall's frame (facades
@@ -111,6 +115,61 @@ def read(rec, L, H):
     return out
 
 
+def house_rows(walls):
+    """What a building's known walls tell of its others: {"window": (width, height), "bay_m", "rows_z"}, or None when
+    fewer than three windows are known. A row is an altitude, so it holds round the corner and on a slope."""
+    wins, gaps, zs = [], [], []
+    for w in walls:
+        z0, rows = float(w["base"][0][2]), {}
+        for x in w["drawn"]:
+            r = x["r"]
+            if x["kind"] == "window" and r[2] - r[0] < 2.6:
+                wins.append((r[2] - r[0], r[3] - r[1]))
+                zs.append((z0 + r[1], z0 + r[3]))
+                rows.setdefault(round(r[1], 1), []).append((r[0] + r[2]) / 2)
+        for c in rows.values():
+            gaps += list(np.diff(sorted(c)))
+    if len(wins) < 3:
+        return None
+    rows = []
+    for a, b in sorted(zs):
+        near = next((q for q in rows if abs(np.median([x[0] for x in q]) - a) < 1.2), None)
+        near.append((a, b)) if near else rows.append([(a, b)])
+    size = tuple(float(np.median([x[i] for x in wins])) for i in (0, 1))
+    return {"window": size, "bay_m": float(np.clip(np.median(gaps), size[0] + 0.5, 6.0)) if gaps else None,
+            "rows_z": [(*(float(np.median([x[i] for x in q])) for i in (0, 1)), len(q)) for q in rows]}
+
+
+def guess(w, rec, house, p, ground=None):
+    """Rule 3: typical openings for a wall no photo settles, each with "guess": what it goes by. `ground` takes the
+    windows the ground covers off a wall's record (facades.on_ground)."""
+    from v2.data.scene.facades import layout_rows
+    L, H = float(w["length"]), float(w["height"])
+    if w.get("party") or w.get("no_windows"):
+        return []
+    poly = Polygon(w["outline"]) if len(w.get("outline", [])) >= 4 else box(0, 0, L, H)
+    poly = poly if poly.is_valid else poly.buffer(0)
+    if rec and rec["state"] == "unsure" and rec.get("sure", 0) >= p["guess"]["reader_from"] and len(rec["boxes"]) >= 2:
+        d = [x for x in read(rec, L, H) if poly.buffer(0.05).contains(box(*x["r"]))]
+        if len(d) >= 2:
+            return [{**x, "guess": "reader"} for x in d]
+    by, wins = "rule", [r[:4] for r in w.get("windows", [])]
+    if house:
+        found = layout_rows(poly, L, float(w["base"][0][2]), house, p)[2]
+        if found:
+            by, wins = "house", found
+            if ground:
+                q = {**w, "windows": wins, "doors": [], "shopfronts": []}
+                ground(q)
+                wins = q["windows"]
+    return [{**DEFAULT, "r": [round(float(v), 3) for v in r], "kind": "window", "guess": by,
+             "bars": [2 if r[2] - r[0] > 1.9 else 1, 1 if r[3] - r[1] > 1.3 * (r[2] - r[0]) else 0]} for r in wins]
+
+
+def apart(r, q, m=0.05):
+    return r[2] <= q[0] - m or r[0] >= q[2] + m or r[3] <= q[1] - m or r[1] >= q[3] + m
+
+
 def fits(e, w) -> bool:
     """Whether a survey's entry is of this piece of its wall."""
     if abs(e["L"] - w["length"]) > 0.05 or abs(e.get("H", w["height"]) - w["height"]) > 0.2:
@@ -118,7 +177,7 @@ def fits(e, w) -> bool:
     return "at" not in e or max(abs(a - b) for a, b in zip(e["at"], w["base"][0])) < 0.3
 
 
-def apply(walls, photos, p, openings=()) -> dict:
+def apply(walls, photos, p, openings=(), ground=None) -> dict:
     """In place: rules 1 to 3 on the wall records. Returns the counts."""
     meta, boxes, _ = load_photos(photos)
     at = {(m["building"], m["wall"], round(m["L"], 1)): n for n, m in meta.items()}
@@ -129,7 +188,9 @@ def apply(walls, photos, p, openings=()) -> dict:
     pieces = {}
     for k in known:
         pieces.setdefault(k.split("#")[0], []).append(k)
-    n = {"drawn_by_survey": 0, "drawn_by_reader": 0, "mapped_doors_kept": 0, "drawn_by_photo": 0, "openings_drawn": 0}
+    n = {"drawn_by_survey": 0, "drawn_by_reader": 0, "mapped_doors_kept": 0, "drawn_by_photo": 0, "openings_drawn": 0,
+         "guessed_by_reader": 0, "guessed_by_house": 0, "guessed_by_rule": 0, "guessed_openings": 0}
+    todo = []
     for w in walls:
         if w.get("dormer") or w.get("worship") or w.get("landmark") or w.get("merged"):
             continue
@@ -140,6 +201,7 @@ def apply(walls, photos, p, openings=()) -> dict:
         e = known.get(key)
         if e is not None:
             used.add(key)
+            w["_s"] = True
             d = rows_of(e, L)
             if any(x["kind"] == "gate" for x in d):
                 w.pop("gates", None)                     # the way through the house as surveyed, not by the rule
@@ -163,12 +225,45 @@ def apply(walls, photos, p, openings=()) -> dict:
             d = [x for x in d if not any(x["r"][0] < q[2] + 0.05 and x["r"][2] > q[0] - 0.05 and x["r"][1] < q[3] + 0.05 for q in ways)]
             d += [{**DEFAULT, "r": [round(float(v), 3) for v in q[:4]], "kind": "door", "bars": [0, 0], "source": q[4:]} for q in ways]
             n["mapped_doors_kept"] += len(ways)
+        w["_known"] = e is not None or any(x["kind"] not in DOORS for x in d)
+        w["_rec"] = None if e is not None else r
         for g in w.get("gates", []):
             d = [x for x in d if x["r"][2] < g["u"] - g["width"] / 2 or x["r"][0] > g["u"] + g["width"] / 2 or x["r"][1] > g["foot"] + g["height"]]
         w["drawn"] = d
+        todo.append(w)
+    of = {}
+    for w in todo:
+        if w["_known"] and "base" in w:
+            of.setdefault(w["building"], []).append(w)
+    of = {b: house_rows(ws) for b, ws in of.items()}
+    for w in todo:
+        d, sure, rec = w["drawn"], w.pop("_known"), w.pop("_rec")
+        if not w.pop("_s", False):
+            shape = Polygon(w["outline"]).convex_hull.buffer(0.05) if len(w.get("outline", [])) >= 4 else box(0, 0, w["length"], w["height"])
+            g = [{**DEFAULT, "r": [round(float(v), 3) for v in q[:4]], "kind": k, "bars": b, "guess": "rule", **s}
+                 for k, kind, b, s in (("shop", "shopfronts", [2, 1], {"frame": "frame_modern", "glass": "dark"}), ("door", "doors", [0, 0], {}))
+                 for q in w.get(kind, []) if not (len(q) > 4 and str(q[4]).startswith("osm:") and k == "door")
+                 and not (k == "door" and any(x["kind"] in DOORS for x in d))]
+            g = [x for x in g if shape.contains(box(*x["r"])) and all(apart(x["r"], y["r"]) for y in d)]
+            if not sure:
+                g += guess(w, rec, of.get(w["building"]), p, ground)
+            for x in g:
+                if all(apart(x["r"], y["r"]) for y in d) and all(x["r"][2] < q["u"] - q["width"] / 2 or x["r"][0] > q["u"] + q["width"] / 2
+                                                                 or x["r"][1] > q["foot"] + q["height"] for q in w.get("gates", [])):
+                    d.append(x)
+            if ground:                                   # seen or guessed: what the ground covers cannot be drawn
+                q = {**w, **{k: [x["r"] for x in d if x["kind"] in ks] for k, ks in (("doors", DOORS), ("shopfronts", SHOPS))},
+                     "windows": [x["r"] for x in d if x["kind"] not in DOORS + SHOPS + ("field",)], "left_out_for_the_ground": {}}
+                ground(q)
+                left = q["windows"] + q["doors"] + q["shopfronts"]
+                d[:] = [x for x in d if x["kind"] == "field" or x["r"] in left]
+            kinds = {x["guess"] for x in d if "guess" in x and x["kind"] not in DOORS + SHOPS}
+            for k in kinds:
+                n["guessed_by_" + k] += 1
+            n["guessed_openings"] += sum("guess" in x for x in d)
         w["windows"] = [x["r"] for x in d if x["kind"] not in DOORS + SHOPS + ("field",)]
-        w["doors"] = [x["r"] + x.get("source", ["survey", "door"]) for x in d if x["kind"] in DOORS]
-        w["shopfronts"] = [x["r"] + ["survey"] for x in d if x["kind"] in SHOPS]
+        w["doors"] = [x["r"] + x.get("source", ["guess" if "guess" in x else "survey", "door"]) for x in d if x["kind"] in DOORS]
+        w["shopfronts"] = [x["r"] + ["guess" if "guess" in x else "survey"] for x in d if x["kind"] in SHOPS]
         n["openings_drawn"] += sum(x["kind"] != "field" for x in d)
     n["surveyed_walls_not_here"] = len(set(known) - used)
     return n

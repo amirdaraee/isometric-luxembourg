@@ -46,7 +46,7 @@ from PIL import Image, ImageDraw
 
 from v2.config import raw_dir
 from v2.data.scene.buildings import BATI, BLDG, GML, footprints, load, ring_pts
-from v2.data.scene.facades import eave_height, wall_frame
+from v2.data.scene.frames import eave_height, wall_frame
 
 from v2.data.scene.wallphotos import APP, Sheets, lum, match, openness, per_building, read, straighten  # noqa: F401
 

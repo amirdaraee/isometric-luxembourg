@@ -90,6 +90,7 @@
   }
  },
  "facades": {
+  "guess": {"about": "Typical openings on a wall no photo settles, each marked as a guess (drawn.guess; the owner, 23 Dec 2026). reader_from: from this sureness up the front reader's own boxes are the guess: 72 in 100 are right (held-out fronts read between 0.60 and its limit).", "reader_from": 0.6},
   "gateway": {
    "about": "A way through a building has a gateway in each wall it crosses (owner, 1 Dec 2026, of the gate tower over the Rue du Rham: \"building on the road\"). OSM's passages (tunnel=building_passage, covered=yes) of roads and paths min_width_m wide or more, at least min_inside_m (or half their length) inside the building; the way's line is run on reach_m past its ends to meet the wall. The gate is as wide as the way, margin_m from the wall's ends at the least, as high as the way's clearance, under_eave_m under the wall's top at the most, min_height_m high at the least; openings within clear_m of it are left out. Drawn as a tunnel's mouth is (geometry.portal_mesh).",
    "min_width_m": 1.5, "reach_m": 1.5, "min_inside_m": 2.0, "margin_m": 0.4, "under_eave_m": 1.0, "min_height_m": 2.0, "clear_m": 0.3

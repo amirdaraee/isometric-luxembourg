@@ -45,8 +45,11 @@ plain roof the drawn courses of the slates show (`slates`). Ink inside a buildin
 
 **The openings** (`v2/data/scene/drawn.py`): 1. a surveyed wall (`v2/data/structures/fronts_drawn.json`: rows of windows,
 arches, shops and doors, and plain fields such as cornices and corner stones, read by eye off the straightened photo);
-2. else the detector's boxes on that wall's photo, a row set straight, none filled in; 3. else nothing drawn over the
-paint. The rule's windows, doors and shop fronts go. Dormers, churches and described landmarks keep theirs. An entry
+2. else the detector's boxes on that wall's photo, a row set straight, none filled in; 3. else typical openings, each
+marked `guess` (the owner, 23 Dec 2026, of walls whose photo shows a roof, a tree or the road: "typical windows, marked"):
+`reader`, the front reader's own boxes from a sureness of 0.60 up; `house`, the rows and window size of the building's
+known walls; `rule`, the facade rule's. A known opening is never mixed with a guessed window (check O9; O10 counts
+them), a party wall stays bare, and the rule's doors and shop fronts stay as guesses where nothing known is in the way. Dormers, churches and described landmarks keep theirs. An entry
 says under `unseen` what no photo shows and is drawn plain. A wall in several flat pieces has an entry a piece,
 known by length, height and where it starts (`at`).
 
@@ -54,7 +57,7 @@ known by length, height and where it starts (`at`).
 squares in the pale stone they are laid in. Each release carries its own light and palette, so other areas keep theirs.
 
 **Limits.**
-- A front with neither a survey nor boxes has plain rectangles for windows, and only where the photo is clear.
+- A front with neither a survey nor a sure reading has guessed windows: right in kind, not in place or number.
 - A great patch of shade on a roof can pass for a shape.
 - Where no camera saw (a narrow street's foot, behind trees), the paint is the wall's plain colour.
 - The paint is one per heading; the survey of a wall serves the headings that see it.

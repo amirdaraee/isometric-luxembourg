@@ -57,15 +57,16 @@ def test_every_wall_gets_one_of_four_states():
     assert say(boxes=[], most=0.1, tree=0.8) == "unsure"
 
 
-def test_an_unsure_reading_is_not_drawn(monkeypatch, tmp_path):
+def test_an_unsure_reading_is_not_drawn_as_known(monkeypatch, tmp_path):
     (tmp_path / "walls.json").write_text("{}")
     (tmp_path / "boxes.json").write_text("{}")
     monkeypatch.setattr(drawn, "survey", lambda: {})
     rec = {"building": "b", "wall": "w", "L": 8.0, "mid": [4, 0, 0], "boxes": [[2, 3, 3, 5, 0.9]]}
     for state, n in (("read", 1), ("unsure", 0), ("hidden", 0)):
         w = {"building": "b", "wall": "w", "length": 8.0, "height": 9.0, "base": [[0, 0, 0], [8, 0, 0]], "windows": [[1, 1, 2, 2]]}
-        drawn.apply([w], tmp_path, {}, [{**rec, "state": state}])
-        assert len(w["windows"]) == n
+        drawn.apply([w], tmp_path, params()["facades"], [{**rec, "state": state}])
+        assert len([x for x in w["drawn"] if "guess" not in x]) == n
+        assert all(x["r"] == [1, 1, 2, 2] for x in w["drawn"] if "guess" in x)      # the rule's window, said to be one
 
 
 def test_a_sure_opening_is_drawn_where_it_was_read():
@@ -125,3 +126,40 @@ def test_a_rows_common_width_does_not_run_close_windows_together():
     assert len(r) == 4
     assert all(b[0] - a[2] > 0.05 for a, b in zip(r, r[1:]))
     assert all(x[2] - x[0] > 0.7 for x in r)
+
+
+def _house(monkeypatch, tmp_path, state, **rec):
+    """A house of two like walls, the first read, the second as given: the second's record."""
+    (tmp_path / "walls.json").write_text("{}")
+    (tmp_path / "boxes.json").write_text("{}")
+    monkeypatch.setattr(drawn, "survey", lambda: {})
+    box9 = [[u, v, u + 1, v + 1.6, 0.9] for u in (1, 4, 7) for v in (4, 7)]
+    wall = lambda k, y: {"building": "b", "wall": k, "length": 9.0, "height": 10.0, "base": [[0, y, 300], [9, y, 300]], "normal": [0, 1],  # noqa: E731
+                         "windows": [[1, 1, 2, 2]], "doors": [[4, 0, 5, 2.1]], "shopfronts": []}
+    said = [{"building": "b", "wall": "a", "L": 9.0, "mid": [4, 0, 0], "boxes": box9, "sure": 0.9, "state": "read"},
+            {"building": "b", "wall": "z", "L": 9.0, "mid": [4, 9, 0], "boxes": [], "sure": 0.0, "state": state, **rec}]
+    ws = [wall("a", 0), wall("z", 9)]
+    n = drawn.apply(ws, tmp_path, params()["facades"], said)
+    return ws, n
+
+
+def test_a_wall_no_photo_shows_takes_its_houses_rows_and_says_so(monkeypatch, tmp_path):
+    (a, z), n = _house(monkeypatch, tmp_path, "blank")
+    assert not any("guess" in x for x in a["drawn"] if x["kind"] == "window")
+    wins = [x for x in z["drawn"] if x["kind"] == "window"]
+    assert len(wins) == 6 and all(x["guess"] == "house" for x in wins)
+    assert {round(x["r"][1], 1) for x in wins} == {round(x["r"][1], 1) for x in a["drawn"] if x["kind"] == "window"}
+    assert n["guessed_by_house"] == 1 and [x["guess"] for x in z["drawn"] if x["kind"] == "door"] == ["rule"]
+
+
+def test_a_nearly_sure_reading_is_the_better_guess(monkeypatch, tmp_path):
+    near = [[2, 3, 3, 4.5, 0.6], [5, 3, 6, 4.5, 0.6]]
+    (_, z), n = _house(monkeypatch, tmp_path, "unsure", boxes=near, sure=0.65)
+    assert [x["guess"] for x in z["drawn"] if x["kind"] == "window"] == ["reader"] * 2
+    (_, z), n = _house(monkeypatch, tmp_path, "unsure", boxes=near, sure=0.4)
+    assert {x["guess"] for x in z["drawn"] if x["kind"] == "window"} == {"house"}
+
+
+def test_a_party_wall_gets_no_guess():
+    w = {"length": 9.0, "height": 9.0, "base": [[0, 0, 0], [9, 0, 0]], "party": True, "windows": [[1, 1, 2, 2]]}
+    assert drawn.guess(w, None, None, params()["facades"]) == []

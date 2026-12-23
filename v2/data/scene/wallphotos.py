@@ -35,7 +35,7 @@ from PIL import Image, ImageDraw
 
 from v2.config import raw_dir
 from v2.data.scene.buildings import BATI, BLDG, GML, footprints, load, ring_pts
-from v2.data.scene.facades import wall_frame
+from v2.data.scene.frames import wall_frame
 
 APP = "{http://www.opengis.net/citygml/appearance/2.0}"
 
