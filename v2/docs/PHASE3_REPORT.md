@@ -6309,3 +6309,17 @@ or leaves hanging), F8 (93 buildings with no door on the street: none is known, 
 descriptions; the cathedral is cut by this area's edge), GC2 and G4 (ground cover and tram connection). The last three
 look like the edge of a small area; to be confirmed on the test area.
 
+### The second reader, the same day
+
+The network now also sees what a large ready-made vision model's tower makes of the photo (spec, rule 2). On the same
+held-out buildings: openings in view 80 % found and 82 % right (76 and 78 before); fronts read at 90 %: 69 of 137 (36
+before). With hidden openings counted: 76 % and 76 % over all fronts, 88 % and 86 % over those 69.
+
+On the square, of 341 walls in view and not surveyed: 23 read, 111 blank, 207 unsure. A sample of 30 of the unsure
+shows why: on most, the photo holds a neighbour's roof, a tree or a scaffold, not the wall. By what is seen on the map
+the unsure walls are 7 % of the wall in the front view and 16, 19 and 14 % in the turned ones; walls marked hidden
+15 to 22 %; the survey 51 to 71 %.
+
+For a quarter without a survey the held-out figure is the guide: about half the fronts, with some 60 % of the
+openings, would be drawn without a hand. The look takes about a second a wall on the laptop (576 walls, 580 s).
+

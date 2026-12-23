@@ -2,6 +2,7 @@
 import hashlib
 
 import numpy as np
+import pytest
 
 from v2.checks.openings_checks import clashes
 from v2.config import params
@@ -88,12 +89,11 @@ def test_the_card_belongs_to_the_weights():
     assert c["accepted"]["right"] >= params()["openings"]["check"]["right"]
 
 
-def test_the_reader_reads_the_same_every_time():
-    rng = np.random.default_rng(0)
-    img, mask = rng.integers(0, 255, (70, 90, 3), np.uint8), np.ones((70, 90), bool)
-    nets = fr.load()[:1]
-    a, b = fr.chances(img, mask, nets), fr.chances(img, mask, nets)
-    assert a.shape == (2, 70, 90) and np.array_equal(a, b)
+def test_without_its_environment_the_reader_stops_the_build(monkeypatch, tmp_path):
+    monkeypatch.delenv("V2_TORCH_PYTHON", raising=False)
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path))
+    with pytest.raises(RuntimeError, match="V2_TORCH_PYTHON"):
+        fr.torch_python()
 
 
 def test_a_box_as_wide_as_two_of_its_row_is_two_windows():

@@ -1,16 +1,17 @@
 """Scene: reading a front's windows off its straightened photo (spec: v2/docs/specs/front-reader.md).
 
-A small network, taught on the fronts surveyed by hand (fronts_drawn.json) by front_reader_train.py, gives each pixel
-the chance of lying in an opening and in an opening's core (the opening less CORE m all round, so that two windows side
-by side stay two). It runs here in numpy alone: the same on any machine, with nothing to install.
-
-read(img, mask, nets): the openings, metres in the wall's frame, and how sure the reading is (0 to 1). What to do with
-an unsure reading is the caller's to decide; the least sureness that is used is in the model's card
-(v2/data/structures/openings_reader.json), set on buildings the network was not taught.
+A network taught on the fronts surveyed by hand (fronts_drawn.json; front_reader_net.py, in an environment of its own)
+gives each pixel the chance of lying in an opening and in an opening's core (the opening less CORE m all round, so that
+two windows side by side stay two). Here those chances become openings, metres in the wall's frame, and how sure the
+reading is (0 to 1). The least sureness that is used is in the network's card (v2/data/structures/openings_reader.json),
+set on buildings it was not taught.
 """
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage as nd
@@ -37,66 +38,20 @@ def leaves(img):
     return nd.binary_opening(g, iterations=4)
 
 
-def _conv(x, w, b=None):
-    """x (C, H, W) by w (D, C, 3, 3) or (D, C, 1, 1), the same size out."""
-    D, C, k, _ = w.shape
-    _, H, W = x.shape
-    if k == 1:
-        y = w.reshape(D, C) @ x.reshape(C, -1)
-    else:
-        q = np.pad(x, ((0, 0), (1, 1), (1, 1)))
-        y = np.zeros((D, H * W), np.float32)
-        for i in range(3):
-            for j in range(3):
-                y += w[:, :, i, j] @ q[:, i:i + H, j:j + W].reshape(C, -1)
-    if b is not None:
-        y += b[:, None]
-    return y.reshape(D, H, W)
-
-
-def forward(net, x):
-    """The network of front_reader_train.Net on one image (3, H, W), H and W multiples of 16: (2, H, W) chances."""
-    def block(name, x):
-        for i in (0, 3):
-            x = _conv(x, net[f"{name}.{i}.weight"])
-            n = f"{name}.{i + 1}"
-            s = net[n + ".weight"] / np.sqrt(net[n + ".running_var"] + 1e-5)
-            x = np.maximum(x * s[:, None, None] + (net[n + ".bias"] - net[n + ".running_mean"] * s)[:, None, None], 0)
-        return x
-    kept = []
-    for i in range(4):
-        x = block(f"d.{i}", x)
-        kept.append(x)
-        C, H, W = x.shape
-        x = x.reshape(C, H // 2, 2, W // 2, 2).max((2, 4))
-    x = block("m", x)
-    for i in range(4):
-        x = block(f"u.{i}", np.concatenate((x.repeat(2, 1).repeat(2, 2), kept.pop())))
-    return 1 / (1 + np.exp(-np.clip(_conv(x, net["o.weight"], net["o.bias"]), -30, 30)))
-
-
-def load():
-    """The networks: [{layer: weights}]."""
-    z = np.load(WEIGHTS)
-    out = {}
-    for k in z.files:
-        i, name = k.split("/", 1)
-        out.setdefault(int(i), {})[name] = z[k].astype(np.float32)
-    return [out[i] for i in sorted(out)]
+def torch_python():
+    """The interpreter that has torch and transformers: $V2_TORCH_PYTHON, or a whole environment in uv's cache (uv can
+    no longer put one together offline). Raises when there is none: a build must not go on without its reader."""
+    own = os.environ.get("V2_TORCH_PYTHON")
+    cache = Path(os.environ.get("UV_CACHE_DIR", Path.home() / ".cache/uv")) / "archive-v0"
+    for py in [Path(own)] if own else sorted(cache.glob("*/bin/python")):
+        r = subprocess.run([str(py), "-I", "-c", "import torch, transformers"], capture_output=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        if r.returncode == 0:
+            return str(py)
+    raise RuntimeError("the front reader needs a Python with torch and transformers: set V2_TORCH_PYTHON to one")
 
 
 def card():
     return json.loads(CARD.read_text())
-
-
-def chances(img, mask, nets):
-    """(2, H, W): the mean of the networks, each on the photo and on its mirror image."""
-    x = normal(img, mask)
-    h, w = mask.shape
-    q = np.zeros((3, -(-h // 16) * 16, -(-w // 16) * 16), np.float32)
-    q[:, :h, :w] = x.transpose(2, 0, 1)
-    p = np.mean([(forward(n, q) + forward(n, q[:, :, ::-1])[:, :, ::-1]) / 2 for n in nets], axis=0)
-    return p[:, :h, :w] * (mask > 0)
 
 
 def boxes(p, ppm=PPM):
@@ -146,12 +101,6 @@ def sureness(p, found):
     on, maybe = p[0] > 0.5, p[0] > 0.15
     clear = float((p[0] * on).sum() / max((p[0] * maybe).sum(), 1e-6))
     return clear * float(np.mean([b[4] for b in found]))
-
-
-def read(img, mask, nets):
-    p = chances(img, mask, nets)
-    b = boxes(p)
-    return b, sureness(p, b)
 
 
 def iou(a, b):

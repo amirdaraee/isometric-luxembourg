@@ -11,8 +11,11 @@ frame. A wall surveyed by hand is read too: the survey is what is drawn, and the
 """
 from __future__ import annotations
 
-import multiprocessing as mp
+import json
+import os
+import subprocess
 from itertools import islice
+from pathlib import Path
 
 import numpy as np
 
@@ -20,26 +23,6 @@ from v2.config import raw_dir
 from v2.data.scene import front_reader as fr
 from v2.data.scene.buildings import BATI, load
 from v2.data.scene.wallphotos import per_building
-
-_NETS = None
-
-
-def _start():
-    global _NETS
-    _NETS = fr.load()
-
-
-def _one(job):
-    rec, img, mask = job
-    if img is None:                                      # hidden: not looked at
-        return {**rec, "sure": 0.0, "tree": 0.0, "boxes": [], "most": 0.0}
-    p = fr.chances(img, mask, _NETS)
-    b = fr.boxes(p)
-    rec["sure"] = round(fr.sureness(p, b), 3)
-    rec["tree"] = round(float(fr.leaves(img)[mask > 0].mean()), 2) if mask.any() else 0.0
-    rec["boxes"] = [[round(x, 3) for x in q] for q in b]
-    rec["most"] = round(float(p[1].max()), 3)
-    return rec
 
 
 def state(rec, p, card):
@@ -50,9 +33,10 @@ def state(rec, p, card):
     return "read" if rec["sure"] >= card["least_sure"] else "unsure"
 
 
-def jobs(blds, p, log):
+def walls(blds, p, log):
+    """(record, photo, mask) of every wall worth a look; no photo for a hidden one."""
     q = {"min_open": 0.0, "min_len_m": p["least_len_m"], "min_height_m": p["least_height_m"], "fit_px": p["fit_px"], "open_at_m": p["open_at_m"]}
-    for b, items, n, n_photo in per_building(blds, raw_dir() / BATI, q, log, ppm=fr.PPM):
+    for b, items, _, _ in per_building(blds, raw_dir() / BATI, q, log, ppm=fr.PPM):
         for k, img, mask, L, op in items:
             w = b["walls"][k]
             yield ({"building": b["id"], "wall": w["id"], "L": round(float(L), 3), "H": round(img.shape[0] / fr.PPM, 2), "open": round(float(op), 2),
@@ -60,18 +44,47 @@ def jobs(blds, p, log):
                    *((img, mask) if op >= p["min_open"] else (None, None)))
 
 
-def build(ctx):
+def look(ctx):
+    """Stage scene_wall_chances: the network's chances for every wall in view. The slow part, so it stands alone: a
+    change of the rules or the limits does not run it again."""
     if ctx.area not in ctx.params["photo_paint"]["areas"]:
-        ctx.write_json("openings.json", [])
-        ctx.write_json("review.json", [])
+        ctx.write_json("walls.json", [])
         return {"on": False}
-    p, card = ctx.params["openings"], fr.card()
-    blds = load(ctx.dep("scene_buildings"))
-    with mp.get_context("spawn").Pool(max(1, ctx.workers), initializer=_start) as pool:
-        out, todo = [], jobs(blds, p, ctx.log)
-        while batch := list(islice(todo, 128)):          # a batch at a time: the photos of a city do not fit in memory
-            out += pool.map(_one, batch, chunksize=4)
-    for r in out:
+    p, recs, n = ctx.params["wall_chances"], [], 0
+    todo = walls(load(ctx.dep("scene_buildings")), p, ctx.log)
+    while batch := list(islice(todo, 200)):              # a batch at a time: the photos of a city do not fit in memory
+        held = {}
+        for rec, img, mask in batch:
+            if img is not None:
+                held |= {f"x{len(recs)}": fr.normal(img, mask).astype(np.float16), f"m{len(recs)}": mask > 0}
+                rec["tree"] = round(float(fr.leaves(img)[mask > 0].mean()), 2) if mask.any() else 0.0
+                rec["file"], n = len(recs) // 200, n + 1
+            recs.append(rec)
+        if held:
+            np.savez(ctx.out / f"in_{recs[-len(batch)].get('file', (len(recs) - len(batch)) // 200):04d}.npz", **held)
+    env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONDONTWRITEBYTECODE="1")
+    r = subprocess.run([fr.torch_python(), "-I", str(Path(__file__).with_name("front_reader_net.py")), "read", str(fr.WEIGHTS), str(ctx.out)],
+                       env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("the front reader failed: " + r.stdout[-2000:])
+    ctx.log(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "no walls")
+    ctx.write_json("walls.json", recs)
+    return {"on": True, "walls": len(recs), "looked_at": n}
+
+
+def build(ctx):
+    """Stage scene_openings: the openings and the state of every wall, from the chances."""
+    f = ctx.dep("scene_wall_chances")
+    out, p, card, files = json.loads((f / "walls.json").read_text()), ctx.params["openings"], fr.card(), {}
+    for i, r in enumerate(out):
+        r.update(boxes=[], sure=0.0, most=0.0, tree=r.get("tree", 0.0))
+        k = r.pop("file", None)
+        if k is not None:
+            if k not in files:
+                files = {k: np.load(f / f"out_{k:04d}.npz")}
+            c = files[k][f"p{i}"].astype(np.float32) / 255
+            b = fr.boxes(c)
+            r.update(boxes=[[round(x, 3) for x in q] for q in b], sure=round(fr.sureness(c, b), 3), most=round(float(c[1].max()), 3))
         r["state"] = state(r, p, card)
         del r["most"]
     out.sort(key=lambda r: (r["building"], r["wall"], r["mid"], r["L"]))
@@ -80,4 +93,4 @@ def build(ctx):
     ctx.write_json("review.json", [{k: r[k] for k in ("building", "wall", "L", "H", "mid", "sure", "tree")} for r in review])
     n = {s: sum(r["state"] == s for r in out) for s in ("read", "unsure", "blank", "hidden")}
     ctx.log(", ".join(f"{v} {k}" for k, v in n.items()))
-    return {"on": True, "walls": len(out), **n, "openings": sum(len(r["boxes"]) for r in out if r["state"] == "read")}
+    return {"walls": len(out), **n, "openings": sum(len(r["boxes"]) for r in out if r["state"] == "read")}

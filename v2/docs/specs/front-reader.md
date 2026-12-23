@@ -10,17 +10,22 @@ is on a list.
 
 ## Parts
 
-- `v2/data/scene/front_reader.py`: the network, run in numpy; a front's chances, its openings, its sureness, its score.
-- `v2/data/scene/openings.py`, stage `scene_openings`: every wall with a photo, one record each.
+- `v2/data/scene/front_reader_net.py`: the network: its teaching, and its look at a wall. It needs torch and transformers, so it
+  runs in a Python of its own (`V2_TORCH_PYTHON`, or one found in uv's cache); without one the build stops.
+- `v2/data/scene/front_reader.py`: from the chances to a front's openings, its sureness, its score.
+- `v2/data/scene/openings.py`: stage `scene_wall_chances`, the look at every wall (slow, so kept apart); stage
+  `scene_openings`, one record for every wall.
 - `v2/data/scene/drawn.py`: the survey first; then what the reader is sure of; then the older detector's boxes.
 - `v2/checks/openings_checks.py`, stage `check_openings`: the guard rails.
-- `v2/data/scene/front_reader_data.py`, `front_reader_train.py`: the lessons, the teaching and the report card, by hand.
+- `v2/data/scene/front_reader_data.py`: the lessons and the report card, by hand.
 
 ## Rules
 
 1. The photo is the state model's, straightened to 16 pixels a metre (it holds about 10), its darkest and lightest
    brought to 0 and 1, so that sun and shade read alike.
-2. The network gives each pixel two chances: of lying in an opening, and in an opening's core, the opening less 0.125 m
+2. The network sees the photo and what OWLv2's vision tower, taught on a great many pictures, makes of it (64 numbers for
+   every 0.2 m). On the photo alone 36 of 137 held-out fronts read at 90 %; with the tower 69.
+   It gives each pixel two chances: of lying in an opening, and in an opening's core, the opening less 0.125 m
    all round. Each core is one opening. (Read by the first chance alone, windows close together ran into one.)
 3. Three networks, each taught without a third of the buildings, are averaged, each on the photo and its mirror image.
 4. A front's sureness is the clearness of its edges times how full a rectangle its openings are.
@@ -28,7 +33,7 @@ is on a list.
    the largest first; surveying one by hand settles it, and teaches the next network.
 6. A row of three or more openings has one sill and one head; one as wide as two to four of its row is that many run
    together; one under half a square metre, or a doubtful one in no row and no column, is dropped. (Chosen among a dozen
-   variants on the held-out fronts: a quarter of them now read at 90 %, a seventh before.)
+   variants on the held-out fronts.)
 7. Rows are set straight as the detector's were (`drawn.seen`); nothing is filled in.
 
 ## Guard rails (`check_openings`; limits in `params.json`, `openings.check`)
@@ -48,7 +53,8 @@ from another quarter may read worse than the square's, and only a survey there c
 ## Teaching it again
 
     python -m v2.data.scene.front_reader_data lessons <area> data.npz
-    python v2/data/scene/front_reader_train.py data.npz <0|1|2> <folder>     (torch, numpy, scipy; three runs)
+    $V2_TORCH_PYTHON -I v2/data/scene/front_reader_net.py features data.npz <folder>/feats.npz
+    $V2_TORCH_PYTHON -I v2/data/scene/front_reader_net.py teach data.npz <folder>/feats.npz <0|1|2> <folder>
     python -m v2.data.scene.front_reader_data card data.npz <folder>
 
 ## Not read yet

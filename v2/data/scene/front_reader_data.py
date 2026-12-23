@@ -101,6 +101,8 @@ def card(data, folder, right=0.9):
          "fronts": len(meta), "least_sure": round(float(least), 3), "visible": rates([j[1] for j in J]), "strict": rates([j[2] for j in J]),
          "accepted": rates([j[1] for j in J if j[0] >= least]), "accepted_strict": rates([j[2] for j in J if j[0] >= least])}
     W = {f"{f}/{k}": z[k].astype(np.float16) for f in range(3) for z in (np.load(f"{folder}/net{f}.npz"),) for k in z.files}
+    z = np.load(f"{folder}/feats.npz")
+    W |= {k: z[k].astype(np.float32) for k in ("mu", "V", "sd")}
     np.savez_compressed(fr.WEIGHTS, **W)
     c["sha256"] = hashlib.sha256(fr.WEIGHTS.read_bytes()).hexdigest()
     fr.CARD.write_text(json.dumps(c, indent=1) + "\n")
