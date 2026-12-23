@@ -83,11 +83,18 @@ def seen(boxes, L, H, least=0.16):
     for r in rows:
         v0, v1 = (float(np.median([x[i] for x in r])) for i in (1, 3))
         w = float(np.median([x[2] - x[0] for x in r]))
-        for b in r:
+        row = []
+        for b in sorted(r):
             c = (b[0] + b[2]) / 2
             ww = w if abs((b[2] - b[0]) - w) < 0.35 * w else b[2] - b[0]
             # a box holds the frame's outer edge or a little more: the opening is a hand inside it
             q = [max(c - ww / 2 + 0.05, 0.03), v0 + 0.05, min(c + ww / 2 - 0.05, L - 0.03), v1 - 0.05]
+            if row and q[0] < row[-1][2] + 0.06:         # the row's width would run two close ones together: a post between
+                m = (max(q[0], row[-1][0]) + min(q[2], row[-1][2])) / 2
+                row[-1][2], q[0] = m - 0.03, m + 0.03
+            row.append(q)
+        for q in row:
+            ww = q[2] - q[0] + 0.1
             out.append({"r": [round(float(x), 3) for x in q], "kind": "window", **DEFAULT,
                         "bars": [2 if ww > 1.9 else 1, 1 if (v1 - v0) > 1.3 * ww else 0]})
     return out

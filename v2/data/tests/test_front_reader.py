@@ -116,3 +116,12 @@ def test_a_mapped_entrance_keeps_its_door_and_the_rules_guess_goes(monkeypatch, 
          "doors": [[1, 0, 2, 2.2, "osm:7", "door"], [5, 0, 6, 2.2, "rule", "door"]]}
     drawn.apply([w], tmp_path, {})
     assert [d[4] for d in w["doors"]] == ["osm:7"] and [x["kind"] for x in w["drawn"]] == ["door"]
+
+
+def test_a_rows_common_width_does_not_run_close_windows_together():
+    """Three windows of 0.9, 1.1 and 1.1 m, the first two 0.1 m apart: one width for the row, and still a post between them."""
+    boxes = [[0.6, 1.5, 1.5, 3.2, 0.9, 0], [1.6, 1.5, 2.7, 3.2, 0.8, 0], [4.5, 1.5, 5.9, 3.2, 0.8, 0], [6.0, 1.5, 7.0, 3.2, 0.7, 0]]
+    r = sorted(x["r"] for x in drawn.seen(boxes, 7.3, 9.0))
+    assert len(r) == 4
+    assert all(b[0] - a[2] > 0.05 for a, b in zip(r, r[1:]))
+    assert all(x[2] - x[0] > 0.7 for x in r)
