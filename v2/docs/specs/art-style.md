@@ -1,8 +1,8 @@
-# Art style: sunny poster by day, blue hour at night
+# Art style: sunny comic by day, blue hour at night
 
 The owner, 24 Dec 2026: "our version does not have an art style to it. if ours is not artistic what is the point?" Of
-six directions drawn from the map's own layers (`data/v2/review/art-directions/`), the owner chose "sunny poster and
-blue hour for the night". No image model draws any of it: it is code in the viewer, so it follows the real sun, the
+six directions drawn from the map's own layers (`data/v2/review/art-directions/`), the owner chose numbers 4 and 3: the sunny comic by day, the blue hour at
+night. (The words "sunny poster" were first read as number 2, the travel poster, built and replaced the same day.) No image model draws any of it: it is code in the viewer, so it follows the real sun, the
 seasons and the weather, at every zoom and heading.
 
 Code: `v2/web/src/gl/style.ts` (inks, shaders), `compositor.ts` (`styleOn`, `windowMask`, `stylePass`).
@@ -11,22 +11,19 @@ off or on a debug layer, where the style is never on.
 
 ## Rules
 
-1. **Day: a poster in few inks.** Each surface takes one ink by what it is (wall, roof, tree, ground, green, water,
-   snow, a thing) and by its lightness times its light: lit, or not. A wall takes one of eight pairs of inks (in the sun, out of
-   it) by the family of its real colour (`WALLS`): white, cream, sandstone, ochre, brick, grey, dark, blue, so that
-   neighbours stay different from every side; roofs teal, tiled roofs red; shadows are teal, never grey. A cliff has inks of its own, chosen by its beds and
-   clefts and a softer light; faint beds are drawn by rule where the rock is even. A building's own colour chooses its
-   ink; it is no longer shown as it is. `?off=style` shows it.
+1. **Day: a sunny comic.** Every thing keeps its own real colour, made vivid. The sun is warm and the shade a soft
+   blue violet; slate and metal roofs are blue, tiled roofs keep their red, window glass is sky blue. Corners and
+   feet are darker (`closedIn`). A cliff takes a softer light, so it is stone and not a sheet with holes. The top and
+   the foot of the screen are a little soft from close up.
 2. **Night: the blue hour.** Every surface keeps its own colour under a violet and blue sky, darker where it is
    closed in; lit windows and street lamps are warm and glow; the top and the foot of the screen are soft (a
    miniature's lens), from close up only.
 3. **Dusk** passes from one to the other between 9 degrees of sun and the horizon, with a rose sky.
-4. **Windows** are found by the released list of windows, so a dark blue wall is never taken for glass. By day some of
-   those in the shade are lit; by night the plain night's share times `STYLE_LIT`.
+4. **Windows** are found by the released list of windows, so a dark blue wall is never taken for glass. By night
+   the plain night's share times `STYLE_LIT`.
 5. **Names** are light on the dark once the blue hour shows.
-6. **Lines** are one ink, thin, fainter from far off: silhouettes, folds, and where one thing ends on another.
-7. **Seasons and weather** are the light pass's: autumn has its own row of inks for the crowns, snow prints pale and
-   its shade blue, clouds take the cast shadows away.
+6. **Lines** are one dark blue ink, bold round a thing by day, thinner within it, fainter from far off: silhouettes, folds, and where one thing ends on another.
+7. **Seasons and weather** are the light pass's: autumn turns the crowns, snow is white with a violet shade, clouds take the cast shadows away.
 
 ## Street life (`v2/layers/streetlife.py`, params `streetlife`)
 

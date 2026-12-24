@@ -4,7 +4,7 @@
 import { BASE, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { HEADINGS, nextHeading, project, unproject } from "./heading.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
-import { posterShare } from "./gl/style.ts";
+import { dayShare } from "./gl/style.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
 import { Ambience } from "./sound.ts";
@@ -101,7 +101,7 @@ async function main() {
     return luxDate(d.y, d.m, d.d, hourOverride);
   };
   // names are light once the style's blue hour is what shows (index.html #labels.dark)
-  const namesLight = () => document.getElementById("labels")!.classList.toggle("dark", !off.has("style") && !off.has("look") && !off.has("light") && posterShare(st.el) < 0.5);
+  const namesLight = () => document.getElementById("labels")!.classList.toggle("dark", !off.has("style") && !off.has("look") && !off.has("light") && dayShare(st.el) < 0.5);
   const updateSun = () => {
     const t = now();
     const p = sunPosition(t);

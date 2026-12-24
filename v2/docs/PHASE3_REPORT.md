@@ -6360,3 +6360,6 @@ the test area's own release was built before the street life and has none yet.
 The same day, on the owner's choice "balance colours, then test area": with one pair of inks for all walls, a view
 against the sun was all red and one with it all cream. A wall now takes one of eight pairs by its real colour
 (`gl/style.ts` WALLS, wallFamily), the rock shows its beds in full sun, and names are light on the dark at night.
+
+Later that day the owner named the pick as numbers 4 and 3: the sunny comic replaced the poster by day (real colours
+made vivid, warm sun, blue shade, blue slate, bold ink lines). The eight pairs of wall inks went with the poster.

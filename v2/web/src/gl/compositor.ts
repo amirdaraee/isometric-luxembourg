@@ -24,7 +24,7 @@ import type { LightConfig, ReleaseIndex } from "../data.ts";
 import type { Weather } from "../weather.ts";
 import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { retryWaitMs, Stale } from "../loadq.ts";
-import { BLUR_FS, INKS, posterShare, STYLE_LIGHT_CUT_FS, STYLE_LIGHT_FS, STYLE_LOOK_FS, STYLE_POST_FS, WINMASK_FS, WINMASK_VS } from "./style.ts";
+import { BLUR_FS, INKS, dayShare, STYLE_LIGHT_CUT_FS, STYLE_LIGHT_FS, STYLE_LOOK_FS, STYLE_POST_FS, WINMASK_FS, WINMASK_VS } from "./style.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
@@ -978,8 +978,8 @@ export class Compositor {
     gl.disable(gl.DEPTH_TEST);
   }
 
-  /** The style's last passes (style.ts): lines and fog, a small soft copy, and the print to the canvas. */
-  private stylePass(view: View, st: LightState, poster: number) {
+  /** The style's last passes (style.ts): lines and fog, a small soft copy, and the canvas. */
+  private stylePass(view: View, st: LightState, day: number) {
     const gl = this.gl, cfg = this.cfg, B = this.stybuf!, lk = cfg.look;
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     const from = (p: Prog, names: string[], tex: WebGLTexture[]) => names.forEach((n, i) => {
@@ -992,17 +992,17 @@ export class Compositor {
       gl.useProgram(p.p);
       this.setView(p, view); this.setCam(p); this.bindQuad(p);
       from(p, ["uLit", "uNormal", "uDepth", "uAlbedo"], [this.litbuf.color, this.gbuf.normal, this.gbuf.depth, this.gbuf.albedo]);
-      p.f("uPoster", poster);
-      p.f("uGlow", st.off.has("night") ? 0 : 1 - poster);
+      p.f("uDay", day);
+      p.f("uGlow", st.off.has("night") ? 0 : 1 - day);
       // from far off a house is a few pixels: its lines grow fainter, so the city is colour and not all line
       p.f("uInkK", lk.ink_depth_m, 4 * this.idx.camera.mpp / view.scale, lk.ink_normal_cos, Math.min(1, 0.35 + 0.65 * view.scale / dpr));
-      p.f("uInkW", dpr >= 1.5 && view.scale >= 0.75 * dpr ? 2 : 1);
+      p.f("uInkW", dpr >= 1.5 && view.scale >= 0.75 * dpr ? (day > 0.5 ? 3 : 2) : 1);
       p.f("uLimbInk", this.bare ? (lk.limb_ink ?? 0) : 0);
       p.f("uFog", w?.fog ?? 0, 0, W?.fog_low_m ?? 250, W?.fog_high_m ?? 300);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    const lens = (1 - poster) * Math.min(1, Math.max(0, view.scale / dpr - 0.4));
-    if (poster < 1) {
+    const lens = (1 - 0.35 * day) * Math.min(1, Math.max(0, view.scale / dpr - 0.4));
+    if (day < 1 || lens > 0) {
       const p = this.sty.blur;
       gl.useProgram(p.p);
       gl.viewport(0, 0, B.w, B.h);
@@ -1021,7 +1021,7 @@ export class Compositor {
     gl.useProgram(p.p);
     this.setView(p, view); this.bindQuad(p);
     from(p, ["uSrc", "uBlur"], [B.color, B.small[1].tex]);
-    p.f("uPoster", poster); p.f("uLens", lens); p.f("uDpr", dpr);
+    p.f("uLens", lens);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -1398,7 +1398,7 @@ export class Compositor {
     // ------------------------------------------------------------ 2a. the shadows of what moves and of the day's objects
     const dynOn = st.debug === 0 && this.castPass(view, st, veh && !st.off.has("vehicles") ? veh : null);
     // the art style, unless a switch or a check asks for the plain look (style.ts)
-    const styled = this.styleOn(st), poster = posterShare(st.el);
+    const styled = this.styleOn(st), day = dayShare(st.el);
     if (styled) this.windowMask(view, st);
     // ------------------------------------------------------------ 2. light
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fb);
@@ -1419,7 +1419,7 @@ export class Compositor {
       this.setMarch(p, 4, st);
       if (styled) {
         gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, this.stybuf!.mask); p.i("uWinMask", 14);
-        p.f("uPoster", poster);
+        p.f("uDay", day);
       }
       gl.activeTexture(gl.TEXTURE0 + 12); gl.bindTexture(gl.TEXTURE_2D, this.dyn ? this.dyn.tex : null); p.i("uDyn", 12);
       p.f("uDynOn", dynOn ? 1 : 0);
@@ -1486,7 +1486,7 @@ export class Compositor {
       p.f("uSnow", seasonsOn && st.snow ? 1 : 0);
       p.f("uSnowCos", cfg.seasons.snow_cos);
       {                                        // the paper round the map: at night in the style it is dark
-        const q = styled ? paper.map((v, i) => v * poster + (INKS.nightInk[i] * 1.6 / 255) * (1 - poster)) : paper;
+        const q = styled ? paper.map((v, i) => v * day + (INKS.nightInk[i] * 1.6 / 255) * (1 - day)) : paper;
         p.f("uPaper", q[0], q[1], q[2]);
       }
       const tr = pal.trees.trunk.rgb.map((v) => v / 255);
@@ -1619,7 +1619,7 @@ export class Compositor {
     const xray = !!st.xray && this.xr !== null && st.debug === 0;
     const print = styled && !xray;
     const xdebug = this.xr !== null && (st.debug === DEBUG_XID || st.debug === DEBUG_XDEPTH);
-    if (print) this.stylePass(view, st, poster);
+    if (print) this.stylePass(view, st, day);
     gl.bindFramebuffer(gl.FRAMEBUFFER, xray ? this.xbuf!.fb : null);
     if (!print) {
       const p = xray ? this.xr!.look : this.progLook;

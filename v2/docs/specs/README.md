@@ -13,7 +13,7 @@ Status of each check: **built** (implemented and run in Phase 0), **phase N** (w
 | [scene.md](scene.md) | The scene: terrain, water, buildings, trees, places |
 | [sense.md](sense.md) | The anomaly rules: does the scene make sense, and the list for a person to look at |
 | [photo-paint.md](photo-paint.md) | Buildings painted from the state model's photos, openings drawn over them (sample area) |
-| [art-style.md](art-style.md) | The art style: a sunny poster by day, the blue hour at night; terraces and awnings |
+| [art-style.md](art-style.md) | The art style: a sunny comic by day, the blue hour at night; terraces and awnings |
 | [facades.md](facades.md) | Facade layout: floors and windows per wall |
 | [transport-graph.md](transport-graph.md) | Roads, rail and tram graph with height profiles; transit matching |
 | [structures.md](structures.md) | Bridges and the modelled viaducts |
