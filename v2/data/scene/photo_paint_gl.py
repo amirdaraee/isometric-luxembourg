@@ -455,7 +455,8 @@ def grey_roof(c, p):
     """A slate, zinc or glass roof: its hue on the photo is the sky's and the haze's (r - b of the sample's roofs: -0.04
     to 0.11, slate or not), so how light it is says which it is, on one ramp from dark slate to pale glass."""
     c, R = np.asarray(c, float), np.asarray(p["greys"], float) / 255
-    L, l = R.mean(1), float(np.clip(c.mean(), R[0].mean(), R[-1].mean()))
+    L = np.asarray(p["greys_at"], float)                     # how light each is on the photo; the art has them darker
+    l = float(np.clip(c.mean(), L[0], L[-1]))
     s = np.array([np.interp(l, L, R[:, i]) for i in range(3)])
     return np.clip(s + p["own_grey"] * ((c - c.mean()) - (s - s.mean())), 0, 1)
 
@@ -465,6 +466,11 @@ def art_colour(c, swatches, p):
     photo_paint.settle.art: its creams, ochres, roses, sandstone; its slates, zinc, copper, tile), the more so the nearer its own
     hue is; how light it is stays mostly its own. So a yellow house is that yellow's best self, and a street holds together."""
     c, S = np.asarray(c, float), np.asarray(swatches, float) / 255
+    r = p["render"]
+    if len(S) > 2 and c.mean() > r["least"] and np.ptp(c) < r["most"] and c[2] - c[0] < r["blue"]:
+        # pale and next to no colour: white render under the photo's haze, or cream the more colour it has; not grey stone
+        k = (np.ptp(c) / r["most"]) ** 2
+        S = ((1 - k) * S[0] + k * S[1])[None]
     # what the air between took from it: a coloured house gets it back in full, stone and white render stay pale
     c = c.mean() + np.interp(np.ptp(c), p["fuller_from"], p["fuller"]) * (c - c.mean())
     l, L = c.mean(), S.mean(1)

@@ -47,8 +47,10 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
 8. *The art's colours* (`settle.art`; the owner, 24 Dec 2026: "can the colour of the buildings be more vivid? we lack a
    certain art style"): a wall's own hue is made fuller, the more so the more colour it has (`fuller`: stone and white
    render stay pale), and drawn towards the nearest of a palette chosen for the city (creams, ochres, roses, brick,
-   sandstone); how light it is stays mostly its own. A grey roof's hue on the photo is the sky's and the haze's, so its
-   lightness alone places it on one ramp from dark slate over zinc to pale glass (`grey_roof`).
+   sandstone), and so is how light it is (`pull_light`). A pale wall next to no colour is white render under the photo's
+   haze, or cream the more colour it has, never grey stone (`render`). A grey roof's hue on the photo is the sky's and the haze's, so its
+   lightness alone places it (`greys_at`) on one ramp from dark slate over zinc to pale glass (`greys`, darker than the
+   photo; `grey_roof`). The trees' greens in a painted area are deeper and less yellow (`palette`).
 
 **The layer** (`render._painted`): a building's pixel takes the paint where the photo's surface is the one drawn
 (within `same_m`), else the drawn material. On a

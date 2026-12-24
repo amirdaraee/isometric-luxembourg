@@ -80,7 +80,7 @@ def test_another_roof_material_stays_its_own():
 def test_a_grey_roof_is_never_purple_or_brown():
     for c0 in ((0.5, 0.45, 0.5), (0.62, 0.58, 0.54), (0.42, 0.41, 0.45), (0.7, 0.72, 0.69)):
         c, = settled([c0], [9000])
-        assert c[2] > c[0] and c[1] > c[0] - 0.02 and abs(c.mean() - np.mean(c0)) < 0.05
+        assert c[2] > c[0] and c[1] > c[0] - 0.02 and np.mean(c0) - 0.25 < c.mean() < np.mean(c0) - 0.08   # the art's slate is darker
 
 
 def test_greenish_glass_is_no_copper_and_a_sandy_terrace_no_tile():
@@ -97,6 +97,15 @@ def test_a_glass_roof_beside_a_slate_one_stays_pale():
 def test_stone_stays_stone():
     c, = settled([(0.83, 0.79, 0.68)], [9000], wall=True)
     assert np.ptp(c) < 0.25 and np.abs(c - (0.83, 0.79, 0.68)).max() < 0.1
+
+
+def test_white_render_under_the_haze_is_white_and_grey_stone_stays_grey():
+    """Most of the old town's white houses are light grey on the photos: (203, 199, 197) of 255."""
+    white, cream, grey, blue = (settled([c], [9000], wall=True)[0] for c in
+                                ((0.796, 0.78, 0.773), (0.79, 0.74, 0.69), (0.6, 0.59, 0.58), (0.84, 0.87, 0.9)))
+    assert white.mean() > 0.9 and np.ptp(white) < 0.12
+    assert white.mean() > cream.mean() > 0.85 and np.ptp(cream) > np.ptp(white)
+    assert grey.mean() < 0.75 and blue[2] > blue[0]
 
 
 def test_a_yellow_house_is_not_lime_and_a_green_one_stays_green():
@@ -144,7 +153,7 @@ def test_the_sunny_and_the_shaded_slope_of_a_roof_are_one_colour():
         gl.settle(body, np.array([9000, 8000]), {(0, False): [0, 1]}, (np.ones(3), np.ones(3)), P["settle"], np.array(nrm, float))
         return body[0][0], body[1][0]
     a, b = two([(-0.45, -0.2, 0.87), (0.45, 0.2, 0.87)])
-    assert np.array_equal(a, b) and 0.5 < a.mean() < 0.75
+    assert np.array_equal(a, b) and 0.38 < a.mean() < 0.55
     a, b = two([(-0.45, -0.2, 0.87), (-0.45, -0.2, 0.87)])            # the same way: two roofs
     assert a.mean() > b.mean() + 0.2
     a, b = two([(0, 0, 1), (0.45, 0.2, 0.87)])                        # a flat roof beside a pitched one
