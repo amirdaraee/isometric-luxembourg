@@ -577,6 +577,9 @@ def test_a_wall_behind_a_tunnels_mouth_has_no_windows_across_the_arch():
                          "windows": [list(w) for w in wins], "doors": [], "shopfronts": []}
     walls = [wall(0, [0, -1]), wall(10, [0, 1])]
     graph = {"edges": [{"id": "t", "structure": "tunnel", "mode": "rail", "width": 3.5, "clearance_m": 5.5,
-                        "en": [[5, -1], [5, 30]], "s": [0, 31], "z": [100.0, 100.0]}]}
+                        "en": [[5, -1], [5, 30]], "s": [0, 31], "z": [100.0, 100.0], "a": 1, "b": 2},
+                       {"id": "o", "structure": "ground", "mode": "rail", "width": 3.5, "en": [[5, -9], [5, -1]], "s": [0, 8], "z": [100.0, 100.0], "a": 0, "b": 1}]}
+    under = {"edges": [graph["edges"][0], {**graph["edges"][1], "structure": "tunnel"}]}           # goes on underground: no mouth
+    assert gateways([wall(0, [0, -1])], [box(0, 0, 10, 10)], under, params()["facades"]) == (0, 0)
     made, lost = gateways(walls, [box(0, 0, 10, 10)], graph, params()["facades"])
     assert made == 0 and lost == 1 and [w[0] for w in walls[0]["windows"]] == [0.5, 8.5, 4.5] and len(walls[1]["windows"]) == 4
