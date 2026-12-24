@@ -147,6 +147,14 @@ def check_events(ctx):
     rep.at_most("L13.5a", "construction sites of the area with no fence", len(bare), 0, bare)
     rep.info("L13.5b", "construction sites: their number, their objects by kind, the pieces left out by reason",
              [len(W["sites"]), {k: sum(s["objects"].get(k, 0) for s in W["sites"]) for k in sorted({k for s in W["sites"] for k in s["objects"]})}])
+    # the terraces: every table stands where one may, in the area and off what is there (streetlife.build)
+    bad_t = []
+    for o in J.get("street", {}).get("terraces", []):
+        r, _ = events.refusal(events.outline(boxes[info[int(o[0])]["kind"]], o[1], o[2], math.degrees(o[4]), o[6]), tree, trunks, water, area, [], [], terrain.sample, stands)
+        if r is not None:
+            bad_t.append([o[1], o[2], r])
+    rep.at_most("L13.8", "tables of a terrace that cannot stand where they are", len(bad_t), 0, bad_t[:5])
+    rep.info("L13.8a", "terraces OSM knows, with their tables", {p["name"] or p["id"]: p["tables"] for p in J.get("street", {}).get("places", [])})
     # the monuments: every one drawn stands in the area, off the buildings and the water, on its ground; the two that
     # have a model of their own are there; nothing of an event stands on one
     from v2.layers import monuments

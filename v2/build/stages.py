@@ -291,10 +291,10 @@ def phase1(g0_checks) -> list:
               code=LAYER_CODE, params=_detail, doc="the merged set of the leafless months: with the bare trees"),
         Stage("layer_models", models.build, deps=(), raw=lambda area: [_whole_raw(area)[0]],         # their paints: palette.json
               doc="layers 12 and 13: the vehicles and the events' objects as models"),
-        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport",
-                                                  "scene_transit", "fetch_osm_ground", "fetch_city_works", "fetch_osm_monuments"), params=_p("works"),
-              code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.monuments", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
-              raw=lambda area: [events.SOURCE, REPO / "v2/data/structures/monuments.json"],
+        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport", "scene_facades",
+                                                  "scene_transit", "fetch_osm_ground", "fetch_city_works", "fetch_osm_monuments"), params=_p("works", "streetlife"),
+              code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.monuments", "v2.layers.streetlife", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
+              raw=lambda area: [raw_dir() / "osm" / "places.json", events.SOURCE, REPO / "v2/data/structures/monuments.json"],
               doc="layer 13: the events of the area and where their objects can stand; the sites, the road works, the monuments"),
     ]
     layers = tuple(s.name for s in S)
@@ -318,8 +318,8 @@ def phase1(g0_checks) -> list:
               doc="the shadow height map: nothing in it stands over, hangs under or is taller than the map can hold"),
         Stage("check_events", ec.check_events, deps=("layer_events", "layer_models", "scene_buildings", "scene_trees", "scene_water",
                                                       "scene_terrain", "layer_light", "scene_transport", "layer_vehicles"), kind="check",
-              params=_p("works"),
-              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works", "v2.layers.monuments"),
+              params=_p("works", "streetlife"),
+              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works", "v2.layers.monuments", "v2.layers.streetlife"),
               raw=lambda area: [events.SOURCE, REPO / "v2/data/structures/monuments.json"],
               doc="layers 12 and 13: the models are sound, every event's objects, site's and monument stand where one may"),
         Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "scene_structures", "fetch_osm_transport"), kind="check", params=_p("lamps"),

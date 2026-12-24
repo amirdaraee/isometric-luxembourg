@@ -24,6 +24,7 @@ import type { LightConfig, ReleaseIndex } from "../data.ts";
 import type { Weather } from "../weather.ts";
 import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { retryWaitMs, Stale } from "../loadq.ts";
+import { BLUR_FS, INKS, posterShare, STYLE_LIGHT_CUT_FS, STYLE_LIGHT_FS, STYLE_LOOK_FS, STYLE_POST_FS, WINMASK_FS, WINMASK_VS } from "./style.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
@@ -67,6 +68,8 @@ export type ModelRun = [model: number, first: number, count: number];
 /** A model's turning part (v2/layers/models.py, "What turns"): about `axis` through `pivot`, rad_s radians a second;
  * with an anchor, the part is carried round level by it. */
 export interface ModelTurn { pivot: number[]; axis: number[]; rad_s: number; anchor: number[] | null; wave?: number[] }
+/** In the art style some windows stay dark: that share of the plain night's lit homes is lit. */
+const STYLE_LIT = 0.82;
 export const DEBUG_XID = 6, DEBUG_XDEPTH = 7;
 const VEH_COLOURS = new Float32Array([[0.78, 0.22, 0.2], [0.2, 0.36, 0.62], [0.92, 0.9, 0.86], [0.22, 0.24, 0.26], [0.85, 0.72, 0.25],
   [0.82, 0.16, 0.18], [0.86, 0.86, 0.84], [0.35, 0.55, 0.3]].flat());
@@ -132,6 +135,10 @@ export class Compositor {
   private quad: WebGLBuffer;
   private progLayer: Prog; private progGround: Prog; private progVeh: Prog; private progLight: Prog;
   private progPrecip: Prog;
+  /** The art style (style.ts): its light, the windows' mask, its lines, its blur and its print. */
+  private sty: { light: Prog; mask: Prog; look: Prog; blur: Prog; post: Prog };
+  private stybuf: { fb: WebGLFramebuffer; color: WebGLTexture; maskFb: WebGLFramebuffer; mask: WebGLTexture;
+    small: { fb: WebGLFramebuffer; tex: WebGLTexture }[]; w: number; h: number } | null = null;
   private progWin: Prog; private progLamp: Prog; private progLook: Prog; private progLights: Prog; private progCast: Prog;
   /** The shadows of the vehicles and of an event's objects this frame (CAST_FS): a mask the size of the frame; the
    * boxes that cast them (eight floats each); the models' sizes and kinds (a fir casts a cone's shadow). */
@@ -183,7 +190,7 @@ export class Compositor {
   private tun: { buf: WebGLBuffer; vertices: number; graphVertices: number; range: [number, number] } | null = null;
   private xInst = new Float32Array(4 * 4096); private xSize = new Float32Array(4 * 4096);
   // cutaways: their programs exist once enableCutaways() has run; layer 5's id tiles are loaded only under a cutaway
-  private cutProg: { layer: Prog; win: Prog; light: Prog } | null = null;
+  private cutProg: { layer: Prog; win: Prog; light: Prog; style: Prog } | null = null;
   private idTiles = new Map<string, { tex?: WebGLTexture; ready: boolean; used: number }>();
   pending = 0;
   private failures = new Map<string, number>();     // tile key -> loads the network failed in a row
@@ -234,6 +241,9 @@ export class Compositor {
     this.progSpark = new Prog(gl, compile(gl, SPARK_VS, SPARK_FS));
     this.progLook = new Prog(gl, compile(gl, FULL_VS, LOOK_FS));
     this.progPrecip = new Prog(gl, compile(gl, FULL_VS, PRECIP_FS));
+    this.sty = { light: new Prog(gl, compile(gl, FULL_VS, STYLE_LIGHT_FS)), mask: new Prog(gl, compile(gl, WINMASK_VS, WINMASK_FS)),
+      look: new Prog(gl, compile(gl, FULL_VS, STYLE_LOOK_FS)), blur: new Prog(gl, compile(gl, FULL_VS, BLUR_FS)),
+      post: new Prog(gl, compile(gl, FULL_VS, STYLE_POST_FS)) };
     this.cube = this.makeCube();
     this.vehBuf = gl.createBuffer()!;
     this.vehSize = gl.createBuffer()!;
@@ -305,6 +315,33 @@ export class Compositor {
     gl.bindFramebuffer(gl.FRAMEBUFFER, yfb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, dtex, 0);
     this.dyn = { fb: yfb, tex: dtex };
+    {
+      const old = this.stybuf;
+      if (old) {
+        for (const t of [old.color, old.mask, ...old.small.map((x) => x.tex)]) gl.deleteTexture(t);
+        for (const f of [old.fb, old.maskFb, ...old.small.map((x) => x.fb)]) gl.deleteFramebuffer(f);
+      }
+      const target = (t: WebGLTexture, z: WebGLTexture | null = null) => {
+        const f = gl.createFramebuffer()!;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+        if (z) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, z, 0);
+        return f;
+      };
+      const soft = (t: WebGLTexture) => {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+        return t;
+      };
+      const c = soft(tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE)), m = tex(gl.R8, gl.RED, gl.UNSIGNED_BYTE);
+      const sw = Math.max(1, w >> 2), sh = Math.max(1, h >> 2);
+      const small = [0, 1].map(() => {
+        const t = soft(tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE));
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        return { fb: target(t), tex: t };
+      });
+      this.stybuf = { fb: target(c), color: c, maskFb: target(m, depth), mask: m, small, w: sw, h: sh };
+    }
     if (this.progShadow) {
       // per pixel 8 bytes, twice: the depth as a float (it says which surface a value is for), the value and the normal
       const sd = [0, 1].map(() => tex(gl.R32F, gl.RED, gl.FLOAT)), sc = [0, 1].map(() => tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE));
@@ -460,7 +497,8 @@ export class Compositor {
     if (this.cutProg || !this.idx.cutaways) return;
     const gl = this.gl;
     this.cutProg = { layer: new Prog(gl, compile(gl, TILE_VS, CUT_LAYER_FS)), win: new Prog(gl, compile(gl, WIN_CUT_VS, WIN_FS)),
-      light: new Prog(gl, compile(gl, FULL_VS, LIGHT_CUT_FS)) };
+      light: new Prog(gl, compile(gl, FULL_VS, LIGHT_CUT_FS)),
+      style: new Prog(gl, compile(gl, FULL_VS, STYLE_LIGHT_CUT_FS)) };
   }
 
   /** The cutaways drawn in a state: those asked for that the release has, none while layer 5 is off. */
@@ -615,7 +653,7 @@ export class Compositor {
           const x = objs.inst[i * 8], y = objs.inst[i * 8 + 1], z = objs.inst[i * 8 + 2], h = objs.inst[i * 8 + 3];
           const c = Math.cos(h), s = Math.sin(h);
           for (const t of things) {
-            this.castData.set([x + (t[0] * c - t[1] * s) * k, y + (t[0] * s + t[1] * c) * k, z, h, t[2] * k, t[3] * k, t[4] * k, t[5]], n * 8);
+            this.castData.set([x + (t[0] * c - t[1] * s) * k, y + (t[0] * s + t[1] * c) * k, z + (t[6] ?? 0) * k, h, t[2] * k, t[3] * k, t[4] * k, t[5]], n * 8);
             n++;
           }
           continue;
@@ -905,6 +943,86 @@ export class Compositor {
     p.f("uHmTopCells", TOP_CELLS);
     p.f("uZTop", this.zTop);
     p.f("uSources", ...this.sources(st));
+  }
+
+  /** Whether the art style is on: not for a debug frame, nor with the look or the light switched off. */
+  private styleOn(st: LightState): boolean {
+    return st.debug === 0 && !["style", "look", "light"].some((n) => st.off.has(n));
+  }
+
+  /** The windows of the frame, as the style's light pass needs them (style.ts WINMASK_FS), into this.stybuf. */
+  private windowMask(view: View, st: LightState) {
+    const gl = this.gl, cfg = this.cfg;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.stybuf!.maskFb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+    gl.disable(gl.BLEND);
+    gl.depthMask(false);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!this.winBuf || !this.winCount || st.off.has("buildings")) return;
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    const p = this.sty.mask;
+    gl.useProgram(p.p);
+    this.setView(p, view); this.setCam(p);
+    p.f("uEps", cfg.night.depth_eps_m);
+    const share = litShare(cfg, st.hour, STYLE_LIT), night = !st.off.has("night") && duskFactor(cfg.night.lights!, st.el) > 0;
+    p.f("uLit", night ? share.homes : -1, night ? share.shops : -1, 7.0, st.hour);
+    p.f("uGrow", 0.04);
+    this.bindQuad(p);
+    const at = ["aA", "aB"].map((n) => gl.getAttribLocation(p.p, n));
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.winBuf);
+    at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(a, 1); });
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.winCount);
+    for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
+    gl.disable(gl.DEPTH_TEST);
+  }
+
+  /** The style's last passes (style.ts): lines and fog, a small soft copy, and the print to the canvas. */
+  private stylePass(view: View, st: LightState, poster: number) {
+    const gl = this.gl, cfg = this.cfg, B = this.stybuf!, lk = cfg.look;
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    const from = (p: Prog, names: string[], tex: WebGLTexture[]) => names.forEach((n, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); p.i(n, i);
+    });
+    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
+    {
+      const p = this.sty.look, w = st.off.has("weather") ? null : st.weather, W = cfg.weather;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb);
+      gl.useProgram(p.p);
+      this.setView(p, view); this.setCam(p); this.bindQuad(p);
+      from(p, ["uLit", "uNormal", "uDepth", "uAlbedo"], [this.litbuf.color, this.gbuf.normal, this.gbuf.depth, this.gbuf.albedo]);
+      p.f("uPoster", poster);
+      p.f("uGlow", st.off.has("night") ? 0 : 1 - poster);
+      // from far off a house is a few pixels: its lines grow fainter, so the city is colour and not all line
+      p.f("uInkK", lk.ink_depth_m, 4 * this.idx.camera.mpp / view.scale, lk.ink_normal_cos, Math.min(1, 0.35 + 0.65 * view.scale / dpr));
+      p.f("uInkW", dpr >= 1.5 && view.scale >= 0.75 * dpr ? 2 : 1);
+      p.f("uLimbInk", this.bare ? (lk.limb_ink ?? 0) : 0);
+      p.f("uFog", w?.fog ?? 0, 0, W?.fog_low_m ?? 250, W?.fog_high_m ?? 300);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    const lens = (1 - poster) * Math.min(1, Math.max(0, view.scale / dpr - 0.4));
+    if (poster < 1) {
+      const p = this.sty.blur;
+      gl.useProgram(p.p);
+      gl.viewport(0, 0, B.w, B.h);
+      this.bindQuad(p);
+      p.f("uOut", B.w, B.h);
+      [[B.color, 1 / B.w, 0], [B.small[0].tex, 0, 1 / B.h]].forEach(([t, x, y], i) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, B.small[i].fb);
+        from(p, ["uSrc"], [t as WebGLTexture]);
+        p.f("uStep", 0.6 * (x as number), 0.6 * (y as number));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      });
+      gl.viewport(0, 0, this.W, this.H);
+    }
+    const p = this.sty.post;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(p.p);
+    this.setView(p, view); this.bindQuad(p);
+    from(p, ["uSrc", "uBlur"], [B.color, B.small[1].tex]);
+    p.f("uPoster", poster); p.f("uLens", lens); p.f("uDpr", dpr);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
   /** What casts shadows now: terrain, buildings, trees, structures (1/0); nothing until the height map is loaded. */
@@ -1279,6 +1397,9 @@ export class Compositor {
     }
     // ------------------------------------------------------------ 2a. the shadows of what moves and of the day's objects
     const dynOn = st.debug === 0 && this.castPass(view, st, veh && !st.off.has("vehicles") ? veh : null);
+    // the art style, unless a switch or a check asks for the plain look (style.ts)
+    const styled = this.styleOn(st), poster = posterShare(st.el);
+    if (styled) this.windowMask(view, st);
     // ------------------------------------------------------------ 2. light
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.litbuf.fb);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
@@ -1287,7 +1408,7 @@ export class Compositor {
     {
       // a cutaway on: its opening is lit by the sky only (the same pass with one more rule; off, the plain pass)
       const skyLit = cuts.length > 0 && !st.off.has("cutlight");
-      const p = skyLit ? this.cutProg!.light : this.progLight;
+      const p = styled ? (skyLit ? this.cutProg!.style : this.sty.light) : skyLit ? this.cutProg!.light : this.progLight;
       gl.useProgram(p.p);
       this.setView(p, view); this.setCam(p);
       this.bindQuad(p);
@@ -1296,6 +1417,10 @@ export class Compositor {
         gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); p.i(n, i);
       });
       this.setMarch(p, 4, st);
+      if (styled) {
+        gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, this.stybuf!.mask); p.i("uWinMask", 14);
+        p.f("uPoster", poster);
+      }
       gl.activeTexture(gl.TEXTURE0 + 12); gl.bindTexture(gl.TEXTURE_2D, this.dyn ? this.dyn.tex : null); p.i("uDyn", 12);
       p.f("uDynOn", dynOn ? 1 : 0);
       {
@@ -1360,7 +1485,10 @@ export class Compositor {
       p.f("uBare", this.bare ? 1 : 0, cfg.seasons.snow_on_models ?? 1, cfg.seasons.snow_on_ways ?? 1);
       p.f("uSnow", seasonsOn && st.snow ? 1 : 0);
       p.f("uSnowCos", cfg.seasons.snow_cos);
-      p.f("uPaper", paper[0], paper[1], paper[2]);
+      {                                        // the paper round the map: at night in the style it is dark
+        const q = styled ? paper.map((v, i) => v * poster + (INKS.nightInk[i] * 1.6 / 255) * (1 - poster)) : paper;
+        p.f("uPaper", q[0], q[1], q[2]);
+      }
       const tr = pal.trees.trunk.rgb.map((v) => v / 255);
       p.f("uTrunk", tr[0], tr[1], tr[2]);
       p.i("uDebug", st.debug);
@@ -1397,12 +1525,13 @@ export class Compositor {
         }
         this.setView(p, view); this.setCam(p);
         p.f("uEps", cfg.night.depth_eps_m);
-        const share = litShare(cfg, st.hour);
+        const share = litShare(cfg, st.hour, styled ? STYLE_LIT : 1);
         p.f("uLit", share.homes, share.shops, 7.0, st.hour);
         p.f("uWarm", warm[0], warm[1], warm[2]);
         p.f("uNight", night * cfg.night.window_gain);
-        p.f("uHalo", cfg.night.window_halo);
+        p.f("uHalo", cfg.night.window_halo * (styled ? 0.45 : 1));
         p.f("uChurch", cfg.night.church_glow ?? 0);
+        p.f("uChurchOnly", styled ? 1 : 0);
         p.f("uChurchWarm", cfg.night.church_warm ?? 0);
         gl.uniform3fv(p.u("uStained"), new Float32Array(["stained_blue", "stained_red", "stained_amber", "stained_green"]
           .flatMap((n) => (pal.buildings[n]?.rgb ?? [0, 0, 0]).map((v) => v / 255))));
@@ -1450,7 +1579,7 @@ export class Compositor {
         gl.useProgram(p.p);
         this.setView(p, view); this.setCam(p);
         p.f("uNight", dusk);
-        p.f("uBands", cfg.night.lights!.bands, cfg.night.lights!.banded, cfg.night.lights!.lift);
+        p.f("uBands", cfg.night.lights!.bands, styled ? 0 : cfg.night.lights!.banded, cfg.night.lights!.lift);
         [this.gbuf.albedo, this.gbuf.normal, this.gbuf.depth].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
         p.i("uAlbedo", 0); p.i("uNormal", 1); p.i("uDepth", 2);
         this.bindQuad(p);
@@ -1488,9 +1617,11 @@ export class Compositor {
     // ------------------------------------------------------------ 4. look, to the canvas
     // (tunnel view on: faded, into the tunnel pass's target; a city debug frame is shown as it is)
     const xray = !!st.xray && this.xr !== null && st.debug === 0;
+    const print = styled && !xray;
     const xdebug = this.xr !== null && (st.debug === DEBUG_XID || st.debug === DEBUG_XDEPTH);
+    if (print) this.stylePass(view, st, poster);
     gl.bindFramebuffer(gl.FRAMEBUFFER, xray ? this.xbuf!.fb : null);
-    {
+    if (!print) {
       const p = xray ? this.xr!.look : this.progLook;
       gl.useProgram(p.p);
       if (xray) p.f("uFade", ...(pal.tunnel.ground.rgb.map((v) => v / 255) as [number, number, number]), cfg.xray!.opacity);

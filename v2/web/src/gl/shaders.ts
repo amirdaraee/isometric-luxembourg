@@ -783,6 +783,7 @@ uniform float uGrow;
 uniform float uHalo;
 uniform vec3 uStained[4];  // the stained glass's colours (palette buildings.stained_*)
 uniform float uChurch;     // how strongly a lit church's windows glow (light.json night.church_glow)
+uniform float uChurchOnly; // 1: the art style has lit the other windows itself (style.ts)
 uniform float uChurchWarm; // the share of the warm light behind the glass in a pane's colour (night.church_warm)
 out vec4 oColor;
 void main() {
@@ -838,11 +839,12 @@ void main() {
   if (uGrow > 0.0) {                         // the halo: warm light on the wall round the window, fading out
     vec2 d = max(max(-vUV, vUV - 1.0), 0.0) / uGrow;
     float r = length(d);
-    if (r >= 1.0) discard;
+    if (r >= 1.0 || (uChurchOnly > 0.5 && r <= 0.0)) discard;
     float a = (1.0 - r) * (1.0 - r);
     oColor = vec4(uWarm * vec3(1.0, 0.78, 0.5) * (uHalo * a * uNight), 1.0);
     return;
   }
+  if (uChurchOnly > 0.5) discard;
   vec2 e = min(vUV, 1.0 - vUV);
   float frame = smoothstep(0.0, 0.12, min(e.x, e.y));
   vec3 c = uWarm * (0.75 + 0.25 * frame);

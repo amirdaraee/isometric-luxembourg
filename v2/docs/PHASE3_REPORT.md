@@ -6342,3 +6342,17 @@ Seen on the map, colour mattered more than windows: whole streets were dark grey
 taken to stand south-east and stood nearly south, and shade thrown by neighbours, trees and the valley was read as the
 houses' colour. Median lightness of the walls by the way they face, three quarters of the area: 0.54 to 0.80 before,
 0.78 to 0.82 after. The build now stops when that spread passes 0.1.
+
+## 24 Dec 2026: the art style
+
+The owner: "our version does not have an art style to it. if ours is not artistic what is the point?" Six directions
+were drawn from the map's own layers; the owner chose "sunny poster and blue hour for the night". It is in the viewer
+now (`specs/art-style.md`), for every area and with no rebuild of the tiles: a travel poster in a few inks while the
+sun is up, the blue hour with lit windows and lamps after it, a rose dusk between. `?off=style` shows the plain look.
+
+With it came street life (`v2/layers/streetlife.py`): in `square`, 21 of the 24 cafés OSM lists with seats outside
+have their terrace (141 tables; three had no room), and 87 metres of awning hang over surveyed shop fronts. The number of tables,
+the colours and which shops have an awning are by rule. Balconies are not added: nothing we hold says where they are.
+
+Known: from 9 degrees of sun down the poster gives way to the blue hour, so a low winter sun's last hour is rose;
+the test area's own release was built before the street life and has none yet.
