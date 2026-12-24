@@ -58,14 +58,64 @@ def test_one_dark_or_blue_wall_of_a_light_house_takes_its_colour():
         assert np.abs(c[3] - lit).max() < 0.12, odd
 
 
-def test_a_shape_is_kept_on_a_roof_and_never_on_a_wall():
-    body = np.tile(np.array([130, 130, 140], np.float32), (200, 200, 1))
-    col = body.copy()
-    col[40:70, 40:60] = (60, 90, 110)
-    on = np.ones((200, 200), np.int32)
-    for wall, n in ((False, 1), (True, 0)):
-        clean, kept = gl.shapes(col, body, on, np.full(on.shape, wall), [np.array([[16.0, 0], [0, -16.0]])], P)
-        assert kept == n and np.allclose(clean[55, 50], body[0, 0]) == wall
+def settled(cols, sizes, wall=False):
+    body = {k: (np.array(c, float), np.ones(3)) for k, c in enumerate(cols)}
+    gl.settle(body, np.array(sizes), {(0, wall): list(range(len(cols)))}, (np.ones(3), np.ones(3)), P["settle"])
+    return [body[k][0] for k in range(len(cols))]
+
+
+ZINC, SLATE, TILE, COPPER = (0.62, 0.68, 0.72), (0.36, 0.39, 0.46), (0.8, 0.45, 0.3), (0.42, 0.68, 0.58)
+
+
+def test_a_stained_or_shaded_part_of_a_roof_takes_the_roofs_one_colour():
+    c = settled([ZINC, (0.7, 0.6, 0.52), (0.42, 0.44, 0.47), (0.55, 0.62, 0.66)], [9000, 1500, 1500, 6000])
+    assert all(np.array_equal(x, c[0]) for x in c)
+
+
+def test_another_roof_material_stays_its_own():
+    c = settled([SLATE, TILE, COPPER, ZINC], [9000, 700, 300, 8000])
+    assert c[1][0] - c[1][2] > 0.3 and c[2][1] > c[2][0] + 0.1 and c[3].mean() > c[0].mean() + 0.15
+
+
+def test_a_grey_roof_is_never_purple_or_brown():
+    for c0 in ((0.5, 0.45, 0.5), (0.62, 0.58, 0.54), (0.42, 0.41, 0.45), (0.7, 0.72, 0.69)):
+        c, = settled([c0], [9000])
+        assert c[2] > c[0] and c[1] > c[0] - 0.02 and abs(c.mean() - np.mean(c0)) < 0.05
+
+
+def test_greenish_glass_is_no_copper_and_a_sandy_terrace_no_tile():
+    glass, sand, tile = (settled([c], [9000])[0] for c in ((0.69, 0.74, 0.72), (0.76, 0.65, 0.54), (0.66, 0.49, 0.42)))
+    assert glass[2] > glass[0] and glass[1] - glass[0] < 0.08
+    assert sand[0] - sand[1] < 0.12 < tile[0] - tile[1]
+
+
+def test_a_glass_roof_beside_a_slate_one_stays_pale():
+    c = settled([SLATE, (0.86, 0.9, 0.86), (0.2, 0.2, 0.22)], [60000, 4000, 4000])
+    assert c[1].mean() > c[0].mean() + 0.3 and np.array_equal(c[2], c[0])
+
+
+def test_stone_stays_stone():
+    c, = settled([(0.83, 0.79, 0.68)], [9000], wall=True)
+    assert np.ptp(c) < 0.25 and np.abs(c - (0.83, 0.79, 0.68)).max() < 0.1
+
+
+def test_a_yellow_house_is_not_lime_and_a_green_one_stays_green():
+    y, g = (settled([c], [9000], wall=True)[0] for c in ((0.86, 0.86, 0.66), (0.68, 0.76, 0.6)))
+    assert y[0] > y[1] + 0.02 and g[1] > g[0]
+
+
+def test_a_dark_grey_and_a_blue_wall_keep_their_kind():
+    dark, blue = (settled([c], [9000], wall=True)[0] for c in ((0.3, 0.3, 0.33), (0.66, 0.73, 0.8)))
+    assert dark[2] >= dark[0] and dark.mean() < 0.42 and blue[2] > blue[0] + 0.08
+
+
+def test_the_arts_colours_are_fuller_than_the_photos_and_keep_their_kind():
+    yellow, pink = (0.87, 0.78, 0.6), (0.84, 0.66, 0.62)
+    for c0 in (yellow, pink):
+        c, = settled([c0], [9000], wall=True)
+        assert np.ptp(c) > np.ptp(c0) and c.argmax() == 0 and abs(c.mean() - np.mean(c0)) < 0.12
+    a, b = (settled([c], [9000], wall=True)[0] for c in (yellow, pink))
+    assert a[1] - a[2] > b[1] - b[2] + 0.1                    # the yellow house is yellow beside the pink one
 
 
 def test_a_spires_side_is_not_one_surface_with_the_tower_wall_under_it():

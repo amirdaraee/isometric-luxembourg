@@ -12,17 +12,20 @@ frame. A wall surveyed by hand is read too: the survey is what is drawn, and the
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
+import zlib
 from itertools import islice
 from pathlib import Path
 
 import numpy as np
 
-from v2.config import raw_dir
+from v2.config import raw_dir, v2_data
 from v2.data.scene import front_reader as fr
-from v2.data.scene.buildings import BATI, load
+from v2.data.scene.buildings import BATI, footprints, load
+from v2.data.scene.frames import turned
 from v2.data.scene.wallphotos import per_building
 
 
@@ -37,12 +40,38 @@ def state(rec, p, card):
 def walls(blds, p, log):
     """(record, photo, mask) of every wall worth a look; no photo for a hidden one."""
     q = {"min_open": 0.0, "min_len_m": p["least_len_m"], "min_height_m": p["least_height_m"], "fit_px": p["fit_px"], "open_at_m": p["open_at_m"]}
+    fps = dict(zip((b["id"] for b in blds), footprints(blds)))
     for b, items, _, _ in per_building(blds, raw_dir() / BATI, q, log, ppm=fr.PPM):
+        cen = np.array(fps[b["id"]].centroid.coords[0])
         for k, img, mask, L, op in items:
             w = b["walls"][k]
             yield ({"building": b["id"], "wall": w["id"], "L": round(float(L), 3), "H": round(img.shape[0] / fr.PPM, 2), "open": round(float(op), 2),
-                    "mid": [round(float(x), 2) for x in np.array(w["ring"], float)[:, :2].mean(0)]},
+                    "mid": [round(float(x), 2) for x in np.array(w["ring"], float)[:, :2].mean(0)],
+                    **({"turned": True} if turned(w["ring"], cen, fps[b["id"]]) else {})},
                    *((img, mask) if op >= p["min_open"] else (None, None)))
+
+
+def same(r):
+    return (r["building"], r["wall"], r["L"], r["H"], *r["mid"], r.get("turned", False))
+
+
+def earlier(p):
+    """What the same reader, with the same limits, has read before, in any area: {wall (`same`): (output folder, its file,
+    its number there, the sum of what it was shown)}. Two walls that cannot be told apart are left out."""
+    now = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in (fr.WEIGHTS, Path(__file__).with_name("front_reader_net.py"))}
+    known = {}
+    for m in sorted(v2_data().glob("*/scene_wall_chances/*/manifest.json")):
+        d = json.loads(m.read_text())
+        had = {Path(r["path"]).name: r.get("sha256") for r in d["raw"]}
+        if d.get("status") != "ok" or d["params"].get("wall_chances") != p or any(had.get(k) != v for k, v in now.items()):
+            continue
+        one, twice = {}, set()
+        for i, r in enumerate(json.loads((m.parent / "walls.json").read_text())):
+            if "file" in r:
+                k = same(r)
+                (twice.add(k) if k in one else one.update({k: (m.parent, r["file"], i, r.get("shown"))}))
+        known |= {k: v for k, v in one.items() if k not in twice}
+    return known
 
 
 def look(ctx):
@@ -52,12 +81,20 @@ def look(ctx):
         ctx.write_json("walls.json", [])
         return {"on": False}
     p, recs, n = ctx.params["wall_chances"], [], 0
+    known, kept, used = earlier(p), {}, 0
     todo = walls(load(ctx.dep("scene_buildings")), p, ctx.log)
     while batch := list(islice(todo, 200)):              # a batch at a time: the photos of a city do not fit in memory
         held = {}
         for rec, img, mask in batch:
             if img is not None:
-                held |= {f"x{len(recs)}": fr.normal(img, mask).astype(np.float16), f"m{len(recs)}": mask > 0}
+                x = fr.normal(img, mask).astype(np.float16)
+                rec["shown"] = zlib.crc32((mask > 0).tobytes(), zlib.crc32(x.tobytes()))
+                old = known.get(same(rec))
+                if old and old[3] in (None, rec["shown"]):       # read before, and the photo is the same
+                    kept.setdefault(len(recs) // 200, {}).setdefault(old[:2], {})[f"p{len(recs)}"] = (f"p{old[2]}", mask.shape)
+                    used += 1
+                else:
+                    held |= {f"x{len(recs)}": x, f"m{len(recs)}": mask > 0}
                 rec["tree"] = round(float(fr.leaves(img)[mask > 0].mean()), 2) if mask.any() else 0.0
                 rec["file"], n = len(recs) // 200, n + 1
             recs.append(rec)
@@ -68,9 +105,20 @@ def look(ctx):
                        env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode != 0:
         raise RuntimeError("the front reader failed: " + r.stdout[-2000:])
+    for k, files in kept.items():
+        f = ctx.out / f"out_{k:04d}.npz"
+        out = dict(np.load(f)) if f.exists() else {}
+        for (folder, j), want in files.items():
+            z = np.load(folder / f"out_{j:04d}.npz")
+            for new, (was, shape) in want.items():
+                out[new] = z[was]
+                if out[new].shape[-2:] != shape:
+                    raise RuntimeError(f"{folder.name}: an earlier reading of another size: {out[new].shape}, {shape}")
+        np.savez_compressed(f, **out)
+    ctx.log(f"{used} of {n} walls read before")
     ctx.log(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "no walls")
     ctx.write_json("walls.json", recs)
-    return {"on": True, "walls": len(recs), "looked_at": n}
+    return {"on": True, "walls": len(recs), "looked_at": n, "read_before": used}
 
 
 def build(ctx):

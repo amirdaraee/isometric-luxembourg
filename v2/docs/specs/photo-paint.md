@@ -32,16 +32,21 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
    building's.
    *Guard rail*: the median lightness of the walls may not differ by more than `even_most` between the eight ways they
    face (those with `even_least_walls`), or the build stops.
-5. *Clean surfaces* (the owner, 23 Dec 2026, of the first sample, which kept a smoothed photo: a mixture of "closer,
-   refine first" and "too much like a photo"): a surface is one flat colour. What differs enough and is large enough to be a thing
-   (a rooflight, a glass or zinc part, a terrace) is one flat shape on it: a true rectangle along the surface's level
-   and slope where it nearly fills one, else, if large and not ragged, its outline straightened. A wall
-   keeps none: its windows are drawn, and the photo's own read as grey patches beside them. A wall of few pixels takes mostly its building's colour. The rest, stains, specks, trees, a spire that stood in front, is gone.
+5. *Clean surfaces* (`settle`; the owner, 24 Dec 2026: "the patch of colours in the roof should not happen, roofs are
+   mostly single colour"): a surface is one flat colour, a building's walls that are nearly one colour are one, and its roof is one
+   colour a material (`material`: tile, copper, a paved terrace, or grey: slate, zinc, glass). A second grey stays only
+   where it covers `second_share` of the roof, or where it is much paler than the rest and large (`pale`: a glass
+   roof; shade and stains darken). Until then a large odd patch was kept as a shape: most were stains and shade.
 6. *What the model calls a roof is one*, however steep: a spire's sides are slate, not a wall (they had come out blue,
    beige and green). A steep part paler or browner than the house's other roofs takes their colour (`spires`).
 7. *A stray wall* (`strays`): dark (`stray_dark`) in a light house, or blue or green on one that is neither, is a photo
    of a shade, a tree or a reflection, and takes the house's colour; not brick or sandstone, not a house dark towards two
    sides of the sun, and not where such walls are more than `stray_most` of it.
+8. *The art's colours* (`settle.art`; the owner, 24 Dec 2026: "can the colour of the buildings be more vivid? we lack a
+   certain art style"): a wall's own hue is made fuller, the more so the more colour it has (`fuller`: stone and white
+   render stay pale), and drawn towards the nearest of a palette chosen for the city (creams, ochres, roses, brick,
+   sandstone); how light it is stays mostly its own. A grey roof's hue on the photo is the sky's and the haze's, so its
+   lightness alone places it on one ramp from dark slate over zinc to pale glass (`grey_roof`).
 
 **The layer** (`render._painted`): a building's pixel takes the paint where the photo's surface is the one drawn
 (within `same_m`), else the drawn material. On a
@@ -65,7 +70,7 @@ squares in the pale stone they are laid in. Each release carries its own light a
 
 **Limits.**
 - A front with neither a survey nor a sure reading has guessed windows: right in kind, not in place or number.
-- A great patch of shade on a roof can pass for a shape.
+- A small second material on a roof (a zinc strip on slate) takes the roof's colour.
 - Where no camera saw (a narrow street's foot, behind trees), the paint is the wall's plain colour.
 - The paint is one per heading; the survey of a wall serves the headings that see it.
 - Polished sheet metal mirrors: a part listed under `clad` in `landmark_styles.json` keeps its drawn colour, not the paint's.

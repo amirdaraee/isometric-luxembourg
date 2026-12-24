@@ -25,6 +25,8 @@ needed (layer 5 covers them), but the ground is complete under them so a buildin
      A way on the ledge is drawn by layer 4 where the ground holds it.
    - **drystone**, a low face on it (the terrain's range within 2.5 m is under 3.5 m: a terrace's or a garden's
      wall). A low patch under 10 m² that is part of a tall face is rock like the face (`cliffs.tall_faces`).
+   - a small low face in the built-up area (under 300 m², nowhere 8 m tall) is a built wall, in masonry's courses
+     (`cliffs.town_faces`; the owner, 24 Dec 2026, of the stairs beside the Hotel de Ville: "not like this in reality").
    A rock face is one thing. A first build (26 Nov 2026) also drew the built walls that stand on a face as bands
    of stonework, from the OSM wall lines and their measured heights, and the ways' raised sides and surfaces
    hung over it; shown the Bock drawn so, the owner said: "which does not make sense", and: "simplify it and not

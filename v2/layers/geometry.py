@@ -248,6 +248,7 @@ def vehicle_mode(e):
 
 
 DECK_CORE_M = 1.0      # a way whose profile stands this far over the terrain is on a structure (Phase 1's rule)
+HANGS_M = 1.5          # a raised way whose middle is this far over the terrain hangs: it gets its sides, rock beside it or not
 DECK_EDGE_M = 0.1      # ... and the structure runs on until the profile is back within this of the terrain
 
 
@@ -553,6 +554,54 @@ def supports_mesh(M, st, by_id, edge_ok=lambda e: True):
                 "structures.stone")
 
 
+GUARD = {"height_m": 0.9, "thick_m": 0.3, "sunk_m": 0.6, "reach_m": 25.0, "long_m": 25.0, "least_w_m": 3.0}
+
+
+def ramp_walls(g, ground, edge_ok=lambda e: True, p=GUARD):
+    """The walls round a ramp that goes down into a tunnel (a car park's entrance): [(line (n, 2), foot, top, edge)]. One
+    stands over the mouth and one along each side where the ground beside the ramp is `sunk_m` or more over it, up to
+    height_m over that ground: a mouth that faces away from the camera is never seen, its walls and the ramp are (the
+    owner, 24 Dec 2026: "here there is an entrance to a parking"). Tunnels shorter than long_m are underpasses: the
+    way over them has its own parapets."""
+    by = {}
+    for i, e in enumerate(g["edges"]):
+        for end in ("a", "b"):
+            by.setdefault(int(e[end]), []).append((i, end))
+    out = []
+    for i, e in enumerate(g["edges"]):
+        en = np.array(e["en"], float)
+        if e["structure"] != "tunnel" or e["mode"] != "road" or not edge_ok(e) or float(e["width"]) < p["least_w_m"] \
+                or np.linalg.norm(np.diff(en, axis=0), axis=1).sum() < p["long_m"]:
+            continue
+        for end in ("a", "b"):
+            P, Z = (en, np.array(e["z"], float)) if end == "a" else (en[::-1], np.array(e["z"], float)[::-1])
+            ways = [(j, k) for j, k in by[int(e[end])] if g["edges"][j]["structure"] == "ground" and g["edges"][j]["mode"] == "road"]
+            into = (P[1] - P[0]) / max(np.linalg.norm(P[1] - P[0]), 1e-9)
+            roof = float(ground(*(P[0] + into * 3.0)[:, None])[0])
+            if len(ways) != 1 or roof - Z[0] < p["sunk_m"]:
+                continue
+            w, left = float(e["width"]) / 2 + 0.6, np.array([-into[1], into[0]])
+            line = np.array([P[0] - left * w, P[0], P[0] + left * w]) + into * 0.2
+            out.append((line, np.full(3, Z[0]), np.full(3, roof + p["height_m"]), i))
+            j, k = ways[0]
+            r = g["edges"][j]
+            Q, q = np.array(r["en"], float), np.array(r["z"], float)
+            if k == "b":
+                Q, q = Q[::-1], q[::-1]
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+            t = np.arange(0, min(s[-1], p["reach_m"]), 0.5)
+            if len(t) < 4:
+                continue
+            Q, q = np.column_stack([np.interp(t, s, Q[:, 0]), np.interp(t, s, Q[:, 1])]), np.interp(t, s, q)
+            _, lf = edge_frame(Q)
+            for side in (1, -1):
+                beside = ground(*(Q + side * lf * (w + 1.0)).T)
+                for ok, a, b in pieces(beside - q >= p["sunk_m"]):
+                    if ok and b - a >= 3:
+                        out.append(((Q + side * lf * w)[a:b + 1], q[a:b + 1], beside[a:b + 1] + p["height_m"], i))
+    return out
+
+
 def structures_mesh(scene, edge_ok=lambda e: True, thickness=1.0, parapet=1.0, masks=None, terrain=None, dense=None,
                     on_face=None):
     import shapely
@@ -586,6 +635,19 @@ def structures_mesh(scene, edge_ok=lambda e: True, thickness=1.0, parapet=1.0, m
         rail = "structures.railing" if vehicle_mode(e) or red else "structures.stone"
         strip(M, L, Lp, CLASS["parapet"], i, rail)
         strip(M, R, Rp, CLASS["parapet"], i, rail)
+    # a road the terrain has a bridge cut out from under (structures.raised): the slab and the parapets of a bridge
+    # along it, over the arches supports_mesh stands under it
+    lifted = {b["spine"]: b for b in st.get("supports", []) if b.get("raised")}
+    for i, e in enumerate(g["edges"]):
+        if e["id"] not in lifted or not edge_ok(e):
+            continue
+        b = lifted[e["id"]]
+        ln = np.array(b["line"], float)
+        A = {k: ribbon(ln[:, :2], ln[:, 2] + dz, float(b["width_m"])) for k, dz in (("low", 0.0), ("top", thickness), ("rail", thickness + parapet))}
+        for s in (0, 1):
+            strip(M, A["top"][s], A["low"][s], CLASS["structure"], i, "structures.stone")
+            strip(M, A["top"][s], A["rail"][s], CLASS["parapet"], i, "structures.stone")
+        strip(M, A["low"][0], A["low"][1], CLASS["structure"], i, "structures.stone")
     # raised approaches (deck_mask on a ground way): the abutment's sides, from the deck's edges down into the terrain
     if masks is not None and terrain is not None:
         for i, e in enumerate(dense if dense is not None else g["edges"]):
@@ -604,10 +666,25 @@ def structures_mesh(scene, edge_ok=lambda e: True, thickness=1.0, parapet=1.0, m
                     # not down a rock face (`on_face`): a way along a cliff's edge has the cliff under its side, and
                     # the cliff is drawn as rock, not as a sheet of masonry hanging from the way
                     keep = ~on_face(A[:, 0], A[:, 1]) if on_face is not None else np.ones(len(A), bool)
+                    # ... unless the way itself hangs there, its middle clear of the terrain too: no rock is under it
+                    keep |= z[i0:i1 + 1] - terrain(en[i0:i1 + 1, 0], en[i0:i1 + 1, 1]) > HANGS_M
+                    if e["id"] in lifted:                     # on arches, not between two walls
+                        r0, r1 = lifted[e["id"]]["raised"]
+                        s_ = np.asarray(e["s"], float)[i0:i1 + 1]
+                        keep &= (s_ < r0 + 0.5) | (s_ > r1 - 0.5)
                     for ok, j0, j1 in pieces(keep):
                         if ok and j1 > j0:
                             strip(M, A[j0:j1 + 1], B[j0:j1 + 1], CLASS["structure"], i, "structures.stone")
-    for vi, v in enumerate(st["viaducts"]):
+        for line, foot, top, i in ramp_walls(g, terrain, edge_ok):
+            if not shapely.contains_xy(poly, *line[len(line) // 2]):
+                continue
+            sides = [ribbon(line, z_, GUARD["thick_m"]) for z_ in (foot - 0.3, top)]
+            for s in (0, 1):
+                strip(M, sides[1][s], sides[0][s], CLASS["structure"], i, "structures.stone")
+            strip(M, sides[1][0], sides[1][1], CLASS["parapet"], i, "structures.coping")
+            for j in (0, -1):
+                M.quad(sides[0][0][j], sides[0][1][j], sides[1][1][j], sides[1][0][j], CLASS["structure"], i, "structures.stone")
+    for vi, v in enumerate(st["viaducts"] + st.get("joins", [])):
         if v.get("status") != "ok" or not v.get("deck"):
             continue
         deck = np.array(v["deck"], float)

@@ -40,7 +40,7 @@ def _chances(area):
 def graph() -> Graph:
     from v2.data.scene import buildings, entrances, facades, fronts, openings, wallphotos, photopaint, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
     from v2.data.fetch import city_trees, city_works, monuments as fetch_monuments, worship as fetch_worship
-    from v2.checks import data_checks as dc, openings_checks as oc, repo_checks as rc
+    from v2.checks import data_checks as dc, openings_checks as oc, repo_checks as rc, sense_checks as sense
     from v2.build import report
 
     S = []
@@ -166,6 +166,9 @@ def graph() -> Graph:
         Stage("check_structures", dc.check_structures, deps=("scene_structures", "scene_transport", "scene_terrain"),
               **dict(chk, raw=lambda area: [REPO / "v2/data/exceptions.json", REPO / "v2/data/structures/bridges.json"]),
               doc="viaducts: piers reach the ground, deck on the graph"),
+        Stage("check_sense", sense.check_sense, deps=("scene_transport", "scene_structures", "scene_buildings", "scene_facades", "scene_terrain"),
+              kind="check", params=_p("sense"), code=GEO + CAM + ("v2.checks.framework", "v2.data.scene.structures", "v2.layers.common"),
+              doc="anomalies: ways in the air, a viaduct through a house, houses sunk, ways buried, blank fronts"),
         Stage("check_transit", dc.check_transit, deps=("scene_transit", "scene_transport"), **chk,
               doc="trams and trains matched to rails, each direction on its own track; buses to roads"),
         Stage("check_places", dc.check_places, deps=("scene_places",), **chk, doc="places round-trip to v1 pixels"),

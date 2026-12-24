@@ -117,6 +117,11 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | **Places** | | |
 | PL1 | yes | 95th percentile round trip to v1 pixels ≤ 0.75 px |
 | PL2a | yes | Largest round trip ≤ 4 px (v1 stored whole pixels; on cliff edges half a pixel moves a ray off a cell) |
+| **Sense** ([sense.md](sense.md)) | | |
+| Z1 | yes | No road, track or path in the air |
+| Z2 | yes | No viaduct through a house |
+| Z3 | yes | No wall facing into its own house |
+| Z4-Z6 | report | Houses sunk, ways under the ground, blank street fronts: the review list |
 | **Build** | | |
 | N1, N2 | yes | No stage, stage function or module named like a fix on finished art (warp, repaint, fit_to_art, despeckle, …): brief 1 |
 | L1–L3 | yes | Ledger valid; total within the owner's cap; Phase 0 spend = 0 |

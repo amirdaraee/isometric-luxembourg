@@ -320,7 +320,7 @@ def build(ctx):
     for bi, b in enumerate(blds):
         cen = np.array(fps[bi].centroid.coords[0])
         for w in b["walls"]:
-            fr = wall_frame(w["ring"], cen)
+            fr = wall_frame(w["ring"], cen, fps[bi])
             if fr is None:
                 continue
             o, u, nrm, poly, L, z0, flat = fr

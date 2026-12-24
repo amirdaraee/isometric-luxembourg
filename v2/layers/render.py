@@ -379,6 +379,29 @@ class Renderer:
         near = ndimage.binary_dilation(zone, structure=xx * xx + yy * yy <= r * r)
         return zone, low, near, face
 
+    @cached_property
+    def town_soft(self):
+        """The faces that are built walls (cliffs.town_faces), as a smooth field on the terrain's grid."""
+        from v2.data.scene.grid import soft_mask
+        from v2.layers import cliffs
+        T = self.scene.terrain
+        step, zone = float(T["step"]), self.rock_grids[0]
+        town = np.zeros(zone.shape, bool)
+        ii, jj = np.nonzero(zone)
+        urban = self.ground_polys[1]
+        if len(ii) and not urban.is_empty:
+            shapely.prepare(urban)
+            town[ii, jj] = shapely.contains_xy(urban, float(T["e0"]) + (jj + 0.5) * step, float(T["n0"]) + (ii + 0.5) * step)
+        built = cliffs.town_faces(zone, cliffs.face_height(T["mnt"], step), town, step)
+        r = 2                                               # the soft border of the face itself lies inside it
+        return soft_mask(ndimage.binary_dilation(built, iterations=r), cliffs.ZONE["edge_m"] / step)
+
+    def town_at(self, e, n):
+        """True at world points on (or just beside) a built face."""
+        from v2.data.scene.grid import read_soft
+        gi, gj = self.hf.ij(np.asarray(e, float), np.asarray(n, float))
+        return read_soft(self.town_soft, gi, gj)
+
     def near_rock(self, e, n):
         """True at world points within cliffs.ZONE["wall_reach_m"] of a rock face (in plan): a wall there is part of
         the face and is not drawn as a wall."""
@@ -538,6 +561,10 @@ class Renderer:
             rgb[hi_] = self.rock_rgb(t["e"][hi_], t["n"][hi_], t["z"][hi_])
         if lo_.any():
             rgb[lo_] = cliffs.dry_stone(t["e"][lo_], t["n"][lo_], t["z"][lo_])
+        if rockface.any():
+            wall_ = rockface.copy()
+            wall_[rockface] = self.town_at(t["e"][rockface], t["n"][rockface])
+            rgb[wall_] = cliffs.town_wall(t["e"][wall_], t["n"][wall_], t["z"][wall_])
         # class borders: soft ink (40%), one map pixel wide, where the class changes to the right or below
         eh, ev = np.zeros(m.shape, bool), np.zeros(m.shape, bool)
         eh[:, :-1] = (k[:, :-1] != k[:, 1:]) & m[:, :-1] & m[:, 1:]

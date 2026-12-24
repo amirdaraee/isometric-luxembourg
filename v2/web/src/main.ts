@@ -153,11 +153,11 @@ async function main() {
     if (!hm || !veh || parkedFor === veh || off.has("parked")) return;
     parkedFor = veh;
     const L = idx.light, o = idx.camera.origin_en, { A, B } = hm;
-    veh.setParking((le, ln) => {
+    veh.setParking((le, ln, z) => {
       const i = Math.floor((le + o[0] - L.e0) / L.step), j = Math.floor((ln + o[1] - L.n0) / L.step);
       if (i < 0 || j < 0 || i >= L.width || j >= L.height) return true;
       const k = (j * L.width + i) * 4;
-      return A[k + 2] > 0 || B[k + 1] > 0;
+      return A[k + 2] > 0 || B[k + 1] > 0 || Math.abs(L.zbase + (A[k] + A[k + 1] * 256) / 100 - z) > 0.7;
     });
     hooks.parked = veh.parked.length;
     dirty = true;

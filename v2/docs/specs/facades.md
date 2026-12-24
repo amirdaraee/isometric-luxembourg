@@ -7,7 +7,9 @@ drawn windows (A), the material windows (B), the line score of painted windows (
 
 **Rule** (code: `v2/data/scene/facades.py`):
 1. **Wall frame.** u runs along the wall's base (left to right seen from outside), v up from the wall's lowest
-   point; the outward normal points away from the footprint's centre. The wall's outline in (u, v) is its polygon.
+   point; the outward normal points to the side outside the footprint, and only where
+   that does not tell, away from its centre (by the centre alone, 773 of the test area's walls, those of wings and inner
+   corners, had their windows drawn inside the house; check Z3). The wall's outline in (u, v) is its polygon.
 2. **No windows** on walls shorter than 2.2 m, lower than 2.4 m, not planar (> 0.5 m off their plane), or **party
    walls**: another building's wall within 0.4 m, facing the other way, overlapping ≥ 50% of the shorter one.
 3. **Floors.** Eave height H = the lowest top of the outline along the wall (a gable rises above it).

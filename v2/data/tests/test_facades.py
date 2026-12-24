@@ -552,3 +552,18 @@ def test_a_fortification_keeps_none_of_the_house_rules_openings():
     # the Three Towers Gate, both of its buildings, is entered so
     real = load_styles()["buildings"]
     assert sum(1 for v in real.values() if v.get("kind") == "fortification" and "Three Towers Gate" in v["name"]) == 2
+
+
+def test_a_wall_of_a_wing_faces_out_though_the_buildings_middle_is_behind_it():
+    """The low wing beside the Hotel de Ville (24 Dec 2026): its south wall faced its own house."""
+    from shapely.geometry import Polygon
+
+    from v2.data.scene.frames import turned
+    fp = Polygon([(0, 0), (20, 0), (20, 25), (45, 25), (45, 29), (0, 29)])          # a house, and a thin wing to the east
+    cen = np.array(fp.centroid.coords[0])
+    south = [[20, 25, 300], [45, 25, 300], [45, 25, 309], [20, 25, 309]]
+    north = [[0, 29, 300], [45, 29, 300], [45, 29, 309], [0, 29, 309]]
+    fr = wall_frame(south, cen, fp)
+    assert np.allclose(fr[2], (0, -1), atol=1e-6) and np.allclose(fr[1], (1, 0), atol=1e-6)
+    assert wall_frame(south, cen)[2][1] > 0.99 and turned(south, cen, fp)
+    assert np.allclose(wall_frame(north, cen, fp)[2], (0, 1), atol=1e-6) and not turned(north, cen, fp)

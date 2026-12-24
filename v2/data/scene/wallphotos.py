@@ -35,7 +35,7 @@ from PIL import Image, ImageDraw
 
 from v2.config import raw_dir
 from v2.data.scene.buildings import BATI, BLDG, GML, footprints, load, ring_pts
-from v2.data.scene.frames import wall_frame
+from v2.data.scene.frames import turned, wall_frame
 
 APP = "{http://www.opengis.net/citygml/appearance/2.0}"
 
@@ -158,7 +158,7 @@ def per_building(blds, zip_path, p, log=print, ppm=None):
             if hit is None or hit[0] not in tex:
                 continue
             n_photo += 1
-            fr = wall_frame(b["walls"][k]["ring"], cen)
+            fr = wall_frame(b["walls"][k]["ring"], cen, fps[bi])
             if fr is None or fr[4] < p["min_len_m"] or fr[6] > 0.5:
                 continue
             op = openness(fr, tree, fps, bi, p)
@@ -178,6 +178,7 @@ def build(ctx):
     folder = ctx.out / "walls"
     folder.mkdir(parents=True, exist_ok=True)
     meta = {}
+    fps = dict(zip((b["id"] for b in blds), footprints(blds)))
     for b, items, _, _ in per_building(blds, raw_dir() / BATI, p, ctx.log):
         if b["footprint_m2"] < p["min_m2"] or b["height"] < p["min_building_m"]:
             continue
@@ -189,12 +190,18 @@ def build(ctx):
             Image.fromarray(a).save(folder / f"{name}.png")
             meta[name] = {"building": b["id"], "wall": b["walls"][k]["id"], "k": k, "L": round(float(L), 3),
                           "H": round(img.shape[0] / p["ppm"], 3), "open": round(float(op), 3), "ppm": p["ppm"]}
+            fp = fps[b["id"]]
+            if turned(b["walls"][k]["ring"], np.array(fp.centroid.coords[0]), fp):
+                meta[name]["turned"] = True                  # its photo is the mirror of the one before 24 Dec 2026
     ctx.write_json("walls.json", meta)
     ctx.log(f"{len(meta)} wall photos of {len({m['building'] for m in meta.values()})} buildings")
     if reuse(ctx, p, meta):
         return {"walls": len(meta), "buildings": len({m["building"] for m in meta.values()}), "reused": True}
+    known = reuse(ctx, p, meta, least=0.5, part=True) or {}     # the detector looks only at the walls it has not seen
+    todo = [n for n in meta if n not in known]
+    had = {k: v for k, v in np.load(ctx.out / "vectors.npz").items()} if known else None
     # the detector, in its own environment (torch and transformers; the model from the local cache)
-    spec = ctx.write_json("detect.json", {"folder": str(folder), "names": list(meta), "queries": p["queries"],
+    spec = ctx.write_json("detect.json", {"folder": str(folder), "names": todo, "queries": p["queries"],
                                           "threshold": p["threshold"], "min_side_px": int(p["crop_min_m"] * p["ppm"]),
                                           "out": str(ctx.out / "raw.json"), "vectors": str(ctx.out / "vectors.npz")})
     cmd = ["uv", "run", "--offline", "--no-project", "--with", "torch", "--with", "transformers", "--with", "pillow",
@@ -213,21 +220,27 @@ def build(ctx):
     for f in ("detect.json",):
         (ctx.out / f).unlink()
     raw = json.loads((ctx.out / "raw.json").read_text())
-    boxes = {}
-    for name, m in meta.items():
+    boxes = dict(known)
+    for name in todo:
+        m = meta[name]
         H, s = m["H"], 1.0 / m["ppm"]
         boxes[name] = [[round(x0 * s, 3), round(H - y1 * s, 3), round(x1 * s, 3), round(H - y0 * s, 3), round(sc, 3), int(lb)]
                        for x0, y0, x1, y1, sc, lb in raw["boxes"].get(name, [])]
+    boxes = {n: boxes[n] for n in meta}
     ctx.write_json("boxes.json", boxes)
+    if had:
+        new = np.load(ctx.out / "vectors.npz")
+        np.savez_compressed(ctx.out / "vectors.npz", **{k: np.concatenate([had[k], new[k]]) for k in had})
     (ctx.out / "raw.json").unlink()
     return {"walls": len(meta), "buildings": len({m["building"] for m in meta.values()}),
             "boxes": sum(len(v) for v in boxes.values()), "walls_with_boxes": sum(1 for v in boxes.values() if v),
             "seconds": raw["seconds"], "device": raw["device"]}
 
 
-def reuse(ctx, p, meta, least=1.0) -> bool:
+def reuse(ctx, p, meta, least=1.0, part=False):
     """The detector's boxes and vectors for these walls from a build of any area that has them all (or the share `least` of them), made with the same
-    parameters from the same photos (the centre holds every wall of a smaller area in it). False where none has."""
+    parameters from the same photos (the centre holds every wall of a smaller area in it). False where none has.
+    `part`: the boxes of the walls it has, {name: boxes}, and only those walls' vectors."""
     from v2.config import v2_data
     for m in sorted(v2_data().glob("*/scene_wall_photos/*/manifest.json")):
         d = json.loads(m.read_text())
@@ -238,8 +251,8 @@ def reuse(ctx, p, meta, least=1.0) -> bool:
                for r in d["raw"]):
             continue
         walls, boxes, _ = load_photos(f)
-        at = {(w["building"], w["wall"], w["k"], w["L"], w["H"]): n for n, w in walls.items()}
-        src = {n: at.get((w["building"], w["wall"], w["k"], w["L"], w["H"])) for n, w in meta.items()}
+        at = {(w["building"], w["wall"], w["k"], w["L"], w["H"], w.get("turned", False)): n for n, w in walls.items()}
+        src = {n: at.get((w["building"], w["wall"], w["k"], w["L"], w["H"], w.get("turned", False))) for n, w in meta.items()}
         have = sum(v is not None for v in src.values())
         if have < least * len(src):
             continue
@@ -249,6 +262,9 @@ def reuse(ctx, p, meta, least=1.0) -> bool:
         keep = [n for n, o in src.items() if o in row]
         idx = np.array([row[src[n]] for n in keep], int)
         np.savez_compressed(ctx.out / "vectors.npz", **{k: (np.array(keep) if k == "names" else z[k][idx]) for k in z.files})
+        if part:
+            ctx.log(f"the detector has seen {have} of {len(src)} walls: {f.parent.parent.name}/{f.name}")
+            return {n: boxes.get(o, []) for n, o in src.items() if o}
         ctx.log(f"the detector's findings for {have} of {len(src)} walls taken from {f.parent.parent.name}/{f.name}")
         return True
     return False

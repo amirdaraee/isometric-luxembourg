@@ -113,7 +113,7 @@ def survey(blds, zip_path, p, palette, log=print, keep=None):
             if hit is None or hit[0] not in tex:
                 continue
             counts["with_photo"] += 1
-            fr = wall_frame(b["walls"][k]["ring"], cen)
+            fr = wall_frame(b["walls"][k]["ring"], cen, fps[bi])
             if fr is None or fr[4] < p["min_len_m"] or fr[6] > 0.5:
                 continue
             op = openness(fr, tree, fps, bi, p)

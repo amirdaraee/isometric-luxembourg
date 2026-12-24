@@ -11,11 +11,9 @@ Run by photopaint.py in v1's environment (moderngl and OpenCV): python photo_pai
    most common of the pixels the map sees) is brought to the building's best lit plane of its kind, by a gain within bounds, so
    the map's own sun does the lighting.
 3. Trees and cars in front of a wall. Green on a wall is not the wall: it takes the wall's body colour.
-4. Clean surfaces (shapes). A plane is one flat colour, its body's. What differs enough and is large enough to be a
-   thing (a rooflight, a glass or a zinc part, a terrace, a stone ground floor) is one flat shape on it, its outline
-   drawn straight, its colour its own median. Stains, specks and the photo's grain are gone (the owner, 23 Dec 2026, of
-   the smoothed photo: "too much like a photo").
-   Walls keep none: their windows are drawn (drawn.py), and a photo's own beside them read as grey patches.
+4. Clean surfaces (settle). A plane is one flat colour, a building's roof one colour a material. Until 24 Dec 2026 what
+   differed on a roof and was large enough was kept as a flat shape: most were stains, shade and chimneys.
+5. The art's colours (art_colour): each is drawn towards the nearest of a palette chosen for the city.
 """
 import json
 import math
@@ -254,7 +252,6 @@ def main():
     texs = v1.Textures(ctx, names)
 
     plane = planes_of(T[..., :3], n, area, bld, upright)
-    axes_ = plane_axes(T[..., :3], n, area, plane, ax, mpp)
     gain, flat = np.ones((len(T), 3)), np.zeros((len(T), 3))
     o = np.lexsort((plane, tex))
     T, tex, gain, flat, upright, plane = T[o], tex[o], gain[o], flat[o], upright[o], plane[o]
@@ -315,7 +312,7 @@ def main():
             a.release()
         return paint, depth, planes, walls
 
-    paint, depth, planes, walls = draw(ax, fr, W, H, ss)
+    _, depth, planes, walls = draw(ax, fr, W, H, ss)
     nrm = np.zeros((int(plane.max()) + 1, 3))
     np.add.at(nrm, plane, (n * area[:, None])[o])
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-9)[:, None]
@@ -323,50 +320,24 @@ def main():
     body = body_colours(*seen4, plane, bld[o], upright, nrm, p)
     ups = np.zeros(len(nrm), bool)
     ups[plane[upright]] = True
+    size = np.bincount(seen4[1].ravel(), minlength=len(nrm) + 1)[1:]
+    groups = {}
+    for i in np.unique(plane, return_index=True)[1]:
+        groups.setdefault((int(bld[o][i]), bool(upright[i])), []).append(int(plane[i]))
     ways = by_direction(body, nrm, np.bincount(seen4[1].ravel(), minlength=len(nrm) + 1)[1:], ups, p)
+    settle(body, size, groups, (np.array(p["wall_tone"]), np.array(p["roof_tone"])), p["settle"])
     n = int(plane.max()) + 1
-    B_, G_ = np.zeros((n + 1, 3), np.float32), np.ones((n + 1, 3), np.float32)
-    for k, (c, r) in body.items():
-        B_[k + 1], G_[k + 1] = np.asarray(c) * 255, r
+    B_ = np.zeros((n + 1, 3), np.float32)
+    for k, (c, _) in body.items():
+        B_[k + 1] = np.asarray(c) * 255
     bodyim = B_[planes]
-    seen = planes > 0
-    paint = np.clip(paint * G_[planes], 0, 255)
-    paint = brush(paint, np.concatenate([bodyim, np.where(walls, 255, 0)[..., None]], axis=2), seen, p)
-    clean, kept = shapes(paint, bodyim[..., :3], planes, walls, axes_, p)
-    tone = np.where(walls[..., None], np.array(p["wall_tone"], np.float32), np.array(p["roof_tone"], np.float32))
-    for name, im in (("paint", clean), ("body", bodyim[..., :3])):
-        cv2.imwrite(str(out / f"{name}.png"), np.clip(im * tone, 0, 255).astype(np.uint8)[:, :, ::-1])
+    tint = np.where(walls[..., None], np.array(p["wall_tone"], np.float32), np.array(p["roof_tone"], np.float32))
+    for name in ("paint", "body"):
+        cv2.imwrite(str(out / f"{name}.png"), np.clip(np.round(bodyim * tint), 0, 255).astype(np.uint8)[:, :, ::-1])
     np.save(out / "depth.npy", depth)
-    print(json.dumps({"planes": len(body), "buildings": len(np.unique(bld)), "triangles": len(T), "shapes": kept, "walls_by_direction": ways}))
-
-
-def brush(col, bd, on, p):
-    """Rules 3 and 4 on one block: (H, W, 3) 0..255 float -> uint8."""
-    b = bd[..., :3].astype(np.float32)
-    wall = bd[..., 3] > 200
-    c = np.clip(col, 0, 255).astype(np.float32)
-    r, g, bl = c[..., 0], c[..., 1], c[..., 2]
-    away = np.abs(c - b).max(-1)
-    green = (wall & on & (g > r * 1.01) & (g > bl * 1.2) & (away > 14)).astype(np.uint8)
-    green = cv2.morphologyEx(green, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    round_ = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))      # noqa: E731
-    green = cv2.morphologyEx(green, cv2.MORPH_CLOSE, round_(17))
-    _, part, stats, _ = cv2.connectedComponentsWithStats(green)
-    green = (green > 0) & (stats[part, cv2.CC_STAT_AREA] >= p["tree_px"])        # a tree, not a green-tinted pane
-    green = cv2.dilate(green.astype(np.uint8), round_(9)) * wall
-    # a shadow the photo holds on a roof: dark, bluer than the roof, and wider than a rooflight
-    l, lb = c.mean(-1), b.mean(-1)
-    shade = (~wall & on & (l < lb * 0.72) & (bl > r * 1.12)).astype(np.uint8)
-    shade = cv2.morphologyEx(shade, cv2.MORPH_OPEN, round_(p["shadow_px"]))
-    # what is left of its blue at the edges, and its slivers: a dark teal no roof has
-    teal = (~wall & on & (l < lb * 0.85) & (bl > r * 1.35) & (g > r * 1.25)).astype(np.uint8)
-    shade = cv2.dilate(np.maximum(shade, teal), round_(7)) * (~wall)
-    c = np.where(shade[..., None] > 0, b, c)
-    c = np.where(green[..., None] > 0, b, c)
-    x = np.where(on[..., None], c, b).astype(np.uint8)
-    for _ in range(p["smooth"]):
-        x = cv2.bilateralFilter(x, 7, p["smooth_tone"], 3)
-    return cv2.pyrMeanShiftFiltering(x, 4, p["patch_tone"], maxLevel=0)
+    many = [len({tuple(np.round(body[k][0], 3)) for k in ks if k in body}) for (_, wall), ks in groups.items() if not wall]
+    print(json.dumps({"planes": len(body), "buildings": len(np.unique(bld)), "triangles": len(T),
+                      "roof_colours": np.bincount(many).tolist(), "walls_by_direction": ways}))
 
 
 def planes_of(P, n, area, bld, upright):
@@ -391,84 +362,89 @@ def planes_of(P, n, area, bld, upright):
     return out
 
 
-def plane_axes(P, n, area, plane, ax, mpp):
-    """{surface: (2, 2)}: its level direction and the one up its slope, as they lie in the picture (px a metre)."""
-    out = {}
-    first = np.unique(plane, return_index=True)[1]
-    big = {}
-    for i in np.argsort(area):
-        big[plane[i]] = i
-    for i in first:
-        k = plane[i]
-        i = big[k]
-        h = np.array([-n[i][1], n[i][0], 0.0])
-        if np.linalg.norm(h) < 0.12:                    # a flat roof has no slope: its longest edge gives the direction
-            e = P[i][[1, 2, 0]] - P[i]
-            h = e[np.argmax(np.linalg.norm(e, axis=1))] * [1, 1, 0]
-        h = h / max(np.linalg.norm(h), 1e-9)
-        g = np.cross(n[i], h)
-        out[int(k)] = np.array([[v[0] * ax[0] + v[1] * ax[1], -((v[0] * ax[2] + v[1] * ax[3]) * 0.5 + v[2] * 0.8660254)]
-                                for v in (h, g)]) / mpp
-    return out
+def material(c, share, p):
+    """What a roof's colour says it is made of: "tile" (red or orange), "copper" (green), "sand" (a paved or gravelled
+    terrace) or "grey" (slate, zinc, glass, felt). A
+    faint warm or green cast is a stain or moss in the photo unless most of the roof has it."""
+    r, g, b = c
+    most = share > p["cast_share"]
+    if r - g > p["tile"][int(most)] and r - b > p["tile"][int(most)]:      # sand and gravel are as yellow as red: not tile
+        return "tile"
+    if most and r - b > p["sand"]:
+        return "sand"
+    if g - r > (p["copper"][1] if most else p["copper"][0]) and g >= b:
+        return "copper"
+    return "grey"
 
 
-def shapes(col, body, planes, walls, axes_, p):
-    """Rule 4 on the whole picture: (clean, how many shapes)."""
-    c, b = col.astype(np.float32), body.astype(np.float32)
-    on = planes > 0
-    l, lb = c.mean(-1), b.mean(-1)
-    hue = np.abs((c - l[..., None]) - (b - lb[..., None])).max(-1)
-    k = p["shape_roof"]
-    kinds = ((l < lb - k), (l > lb + k), (hue > p["shape_hue"]) & (np.abs(l - lb) <= k))
-    # a plane's edge parts the shapes of two planes
-    edge = np.zeros_like(on)
-    edge[:, 1:] |= planes[:, 1:] != planes[:, :-1]
-    edge[1:] |= planes[1:] != planes[:-1]
-    clean, kept = b.copy(), 0
-    o = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (p["shape_open"], p["shape_open"]))
-    roof = on & ~edge & ~walls
-    for m0 in kinds:
-        m = (m0 & roof).astype(np.uint8)
-        m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, o), cv2.MORPH_CLOSE, o)
-        n, lab, st, _ = cv2.connectedComponentsWithStats((m & roof).astype(np.uint8), connectivity=4)
-        for i in range(1, n):
-            x, y, w, h, a = st[i]
-            if a < p["shape_min_px"]:
-                continue
-            x0, y0 = max(x - 6, 0), max(y - 6, 0)
-            sl = (slice(y0, y + h + 6), slice(x0, x + w + 6))
-            me = lab[sl] == i
-            pid = np.bincount(planes[sl][me]).argmax()
-            A = axes_[int(pid) - 1]
-            yy, xx = np.nonzero(me)
-            pts = np.column_stack([xx, yy]).astype(float)
-            poly = None
-            if abs(np.linalg.det(A)) > 1.0:
-                q = pts @ np.linalg.inv(A)               # metres along the surface's level and up its slope
-                lo, hi = np.percentile(q, [4, 96], axis=0)
-                ext = (hi - lo) / 0.92
-                fill = a / max(ext[0] * ext[1] * abs(np.linalg.det(A)), 1)
-                if fill > p["shape_fill"]:
-                    mid = (lo + hi) / 2
-                    e = ext * min(1.0, math.sqrt(fill)) / 2
-                    poly = [np.array([(mid + e * np.array(t)) @ A for t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]).round()
-                            .astype(np.int32).reshape(-1, 1, 2)]
-            if poly is None:
-                hull = cv2.convexHull(np.column_stack([xx, yy]).astype(np.int32))
-                if a < p["shape_odd_px"] or a < 0.86 * max(cv2.contourArea(hull), 1):
-                    continue                             # a stain, or the picture of a spire that stood in front
-                cs, _ = cv2.findContours(me.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
-                poly = [cv2.approxPolyDP(r, p["shape_straight"], True) for r in cs if len(r) > 8]
-                poly = [r for r in poly if len(r) >= 3]
-            if not poly:
-                continue
-            f = np.zeros(me.shape, np.uint8)
-            cv2.fillPoly(f, poly, 1)
-            f = (f > 0) & (planes[sl] == pid)
-            # never darker than half its surface: deeper is a gap in the photo, and reads as a hole
-            clean[sl][f] = np.maximum(np.median(c[sl][me], axis=0), 0.5 * np.median(b[sl][me], axis=0))
-            kept += 1
-    return clean, kept
+def settle(body, size, groups, tone, p):
+    """Rule 5: one colour a material. In place on {surface: (colour, gain)}: a building's walls that are nearly one
+    colour are one colour, and its roofs are one colour a material (`material`; two greys only where both are large and
+    far apart, a slate roof with a zinc one). Then the art's colours (`art_colour`). `groups`: {(building, wall?):
+    surfaces}. The owner, 24 Dec 2026: "the patch of colours in the roof should not happen, roofs are mostly single colour"."""
+    for (_, wall), ks in groups.items():
+        ks = sorted((k for k in ks if k in body), key=lambda k: -size[k])
+        tot = max(sum(size[k] for k in ks), 1)
+        col = {k: np.clip(np.asarray(body[k][0], float), 0, 1) for k in ks}
+        kinds = {}
+        if wall:
+            kinds["wall"] = ks
+        else:
+            warm = {m: sum(size[k] for k in ks if material(col[k], 1, p) == m) / tot for m in ("tile", "copper", "sand")}
+            for k in ks:
+                m = material(col[k], 0, p)
+                if m == "grey" and (n := material(col[k], 1, p)) != "grey" and warm[n] > p["cast_share"]:
+                    m = n
+                kinds.setdefault(m, []).append(k)
+        for m, g in kinds.items():
+            left = list(g)
+            made = []                                        # (its surfaces, its colour), the largest first
+            while left:
+                c0 = col[left[0]]
+                near = [k for k in left if np.abs(col[k] - c0).max() < p["one_wall" if wall else "one_roof"]]
+                made.append((near, np.average([col[k] for k in near], axis=0, weights=[size[k] + 1 for k in near])))
+                left = [k for k in left if k not in near]
+            first = made[0]
+            for near, c in made:
+                px = sum(size[k] for k in near)
+                # shade and stains darken: a large part much paler than the roof is a thing of its own (a glass roof)
+                pale = px > p["pale_px"] and c.mean() - first[1].mean() > p["pale"]
+                small = px < p["second_share"] * tot and not pale
+                if not wall and near is not first[0] and small:
+                    c = first[1]                             # a patch: the roof's own colour
+                c = c * tone[0 if wall else 1]
+                c = grey_roof(c, p["art"]) if m == "grey" else art_colour(c, p["art"]["walls" if wall else m], p["art"])
+                for k in near:
+                    body[k] = (c / tone[0 if wall else 1], body[k][1])
+
+
+def grey_roof(c, p):
+    """A slate, zinc or glass roof: its hue on the photo is the sky's and the haze's (r - b of the sample's roofs: -0.04
+    to 0.11, slate or not), so how light it is says which it is, on one ramp from dark slate to pale glass."""
+    c, R = np.asarray(c, float), np.asarray(p["greys"], float) / 255
+    L, l = R.mean(1), float(np.clip(c.mean(), R[0].mean(), R[-1].mean()))
+    s = np.array([np.interp(l, L, R[:, i]) for i in range(3)])
+    return np.clip(s + p["own_grey"] * ((c - c.mean()) - (s - s.mean())), 0, 1)
+
+
+def art_colour(c, swatches, p):
+    """A photo's colour as the art has it: drawn towards the nearest of a few colours chosen for the city (params
+    photo_paint.settle.art: its creams, ochres, roses, sandstone; its slates, zinc, copper, tile), the more so the nearer its own
+    hue is; how light it is stays mostly its own. So a yellow house is that yellow's best self, and a street holds together."""
+    c, S = np.asarray(c, float), np.asarray(swatches, float) / 255
+    # what the air between took from it: a coloured house gets it back in full, stone and white render stay pale
+    c = c.mean() + np.interp(np.ptp(c), p["fuller_from"], p["fuller"]) * (c - c.mean())
+    l, L = c.mean(), S.mean(1)
+    if c[1] - c[0] < p["green_from"]:                       # a yellow house is no green one: lime is nobody's colour here
+        green = (S[:, 1] > S[:, 0]) & (S[:, 1] > S[:, 2])
+        S = S if green.all() else S[~green]
+        L = S.mean(1)
+        c = np.array([max(c[0], c[1] + 0.02 * (np.ptp(c) > 0.1)), c[1], c[2]]) if c[2] < c[1] else c
+    d = np.hypot(p["light_weight"] * (L - l), np.linalg.norm((S - L[:, None]) - (c - l), axis=1))
+    s = S[int(np.argmin(d))]
+    hue = (1 - p["pull"]) * (c - l) + p["pull"] * (s - s.mean())
+    light = (1 - p["pull_light"]) * l + p["pull_light"] * s.mean()
+    return np.clip(light + hue, 0, 1)
 
 
 if __name__ == "__main__":

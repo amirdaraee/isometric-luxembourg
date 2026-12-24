@@ -13,7 +13,8 @@ is on a list.
 - `v2/data/scene/front_reader_net.py`: the network: its teaching, and its look at a wall. It needs torch and transformers, so it
   runs in a Python of its own (`V2_TORCH_PYTHON`, or one found in uv's cache); without one the build stops.
 - `v2/data/scene/front_reader.py`: from the chances to a front's openings, its sureness, its score.
-- `v2/data/scene/openings.py`: stage `scene_wall_chances`, the look at every wall (slow, so kept apart); stage
+- `v2/data/scene/openings.py`: stage `scene_wall_chances`, the look at every wall (slow, so kept apart; a wall
+  read before, by the same reader from the same photo, is taken from that build); stage
   `scene_openings`, one record for every wall.
 - `v2/data/scene/drawn.py`: the survey first; then what the reader is sure of; then the older detector's boxes.
 - `v2/checks/openings_checks.py`, stage `check_openings`: the guard rails.

@@ -285,6 +285,7 @@ def apply(walls, photos, p, openings=(), ground=None) -> dict:
         if e is not None:
             used.add(key)
             w["surveyed"] = True
+            w["party"] = False                              # its photo shows it: whatever stands on its line is lower
             flights = [{k: row[k] for k in ("u", "w", "top", "n", "tread")} for row in e["rows"] if row["kind"] == "steps"]
             if flights:
                 w["steps"] = flights
