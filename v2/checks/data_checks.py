@@ -192,8 +192,11 @@ def check_facades(ctx):
     import copy
     from v2.data.scene.facades import on_ground
     from v2.data.scene.grid import Grid
-    left = on_ground(copy.deepcopy([w for w in walls if not w.get("dormer")]),
-                     Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt"), p["on_ground"])
+    ground = (Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt"), p["on_ground"])
+    left = on_ground(copy.deepcopy([w for w in walls if not w.get("dormer") and not w.get("surveyed")]), *ground)
+    # a front read by eye has its doors where they are seen: over steps, which the ground model does not have
+    r.info("F30c", "openings of surveyed fronts over ground that lies lower (steps not drawn, or a dip in the ground model)",
+           on_ground(copy.deepcopy([w for w in walls if w.get("surveyed")]), *ground))
     r.at_most("F30", "windows the ground mostly covers, doors and shop fronts hanging or opening onto a drop", sum(left.values()), 0, [left])
     fm = json.loads((ctx.dep("scene_facades") / "manifest.json").read_text())["summary"]
     r.info("F30b", "openings left out for the ground (windows, doors, shop fronts)", fm.get("left_out_for_the_ground"))
@@ -259,7 +262,7 @@ def check_facades(ctx):
     for w in walls:
         by_b.setdefault(w["building"], []).append(w)
     bmap = {b["id"]: b for b in blds}
-    missing, forts = [], []
+    missing, forts, by_eye = [], [], []
     for bid, ws in by_b.items():
         b = bmap.get(bid)
         if b is None or b["height"] < p["min_wall_height_m"] or b["footprint_m2"] < p["door_min_footprint_m2"]:
@@ -270,10 +273,15 @@ def check_facades(ctx):
         # nor has a fortification the house rule's door (facades.fortify, rule 36): a tower of a gate has none to the street
         if sw and all(w.get("no_windows") == "fortification" for w in sw):
             forts.append(bid)
+        # nor a house whose street front was read by eye (drawn.py rule 1): it has what was seen, a shop's glass door or
+        # a foot no photo shows; F8c lists them
+        elif sw and not any(w["doors"] for w in sw) and any(w.get("surveyed") for w in sw):
+            by_eye.append(bid)
         elif sw and not any(w["doors"] or w.get("gates") or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
             missing.append(bid)
     r.at_most("F8", "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b; a gateway is a way in)", len(missing), 0, missing)
     r.info("F8b", "fortifications on a street, drawn without the house rule's door (rule 36)", forts)
+    r.info("F8c", "houses whose street front was surveyed by eye and shows no door of its own", by_eye)
     # F37: a gateway (facades.gateway) lies within its wall, and no opening of the wall touches it
     gw = p["gateway"]
     bad_gate, n_gate = [], 0

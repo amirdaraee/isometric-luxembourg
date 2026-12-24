@@ -35,12 +35,16 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
 5. *Clean surfaces* (the owner, 23 Dec 2026, of the first sample, which kept a smoothed photo: a mixture of "closer,
    refine first" and "too much like a photo"): a surface is one flat colour. What differs enough and is large enough to be a thing
    (a rooflight, a glass or zinc part, a terrace) is one flat shape on it: a true rectangle along the surface's level
-   and slope where it nearly fills one, else, if large and not ragged, its outline straightened. On a wall only
-   window-like rectangles darker than the wall stay, in the wall's own hue (the photo's was a reflection's: orange, teal
-   and purple squares stood on the palace), and none that is most of it. A wall of few pixels takes mostly its building's colour. The rest, stains, specks, trees, a spire that stood in front, is gone.
+   and slope where it nearly fills one, else, if large and not ragged, its outline straightened. A wall
+   keeps none: its windows are drawn, and the photo's own read as grey patches beside them. A wall of few pixels takes mostly its building's colour. The rest, stains, specks, trees, a spire that stood in front, is gone.
+6. *What the model calls a roof is one*, however steep: a spire's sides are slate, not a wall (they had come out blue,
+   beige and green). A steep part paler or browner than the house's other roofs takes their colour (`spires`).
+7. *A stray wall* (`strays`): dark (`stray_dark`) in a light house, or blue or green on one that is neither, is a photo
+   of a shade, a tree or a reflection, and takes the house's colour; not brick or sandstone, not a house dark towards two
+   sides of the sun, and not where such walls are more than `stray_most` of it.
 
 **The layer** (`render._painted`): a building's pixel takes the paint where the photo's surface is the one drawn
-(within `same_m`), else the drawn material. A wall with drawn openings takes its plain colour, without shapes. On a
+(within `same_m`), else the drawn material. On a
 plain roof the drawn courses of the slates show (`slates`). Ink inside a building is lighter (`ink`).
 
 **The openings** (`v2/data/scene/drawn.py`): 1. a surveyed wall (`v2/data/structures/fronts_drawn.json`: rows of windows,
@@ -49,7 +53,10 @@ arches, shops and doors, and plain fields such as cornices and corner stones, re
 marked `guess` (the owner, 23 Dec 2026, of walls whose photo shows a roof, a tree or the road: "typical windows, marked"):
 `reader`, the front reader's own boxes from a sureness of 0.60 up; `house`, the rows and window size of the building's
 known walls; `rule`, the facade rule's. A known opening is never mixed with a guessed window (check O9; O10 counts
-them), a party wall stays bare, and the rule's doors and shop fronts stay as guesses where nothing known is in the way. Dormers, churches and described landmarks keep theirs. An entry
+them), a party wall stays bare, and the rule's doors and shop fronts stay as guesses where nothing known is in the way.
+4. A house the facade rule gave a door has one (check F8): where known openings took its place, the opening seen down to
+the ground is the door, else a clear place gets one, a guessed window or part of a guessed shop front giving way; with
+no room at all, the lowest opening read is it. All are marked `guess`. Dormers, churches and described landmarks keep theirs. An entry
 says under `unseen` what no photo shows and is drawn plain. A wall in several flat pieces has an entry a piece,
 known by length, height and where it starts (`at`).
 

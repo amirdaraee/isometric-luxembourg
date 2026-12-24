@@ -45,7 +45,7 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | F5 | yes | Floor count fits the eave height |
 | F6 | yes | ≥ 90% of buildings ≥ 5 m tall and ≥ 40 m² have a window |
 | F7 | report | Walls, with windows, party walls, windows |
-| F8 | yes | Every building with a street-facing wall has a door on one (a street-facing wall that took none for want of ground counts) |
+| F8 | yes | Every building with a street-facing wall has a door on one (a street-facing wall that took none for want of ground counts; a front surveyed by eye has what was seen, F8c lists those without a door) |
 | F9 | yes | No door or shop front on a party (shared) wall |
 | F10 | yes | Shop fronts only on the ground floor |
 | F11 | yes | Doors and shop fronts inside their wall outline |
@@ -63,7 +63,7 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | F23 | yes | Buttresses are upright strips of the rule's width with one top line per wall, inside the outline, 0.4 m clear of every opening, never on a tower |
 | F24 | yes | No church wall's normal points into the building's footprint (where the footprint tells the side) |
 | F25 | report | Per place of worship: how the entrance front was told, portal, rose, windows by kind, tower walls, buttresses; the exceptions list |
-| F30 | yes | No window the ground mostly covers, no door or shop front hanging or opening onto a drop (facades.md rule 36) |
+| F30 | yes | No window the ground mostly covers, no door or shop front hanging or opening onto a drop (facades.md rule 36); on a front surveyed by eye it is reported as F30c |
 | F37 | yes | A gateway lies within its wall and no opening of the wall touches it (facades.md rule 37); F37b reports their number |
 | F30b | report | Openings left out or not placed for the ground (windows, doors, shop fronts) |
 | **Trees** | | |

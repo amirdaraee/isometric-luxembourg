@@ -51,14 +51,26 @@ def test_paint_that_holds_the_photos_light_stops_the_build():
         photopaint.even([[200, 0.8], [200, 0.55]], P)
 
 
-def test_a_window_like_shape_has_its_walls_hue_and_none_is_lighter():
-    wall = np.array([230, 215, 190], np.float32)
-    body = np.tile(wall, (200, 200, 1))
+def test_one_dark_or_blue_wall_of_a_light_house_takes_its_colour():
+    lit = (0.85, 0.8, 0.72)
+    for odd in ((0.36, 0.32, 0.21), (0.42, 0.52, 0.62), (0.28, 0.33, 0.35)):
+        c = colours([(S, lit), (W, lit), (N, lit), (S, odd)])
+        assert np.abs(c[3] - lit).max() < 0.12, odd
+
+
+def test_a_shape_is_kept_on_a_roof_and_never_on_a_wall():
+    body = np.tile(np.array([130, 130, 140], np.float32), (200, 200, 1))
     col = body.copy()
-    col[40:70, 40:60] = (60, 120, 130)                   # a teal reflection
-    col[40:70, 120:140] = (255, 255, 250)                # a sunlit patch
+    col[40:70, 40:60] = (60, 90, 110)
     on = np.ones((200, 200), np.int32)
-    clean, _, kept = gl.shapes(col, body, on, on > 0, [np.array([[16.0, 0], [0, -16.0]])], P)
-    seen = clean[55, 50]
-    assert kept == 1 and np.allclose(clean[55, 130], wall)
-    assert seen.mean() < wall.mean() - 20 and np.allclose(seen / seen.mean(), wall / wall.mean(), atol=0.02)
+    for wall, n in ((False, 1), (True, 0)):
+        clean, kept = gl.shapes(col, body, on, np.full(on.shape, wall), [np.array([[16.0, 0], [0, -16.0]])], P)
+        assert kept == n and np.allclose(clean[55, 50], body[0, 0]) == wall
+
+
+def test_a_spire_takes_the_roofs_colour_unless_it_is_dark_or_green():
+    slate = np.array([0.4, 0.42, 0.46])
+    nrm = np.array([(0, -0.7, 0.7), (0, -0.99, 0.1), (0, -0.99, 0.1)])
+    out = {0: (slate, np.ones(3)), 1: (np.array([0.75, 0.7, 0.6]), np.ones(3)), 2: (np.array([0.25, 0.42, 0.4]), np.ones(3))}
+    gl.spires(out, [0, 1, 2], np.array([9000, 300, 300]), nrm)
+    assert np.abs(out[1][0] - slate).max() < 0.06 and out[2][0][1] == 0.42

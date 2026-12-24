@@ -78,11 +78,10 @@ class Paint:
         folder = Path(folder)
         self.x0, self.y0 = json.loads((folder / "paint.json").read_text())["art_px"][:2]
         self.rgb = np.asarray(Image.open(folder / "paint.png").convert("RGB"))
-        self.plain = np.asarray(Image.open(folder / "plain.png").convert("RGB"))
         self.body = np.asarray(Image.open(folder / "body.png").convert("RGB"))
         self.depth = np.load(folder / "depth.npy", mmap_mode="r")
 
-    def at(self, px, py, depth, tol, plain=None):
+    def at(self, px, py, depth, tol):
         """(paint, body, painted) of pixels at art-pixel places px, py whose surface lies `depth` away: painted where
         the photo's surface is the same one (within tol m)."""
         x = np.floor(px).astype(int) - self.x0
@@ -91,7 +90,4 @@ class Paint:
         ok = (x >= 0) & (x < w) & (y >= 0) & (y < h)
         x, y = np.clip(x, 0, w - 1), np.clip(y, 0, h - 1)
         ok &= np.abs(self.depth[y, x] - depth) < tol
-        rgb = self.rgb[y, x].astype(float)
-        if plain is not None:                                 # (n,) bool: where windows are drawn over the paint
-            rgb = np.where(plain[:, None], self.plain[y, x], rgb)
-        return rgb, self.body[y, x].astype(float), ok
+        return self.rgb[y, x].astype(float), self.body[y, x].astype(float), ok

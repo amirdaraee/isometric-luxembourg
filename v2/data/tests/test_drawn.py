@@ -68,17 +68,50 @@ def test_a_wall_in_pieces_takes_each_piece_its_own_entry(tmp_path, monkeypatch):
     assert [len(w["windows"]) for w in ws] == [2, 1, 0]          # the third is another piece of the same length
 
 
-def test_a_wall_with_drawn_windows_takes_the_plain_paint(tmp_path):
+def test_the_paint_is_read_only_where_its_surface_lies(tmp_path):
     from PIL import Image
 
     from v2.data.scene.photopaint import Paint
     (tmp_path / "paint.json").write_text(json.dumps({"art_px": [10, 20, 14, 24]}))
-    for name, c in (("paint", 10), ("plain", 20), ("body", 30)):
+    for name, c in (("paint", 10), ("body", 30)):
         Image.new("RGB", (4, 4), (c, c, c)).save(tmp_path / f"{name}.png")
     np.save(tmp_path / "depth.npy", np.full((4, 4), 5.0, np.float32))
-    rgb, body, ok = Paint(tmp_path).at(np.array([11, 12, 12, 99]), np.array([21, 21, 21, 21]), np.array([5.0, 5.0, 9.0, 5.0]),
-                                       0.5, np.array([False, True, False, False]))
-    assert rgb[:2, 0].tolist() == [10, 20] and body[0, 0] == 30 and ok.tolist() == [True, True, False, False]
+    rgb, body, ok = Paint(tmp_path).at(np.array([11, 12, 99]), np.array([21, 21, 21]), np.array([5.0, 9.0, 5.0]), 0.5)
+    assert rgb[0, 0] == 10 and body[0, 0] == 30 and ok.tolist() == [True, False, False]
+
+
+DOOR = {"door_w_m": 1.2, "door_h_m": 2.3, "door_window_gap_m": 0.2, "guess": {"reader_from": 0.6}}
+
+
+def house(tmp_path, monkeypatch, boxes):
+    """One street wall 8 m long with the rule's door in its middle, and these boxes read on its photo."""
+    (tmp_path / "walls.json").write_text(json.dumps({"0": {"building": "b", "wall": "w", "L": 8.0}}))
+    (tmp_path / "boxes.json").write_text(json.dumps({"0": boxes}))
+    monkeypatch.setattr(drawn, "survey", dict)
+    w = {"building": "b", "wall": "w", "length": 8.0, "height": 9.0, "street": "Rue", "windows": [], "shopfronts": [],
+         "doors": [[3.4, 0, 4.6, 2.3, "rule:street door", "door"]]}
+    return w, drawn.apply([w], tmp_path, DOOR)
+
+
+def test_a_house_whose_windows_took_the_doors_place_gets_it_beside_them(tmp_path, monkeypatch):
+    w, n = house(tmp_path, monkeypatch, [box(4, 1.0), box(4, 4.0)])
+    assert n["doors_in_a_clear_place"] == 1 and len(w["doors"]) == 1 and len(w["windows"]) == 2
+    assert all(drawn.apart(w["doors"][0], r) for r in w["windows"]) and "_door" not in w
+
+
+def test_an_opening_seen_down_to_the_ground_is_the_door(tmp_path, monkeypatch):
+    w, n = house(tmp_path, monkeypatch, [box(4, 0.4, h=2.2), box(6.5, 1.0)])
+    assert n["doors_from_an_opening_seen"] == 1 and len(w["doors"]) == 1 and w["doors"][0][1] == 0 and len(w["windows"]) == 1
+
+
+def test_a_guessed_shop_front_makes_room_for_the_door(tmp_path, monkeypatch):
+    (tmp_path / "walls.json").write_text("{}")
+    (tmp_path / "boxes.json").write_text("{}")
+    monkeypatch.setattr(drawn, "survey", dict)
+    w = {"building": "b", "wall": "w", "length": 6.0, "height": 9.0, "street": "Rue", "windows": [], "shopfronts": [[0.3, 0, 5.7, 3.2, "rule"]],
+         "doors": [[2.4, 0, 3.6, 2.3, "rule:street door", "door"]]}
+    drawn.apply([w], tmp_path, DOOR)
+    assert len(w["doors"]) == len(w["shopfronts"]) == 1 and drawn.apart(w["doors"][0], w["shopfronts"][0], 0.15)
 
 
 def test_two_pieces_of_one_wall_are_told_apart_by_where_they_start():

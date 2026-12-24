@@ -1278,7 +1278,7 @@ class Renderer:
         colour of its own building's paint."""
         _, _, d = project(P[:, 0], P[:, 1], P[:, 2])
         p = params()["photo_paint"]
-        rgb, body, ok = self._paint.at(px, py, d, p["same_m"], (kind == 2) & (wi >= 0) & self._drawn_walls[wi])
+        rgb, body, ok = self._paint.at(px, py, d, p["same_m"])
         roof = (kind == 1) & (np.abs(rgb - body).max(-1) < 3)     # the slates' courses, drawn on the plain roof
         if roof.any():
             own = np.array([self.art_a.styles[i].roof for i in bi[roof]]).reshape(-1, 3).mean(-1)
@@ -1298,11 +1298,6 @@ class Renderer:
             if c is not None:
                 drawn[left & (bi == b)] = c
         return np.where(ok[:, None], rgb, drawn)
-
-    @cached_property
-    def _drawn_walls(self):
-        """(walls,) bool: walls with drawn openings, whose paint is the plain colour."""
-        return np.array([sum(x["kind"] != "field" for x in w.get("drawn", [])) >= 2 for w in self.scene.facades["walls"]] + [False])
 
     def _paint_of(self, b):
         """A building's wall colour as painted: the median of its painted walls' own colours (None: none is seen)."""

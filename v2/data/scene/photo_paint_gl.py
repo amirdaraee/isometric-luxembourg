@@ -15,7 +15,7 @@ Run by photopaint.py in v1's environment (moderngl and OpenCV): python photo_pai
    thing (a rooflight, a glass or a zinc part, a terrace, a stone ground floor) is one flat shape on it, its outline
    drawn straight, its colour its own median. Stains, specks and the photo's grain are gone (the owner, 23 Dec 2026, of
    the smoothed photo: "too much like a photo").
-  plain.png   the same without shapes on walls: for a wall whose windows are drawn over it
+   Walls keep none: their windows are drawn (drawn.py), and a photo's own beside them read as grey patches.
 """
 import json
 import math
@@ -179,7 +179,42 @@ def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
                 c = 0.25 * c + 0.75 * rf
                 r = c / np.maximum(own[k], 0.05)
             out[k] = (c, r * raised.get(k, 1))
+        if wall and ref:
+            strays(out, g, size, rf, dark, p)
+        if not wall:
+            spires(out, g, size, nrm)
     return out
+
+
+def spires(out, ks, size, nrm):
+    """A spire is a few pixels wide on its photo, which is mostly what stood behind it: a steep part of a roof that
+    came out paler or browner than the house's other roofs takes their colour. A dark or a green one stays as seen."""
+    steep = [k for k in ks if abs(nrm[k][2]) < 0.3]
+    rest = [k for k in ks if abs(nrm[k][2]) >= 0.3]
+    if not steep or not rest:
+        return
+    o = sorted(rest, key=lambda k: np.mean(out[k][0]))
+    ref = np.asarray(out[o[np.searchsorted(np.cumsum([size[k] for k in o]), 0.5 * sum(size[k] for k in o))]][0])
+    for k in steep:
+        c = np.asarray(out[k][0])
+        if c.mean() > ref.mean() + 0.06 or c[0] - c[2] > ref[0] - ref[2] + 0.06:
+            out[k] = (0.9 * ref, np.clip(0.9 * ref / np.maximum(c / np.maximum(out[k][1], 1e-3), 0.05), 0.3, 3.5))
+
+
+def strays(out, ks, size, rf, dark, p):
+    """A light house's wall that came out dark, or blue or green on a house that is neither, is a photo of something else (a neighbour's shade, a tree, the
+    sky in a pane): it takes the house's colour, `rf`. Not where such walls are most of the house, nor brick and
+    sandstone, light and warm; nor a house dark towards two sides of the sun (`dark`)."""
+    odd = []
+    for k in ks:
+        c = np.asarray(out[k][0])
+        drab = c.mean() < p["stray_dark"] and rf.mean() > c.mean() + 0.15
+        cold = max(c[1], c[2]) > c[0] * 1.01 and max(c[1:]) / max(c[0], 0.05) - max(rf[1:]) / max(rf[0], 0.05) > 0.07 and max(rf[1:]) <= rf[0] * 1.03
+        if k not in dark and (drab or cold) and not (c[0] >= 0.5 and c[0] - c[2] > 0.25):
+            odd.append(k)
+    if sum(size[k] for k in odd) <= p["stray_most"] * sum(size[k] for k in ks):
+        for k in odd:
+            out[k] = (rf, np.clip(rf / np.maximum(np.asarray(out[k][0]) / np.maximum(out[k][1], 1e-3), 0.05), 0.4, 3.5))
 
 
 def by_direction(body, nrm, size, upright_planes, p):
@@ -215,7 +250,7 @@ def main():
     n = np.cross(T[:, 1, :3] - T[:, 0, :3], T[:, 2, :3] - T[:, 0, :3])
     area = np.linalg.norm(n, axis=1) / 2
     n = n / np.maximum(2 * area, 1e-9)[:, None]
-    upright = np.abs(n[:, 2]) < 0.3
+    upright = kind == 2                                  # the model says which: a spire's side is a roof, however steep
     texs = v1.Textures(ctx, names)
 
     plane = planes_of(T[..., :3], n, area, bld)
@@ -297,9 +332,9 @@ def main():
     seen = planes > 0
     paint = np.clip(paint * G_[planes], 0, 255)
     paint = brush(paint, np.concatenate([bodyim, np.where(walls, 255, 0)[..., None]], axis=2), seen, p)
-    clean, plain, kept = shapes(paint, bodyim[..., :3], planes, walls, axes_, p)
+    clean, kept = shapes(paint, bodyim[..., :3], planes, walls, axes_, p)
     tone = np.where(walls[..., None], np.array(p["wall_tone"], np.float32), np.array(p["roof_tone"], np.float32))
-    for name, im in (("paint", clean), ("plain", plain), ("body", bodyim[..., :3])):
+    for name, im in (("paint", clean), ("body", bodyim[..., :3])):
         cv2.imwrite(str(out / f"{name}.png"), np.clip(im * tone, 0, 255).astype(np.uint8)[:, :, ::-1])
     np.save(out / "depth.npy", depth)
     print(json.dumps({"planes": len(body), "buildings": len(np.unique(bld)), "triangles": len(T), "shapes": kept, "walls_by_direction": ways}))
@@ -377,80 +412,62 @@ def plane_axes(P, n, area, plane, ax, mpp):
 
 
 def shapes(col, body, planes, walls, axes_, p):
-    """Rule 4 on the whole picture: (clean, plain, how many shapes)."""
+    """Rule 4 on the whole picture: (clean, how many shapes)."""
     c, b = col.astype(np.float32), body.astype(np.float32)
     on = planes > 0
     l, lb = c.mean(-1), b.mean(-1)
     hue = np.abs((c - l[..., None]) - (b - lb[..., None])).max(-1)
-    k = np.where(walls, p["shape_wall"], p["shape_roof"])
+    k = p["shape_roof"]
     kinds = ((l < lb - k), (l > lb + k), (hue > p["shape_hue"]) & (np.abs(l - lb) <= k))
     # a plane's edge parts the shapes of two planes
     edge = np.zeros_like(on)
     edge[:, 1:] |= planes[:, 1:] != planes[:, :-1]
     edge[1:] |= planes[1:] != planes[:-1]
-    clean, plain, kept = b.copy(), b.copy(), 0
-    size = np.bincount(planes.ravel())
-    disc = {w: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (w, w)) for w in (3, p["shape_open"])}
-    for kind, m0 in enumerate(kinds):
-        for wall in (False, True):
-            if wall and kind:                            # lighter, or of another hue: a tree's, a neighbour's, no window
+    clean, kept = b.copy(), 0
+    o = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (p["shape_open"], p["shape_open"]))
+    roof = on & ~edge & ~walls
+    for m0 in kinds:
+        m = (m0 & roof).astype(np.uint8)
+        m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, o), cv2.MORPH_CLOSE, o)
+        n, lab, st, _ = cv2.connectedComponentsWithStats((m & roof).astype(np.uint8), connectivity=4)
+        for i in range(1, n):
+            x, y, w, h, a = st[i]
+            if a < p["shape_min_px"]:
                 continue
-            m = (m0 & on & ~edge & (walls == wall)).astype(np.uint8)
-            o = disc[3 if wall else p["shape_open"]]
-            m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, o), cv2.MORPH_CLOSE, o)
-            n, lab, st, _ = cv2.connectedComponentsWithStats((m & on & ~edge & (walls == wall)).astype(np.uint8), connectivity=4)
-            least = p["shape_wall_px"] if wall else p["shape_min_px"]
-            for i in range(1, n):
-                x, y, w, h, a = st[i]
-                if a < least:
-                    continue
-                x0, y0 = max(x - 6, 0), max(y - 6, 0)
-                sl = (slice(y0, y + h + 6), slice(x0, x + w + 6))
-                me = lab[sl] == i
-                pid = np.bincount(planes[sl][me]).argmax()
-                if wall and a > p["shape_wall_most"] * size[pid]:
-                    continue                             # most of a small wall: the wall itself, lit otherwise
-                A = axes_[int(pid) - 1]
-                yy, xx = np.nonzero(me)
-                pts = np.column_stack([xx, yy]).astype(float)
-                poly = None
-                if abs(np.linalg.det(A)) > 1.0:
-                    q = pts @ np.linalg.inv(A)           # metres along the surface's level and up its slope
-                    lo, hi = np.percentile(q, [4, 96], axis=0)
-                    ext = (hi - lo) / 0.92
-                    fill = a / max(ext[0] * ext[1] * abs(np.linalg.det(A)), 1)
-                    square = fill > p["shape_fill"]
-                    if wall and not (square and 0.45 < ext[0] < 4.5 and 0.6 < ext[1] < 4.5):
-                        continue                         # on a wall only what has a window's or a door's form
-                    if square:
-                        mid = (lo + hi) / 2
-                        e = ext * min(1.0, math.sqrt(fill)) / 2 if not wall else ext / 2
-                        poly = [np.array([(mid + e * np.array(t)) @ A for t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]).round()
-                                .astype(np.int32).reshape(-1, 1, 2)]
-                elif wall:
-                    continue
-                if poly is None:
-                    hull = cv2.convexHull(np.column_stack([xx, yy]).astype(np.int32))
-                    if a < p["shape_odd_px"] or a < 0.86 * max(cv2.contourArea(hull), 1):
-                        continue                         # a stain, or the picture of a spire that stood in front
-                    cs, _ = cv2.findContours(me.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
-                    poly = [cv2.approxPolyDP(r, p["shape_straight"], True) for r in cs if len(r) > 8]
-                    poly = [r for r in poly if len(r) >= 3]
-                if not poly:
-                    continue
-                f = np.zeros(me.shape, np.uint8)
-                cv2.fillPoly(f, poly, 1)
-                f = (f > 0) & (planes[sl] == pid)
-                # never darker than half its surface: deeper is a gap in the photo, and reads as a hole
-                q = np.maximum(np.median(c[sl][me], axis=0), 0.5 * np.median(b[sl][me], axis=0))
-                if wall:                                 # how dark is the window's; its hue is a reflection's: the wall's own
-                    own = np.median(b[sl][me], axis=0)
-                    q = own * min(q.mean() / max(own.mean(), 1), 1.0)
-                clean[sl][f] = q
-                if not wall:
-                    plain[sl][f] = q
-                kept += 1
-    return clean, plain, kept
+            x0, y0 = max(x - 6, 0), max(y - 6, 0)
+            sl = (slice(y0, y + h + 6), slice(x0, x + w + 6))
+            me = lab[sl] == i
+            pid = np.bincount(planes[sl][me]).argmax()
+            A = axes_[int(pid) - 1]
+            yy, xx = np.nonzero(me)
+            pts = np.column_stack([xx, yy]).astype(float)
+            poly = None
+            if abs(np.linalg.det(A)) > 1.0:
+                q = pts @ np.linalg.inv(A)               # metres along the surface's level and up its slope
+                lo, hi = np.percentile(q, [4, 96], axis=0)
+                ext = (hi - lo) / 0.92
+                fill = a / max(ext[0] * ext[1] * abs(np.linalg.det(A)), 1)
+                if fill > p["shape_fill"]:
+                    mid = (lo + hi) / 2
+                    e = ext * min(1.0, math.sqrt(fill)) / 2
+                    poly = [np.array([(mid + e * np.array(t)) @ A for t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]).round()
+                            .astype(np.int32).reshape(-1, 1, 2)]
+            if poly is None:
+                hull = cv2.convexHull(np.column_stack([xx, yy]).astype(np.int32))
+                if a < p["shape_odd_px"] or a < 0.86 * max(cv2.contourArea(hull), 1):
+                    continue                             # a stain, or the picture of a spire that stood in front
+                cs, _ = cv2.findContours(me.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+                poly = [cv2.approxPolyDP(r, p["shape_straight"], True) for r in cs if len(r) > 8]
+                poly = [r for r in poly if len(r) >= 3]
+            if not poly:
+                continue
+            f = np.zeros(me.shape, np.uint8)
+            cv2.fillPoly(f, poly, 1)
+            f = (f > 0) & (planes[sl] == pid)
+            # never darker than half its surface: deeper is a gap in the photo, and reads as a hole
+            clean[sl][f] = np.maximum(np.median(c[sl][me], axis=0), 0.5 * np.median(b[sl][me], axis=0))
+            kept += 1
+    return clean, kept
 
 
 if __name__ == "__main__":
