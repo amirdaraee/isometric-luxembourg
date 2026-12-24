@@ -65,3 +65,11 @@ that sees the answer first is too kind. More lessons raise the sureness; the lim
 ## Not read yet
 
 Doors, shop fronts, round heads and glazing bars: a surveyed wall has them, a read one has plain windows.
+
+**Taught again, and not taken** (24 Dec 2026). 39 more test-area fronts were added (the Grand Ducal Palace, and 22 walls
+read by eye off photos without the reader's boxes): 176 lessons in place of 137. On 12 walls neither had seen, the new
+network found 65 of 71 openings with 3 wrong, the old one 64 with 6; on the 130 fronts both were scored on, held out,
+the new one was a little worse (0.79 found and 0.76 right, against 0.81 and 0.83). To keep nine in ten right it needs a limit of 0.755, and there it settles
+358 windows on 418 walls of 110 buildings drawn at random, against 557 for the old one. The old weights stay; the 22
+walls stay in the survey. Forty more lessons do not move it, so the next gain is not to be looked for there. Of the test
+area's 13,990 walls 6,555 have no photo that shows them, and no reader helps those.

@@ -18236,6 +18236,1898 @@
      ]
     }
    ]
+  },
+  "ID_ee890c76-17e2-4c81-a49e-6d541b46dc59": {
+   "name": "Test area, wall 2 of the second reading",
+   "building": "ACT_86272ee9-ef71-459a-b499-ef92a7b0f976",
+   "L": 5.506,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      17.2,
+      19.1
+     ],
+     "w": 1.1,
+     "u": [
+      1.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "arch",
+     "v": [
+      12.2,
+      14.4
+     ],
+     "w": 1.1,
+     "u": [
+      1.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.6,
+      9.7
+     ],
+     "w": 1.1,
+     "u": [
+      1.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      5.4,
+      7
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_6a8e3ff7-4aa9-4dd4-b672-e34c75318566": {
+   "name": "Test area, wall 22 of the second reading",
+   "building": "ACT_ebfe0dbc-ce1e-495e-a62d-1f695b3dc99b",
+   "L": 7.483,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      17.3,
+      19.6
+     ],
+     "w": 0.9,
+     "u": [
+      2.55,
+      3.6,
+      4.7,
+      5.8,
+      6.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14,
+      16.1
+     ],
+     "w": 0.9,
+     "u": [
+      2.55,
+      3.6,
+      4.7,
+      5.8,
+      6.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.6,
+      12.7
+     ],
+     "w": 0.9,
+     "u": [
+      2.55,
+      3.6,
+      4.7,
+      5.8,
+      6.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.1,
+      9.3
+     ],
+     "w": 0.9,
+     "u": [
+      2.55,
+      3.6,
+      4.7,
+      5.8,
+      6.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      7.4,
+      6.2
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_e44fc1e8-4f1f-4a94-a9e3-80c4879642fb": {
+   "name": "Test area, wall 4 of the second reading",
+   "building": "ACT_ce23c9f9-cb5b-43d3-bbb0-2c92c34e2a1c",
+   "L": 12.962,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      15,
+      16.1
+     ],
+     "w": 0.85,
+     "u": [
+      5.3,
+      7.65,
+      8.95,
+      11.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      12,
+      13.3
+     ],
+     "w": 0.85,
+     "u": [
+      5.3,
+      7.65,
+      8.95,
+      11.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.6,
+      7
+     ],
+     "w": 0.85,
+     "u": [
+      5.3,
+      7.65,
+      8.95,
+      11.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.5,
+      10.2
+     ],
+     "w": 0.9,
+     "u": [
+      5.3,
+      11.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.7,
+      3.9
+     ],
+     "w": 0.9,
+     "u": [
+      5.3,
+      11.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.5,
+      10.2
+     ],
+     "w": 2.1,
+     "u": [
+      8.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.7,
+      3.9
+     ],
+     "w": 2.1,
+     "u": [
+      8.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      15,
+      16.1
+     ],
+     "w": 2.0,
+     "u": [
+      2.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      13.3,
+      14.5
+     ],
+     "w": 2.0,
+     "u": [
+      2.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      12,
+      13
+     ],
+     "w": 2.0,
+     "u": [
+      2.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.3,
+      11.4
+     ],
+     "w": 2.0,
+     "u": [
+      2.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.4,
+      10.2
+     ],
+     "w": 2.0,
+     "u": [
+      2.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.6,
+      7
+     ],
+     "w": 2.0,
+     "u": [
+      2.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_1e549f47-282a-433c-96a0-795f64df57df": {
+   "name": "Test area, wall 38 of the second reading",
+   "building": "ACT_674517d8-aa5c-4284-b3c1-a14f4bf74036",
+   "L": 5.113,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      13.4,
+      14.5
+     ],
+     "w": 0.7,
+     "u": [
+      1.3,
+      2.7,
+      4.0
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.4,
+      11.5
+     ],
+     "w": 0.8,
+     "u": [
+      1.5,
+      3.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.5,
+      9.1
+     ],
+     "w": 3.2,
+     "u": [
+      2.7
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.8,
+      5.8
+     ],
+     "w": 0.8,
+     "u": [
+      1.8,
+      3.6
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.5,
+      3.0
+     ],
+     "w": 0.7,
+     "u": [
+      2.0,
+      3.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_73c2f7dc-903a-48c6-bb5a-84027094cadd": {
+   "name": "Test area, wall 27 of the second reading",
+   "building": "ACT_221c9194-94ad-47d9-807a-60553478a3d2",
+   "L": 6.475,
+   "look": {},
+   "rows": [
+    {
+     "kind": "arch",
+     "v": [
+      11.3,
+      14.2
+     ],
+     "w": 1.5,
+     "u": [
+      3.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.7,
+      6.7
+     ],
+     "w": 0.8,
+     "u": [
+      3.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      2.4,
+      3.5
+     ],
+     "w": 0.8,
+     "u": [
+      3.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_7dc7eb10-146c-4e22-b8dc-85efec22c10b": {
+   "name": "Test area, wall 24 of the second reading",
+   "building": "ACT_4c76ef1f-cdaa-48a9-8876-44c49738daf6",
+   "L": 8.357,
+   "look": {},
+   "unseen": "a tree hides the foot's right end in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      9,
+      11
+     ],
+     "w": 1.0,
+     "u": [
+      2.1,
+      4.15,
+      6.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.8,
+      7.7
+     ],
+     "w": 1.0,
+     "u": [
+      2.1,
+      4.15,
+      6.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      8.2,
+      5.4
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "shop",
+     "v": [
+      1.1,
+      3.9
+     ],
+     "w": 1.5,
+     "u": [
+      1.75,
+      5.45
+     ],
+     "frame": "trim_white",
+     "glass": "dark",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.3,
+      3.9
+     ],
+     "w": 1.0,
+     "u": [
+      3.45
+     ],
+     "surround": 0.12
+    }
+   ]
+  },
+  "ID_09b4db69-fb17-44b7-9593-ae4246c27fc2": {
+   "name": "Test area, wall 23 of the second reading",
+   "building": "ACT_b9995766-f2b7-45e3-8b14-fc1837c04a90",
+   "L": 12.799,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      10.2,
+      11.2
+     ],
+     "w": 1.1,
+     "u": [
+      2.6
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.4,
+      9
+     ],
+     "w": 1.1,
+     "u": [
+      2.6
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.6,
+      6.2
+     ],
+     "w": 1.1,
+     "u": [
+      2.6
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      10.2,
+      11.2
+     ],
+     "w": 1.0,
+     "u": [
+      4.5,
+      6.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.4,
+      9
+     ],
+     "w": 1.0,
+     "u": [
+      4.5,
+      6.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.6,
+      6.2
+     ],
+     "w": 1.0,
+     "u": [
+      4.5,
+      6.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      12.7,
+      3.5
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_3e85ffe8-e884-4530-9368-252222a551c2": {
+   "name": "Test area, wall 0 of the second reading",
+   "building": "ACT_47e4d478-d887-4fdb-96de-e6cc6675c1f7",
+   "L": 8.59,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      6.6,
+      8.2
+     ],
+     "w": 1.1,
+     "u": [
+      2.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      3.4,
+      5.1
+     ],
+     "w": 1.1,
+     "u": [
+      2.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      6.6,
+      8.3
+     ],
+     "w": 1.5,
+     "u": [
+      6.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.8,
+      10.5
+     ],
+     "w": 0.9,
+     "u": [
+      6.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      5,
+      2.6
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_e50e37a0-3b5e-4e00-a310-54cd123c4e5d": {
+   "name": "Test area, wall 31 of the second reading",
+   "building": "ACT_28787489-597e-406f-b524-fdd4b8123a87",
+   "L": 9.211,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      7.6,
+      9.6
+     ],
+     "w": 0.95,
+     "u": [
+      7.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.2,
+      6.2
+     ],
+     "w": 0.95,
+     "u": [
+      7.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.3,
+      3
+     ],
+     "w": 0.95,
+     "u": [
+      7.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.6,
+      9.6
+     ],
+     "w": 0.95,
+     "u": [
+      4.45
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.2,
+      6.2
+     ],
+     "w": 0.95,
+     "u": [
+      4.45
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      3.6,
+      10.5
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      3.6,
+      0,
+      6,
+      4
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_b98ae926-e1a1-4438-b243-a5b00e79ffc3": {
+   "name": "Test area, wall 30 of the second reading",
+   "building": "ACT_64c6cb6f-490c-42d2-99a0-f789f612353d",
+   "L": 7.235,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      8.9,
+      10.4
+     ],
+     "w": 1.1,
+     "u": [
+      2.9,
+      5.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.9,
+      7.9
+     ],
+     "w": 1.35,
+     "u": [
+      2.9,
+      5.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      2.5,
+      4.2
+     ],
+     "w": 1.1,
+     "u": [
+      2.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      7.2,
+      2.2
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      6,
+      2.2,
+      7.2,
+      4.5
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_1f259673-670f-48f6-b5d6-bdecd7015fde": {
+   "name": "Test area, wall 10 of the second reading",
+   "building": "ACT_011f8a94-553f-4dd7-b1b3-91809e5e136f",
+   "L": 9.456,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      6.4,
+      8.6
+     ],
+     "w": 1.4,
+     "u": [
+      1.75,
+      5.0,
+      8.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      2.2,
+      4.3
+     ],
+     "w": 1.4,
+     "u": [
+      1.75
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      3,
+      0,
+      9.5,
+      5.4
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      3,
+      1.8
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_25ad6243-dc54-462a-a88f-45b47ad04f40": {
+   "name": "Test area, wall 14 of the second reading",
+   "building": "ACT_eeba6665-8c85-42f9-9eb4-86b50c044108",
+   "L": 7.82,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      4.4,
+      5.5
+     ],
+     "w": 0.8,
+     "u": [
+      2.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      2,
+      3.2
+     ],
+     "w": 0.9,
+     "u": [
+      2.9
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      2,
+      3.2
+     ],
+     "w": 1.0,
+     "u": [
+      5.5
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      7.7,
+      1.5
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_3d7abde2-2761-4745-9d6e-177285924b85": {
+   "name": "Test area, wall 3 of the second reading",
+   "building": "ACT_c3a760c8-cc38-4f34-a1f0-e45352a84b46",
+   "L": 6.931,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      4.1,
+      6
+     ],
+     "w": 0.9,
+     "u": [
+      4.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.1,
+      6
+     ],
+     "w": 0.6,
+     "u": [
+      1.6
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      0.8,
+      3.3
+     ],
+     "w": 1.9,
+     "u": [
+      4.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      3,
+      7.3,
+      5,
+      8.4
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_b702e63a-aa23-4b80-aa19-be78fdf6c6df": {
+   "name": "Test area, wall 35 of the second reading",
+   "building": "ACT_a7838cd6-47dc-4ba4-b52e-599f059fe944",
+   "L": 13.507,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      7.2,
+      8.3
+     ],
+     "w": 0.95,
+     "u": [
+      1.3,
+      2.8,
+      5.4,
+      8.1,
+      10.8,
+      12.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.7,
+      6
+     ],
+     "w": 0.95,
+     "u": [
+      1.3,
+      2.8,
+      5.4,
+      8.1,
+      10.8,
+      12.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.6,
+      3.1
+     ],
+     "w": 0.95,
+     "u": [
+      1.3,
+      2.8,
+      8.1,
+      10.8,
+      12.2
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.4,
+      3.1
+     ],
+     "w": 1.0,
+     "u": [
+      5.5
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      13.4,
+      0.4
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_ad2ef5df-20c0-4ace-985d-85fbd529d04b": {
+   "name": "Test area, wall 34 of the second reading",
+   "building": "ACT_d226279c-b622-4c2b-ae04-44aac970bee2",
+   "L": 7.981,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      7.1,
+      8.3
+     ],
+     "w": 0.85,
+     "u": [
+      2.3,
+      5.5
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.5,
+      5.8
+     ],
+     "w": 0.85,
+     "u": [
+      2.3,
+      5.5
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      7.9,
+      4.1
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_10e3518e-c782-4834-8d3d-f1b6318c622b": {
+   "name": "Test area, wall 19 of the second reading",
+   "building": "ACT_7cafcca0-e9cb-448b-8700-c0e9f43f6042",
+   "L": 6.269,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      6.7,
+      7.8
+     ],
+     "w": 0.7,
+     "u": [
+      2.85,
+      3.85
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      3.2,
+      5.4
+     ],
+     "w": 1.0,
+     "u": [
+      2.45
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      5.1,
+      2.5,
+      6.2,
+      5
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      6.2,
+      3
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_d0d70925-92a2-4cc2-bd26-8fcf773c5572": {
+   "name": "Test area, wall 16 of the second reading",
+   "building": "ACT_e4d290b3-b8ae-44c9-8563-e9233c48c41d",
+   "L": 6.879,
+   "look": {},
+   "unseen": "the ground floor is hidden in the photo: its door is the usual guess, not seen",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      7.2,
+      7.9
+     ],
+     "w": 1.3,
+     "u": [
+      1.8
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.6,
+      5.9
+     ],
+     "w": 1.3,
+     "u": [
+      1.8
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      7.1,
+      8
+     ],
+     "w": 0.8,
+     "u": [
+      4.2,
+      5.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.1,
+      6
+     ],
+     "w": 0.8,
+     "u": [
+      4.2,
+      5.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      6.8,
+      3.8
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.05,
+      2.3
+     ],
+     "w": 1.2,
+     "u": [
+      2.02
+     ],
+     "surround": 0.12
+    }
+   ]
+  },
+  "ID_00c33ea7-e334-4a8e-b866-65f779dac9f9": {
+   "name": "Test area, wall 5 of the second reading",
+   "building": "ACT_81865b2e-eadd-454b-a219-96e4b7359c1e",
+   "L": 8.472,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      6.1,
+      7.6
+     ],
+     "w": 1.1,
+     "u": [
+      2.2,
+      5.55
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      3.8,
+      5.4
+     ],
+     "w": 1.1,
+     "u": [
+      2.2,
+      5.55
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.4,
+      2.9
+     ],
+     "w": 1.1,
+     "u": [
+      5.55,
+      7.6
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      6.7,
+      3.3,
+      8.4,
+      7.6
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      2.9,
+      3.2
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_8acbedcb-f51d-486d-9698-86ba60b05618": {
+   "name": "Test area, wall 21 of the second reading",
+   "building": "ACT_b1981a66-2edf-4c00-b0d6-91f8b7994da5",
+   "L": 7.688,
+   "look": {},
+   "unseen": "the ground floor is hidden in the photo: its door is the usual guess, not seen",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      6.1,
+      7.5
+     ],
+     "w": 2.6,
+     "u": [
+      2.3
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      6,
+      7.4
+     ],
+     "w": 1.5,
+     "u": [
+      5.6
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      3.2,
+      4.6
+     ],
+     "w": 2.6,
+     "u": [
+      2.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      7.6,
+      2.8
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      4.3,
+      2.5,
+      7.6,
+      5.2
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.05,
+      2.3
+     ],
+     "w": 1.2,
+     "u": [
+      5.466
+     ],
+     "surround": 0.12
+    }
+   ]
+  },
+  "ID_aaee9079-f0dc-454e-b984-6cbb03dc2dc1": {
+   "name": "Test area, wall 33 of the second reading",
+   "building": "ACT_f8b4dbe7-b944-443a-a5ac-24a44bf63ad3",
+   "L": 7.228,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      4.8,
+      6.3
+     ],
+     "w": 1.0,
+     "u": [
+      4.0
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.7,
+      3.3
+     ],
+     "w": 1.0,
+     "u": [
+      4.0
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.8,
+      6.3
+     ],
+     "w": 0.7,
+     "u": [
+      6.4
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      5.5,
+      0,
+      7.1,
+      3.3
+     ],
+     "colour": "wall"
+    }
+   ]
+  },
+  "ID_ebd58b0a-4d29-4841-ad68-1b5ea5d0677b": {
+   "name": "Test area, wall 8 of the second reading",
+   "building": "ACT_58de5716-e4db-4c58-a225-af767ead314d",
+   "L": 6.161,
+   "look": {},
+   "unseen": "parts stand behind trees, roofs or shops in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      4.9,
+      6.5
+     ],
+     "w": 0.95,
+     "u": [
+      0.55
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.7,
+      6.5
+     ],
+     "w": 1.1,
+     "u": [
+      4.0
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.7,
+      3.5
+     ],
+     "w": 1.1,
+     "u": [
+      4.0
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      1.3,
+      3.4
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "field",
+     "r": [
+      1.3,
+      0,
+      6,
+      1
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.05,
+      3.2
+     ],
+     "w": 1.0,
+     "u": [
+      0.6
+     ],
+     "surround": 0.12
+    }
+   ]
+  },
+  "ID_3d69394c-5e55-49df-a102-f42e32d0afea": {
+   "name": "Test area, wall 15 of the second reading",
+   "building": "ACT_a9c8dbb0-8f42-4206-b327-cd962561054c",
+   "L": 6.449,
+   "look": {},
+   "unseen": "the ground floor is hidden in the photo: its door is the usual guess, not seen",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      3.5,
+      4.9
+     ],
+     "w": 0.7,
+     "u": [
+      2.7,
+      3.65,
+      4.55,
+      5.45
+     ],
+     "surround": 0.12,
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      0,
+      6.4,
+      2.9
+     ],
+     "colour": "wall"
+    },
+    {
+     "kind": "door",
+     "v": [
+      0.05,
+      2.3
+     ],
+     "w": 1.2,
+     "u": [
+      3.224
+     ],
+     "surround": 0.12
+    }
+   ]
   }
  }
 }
