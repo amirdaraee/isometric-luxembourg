@@ -576,6 +576,8 @@ def gateways(walls, fps, graph, p):
         by_b.setdefault(w["b"], []).append(w)
     tree = STRtree(list(fps)) if len(fps) else None
     made, lost = 0, 0
+    for w, box_ in behind_mouths([w for ws in by_b.values() for w in ws], graph, g):
+        lost += leave_out(w, box_)
     for e in graph["edges"]:
         if tree is None or e["structure"] != "passage" or e["mode"] not in ("road", "path") or float(e["width"]) < g["min_width_m"]:
             continue
@@ -612,12 +614,45 @@ def gateways(walls, fps, graph, p):
                 w.setdefault("gates", []).append(gate)
                 made += 1
                 box_ = (u - width / 2 - g["clear_m"], u + width / 2 + g["clear_m"], foot + height + g["clear_m"])
-                for kind in ("windows", "doors", "shopfronts"):
-                    keep = [r for r in w.get(kind, []) if float(r[2]) <= box_[0] or float(r[0]) >= box_[1] or float(r[1]) >= box_[2]]
-                    lost += len(w.get(kind, [])) - len(keep)
-                    if kind in w:
-                        w[kind] = keep
+                lost += leave_out(w, box_)
     return made, lost
+
+
+def leave_out(w, box_):
+    """Takes the openings of wall w that touch box_ (u from, u to, v up to) out; how many."""
+    n = 0
+    for kind in ("windows", "doors", "shopfronts"):
+        if kind in w:
+            keep = [r for r in w[kind] if float(r[2]) <= box_[0] or float(r[0]) >= box_[1] or float(r[1]) >= box_[2]]
+            n += len(w[kind]) - len(keep)
+            w[kind] = keep
+    return n
+
+
+def behind_mouths(walls, graph, g):
+    """[(wall, box)]: where a tunnel's mouth (geometry.portal_mesh) stands against a wall, or up to mouth_m before it:
+    the railway that runs in under a depot has no windows across its arch."""
+    ends = []
+    for e in graph["edges"]:
+        if e["structure"] != "tunnel" or float(e["width"]) < g["min_width_m"] or len(e["en"]) < 2:
+            continue
+        for i, j in ((0, 1), (-1, -2)):
+            d = np.subtract(e["en"][i], e["en"][j])
+            ends.append((*e["en"][i], *(d / (np.hypot(*d) or 1.0)), float(e["z"][i]), float(e["width"]) + 1.0, float(e.get("clearance_m", 4.5))))
+    if not ends or not walls:
+        return []
+    ends, out = np.array(ends), []
+    for w in walls:
+        (e0, n0, z0), (e1, n1, _) = w["base"]
+        L = float(w["length"]) or 1.0
+        ux, uy = (e1 - e0) / L, (n1 - n0) / L
+        u = (ends[:, 0] - e0) * ux + (ends[:, 1] - n0) * uy
+        off = np.abs((ends[:, 0] - e0) * -uy + (ends[:, 1] - n0) * ux)
+        faces = ends[:, 2] * w["normal"][0] + ends[:, 3] * w["normal"][1] > 0.5
+        for i in np.flatnonzero(faces & (off < g["mouth_m"]) & (u > 0) & (u < L)):
+            half = ends[i, 5] / 2 + g["clear_m"]
+            out.append((w, (u[i] - half, u[i] + half, ends[i, 4] + ends[i, 6] - z0 + g["clear_m"])))
+    return out
 
 
 def stands(w, r, terrain, p):

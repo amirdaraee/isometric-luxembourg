@@ -322,7 +322,7 @@ def phase1(g0_checks) -> list:
               code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works", "v2.layers.monuments"),
               raw=lambda area: [events.SOURCE, REPO / "v2/data/structures/monuments.json"],
               doc="layers 12 and 13: the models are sound, every event's objects, site's and monument stand where one may"),
-        Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "fetch_osm_transport"), kind="check", params=_p("lamps"),
+        Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "scene_structures", "fetch_osm_transport"), kind="check", params=_p("lamps"),
               code=GEO + ("v2.checks.framework", "v2.layers.lamps", "v2.data.scene.access", "v2.layers.common"),
               doc="layer 10: every street lamp stands where one can, and the lit streets have them"),
         Stage("check_bare", tc2.check_bare, deps=("layer_trees", "layer_trees_bare"), kind="check",

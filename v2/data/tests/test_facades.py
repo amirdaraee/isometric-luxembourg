@@ -567,3 +567,16 @@ def test_a_wall_of_a_wing_faces_out_though_the_buildings_middle_is_behind_it():
     assert np.allclose(fr[2], (0, -1), atol=1e-6) and np.allclose(fr[1], (1, 0), atol=1e-6)
     assert wall_frame(south, cen)[2][1] > 0.99 and turned(south, cen, fp)
     assert np.allclose(wall_frame(north, cen, fp)[2], (0, 1), atol=1e-6) and not turned(north, cen, fp)
+
+
+def test_a_wall_behind_a_tunnels_mouth_has_no_windows_across_the_arch():
+    """The railway that runs in under the depot: the arch stood over two windows (24 Dec 2026)."""
+    from v2.data.scene.facades import gateways
+    wins = [[u, 1.0, u + 1.0, 2.5] for u in (0.5, 4.5, 8.5)] + [[4.5, 7.0, 5.5, 8.5]]
+    wall = lambda y, n: {"b": 0, "base": [[0, y, 100.0], [10, y, 100.0]], "normal": n, "length": 10.0, "height": 12.0,      # noqa: E731
+                         "windows": [list(w) for w in wins], "doors": [], "shopfronts": []}
+    walls = [wall(0, [0, -1]), wall(10, [0, 1])]
+    graph = {"edges": [{"id": "t", "structure": "tunnel", "mode": "rail", "width": 3.5, "clearance_m": 5.5,
+                        "en": [[5, -1], [5, 30]], "s": [0, 31], "z": [100.0, 100.0]}]}
+    made, lost = gateways(walls, [box(0, 0, 10, 10)], graph, params()["facades"])
+    assert made == 0 and lost == 1 and [w[0] for w in walls[0]["windows"]] == [0.5, 8.5, 4.5] and len(walls[1]["windows"]) == 4

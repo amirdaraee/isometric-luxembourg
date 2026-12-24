@@ -36,7 +36,9 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
    mostly single colour"): a surface is one flat colour, a building's walls that are nearly one colour are one, and its roof is one
    colour a material (`material`: tile, copper, a paved terrace, or grey: slate, zinc, glass). A second grey stays only
    where it covers `second_share` of the roof, or where it is much paler than the rest and large (`pale`: a glass
-   roof; shade and stains darken). Until then a large odd patch was kept as a shape: most were stains and shade.
+   roof; shade and stains darken); not where the two are slopes pitched alike that face different ways: that is
+   one roof in sun and shade, and it takes their mean (`one_roof_in_two_lights`). A wall far yellower than its house
+   whose photo is partly leaves is sun on a tree, and takes the house's colour (`leafy`). Until then a large odd patch was kept as a shape: most were stains and shade.
 6. *What the model calls a roof is one*, however steep: a spire's sides are slate, not a wall (they had come out blue,
    beige and green). A steep part paler or browner than the house's other roofs takes their colour (`spires`).
 7. *A stray wall* (`strays`): dark (`stray_dark`) in a light house, or blue or green on one that is neither, is a photo

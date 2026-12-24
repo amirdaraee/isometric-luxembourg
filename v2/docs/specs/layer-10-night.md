@@ -18,7 +18,7 @@ height and colour; the viewer draws them with glow.
      street and path where it has none: one every 20 to 34 m by the way's kind, on alternate sides (both, from 9 m
      of width), 0.8 m beyond the carriageway; on the wall where a house stands at the kerb; at the deck's edge on a
      bridge. Lit: tagged lit=yes or the like; without the tag, a street of a kind that is lit in a town. Never in
-     a tunnel, in a house, in water, on a carriageway, at a drop, or within 0.55 of its spacing of another. In the
+     a tunnel, in a house, in water, on a carriageway, at a drop, under a deck lower than the lamp (LP6), or within 0.55 of its spacing of another. In the
      test area: 108 of the map and 860 by the rule.
    - *What.* A lamp is a thing (`models.py` furniture; `lamps.bin`: E, N, the ground at its foot, the way its arm
      points, its kind): a lantern on a post, a mast with an arm over a big street, a lantern on a bracket on a
@@ -27,7 +27,7 @@ height and colour; the viewer draws them with glow.
      it (`LIGHTS_VS`, `light.json` night.lights): the road, the walls, the trees, each in its own colour, as far
      as 9, 13 or 20 m by kind, falling off in soft steps. It casts no shadow. The soft glow round the lantern is
      depth-tested (a lamp behind a building is hidden).
-   - Checks LP1 to LP5 (`check_lamps`): none outside the area, no post in a building, none in water (a bridge's
+   - Checks LP1 to LP6 (`check_lamps`): none outside the area, no post in a building, none in water (a bridge's
      stand on its deck), and at least 90% of the lit streets' length has a lamp within 1.5 spacings. C16
      (`check_viewer`): at 23:00 at least 200 pixels are brighter with the lamps' light than without, none darker.
 3. Nothing is lit by day.

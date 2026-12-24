@@ -1004,7 +1004,9 @@ class Renderer:
             if face.any():
                 fid = cv.sample(cids, t["u"][face], t["f"][face]).astype(np.uint32)
                 off = self._off_the_way((fid >> 8).astype(np.int64) - 1, t["e"][face], t["n"][face], t["z"][face])
-                on.reshape(-1)[np.flatnonzero(face.ravel())[off]] = False
+                # nor does a kerbstone run up a face: 0.3 m of plan is a smear metres high there
+                edge = (cv.sample(crgb, t["u"][face], t["f"][face]) == np.array(_c("transport.kerb"))).all(-1)
+                on.reshape(-1)[np.flatnonzero(face.ravel())[off | edge]] = False
             # a path or steps on a rock face (not a low one) are not drawn: such a way runs on a wall or a ledge the
             # ground model does not hold, and on the model it falls down the face (the Bock's top paths, 26 Nov 2026).
             # Where the ground does hold it (a ledge at the way's own height: _held) it is drawn

@@ -135,3 +135,29 @@ def test_a_spire_takes_the_roofs_colour_unless_it_is_dark_or_green():
     out = {0: (slate, np.ones(3)), 1: (np.array([0.75, 0.7, 0.6]), np.ones(3)), 2: (np.array([0.25, 0.42, 0.4]), np.ones(3))}
     gl.spires(out, [0, 1, 2], np.array([9000, 300, 300]), nrm)
     assert np.abs(out[1][0] - slate).max() < 0.06 and out[2][0][1] == 0.42
+
+
+def test_the_sunny_and_the_shaded_slope_of_a_roof_are_one_colour():
+    """A house by the Montee de Clausen had a white slope between two dark ones (24 Dec 2026)."""
+    def two(nrm):
+        body = {0: (np.array([0.8, 0.82, 0.78]), np.ones(3)), 1: (np.array([0.45, 0.48, 0.5]), np.ones(3))}
+        gl.settle(body, np.array([9000, 8000]), {(0, False): [0, 1]}, (np.ones(3), np.ones(3)), P["settle"], np.array(nrm, float))
+        return body[0][0], body[1][0]
+    a, b = two([(-0.45, -0.2, 0.87), (0.45, 0.2, 0.87)])
+    assert np.array_equal(a, b) and 0.5 < a.mean() < 0.75
+    a, b = two([(-0.45, -0.2, 0.87), (-0.45, -0.2, 0.87)])            # the same way: two roofs
+    assert a.mean() > b.mean() + 0.2
+    a, b = two([(0, 0, 1), (0.45, 0.2, 0.87)])                        # a flat roof beside a pitched one
+    assert a.mean() > b.mean() + 0.2
+
+
+def test_a_wall_behind_a_sunlit_tree_is_not_yellow_and_a_yellow_front_is():
+    cream, yellow = np.array([0.93, 0.91, 0.83]), np.array([0.98, 0.86, 0.19])
+
+    def wall(leaves):
+        body = {0: (cream, np.ones(3)), 1: (cream, np.ones(3)), 2: (yellow, np.ones(3))}
+        gl.settle(body, np.array([2900, 2500, 2500]), {(0, True): [0, 1, 2]}, (np.ones(3), np.ones(3)), P["settle"], None, leaves)
+        return body
+    b = wall({2: 0.6})
+    assert np.array_equal(b[2][0], b[0][0])
+    assert np.ptp(wall({2: 0.4})[2][0]) > 0.4

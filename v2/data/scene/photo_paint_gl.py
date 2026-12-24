@@ -71,9 +71,10 @@ def seen_round(draw, T, mpp, nrm):
     return [np.concatenate(x) for x in zip(*out)]
 
 
-def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
+def body_colours(col, planes, walls, plane, bld, upright, nrm, p, leaves=None):
     """Rule 2, from the pixels the map's camera sees: {surface: (its plain colour, the gain that gives it)}. A
-    surface's own colour is its most common one, a lit pixel counting for more than a dark one."""
+    surface's own colour is its most common one, a lit pixel counting for more than a dark one. `leaves`, a dict, is given
+    how much of each wall's photo is leaves."""
     flat = planes.ravel()
     o = np.argsort(flat, kind="stable")
     o = o[np.searchsorted(flat[o], 1):]
@@ -87,6 +88,8 @@ def body_colours(col, planes, walls, plane, bld, upright, nrm, p):
         if walls.ravel()[g[0]]:
             leaf = (c[:, 1] > c[:, 0] * 1.03) & (c[:, 1] > c[:, 2] * 1.2)
             leaf |= (c.mean(1) < 0.4) & (c[:, 1] > c[:, 0] * 0.93) & (c[:, 1] > c[:, 2] * 1.2)      # leaves in shade: olive
+            if leaves is not None:
+                leaves[int(k) - 1] = float(leaf.mean())
             if (~leaf).sum() <= 0.15 * len(c):
                 continue                                 # a photo of the tree before it: the wall takes its building's colour
             c = c[~leaf]
@@ -317,7 +320,8 @@ def main():
     np.add.at(nrm, plane, (n * area[:, None])[o])
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-9)[:, None]
     seen4 = seen_round(draw, T, mpp * 2, nrm)
-    body = body_colours(*seen4, plane, bld[o], upright, nrm, p)
+    leaves = {}
+    body = body_colours(*seen4, plane, bld[o], upright, nrm, p, leaves)
     ups = np.zeros(len(nrm), bool)
     ups[plane[upright]] = True
     size = np.bincount(seen4[1].ravel(), minlength=len(nrm) + 1)[1:]
@@ -325,7 +329,7 @@ def main():
     for i in np.unique(plane, return_index=True)[1]:
         groups.setdefault((int(bld[o][i]), bool(upright[i])), []).append(int(plane[i]))
     ways = by_direction(body, nrm, np.bincount(seen4[1].ravel(), minlength=len(nrm) + 1)[1:], ups, p)
-    settle(body, size, groups, (np.array(p["wall_tone"]), np.array(p["roof_tone"])), p["settle"])
+    settle(body, size, groups, (np.array(p["wall_tone"]), np.array(p["roof_tone"])), p["settle"], nrm, leaves)
     n = int(plane.max()) + 1
     B_ = np.zeros((n + 1, 3), np.float32)
     for k, (c, _) in body.items():
@@ -377,7 +381,27 @@ def material(c, share, p):
     return "grey"
 
 
-def settle(body, size, groups, tone, p):
+def leafy(ks, col, size, leaves, p):
+    """The walls of a house that came out far yellower than its largest one, with next to no blue (params leafy) and
+    whose photo is partly leaves: the sun on a tree before the wall, not paint. An orange or red wall has as little green as blue and is none; nor is a
+    large front, nor one when such walls are most of the house (a yellow house)."""
+    if not ks:
+        return []
+    q, c0 = p["leafy"], col[ks[0]]
+    odd = [k for k in ks[1:] if leaves.get(k, 0) > q["leaves"] and (c := col[k])[1] - c[2] - (c[0] - c[1]) > q["yellow"] and np.ptp(c) - np.ptp(c0) > q["fuller"] and size[k] < q["most_px"]]
+    return odd if sum(size[k] for k in odd) <= q["share"] * sum(size[k] for k in ks) else []
+
+
+def one_roof_in_two_lights(a, b, nrm, p):
+    """Whether two greys (their surfaces a and b) are the slopes of one roof, the one in the sun and the other in shade:
+    pitched alike, and none of the one faces the way one of the other does."""
+    A, B = nrm[a], nrm[b]
+    if min(A[:, 2].max(), B[:, 2].max()) > p["pitched"] or max(A[:, 2].max(), B[:, 2].max()) > p["pitched"]:
+        return False
+    return bool(abs(A[0, 2] - B[0, 2]) < p["same_pitch"] and (A @ B.T).max() < p["same_way"])
+
+
+def settle(body, size, groups, tone, p, nrm=None, leaves=None):
     """Rule 5: one colour a material. In place on {surface: (colour, gain)}: a building's walls that are nearly one
     colour are one colour, and its roofs are one colour a material (`material`; two greys only where both are large and
     far apart, a slate roof with a zinc one). Then the art's colours (`art_colour`). `groups`: {(building, wall?):
@@ -388,6 +412,8 @@ def settle(body, size, groups, tone, p):
         col = {k: np.clip(np.asarray(body[k][0], float), 0, 1) for k in ks}
         kinds = {}
         if wall:
+            for k in leafy(ks, col, size, leaves or {}, p):
+                col[k] = col[ks[0]]
             kinds["wall"] = ks
         else:
             warm = {m: sum(size[k] for k in ks if material(col[k], 1, p) == m) / tot for m in ("tile", "copper", "sand")}
@@ -404,6 +430,13 @@ def settle(body, size, groups, tone, p):
                 near = [k for k in left if np.abs(col[k] - c0).max() < p["one_wall" if wall else "one_roof"]]
                 made.append((near, np.average([col[k] for k in near], axis=0, weights=[size[k] + 1 for k in near])))
                 left = [k for k in left if k not in near]
+            if m == "grey" and nrm is not None:
+                big = lambda g: [k for k in g if size[k] >= p["light_px"]] or g[:1]
+                for i in range(len(made) - 1, 0, -1):
+                    if one_roof_in_two_lights(big(made[0][0]), big(made[i][0]), nrm, p):
+                        (a, ca), (b, cb) = made[0], made.pop(i)
+                        wa, wb = sum(size[k] for k in a), sum(size[k] for k in b)
+                        made[0] = (a + b, (ca * wa + cb * wb) / max(wa + wb, 1))
             first = made[0]
             for near, c in made:
                 px = sum(size[k] for k in near)
