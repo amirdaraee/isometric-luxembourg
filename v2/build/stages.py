@@ -146,7 +146,7 @@ def graph() -> Graph:
                  "raw": lambda area: chk["raw"](area) + bati(area) + [terrain.CASEMATES]},
               doc="terrain complete; buildings sit on it"),
         Stage("check_buildings", dc.check_buildings, deps=("scene_buildings",), **chk, doc="closed, valid, non-overlapping footprints"),
-        Stage("check_facades", dc.check_facades, deps=("scene_facades", "scene_buildings", "scene_terrain"), **chk, doc="facade layout sanity"),
+        Stage("check_facades", dc.check_facades, deps=("scene_facades", "scene_buildings", "scene_terrain", "scene_transport"), **chk, doc="facade layout sanity"),
         Stage("check_openings", oc.check_openings, deps=("scene_openings", "scene_facades"), kind="check", params=_p("openings", "photo_paint"),
               raw=lambda area: [REPO / "v2/data/structures/openings_reader.npz", REPO / "v2/data/structures/openings_reader.json",
                                 REPO / "v2/data/structures/fronts_drawn.json"],

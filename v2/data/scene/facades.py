@@ -640,7 +640,7 @@ def behind_mouths(walls, graph, g):
             if end in e:
                 at.setdefault(int(e[end]), []).append(k)
     for k, e in enumerate(graph["edges"]):
-        if e["structure"] != "tunnel" or e["mode"] not in ("road", "rail", "path") or float(e["width"]) < g["min_width_m"] or len(e["en"]) < 2:
+        if e["structure"] != "tunnel" or (e["mode"] in ("path", "steps") and float(e["width"]) < g["min_width_m"]) or len(e["en"]) < 2:
             continue
         for i, j, end in ((0, 1, "a"), (-1, -2, "b")):
             if all(graph["edges"][o]["structure"] == "tunnel" for o in at.get(int(e[end]), []) if o != k):

@@ -184,6 +184,37 @@ def check_buildings(ctx):
 
 
 # ------------------------------------------------------------------------------------------------ facades
+def windows_across_mouths(walls, edges, near_m=2.0):
+    """F37c: the walls with a window or a shop front across the arch of a tunnel's mouth that stands within near_m of
+    them. The mouths are worked out here from the ways, of whatever kind, not taken from the facade rule's marks: a
+    kind of way the rule left out (the funicular, 24 Dec 2026) would pass by its own marks."""
+    open_ends = {n for e in edges if e["structure"] != "tunnel" for n in (e["a"], e["b"])}
+    ends = []
+    for e in edges:
+        if e["structure"] != "tunnel" or (e["mode"] in ("path", "steps") and e["width"] < 1.5) or len(e["en"]) < 2:
+            continue
+        for node, i, j in ((e["a"], 0, 1), (e["b"], -1, -2)):
+            if node in open_ends:
+                p, q = np.array(e["en"][i], float), np.array(e["en"][j], float)
+                ends.append((p, (p - q) / (np.hypot(*(p - q)) or 1.0), e["z"][i], e["width"] / 2, e.get("clearance_m", 4.5)))
+    bad = []
+    for w in walls:
+        if "base" not in w or any(w.get(k) for k in ("dormer", "party", "worship", "landmark")) or not (w.get("windows") or w.get("shopfronts")):
+            continue
+        a, b = np.array(w["base"][0], float), np.array(w["base"][1], float)
+        t = (b - a)[:2] / (np.hypot(*(b - a)[:2]) or 1.0)
+        for p, out, z, half, high in ends:
+            d = p - a[:2]
+            u = float(d @ t)
+            if not 0 < u < w["length"] or abs(d[0] * t[1] - d[1] * t[0]) > near_m or out @ np.array(w["normal"][:2]) <= 0.5:
+                continue
+            v = z - a[2]
+            if any(q[2] > u - half and q[0] < u + half and q[3] > v and q[1] < v + high for k in ("windows", "shopfronts") for q in w.get(k, [])):
+                bad.append(w["wall"])
+                break
+    return bad
+
+
 def check_facades(ctx):
     r = Report("facades")
     f = json.loads((ctx.dep("scene_facades") / "facades.json").read_text())
@@ -297,8 +328,7 @@ def check_facades(ctx):
             if not inside or touch:
                 bad_gate.append([w["building"], w["wall"], g["edge"]])
     r.at_most("F37", "gateways that reach out of their wall, or that an opening of the wall touches", len(bad_gate), 0, bad_gate[:5])
-    from v2.data.scene.drawn import across
-    over = [w["wall"] for w in walls for k in ("windows", "shopfronts") if any(across(q, w.get("mouths", [])) for q in w.get(k, []))]
+    over = windows_across_mouths(walls, json.loads((ctx.dep("scene_transport") / "graph.json").read_text())["edges"])
     r.at_most("F37c", "walls with a window or a shop front across a tunnel's mouth", len(over), 0, over[:5])
     r.info("F37b", "gateways; buildings with one", [n_gate, len({w["building"] for w in walls if w.get("gates")})])
     on_party = [w["wall"] for w in walls if w["party"] and (w.get("doors") or w.get("shopfronts"))]

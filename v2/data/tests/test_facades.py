@@ -585,3 +585,9 @@ def test_a_wall_behind_a_tunnels_mouth_has_no_windows_across_the_arch():
     assert made == 0 and lost == 1 and [w[0] for w in walls[0]["windows"]] == [0.5, 8.5, 4.5] and len(walls[1]["windows"]) == 4
     from v2.data.scene.drawn import across                    # the photos' windows, set afterwards, keep off the arch too
     assert [across(w, walls[0]["mouths"]) for w in wins] == [False, True, False, False] and "mouths" not in walls[1]
+    from v2.checks.data_checks import windows_across_mouths
+    for mode in ("rail", "funicular", "steps"):               # every kind of way whose mouth is drawn
+        g = {"edges": [{**graph["edges"][0], "mode": mode}, graph["edges"][1]]}
+        ws = [{**wall(0, [0, -1]), "wall": "s"}, {**wall(10, [0, 1]), "wall": "n"}]
+        assert windows_across_mouths(ws, g["edges"]) == ["s"]
+        assert gateways(ws, [box(0, 0, 10, 10)], g, params()["facades"]) == (0, 1) and windows_across_mouths(ws, g["edges"]) == []
