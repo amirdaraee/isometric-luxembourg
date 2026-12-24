@@ -6356,3 +6356,7 @@ the colours and which shops have an awning are by rule. Balconies are not added:
 
 Known: from 9 degrees of sun down the poster gives way to the blue hour, so a low winter sun's last hour is rose;
 the test area's own release was built before the street life and has none yet.
+
+The same day, on the owner's choice "balance colours, then test area": with one pair of inks for all walls, a view
+against the sun was all red and one with it all cream. A wall now takes one of eight pairs by its real colour
+(`gl/style.ts` WALLS, wallFamily), the rock shows its beds in full sun, and names are light on the dark at night.

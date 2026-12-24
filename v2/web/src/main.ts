@@ -4,6 +4,7 @@
 import { BASE, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { HEADINGS, nextHeading, project, unproject } from "./heading.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
+import { posterShare } from "./gl/style.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
 import { Ambience } from "./sound.ts";
@@ -99,10 +100,13 @@ async function main() {
     const d = params.date ?? (() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; })();
     return luxDate(d.y, d.m, d.d, hourOverride);
   };
+  // names are light once the style's blue hour is what shows (index.html #labels.dark)
+  const namesLight = () => document.getElementById("labels")!.classList.toggle("dark", !off.has("style") && !off.has("look") && !off.has("light") && posterShare(st.el) < 0.5);
   const updateSun = () => {
     const t = now();
     const p = sunPosition(t);
     st.az = p.az; st.el = p.el; st.sun = sunVector(p.az, p.el);
+    namesLight();
     st.hour = luxSeconds(t) / 3600;
     st.season = season ?? seasonOf(t);
     // leafless by the day; a season chosen by hand: in winter, and in no other
@@ -131,7 +135,7 @@ async function main() {
   hooks.setHour = (h: number) => { hourOverride = h; updateSun(); dirty = true; };
   // a switch changed, by the panel or by a test's hook: what stands on the map (the events' objects and the sites',
   // each with its own switch) is made anew, in one place
-  const offChanged = () => { showEvents(); dirty = true; };
+  const offChanged = () => { namesLight(); showEvents(); dirty = true; };
   hooks.setOff = (names: string[]) => { off.clear(); names.forEach((n) => off.add(n)); offChanged(); };
   hooks.setDebug = (d: string) => { st.debug = DEBUG[d] ?? 0; dirty = true; };
   hooks.missing = () => comp.missing(view, off, cutOn) + comp.pending;

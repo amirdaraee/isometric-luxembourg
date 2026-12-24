@@ -12,6 +12,27 @@ export function posterShare(el: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** A wall's two inks, in the sun and out of it, by the family of its real colour: a street of white, sandstone,
+ * ochre and grey houses stays one of different houses, whichever way the sun stands (24 Dec 2026: with one pair
+ * for all of them a view against the sun was all red, and one with it all cream). */
+export const WALLS = {
+  white: [[254, 243, 219], [230, 136, 102]], cream: [[252, 224, 166], [212, 96, 64]], sand: [[245, 190, 118], [180, 70, 56]],
+  ochre: [[238, 150, 66], [158, 58, 54]], brick: [[212, 92, 62], [124, 44, 58]], grey: [[206, 210, 184], [142, 100, 116]],
+  dark: [[120, 146, 142], [58, 78, 100]], blue: [[150, 194, 190], [58, 112, 126]],
+} as const;
+
+/** The family of a wall's colour (0 to 1 each channel): the shader's rule (wallInk), here for its test. */
+export function wallFamily(r: number, g: number, b: number): keyof typeof WALLS {
+  const mx = Math.max(r, g, b), sat = (mx - Math.min(r, g, b)) / Math.max(mx, 0.01), l = 0.3 * r + 0.59 * g + 0.11 * b;
+  if (b > r + 0.03 && sat > 0.07) return l < 0.45 ? "dark" : "blue";
+  if (sat > 0.45) return g < 0.6 * r ? "brick" : "ochre";
+  if (sat > 0.3 && g < 0.7 * r) return "brick";
+  if (l < 0.5) return "dark";
+  if (sat > 0.16) return "sand";
+  if (l > 0.775) return sat > 0.075 ? "cream" : "white";
+  return sat > 0.09 ? "cream" : "grey";
+}
+
 /** The style's inks (sRGB), by what they print. Each row goes from the darkest to the lightest. */
 export const INKS = {
   wall: [[20, 42, 66], [34, 84, 100], [214, 96, 62], [240, 166, 84], [252, 226, 170]],
@@ -39,6 +60,8 @@ function swap(src: string, from: string, to: string): string {
   return src.replace(from, to);
 }
 
+const pair = (k: keyof typeof WALLS) => `(sun ? ${v3(WALLS[k][0])} : ${v3(WALLS[k][1])})`;
+
 const STYLE_GLSL = `
 uniform float uPoster;         // how much of the poster shows (1 day, 0 night)
 uniform sampler2D uWinMask;    // the windows: 0 none, else 0.25, and 0.25 more where one is lit by day, 0.5 where by night
@@ -55,6 +78,17 @@ vec3 flatColour(ivec2 fc, vec3 c0, int layer, vec3 n) {
     s += al.rgb; w += 1.0;
   }
   return s / w;
+}
+// a wall's ink by the family of its real colour (wallFamily)
+vec3 wallInk(vec3 c, bool sun) {
+  float mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.01), l = lumOf(c);
+  if (c.b > c.r + 0.03 && sat > 0.07) return l < 0.45 ? ${pair("dark")} : ${pair("blue")};
+  if (sat > 0.45) return c.g < 0.6 * c.r ? ${pair("brick")} : ${pair("ochre")};
+  if (sat > 0.3 && c.g < 0.7 * c.r) return ${pair("brick")};
+  if (l < 0.5) return ${pair("dark")};
+  if (sat > 0.16) return ${pair("sand")};
+  if (l > 0.775) return sat > 0.075 ? ${pair("cream")} : ${pair("white")};
+  return sat > 0.09 ? ${pair("cream")} : ${pair("grey")};
 }
 // how closed in a point is: what stands over its own plane close by
 float closedIn(ivec2 fc, vec3 P, vec3 n) {
@@ -101,8 +135,8 @@ const STYLE_MAIN = `
       } else if (layer <= 4 && n.z < 0.62) {
         // rock: its own beds and clefts carry it, softly lit, so a cliff is stone and not a sheet with holes
         float s = smoothstep(-0.25, 0.7, dot(n, sv)) * (1.0 - castS);
-        v = mix(la, lf, 0.35) * (0.42 + 0.72 * s);
-        poster = ${steps(INKS.rock, [0.2, 0.31, 0.44, 0.56])};
+        v = (lf + 2.2 * (la - lf)) * (0.42 + 0.66 * s) + 0.10 * (wNoise(vec2(dot(P.xy, vec2(0.7, 0.7)) * 0.11, P.z * 0.55)) - 0.5);
+        poster = ${steps(INKS.rock, [0.2, 0.32, 0.50, 0.655])};
       } else if (green) poster = sunlit > 0.5 ? ${v3(INKS.green[1])} : ${v3(INKS.green[0])};
       else if (glass) poster = sunlit < 0.5 && mod(floor(win * 4.0 + 0.5) - 1.0, 2.0) > 0.5 ? ${v3(INKS.lamplit)} : ${v3(INKS.glass)};
       else if (roof && F.r > F.b + 0.16) poster = sunlit > 0.5 ? ${v3(INKS.roofWarm[1])} : ${v3(INKS.roofWarm[0])};
@@ -118,7 +152,7 @@ const STYLE_MAIN = `
           : c.g > c.b ? ${v3(INKS.tree[2])} : ${v3(INKS.roof[3])};
         if (sunlit < 0.5 || n.z < 0.5 && ndl < 0.3) poster *= vec3(0.76, 0.66, 0.72);
         else if (ndl < 0.72) poster *= vec3(0.90, 0.85, 0.86);          // a canvas's far side
-      } else poster = ${steps(INKS.wall, [0.13, 0.27, 0.47, 0.66])};
+      } else poster = lf < 0.24 ? ${v3(INKS.ink)} : wallInk(F, sunlit > 0.5);
       // a low sun prints everything warmer; rain and cloud take a little of the colour out
       poster *= mix(vec3(1.0, 0.86, 0.76), vec3(1.0), smoothstep(2.0, 14.0, uSun.w));
       poster = mix(poster, vec3(lumOf(poster)) * vec3(0.94, 1.0, 1.04), 0.28 * uWeather.x);
