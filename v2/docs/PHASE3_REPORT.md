@@ -5870,7 +5870,10 @@ a tree or a yard instead. Shade is blue-grey.
 - Measuring a colour by code is hazy (median saturation 0.04) and calls shaded walls blue (103 buildings in a first
   try). It is kept as a fallback, and only between plain renders.
 - OSM does not help: of the centre's 9,461 buildings, 8 have a material, 8 a colour, 1,511 a number of levels.
-- No open oblique imagery or textured mesh of the city was found.
+- No open oblique imagery was found. (Corrected 24 Dec 2026: an open textured mesh does exist, the state's *Maquette 3D du
+  Grand-Duché de Luxembourg*, CC0, from the aerial images of summer 2020:
+  https://data.public.lu/en/datasets/maquette-3d-du-grand-duche-de-luxembourg/. How sharp it is over the city has not
+  been measured yet.)
 
 ### 59.4 The fronts stage
 
