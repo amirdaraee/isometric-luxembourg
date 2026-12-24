@@ -68,6 +68,17 @@ def test_a_shape_is_kept_on_a_roof_and_never_on_a_wall():
         assert kept == n and np.allclose(clean[55, 50], body[0, 0]) == wall
 
 
+def test_a_spires_side_is_not_one_surface_with_the_tower_wall_under_it():
+    wall = [[(0, 0, 0), (4, 0, 0), (4, 0, 20)], [(0, 0, 0), (4, 0, 20), (0, 0, 20)]]
+    P = np.array(wall + [[(0, 0, 20), (4, 0, 20), (2, 0.2, 24)]], float)
+    n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    area = np.linalg.norm(n, axis=1) / 2
+    n /= 2 * area[:, None]
+    assert n[0] @ n[2] > 0.985
+    a = gl.planes_of(P, n, area, np.zeros(3, int), np.array([True, True, False]))
+    assert a[0] == a[1] != a[2]
+
+
 def test_a_spire_takes_the_roofs_colour_unless_it_is_dark_or_green():
     slate = np.array([0.4, 0.42, 0.46])
     nrm = np.array([(0, -0.7, 0.7), (0, -0.99, 0.1), (0, -0.99, 0.1)])

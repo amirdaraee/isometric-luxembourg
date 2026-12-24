@@ -24,6 +24,8 @@ names under buildings), "bars" [upright, level], "surround" (m, 0 none), "head" 
 "sill" (m), "out" (how far before the wall the part it is on stands, m), "rail" (a balustrade's height, m), "glass" ("sky" or "dark").
 kind "field": a plain part of the wall, {"r": [u0, v0, u1, v1], "colour"}: a cornice, a corner stone, a flower box, or
 the wall's own colour ("wall") over what stood in front of it in the photo. Later rows lie over earlier ones.
+kind "steps": a flight before the wall, {"u": centre, "w": width, "top": its height on the wall, "n": steps, "tread": m}; it is
+built, not painted (layers/geometry.steps_mesh), and goes to the wall's "steps".
 A wall's record gets "drawn": [{"r": [u0, v0, u1, v1], ...the row's look}], and "windows", "doors", "shopfronts" the
 same rectangles by kind, so the night's lights are where the windows are; a surveyed one has "surveyed".
 """
@@ -50,6 +52,8 @@ def rows_of(entry, L):
     """A surveyed wall's openings: [{"r", "kind", ...look}]."""
     out = []
     for row in entry["rows"]:
+        if row["kind"] == "steps":
+            continue
         if row["kind"] == "field":
             r = row["r"]
             out.append({**DEFAULT, "kind": "field", "colour": row["colour"], **({"out": row["out"]} if "out" in row else {}),
@@ -281,6 +285,9 @@ def apply(walls, photos, p, openings=(), ground=None) -> dict:
         if e is not None:
             used.add(key)
             w["surveyed"] = True
+            flights = [{k: row[k] for k in ("u", "w", "top", "n", "tread")} for row in e["rows"] if row["kind"] == "steps"]
+            if flights:
+                w["steps"] = flights
             d = rows_of(e, L)
             if any(x["kind"] == "gate" for x in d):
                 w.pop("gates", None)                     # the way through the house as surveyed, not by the rule

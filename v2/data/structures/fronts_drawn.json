@@ -1,5 +1,5 @@
 {
- "about": "The fronts of a sample area surveyed by eye on the state model's straightened wall photos (v2/data/scene/drawn.py; specs/photo-paint.md; 23 Dec 2026). By wall id. L: the wall's length, to know it by. rows: the openings (kind, v = sill and head, u = centres, w = width, m in the wall's frame: u from its left end seen from outside, v from its lowest point), and fields: plain parts of the wall (a cornice, a corner stone, a flower box; colour 'wall' is the wall's own, where the photo shows a tree or a stall in front of it). unseen: what no photo shows and is drawn plain.",
+ "about": "The fronts of a sample area surveyed by eye on the state model's straightened wall photos (v2/data/scene/drawn.py; specs/photo-paint.md; 23 Dec 2026). By wall id. L: the wall's length, to know it by. rows: the openings (kind, v = sill and head, u = centres, w = width, m in the wall's frame: u from its left end seen from outside, v from its lowest point), and fields: plain parts of the wall (a cornice, a corner stone, a flower box; colour 'wall' is the wall's own, where the photo shows a tree or a stall in front of it). steps: a flight before the doors (drawn.py). unseen: what no photo shows and is drawn plain.",
  "walls": {
   "ID_8bd7fc0a-d395-4f29-8b06-2ca4a748c31c": {
    "name": "Hotel de Ville, south-west side",
@@ -9605,6 +9605,14 @@
       7.6
      ],
      "colour": "#c4473a"
+    },
+    {
+     "kind": "steps",
+     "u": 19.25,
+     "w": 18.2,
+     "top": 6.9,
+     "n": 5,
+     "tread": 0.34
     }
    ]
   },
@@ -16628,6 +16636,1604 @@
      ],
      "frame": "frame_modern",
      "glass": "dark"
+    }
+   ]
+  },
+  "ID_57ab9906-93b4-45b1-b9bf-925c4ceb4aa3": {
+   "name": "Grand Ducal Palace, the end bay on the street, with the balcony",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 8.769,
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      1.0,
+      17.1,
+      8.3,
+      18.1
+     ],
+     "colour": "#8e8577"
+    },
+    {
+     "kind": "window",
+     "v": [
+      18.4,
+      21.0
+     ],
+     "w": 1.0,
+     "u": [
+      2.55,
+      6.7
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ],
+     "glass": "dark"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.0,
+      16.6
+     ],
+     "w": 1.3,
+     "u": [
+      2.55,
+      6.8
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.8,
+      12.3
+     ],
+     "w": 1.3,
+     "u": [
+      2.55,
+      6.8
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.2,
+      7.0
+     ],
+     "w": 1.3,
+     "u": [
+      2.55,
+      6.8
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_7c980c49-fa53-4e4d-b9b4-6d410a6d6135": {
+   "name": "Grand Ducal Palace, the new wing on the street",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 9.019,
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      7.9,
+      9.02,
+      8.3
+     ],
+     "colour": "#d8c9a8"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.2,
+      16.3
+     ],
+     "w": 1.7,
+     "u": [
+      2.05,
+      4.6,
+      7.3
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.5,
+      12.2
+     ],
+     "w": 1.7,
+     "u": [
+      2.05,
+      4.6,
+      7.3
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      5.5,
+      7.5
+     ],
+     "w": 1.45,
+     "u": [
+      2.0,
+      4.7,
+      8.15
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ],
+     "glass": "dark"
+    },
+    {
+     "kind": "window",
+     "v": [
+      2.7,
+      3.7
+     ],
+     "w": 1.1,
+     "u": [
+      2.0,
+      4.65,
+      8.3
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      0
+     ],
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_7d1f0d03-786f-4d2d-9639-a656f6de962d": {
+   "name": "Grand Ducal Palace, the wing's gable end",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 8.692,
+   "look": {},
+   "unseen": "most of the wall is bare; its foot stands behind another roof in the photo",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      14.1,
+      16.1
+     ],
+     "w": 1.6,
+     "u": [
+      2.1,
+      7.3
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_d3514678-fc09-41fa-99c4-acc972038460": {
+   "name": "Grand Ducal Palace, the great bay on the garden",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 5.961,
+   "look": {},
+   "unseen": "a tree hides the foot of the wall in the photo: the lowest windows are carried down from the rows above",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      19.2,
+      20.5
+     ],
+     "w": 2.7,
+     "u": [
+      2.95
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      3,
+      0
+     ],
+     "glass": "dark"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.4,
+      16.7
+     ],
+     "w": 2.4,
+     "u": [
+      2.95
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.6,
+      12.0
+     ],
+     "w": 2.8,
+     "u": [
+      2.95
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.0,
+      7.0
+     ],
+     "w": 2.4,
+     "u": [
+      2.95
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_d7965409-1096-493d-9da0-80bd90fbdfbe": {
+   "name": "Grand Ducal Palace, the back of the west wing",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 6.415,
+   "look": {},
+   "unseen": "the lowest storeys stand behind other roofs in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      17.7,
+      19.7
+     ],
+     "w": 2.3,
+     "u": [
+      4.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      13.3,
+      16.1
+     ],
+     "w": 2.4,
+     "u": [
+      4.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.6,
+      11.5
+     ],
+     "w": 2.4,
+     "u": [
+      4.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_60991da7-27c1-426c-8eb7-f131ed6df700#5": {
+   "name": "Grand Ducal Palace, the old town hall on the street, right half",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 6.574,
+   "H": 16.56,
+   "at": [
+    77428.81,
+    75152.83,
+    301.35
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      7.0,
+      6.57,
+      8.2
+     ],
+     "colour": "#8e8577"
+    },
+    {
+     "kind": "window",
+     "v": [
+      13.95,
+      16.25
+     ],
+     "w": 1.4,
+     "u": [
+      2.5,
+      5.2
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      13.95,
+      16.25
+     ],
+     "w": 0.5,
+     "u": [
+      0.29
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.4,
+      11.6
+     ],
+     "w": 1.4,
+     "u": [
+      2.5,
+      5.2
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.4,
+      11.6
+     ],
+     "w": 0.5,
+     "u": [
+      0.29
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.7,
+      6.6
+     ],
+     "w": 1.4,
+     "u": [
+      2.5,
+      5.2
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ],
+     "glass": "dark"
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.7,
+      6.6
+     ],
+     "w": 0.44,
+     "u": [
+      0.26
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      1
+     ],
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_60991da7-27c1-426c-8eb7-f131ed6df700#6": {
+   "name": "Grand Ducal Palace, the old town hall on the street, left half",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 6.569,
+   "H": 16.56,
+   "at": [
+    77432.64,
+    75147.49,
+    301.35
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      7.2,
+      6.56,
+      8.5
+     ],
+     "colour": "#8e8577"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.1,
+      16.35
+     ],
+     "w": 1.35,
+     "u": [
+      3.65
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.1,
+      16.35
+     ],
+     "w": 0.7,
+     "u": [
+      1.3,
+      6.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.4,
+      11.95
+     ],
+     "w": 1.4,
+     "u": [
+      3.65
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.4,
+      11.95
+     ],
+     "w": 0.7,
+     "u": [
+      1.3,
+      6.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.9,
+      7.0
+     ],
+     "w": 1.4,
+     "u": [
+      3.65
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ],
+     "glass": "dark"
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.9,
+      7.0
+     ],
+     "w": 0.7,
+     "u": [
+      1.3,
+      6.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      1
+     ],
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_1a0fd7f2-1a99-40c0-8d37-8d801ca0f623": {
+   "name": "Grand Ducal Palace, the gate on the street",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 5.672,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      14.0,
+      16.3
+     ],
+     "w": 1.15,
+     "u": [
+      1.4,
+      4.4
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.9,
+      12.1
+     ],
+     "w": 1.15,
+     "u": [
+      1.4,
+      4.4
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "gate",
+     "v": [
+      3.1,
+      6.8
+     ],
+     "w": 3.8,
+     "u": [
+      2.75
+     ],
+     "glass": "dark",
+     "frame": "door_wood",
+     "surround": 0.2,
+     "stone": "#d8c9a8"
+    }
+   ]
+  },
+  "ID_71f454f9-ff86-433d-b35d-995c0bade208": {
+   "name": "Grand Ducal Palace, the bay behind the garden trees",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 5.403,
+   "look": {},
+   "unseen": "a tree hides the foot of the wall in the photo: the lowest windows are carried down from the rows above",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      14.0,
+      16.2
+     ],
+     "w": 2.0,
+     "u": [
+      2.9
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.7,
+      12.0
+     ],
+     "w": 2.6,
+     "u": [
+      2.55
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      3.8,
+      6.8
+     ],
+     "w": 2.4,
+     "u": [
+      2.55
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_29f95acf-ad51-4fa7-a32d-ed81ef05adde": {
+   "name": "Grand Ducal Palace, the west wing's inner side",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 4.207,
+   "look": {},
+   "unseen": "a lower roof covers all below 13 m in the photo: one row carried down",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      18.0,
+      19.7
+     ],
+     "w": 2.0,
+     "u": [
+      1.95
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      13.9,
+      16.8
+     ],
+     "w": 2.0,
+     "u": [
+      2.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.2,
+      12.1
+     ],
+     "w": 2.0,
+     "u": [
+      2.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_193daa7f-a9ac-4f04-b85a-3e7e1f243ada": {
+   "name": "Grand Ducal Palace, the garden bay, right of the corner",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 4.082,
+   "look": {},
+   "unseen": "a tree hides the foot of the wall in the photo: the lowest windows are carried down from the rows above",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      13.1,
+      16.0
+     ],
+     "w": 2.15,
+     "u": [
+      1.6
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.5,
+      11.5
+     ],
+     "w": 2.2,
+     "u": [
+      1.6
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.0,
+      7.0
+     ],
+     "w": 2.15,
+     "u": [
+      1.6
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_e46f7faa-63f3-4b00-9f3c-6925054036c9": {
+   "name": "Grand Ducal Palace, the garden bay, left of the corner",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 3.875,
+   "look": {},
+   "unseen": "a tree hides the foot of the wall in the photo: the lowest windows are carried down from the rows above",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      13.1,
+      16.0
+     ],
+     "w": 2.15,
+     "u": [
+      2.2
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.5,
+      11.5
+     ],
+     "w": 2.2,
+     "u": [
+      2.2
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.0,
+      7.0
+     ],
+     "w": 2.15,
+     "u": [
+      2.2
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_4fc05a32-049f-4914-a85a-7399bcbd65d4": {
+   "name": "Grand Ducal Palace, the stair bay, shaded side",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 3.691,
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      12.5,
+      3.69,
+      12.9
+     ],
+     "colour": "#ece6d8"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      7.4,
+      3.69,
+      7.8
+     ],
+     "colour": "#ece6d8"
+    },
+    {
+     "kind": "window",
+     "v": [
+      13.9,
+      16.9
+     ],
+     "w": 2.5,
+     "u": [
+      1.75
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.9,
+      12.0
+     ],
+     "w": 2.6,
+     "u": [
+      1.75
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.5,
+      7.2
+     ],
+     "w": 2.5,
+     "u": [
+      1.8
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_26a8af68-9dfb-4d35-a7e1-20c762f52896": {
+   "name": "Grand Ducal Palace, the west wing's narrow return",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 3.105,
+   "look": {},
+   "unseen": "another roof covers all above 8 m in the photo: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      5.3,
+      8.0
+     ],
+     "w": 1.9,
+     "u": [
+      1.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.9,
+      4.0
+     ],
+     "w": 1.9,
+     "u": [
+      1.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_171a3d8a-3b46-411b-a1d8-962a92069993": {
+   "name": "Grand Ducal Palace, the narrow bay on the street",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 3.56,
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      6.9,
+      3.56,
+      8.2
+     ],
+     "colour": "#8e8577"
+    },
+    {
+     "kind": "window",
+     "v": [
+      13.7,
+      16.2
+     ],
+     "w": 1.3,
+     "u": [
+      1.6
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.6,
+      12.0
+     ],
+     "w": 1.3,
+     "u": [
+      1.6
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.5,
+      6.6
+     ],
+     "w": 1.4,
+     "u": [
+      1.6
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ],
+     "glass": "dark"
+    },
+    {
+     "kind": "window",
+     "v": [
+      1.5,
+      2.7
+     ],
+     "w": 1.1,
+     "u": [
+      1.6
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      0
+     ],
+     "glass": "dark"
+    }
+   ]
+  },
+  "ID_c6d35448-b50c-4797-89af-a041d9b60073": {
+   "name": "Grand Ducal Palace, the low wing at the end of the street",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 4.476,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      9.7,
+      12.1
+     ],
+     "w": 1.35,
+     "u": [
+      1.1,
+      3.05
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.7,
+      7.5
+     ],
+     "w": 1.45,
+     "u": [
+      1.15,
+      3.1
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_ccf161cf-0205-481a-8645-77ae240d3cdf": {
+   "name": "Grand Ducal Palace, the stair bay, sunny side",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 3.294,
+   "look": {},
+   "unseen": "a neighbour's shade lies over the foot of the wall: left plain",
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      13.5,
+      3.29,
+      13.8
+     ],
+     "colour": "#d8c9a8"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      8.0,
+      3.29,
+      8.3
+     ],
+     "colour": "#d8c9a8"
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.2,
+      16.7
+     ],
+     "w": 0.8,
+     "u": [
+      1.05
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.2,
+      11.9
+     ],
+     "w": 0.8,
+     "u": [
+      1.05
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_55e29fb3-182a-4e75-9b85-0184d7c09273": {
+   "name": "Grand Ducal Palace, the corner turret",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 2.656,
+   "look": {},
+   "rows": [
+    {
+     "kind": "field",
+     "r": [
+      0,
+      17.5,
+      2.66,
+      17.9
+     ],
+     "colour": "#d8c9a8"
+    },
+    {
+     "kind": "field",
+     "r": [
+      0,
+      8.0,
+      2.66,
+      8.9
+     ],
+     "colour": "#d8c9a8"
+    },
+    {
+     "kind": "window",
+     "v": [
+      18.3,
+      19.4
+     ],
+     "w": 1.5,
+     "u": [
+      1.15
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      14.4,
+      16.8
+     ],
+     "w": 1.5,
+     "u": [
+      1.15
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      9.2,
+      12.1
+     ],
+     "w": 1.55,
+     "u": [
+      1.15
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.7,
+      7.4
+     ],
+     "w": 1.55,
+     "u": [
+      1.2
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ],
+   "H": 19.62,
+   "at": [
+    77483.61,
+    75177.45,
+    301.35
+   ]
+  },
+  "ID_c0245151-3752-4141-ade3-ddba25e231c8#28": {
+   "name": "Grand Ducal Palace, Rue du Rost, right half of the double windows",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 2.567,
+   "H": 15.57,
+   "at": [
+    77484.13,
+    75182.64,
+    301.35
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      13.9,
+      15.1
+     ],
+     "w": 1.2,
+     "u": [
+      0.66
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.8,
+      11.85
+     ],
+     "w": 1.2,
+     "u": [
+      0.66
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.1,
+      7.0
+     ],
+     "w": 1.2,
+     "u": [
+      0.66
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_c0245151-3752-4141-ade3-ddba25e231c8#29": {
+   "name": "Grand Ducal Palace, Rue du Rost, left half of the double windows",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 2.567,
+   "H": 15.27,
+   "at": [
+    77484.01,
+    75180.08,
+    301.35
+   ],
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      13.9,
+      15.1
+     ],
+     "w": 1.15,
+     "u": [
+      1.95
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      8.8,
+      11.85
+     ],
+     "w": 1.15,
+     "u": [
+      1.95
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.1,
+      7.0
+     ],
+     "w": 1.15,
+     "u": [
+      1.95
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_0ea7dae3-4308-4d97-9ae9-e4d3f43d3381": {
+   "name": "Grand Ducal Palace, the loggia over the garden bay",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 7.135,
+   "look": {},
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      0.3,
+      2.8
+     ],
+     "w": 2.1,
+     "u": [
+      5.3
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "window",
+     "v": [
+      4.6,
+      6.2
+     ],
+     "w": 1.8,
+     "u": [
+      5.3
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  "ID_ee58162e-98d2-4ca5-b7fa-08dc0537d068": {
+   "name": "Grand Ducal Palace, the inner corner by the garden",
+   "building": "ACT_78c0048b-4b0b-443f-aae0-71be9cf153ed",
+   "L": 2.926,
+   "look": {},
+   "unseen": "a lower roof covers the rest: left plain",
+   "rows": [
+    {
+     "kind": "window",
+     "v": [
+      9.2,
+      12.1
+     ],
+     "w": 1.7,
+     "u": [
+      1.7
+     ],
+     "surround": 0.14,
+     "sill": 0.1,
+     "stone": "#d8c9a8",
+     "bars": [
+      1,
+      1
+     ]
     }
    ]
   }

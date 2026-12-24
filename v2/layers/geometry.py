@@ -471,6 +471,23 @@ def box(M, c, ax, w, l, z0, z1, cls, obj, col):
 PARAPET_M = 0.5           # thickness of a viaduct's stone parapet
 
 
+def steps_mesh(M, walls, terrain, obj):
+    """The flights of steps before the doors of surveyed fronts (data/scene/drawn.py, "steps"): a box a step, each
+    from under the ground up, the lowest the farthest out."""
+    for w in walls:
+        for s in w.get("steps", []):
+            (e0, n0, z0), (e1, n1, _) = w["base"]
+            along = np.array([e1 - e0, n1 - n0]) / max(np.hypot(e1 - e0, n1 - n0), 1e-9)
+            out = np.asarray(w["normal"], float)
+            foot = np.array([e0, n0]) + along * s["u"]
+            g = terrain(*(foot + out * s["n"] * s["tread"])[:, None]) if terrain is not None else [np.nan]
+            top = z0 + s["top"]
+            low = float(g[0]) if np.isfinite(g[0]) and g[0] < top else top - 0.17 * s["n"]
+            for k in range(s["n"]):
+                box(M, foot + out * (k + 0.5) * s["tread"], along, s["tread"], s["w"], low - 0.5,
+                    top - (top - low) * k / s["n"], CLASS["structure"], obj, "structures.stone")
+
+
 def supports_mesh(M, st, by_id, edge_ok=lambda e: True):
     """What stands under the bridges without a model of their own (scene structures "supports" and "frames";
     v2/data/structures/bridges.json): rows of stone arches on piers, and the Red Bridge's girder and slanted legs."""
@@ -645,6 +662,7 @@ def structures_mesh(scene, edge_ok=lambda e: True, thickness=1.0, parapet=1.0, m
             box(M, c, ax, w, float(p.get("thickness_m", 3.0)), float(p["foot_z"]), float(p["deck_z"]) - th,
                 CLASS["pier"], vi, "structures.stone")
     supports_mesh(M, st, {e["id"]: (i, e) for i, e in enumerate(g["edges"])}, edge_ok)
+    steps_mesh(M, scene.facades["walls"], terrain, 0)
     for i, e in enumerate(g["edges"]):
         if e["mode"] != "elevator" or not edge_ok(e):
             continue

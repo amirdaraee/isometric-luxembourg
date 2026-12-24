@@ -14,7 +14,7 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
 1. Every wall and roof polygon with its place on a photo sheet is seen by the art camera, at the art's pixels.
 2. *Haze*: each channel is stretched from the haze's level; a warm colour gets back what the haze washed out, a cool one
    (mostly sky) is held back.
-3. *Surfaces*: the triangles of one flat surface are one, measured from the building's own middle.
+3. *Surfaces*: the triangles of one flat surface are one, measured from the building's own middle. A roof and a wall are never one surface.
 4. *A surface's colour* is the most common one of the pixels the map sees of it, a lit pixel counting for more. A
    surface bluer than its building's lit ones stood in shade, and is brought to their colour within bounds. One as warm
    as they are is another material and stays.
@@ -48,7 +48,7 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
 plain roof the drawn courses of the slates show (`slates`). Ink inside a building is lighter (`ink`).
 
 **The openings** (`v2/data/scene/drawn.py`): 1. a surveyed wall (`v2/data/structures/fronts_drawn.json`: rows of windows,
-arches, shops and doors, and plain fields such as cornices and corner stones, read by eye off the straightened photo);
+arches, shops and doors, plain fields such as cornices and corner stones, and flights of steps before the doors, read by eye off the straightened photo);
 2. else the detector's boxes on that wall's photo, a row set straight, none filled in; 3. else typical openings, each
 marked `guess` (the owner, 23 Dec 2026, of walls whose photo shows a roof, a tree or the road: "typical windows, marked"):
 `reader`, the front reader's own boxes from a sureness of 0.60 up; `house`, the rows and window size of the building's

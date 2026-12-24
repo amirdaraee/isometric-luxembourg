@@ -253,7 +253,7 @@ def main():
     upright = kind == 2                                  # the model says which: a spire's side is a roof, however steep
     texs = v1.Textures(ctx, names)
 
-    plane = planes_of(T[..., :3], n, area, bld)
+    plane = planes_of(T[..., :3], n, area, bld, upright)
     axes_ = plane_axes(T[..., :3], n, area, plane, ax, mpp)
     gain, flat = np.ones((len(T), 3)), np.zeros((len(T), 3))
     o = np.lexsort((plane, tex))
@@ -369,9 +369,10 @@ def brush(col, bd, on, p):
     return cv2.pyrMeanShiftFiltering(x, 4, p["patch_tone"], maxLevel=0)
 
 
-def planes_of(P, n, area, bld):
+def planes_of(P, n, area, bld, upright):
     """A number for every triangle: the flat surface it is part of. Measured from its building's own middle (a national
-    coordinate times a rounded normal parts the triangles of one wall); the greatest triangle left starts a surface."""
+    coordinate times a rounded normal parts the triangles of one wall); the greatest triangle left starts a surface.
+    A roof and a wall are never one: a spire's side is nearly in line with the tower wall under it."""
     out = np.full(len(P), -1)
     k = 0
     for b in np.unique(bld):
@@ -382,7 +383,7 @@ def planes_of(P, n, area, bld):
         for i in np.argsort(-area[g]):
             if not left[i]:
                 continue
-            m = left & (n[g] @ n[g[i]] > 0.985) & (np.abs((q - q[i]) @ n[g[i]]) < 0.25)
+            m = left & (upright[g] == upright[g[i]]) & (n[g] @ n[g[i]] > 0.985) & (np.abs((q - q[i]) @ n[g[i]]) < 0.25)
             m[i] = True
             out[g[m]] = k
             left[m] = False

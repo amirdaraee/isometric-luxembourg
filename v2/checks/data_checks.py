@@ -195,8 +195,10 @@ def check_facades(ctx):
     ground = (Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt"), p["on_ground"])
     left = on_ground(copy.deepcopy([w for w in walls if not w.get("dormer") and not w.get("surveyed")]), *ground)
     # a front read by eye has its doors where they are seen: over steps, which the ground model does not have
-    r.info("F30c", "openings of surveyed fronts over ground that lies lower (steps not drawn, or a dip in the ground model)",
-           on_ground(copy.deepcopy([w for w in walls if w.get("surveyed")]), *ground))
+    r.info("F30c", "openings of surveyed fronts over ground that lies lower (a dip in the ground model), but for those at the head of steps",
+           on_ground([dict(w, doors=[d for d in w["doors"] if not any(
+               abs(d[1] - s["top"]) < 0.1 and s["u"] - s["w"] / 2 <= d[0] and d[2] <= s["u"] + s["w"] / 2 for s in w.get("steps", []))])
+               for w in copy.deepcopy([w for w in walls if w.get("surveyed")])], *ground))
     r.at_most("F30", "windows the ground mostly covers, doors and shop fronts hanging or opening onto a drop", sum(left.values()), 0, [left])
     fm = json.loads((ctx.dep("scene_facades") / "manifest.json").read_text())["summary"]
     r.info("F30b", "openings left out for the ground (windows, doors, shop fronts)", fm.get("left_out_for_the_ground"))
