@@ -297,6 +297,9 @@ def check_facades(ctx):
             if not inside or touch:
                 bad_gate.append([w["building"], w["wall"], g["edge"]])
     r.at_most("F37", "gateways that reach out of their wall, or that an opening of the wall touches", len(bad_gate), 0, bad_gate[:5])
+    from v2.data.scene.drawn import across
+    over = [w["wall"] for w in walls for k in ("windows", "shopfronts") if any(across(q, w.get("mouths", [])) for q in w.get(k, []))]
+    r.at_most("F37c", "walls with a window or a shop front across a tunnel's mouth", len(over), 0, over[:5])
     r.info("F37b", "gateways; buildings with one", [n_gate, len({w["building"] for w in walls if w.get("gates")})])
     on_party = [w["wall"] for w in walls if w["party"] and (w.get("doors") or w.get("shopfronts"))]
     r.at_most("F9", "doors or shop fronts on a party (shared) wall", len(on_party), 0, on_party)

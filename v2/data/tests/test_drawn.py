@@ -120,3 +120,13 @@ def test_two_pieces_of_one_wall_are_told_apart_by_where_they_start():
     e = {"L": 6.24, "H": 10.44, "at": [0.0, 0.0, 300.0]}
     assert drawn.fits(e, a) and not drawn.fits(e, b)
     assert drawn.fits({"L": 6.24}, b)                      # an entry without a place goes by its size alone
+
+
+def test_windows_read_off_a_photo_keep_off_a_tunnels_mouth(tmp_path, monkeypatch):
+    """The depot, 24 Dec 2026: the arch cleared the rule's windows, then the photo's were set across it."""
+    (tmp_path / "walls.json").write_text(json.dumps({"0": {"building": "b", "wall": "w", "L": 12.0}}))
+    (tmp_path / "boxes.json").write_text(json.dumps({"0": [box(2, 3), box(6, 3), box(10, 3)]}))
+    monkeypatch.setattr(drawn, "survey", dict)
+    w = {"building": "b", "wall": "w", "length": 12.0, "height": 9.0, "windows": [], "doors": [], "shopfronts": [], "mouths": [[4, 8, 5, 0]]}
+    drawn.apply([w], tmp_path, {})
+    assert [round((q[0] + q[2]) / 2) for q in w["windows"]] == [2, 10] and len(w["drawn"]) == 2

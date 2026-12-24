@@ -583,3 +583,5 @@ def test_a_wall_behind_a_tunnels_mouth_has_no_windows_across_the_arch():
     assert gateways([wall(0, [0, -1])], [box(0, 0, 10, 10)], under, params()["facades"]) == (0, 0)
     made, lost = gateways(walls, [box(0, 0, 10, 10)], graph, params()["facades"])
     assert made == 0 and lost == 1 and [w[0] for w in walls[0]["windows"]] == [0.5, 8.5, 4.5] and len(walls[1]["windows"]) == 4
+    from v2.data.scene.drawn import across                    # the photos' windows, set afterwards, keep off the arch too
+    assert [across(w, walls[0]["mouths"]) for w in wins] == [False, True, False, False] and "mouths" not in walls[1]

@@ -577,6 +577,7 @@ def gateways(walls, fps, graph, p):
     tree = STRtree(list(fps)) if len(fps) else None
     made, lost = 0, 0
     for w, box_ in behind_mouths([w for ws in by_b.values() for w in ws], graph, g):
+        w.setdefault("mouths", []).append([round(float(v), 3) for v in box_])     # the photos' windows keep off it too (drawn.apply)
         lost += leave_out(w, box_, ("windows", "shopfronts"))
     for e in graph["edges"]:
         if tree is None or e["structure"] != "passage" or e["mode"] not in ("road", "path") or float(e["width"]) < g["min_width_m"]:

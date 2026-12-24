@@ -340,7 +340,7 @@ crossing is still drawn in slate and stone: materials are per building (landmark
     the way, 0.4 m from the wall's ends at the least; its foot at the way's level; as high as the way's clearance,
     1 m under the wall's top at the most; none where there is no room for one 1.5 m wide and 2 m high. The wall's
     openings within 0.3 m of the gate are left out (so are windows across a tunnel's mouth up to 3 m before a
-    wall), and the gate is the building's way in for rule 8. Layer 5
+    wall, those read off the photos too: check F37c), and the gate is the building's way in for rule 8. Layer 5
     draws it as a tunnel's mouth is drawn (`geometry.portal_mesh`), on the walls that face the camera. Places of
     worship and landmarks keep their walls as described. 42 gates on 23 buildings in the test area. Check F37.
 

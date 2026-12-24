@@ -259,6 +259,11 @@ def fits(e, w) -> bool:
     return "at" not in e or max(abs(a - b) for a, b in zip(e["at"], w["base"][0])) < 0.3
 
 
+def across(r, mouths) -> bool:
+    """Whether opening r (u0, v0, u1, v1) touches the arch of a tunnel's mouth (facades.behind_mouths)."""
+    return any(r[2] > m[0] and r[0] < m[1] and r[1] < m[2] and r[3] > m[3] for m in mouths)
+
+
 def apply(walls, photos, p, openings=(), ground=None) -> dict:
     """In place: rules 1 to 3 on the wall records. Returns the counts."""
     meta, boxes, _ = load_photos(photos)
@@ -364,6 +369,7 @@ def apply(walls, photos, p, openings=(), ground=None) -> dict:
     for w in todo:
         d = w["drawn"]
         w.pop("_door")
+        d[:] = [x for x in d if x["kind"] in DOORS + ("field",) or not across(x["r"], w.get("mouths", []))]
         n["guessed_openings"] += sum("guess" in x for x in d)
         w["windows"] = [x["r"] for x in d if x["kind"] not in DOORS + SHOPS + ("field",)]
         w["doors"] = [x["r"] + x.get("source", ["guess" if "guess" in x else "survey", "door"]) for x in d if x["kind"] in DOORS]
