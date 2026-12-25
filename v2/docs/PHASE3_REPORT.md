@@ -6373,3 +6373,10 @@ windows are on the joined wall (a false alarm), 15 are bare for a reason (13 bla
 3 are strips over a lower roof, and the others were the rule's own gap: rows seen on another wing, storeys counted from
 under the ground, set-back top floors. Rule 38 (specs/facades.md) gives those typical windows from where the wall comes
 out of the ground, on 687 walls of the test area in all. Z6 now stops the build, at 0.
+
+The test area's data checks (32 of 32 stages) and front view (47 of 47) are rebuilt with rule 38. Four of the formerly
+blank places, the owner's six and two at night were looked at close up. Still open: a wall shared with a neighbour is
+left bare over its whole height, however low the neighbour is, and Z6 does not count it. 264 such walls (5 m or longer)
+show 40 m2 or more bare above the neighbour, 49 of them 100 m2 or more; the largest is at 68583,32320. Many gables like that are
+blind in reality, the long ones probably not. Some dormers have no window either, where one does not fit the front's
+outline (rule 13).
