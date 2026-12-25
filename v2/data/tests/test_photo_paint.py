@@ -192,3 +192,5 @@ def test_the_paint_is_read_from_its_squares(tmp_path):
                             np.array([50.1, 60.0, 50.0, 50.0, 50.0]), 0.5)
     assert ok.tolist() == [True, False, False, False, False]
     assert rgb[0].tolist() == own[0].tolist() == [10, 20, 30]
+    rgb[0] *= 2                                              # shading the paint leaves the plain colour alone
+    assert own[0].tolist() == [10, 20, 30]

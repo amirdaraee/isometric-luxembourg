@@ -68,18 +68,6 @@ def test_a_wall_in_pieces_takes_each_piece_its_own_entry(tmp_path, monkeypatch):
     assert [len(w["windows"]) for w in ws] == [2, 1, 0]          # the third is another piece of the same length
 
 
-def test_the_paint_is_read_only_where_its_surface_lies(tmp_path):
-    from PIL import Image
-
-    from v2.data.scene.photopaint import Paint
-    (tmp_path / "paint.json").write_text(json.dumps({"art_px": [10, 20, 14, 24]}))
-    for name, c in (("paint", 10), ("body", 30)):
-        Image.new("RGB", (4, 4), (c, c, c)).save(tmp_path / f"{name}.png")
-    np.save(tmp_path / "depth.npy", np.full((4, 4), 5.0, np.float32))
-    rgb, body, ok = Paint(tmp_path).at(np.array([11, 12, 99]), np.array([21, 21, 21]), np.array([5.0, 9.0, 5.0]), 0.5)
-    assert rgb[0, 0] == 10 and body[0, 0] == 30 and ok.tolist() == [True, False, False]
-
-
 DOOR = {"door_w_m": 1.2, "door_h_m": 2.3, "door_window_gap_m": 0.2, "guess": {"reader_from": 0.6}}
 
 

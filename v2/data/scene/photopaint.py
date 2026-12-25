@@ -93,7 +93,8 @@ class Paint:
 
     def at(self, px, py, depth, tol):
         """(paint, body, painted) of pixels at art-pixel places px, py whose surface lies `depth` away: painted where
-        the photo's surface is the same one (within tol m). A surface is one flat colour, so paint and body are one."""
+        the photo's surface is the same one (within tol m). A surface is one flat colour, so paint and body are the
+        same, each its own array: the renderer shades the paint in place."""
         x = np.floor(px).astype(int) - self.x0
         y = np.floor(py).astype(int) - self.y0
         shape = x.shape
@@ -110,4 +111,4 @@ class Paint:
                 body[g] = b[v, u]
                 ok[g] = np.abs(d[v, u] - depth[g]) < tol
         body = body.reshape(shape + (3,))
-        return body, body, ok.reshape(shape)
+        return body.copy(), body, ok.reshape(shape)
