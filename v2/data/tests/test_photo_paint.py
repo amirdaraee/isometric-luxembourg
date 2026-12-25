@@ -170,3 +170,25 @@ def test_a_wall_behind_a_sunlit_tree_is_not_yellow_and_a_yellow_front_is():
     b = wall({2: 0.6})
     assert np.array_equal(b[2][0], b[0][0])
     assert np.ptp(wall({2: 0.4})[2][0]) > 0.4
+
+
+def test_neighbours_are_looked_at_together_and_every_triangle_once():
+    at = np.array([[10., 10.], [390., 10.], [410., 10.], [20., 30.], [900., 900.]])
+    g = gl.groups_of(at, np.array([7, 7, 8, 9, 3]), 400.0)
+    assert sorted(np.concatenate(g).tolist()) == [0, 1, 2, 3, 4]
+    assert sorted(sorted(x.tolist()) for x in g) == [[0, 1, 3], [2], [4]]          # a building is never parted
+
+
+def test_the_paint_is_read_from_its_squares(tmp_path):
+    import json
+    (tmp_path / "tiles").mkdir()
+    (tmp_path / "paint.json").write_text(json.dumps({"on": True, "art_px": [100, 200, 116, 208], "block": 8}))
+    body, depth = np.zeros((8, 8, 3), np.uint8), np.full((8, 8), np.inf, np.float32)
+    body[2, 3], depth[2, 3] = (10, 20, 30), 50.0
+    np.savez_compressed(tmp_path / "tiles" / "1_0.npz", body=body, depth=depth)
+    paint = photopaint.Paint(tmp_path)
+    # its pixel; the same one at another depth; a pixel with no building; a square with none; outside the picture
+    rgb, own, ok = paint.at(np.array([111.5, 111.5, 112.5, 101.0, 500.0]), np.array([202.2, 202.2, 202.2, 202.2, 202.2]),
+                            np.array([50.1, 60.0, 50.0, 50.0, 50.0]), 0.5)
+    assert ok.tolist() == [True, False, False, False, False]
+    assert rgb[0].tolist() == own[0].tolist() == [10, 20, 30]

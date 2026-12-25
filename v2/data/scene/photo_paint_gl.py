@@ -1,9 +1,14 @@
 """The state model's own photos seen by the map's camera, cleaned into paint (spec: v2/docs/specs/photo-paint.md).
 
 Run by photopaint.py in v1's environment (moderngl and OpenCV): python photo_paint_gl.py <spec.json>. It writes
-  paint.png   the paint (RGB) of every surface of the buildings, seen in the art camera's pixels
-  body.png    each surface's own plain colour, the same pixels
-  depth.npy   how far the surface painted lies (m, float32; inf where there is no building)
+  tiles/<x>_<y>.npz   squares of BLOCK pixels of the art camera's picture (x, y: which square), only those with a building:
+      body   each surface's own plain colour (RGB)
+      depth  how far that surface lies (m, float32; inf where there is no building)
+
+The city's picture is 12 billion pixels, so nothing is held whole: the buildings' photos are looked at a group of
+neighbours at a time (`groups_of`), everything standing in the frame drawn with them; what is read of each surface (its
+colour, its size, the side it faces) is kept, the colours are settled over all buildings at once, and the picture is
+drawn square by square.
 
 1. Haze. The photos were taken from the air: their blacks are lifted and blue. Each channel is stretched from the
    haze's level to the brightest render's (`lo`, `hi`), and the colour the haze washed out is brought back (`sat`).
@@ -23,6 +28,8 @@ from pathlib import Path
 import cv2
 import moderngl
 import numpy as np
+
+BLOCK = 1024                     # the squares' side, px; photopaint.Paint reads them
 
 VS = """#version 410
 in vec3 p; in vec2 uv; in vec3 gain; in vec3 body; in float wall; in float plane;
@@ -52,29 +59,55 @@ void main(){
 }"""
 
 
-def seen_round(draw, T, mpp, nrm):
-    """The pixels of the four views, one after another: (colours, surface numbers, wall or not). `nrm`, the surfaces'
-    normals, are turned outward in place: a wall is seen from the side it faces, and the model does not say which. A building's colours
-    are the same from every side, and its sunny side tells the colour of the one in shade."""
-    r = math.sqrt(0.5)
-    out, facing = [], np.zeros(len(nrm))
-    for ax in ((r, r, -r, r), (-r, r, -r, -r), (-r, -r, r, -r), (r, -r, r, r)):
+VIEWS = tuple(tuple(math.sqrt(0.5) * k for k in v) for v in ((1, 1, -1, 1), (-1, 1, -1, -1), (-1, -1, 1, -1), (1, -1, 1, 1)))
+
+
+def look_round(draw, T, mine, mpp, nrm, facing):
+    """The pixels of the four views of the surfaces `mine` (a flag for each), whose triangles are T, one view after another: (colours, surface numbers,
+    wall or not). What stands before them is drawn too and left out. `facing` gathers which side each surface is seen
+    from. A building's colours are the same from every side, and its sunny side tells the colour of the one in shade.
+    The frames lie on one grid of pixels, so a building looks the same whichever group it is in."""
+    out = []
+    for ax in VIEWS:
         u = T[..., 0] * ax[0] + T[..., 1] * ax[1]
         sy = (T[..., 0] * ax[2] + T[..., 1] * ax[3]) * 0.5 + T[..., 2] * math.cos(math.radians(30))
-        W, H = int((u.max() - u.min()) / mpp) + 2, int((sy.max() - sy.min()) / mpp) + 2
-        c, _, k, w = draw(ax, (u.min(), sy.min(), u.min() + W * mpp, sy.min() + H * mpp), W, H, 2)
+        u0, s0 = math.floor(u.min() / mpp) * mpp, math.floor(sy.min() / mpp) * mpp
+        W, H = int((u.max() - u0) / mpp) + 2, int((sy.max() - s0) / mpp) + 2
+        c, _, k, w = draw(ax, (u0, s0, u0 + W * mpp, s0 + H * mpp), W, H, 2)
         on = k > 0
+        on[on] = mine[k[on] - 1]
         out.append((c[on], k[on], w[on]))
         facing -= np.bincount(k[on] - 1, minlength=len(nrm)) * (nrm[:, 0] * ax[2] + nrm[:, 1] * ax[3])
+    return [np.concatenate(x) for x in zip(*out)]
+
+
+def outward(nrm, facing):
+    """The surfaces' normals turned outward, in place: a wall is seen from the side it faces, and the model does not say which."""
     nrm[(facing < 0) & (np.abs(nrm[:, 2]) < 0.3)] *= -1
     nrm[(nrm[:, 2] < 0) & (np.abs(nrm[:, 2]) >= 0.3)] *= -1
-    return [np.concatenate(x) for x in zip(*out)]
+
+
+def groups_of(at, bld, side):
+    """The buildings in groups of neighbours, squares of `side` m by the middle of each: a list of lists of triangle numbers."""
+    b, inv = np.unique(bld, return_inverse=True)
+    n = np.maximum(np.bincount(inv), 1)
+    cell = np.floor(np.column_stack([np.bincount(inv, at[:, k]) / n for k in (0, 1)]) / side).astype(np.int64)
+    _, g = np.unique(cell, axis=0, return_inverse=True)
+    g = g.ravel()[inv]
+    o = np.argsort(g, kind="stable")
+    return np.split(o, np.flatnonzero(np.diff(g[o])) + 1)
 
 
 def body_colours(col, planes, walls, plane, bld, upright, nrm, p, leaves=None):
     """Rule 2, from the pixels the map's camera sees: {surface: (its plain colour, the gain that gives it)}. A
     surface's own colour is its most common one, a lit pixel counting for more than a dark one. `leaves`, a dict, is given
     how much of each wall's photo is leaves."""
+    own, size = own_colours(col, planes, walls, len(nrm), p, leaves)
+    return bodies(own, size, plane, bld, upright, nrm, p)
+
+
+def own_colours(col, planes, walls, n, p, leaves=None):
+    """({surface: its most common colour}, how many pixels are seen of each of the n surfaces)."""
     flat = planes.ravel()
     o = np.argsort(flat, kind="stable")
     o = o[np.searchsorted(flat[o], 1):]
@@ -102,7 +135,11 @@ def body_colours(col, planes, walls, plane, bld, upright, nrm, p, leaves=None):
         v = np.median(c[near], axis=0) if near.any() else np.median(c, axis=0)
         if v.mean() > p["body_least"][0 if walls.ravel()[g[0]] else 1]:                   # darker is a gap no light reached, not a colour
             own[int(k) - 1] = v
-    size = np.bincount(flat, minlength=int(plane.max()) + 2)[1:]            # what is seen of each, px
+    return own, np.bincount(flat, minlength=n + 1)[1:]
+
+
+def bodies(own, size, plane, bld, upright, nrm, p):
+    """The surfaces' plain colours from what was read of them, over all buildings (body_colours). Changes `own`."""
     first = np.unique(plane, return_index=True)[1]
     out, of_b, raised = {}, {}, {}
     for i in first:
@@ -267,6 +304,7 @@ def main():
         prog[a].value = b
     vao = ctx.vertex_array(prog, [(ctx.buffer(vert.tobytes()), "3f 2f 3f 3f 1f 1f", "p", "uv", "gain", "body", "wall", "plane")])
     cut = np.r_[0, np.flatnonzero(tex[1:] != tex[:-1]) + 1, len(tex)]
+    first = cut[:-1]
 
     def draw(ax, fr, W, H, ss):
         """The photos seen by a camera: (paint, depth, surface numbers from 1, wall or not), (H, W)."""
@@ -274,6 +312,7 @@ def main():
         prog["ax"].value = tuple(ax)
         bu = T[..., 0] * ax[0] + T[..., 1] * ax[1]
         bs = (T[..., 0] * ax[2] + T[..., 1] * ax[3]) * 0.5 + T[..., 2] * math.cos(math.radians(30))
+        lim = [f.reduceat(g(v, 1), first) for v in (bu, bs) for f, g in ((np.maximum, np.max), (np.minimum, np.min))]   # each photo sheet's reach
         paint = np.zeros((H, W, 3), np.uint8)
         depth, planes = np.full((H, W), np.inf, np.float32), np.zeros((H, W), np.int32)
         walls = np.zeros((H, W), bool)
@@ -285,12 +324,12 @@ def main():
             for bx in range(0, W, B):
                 f = (fr[0] + (bx - pad) * mpp, fr[3] - (by + B + pad) * mpp, fr[0] + (bx + B + pad) * mpp, fr[3] - (by - pad) * mpp)
                 prog["frame"].value = f
-                see = (bu.max(1) > f[0]) & (bu.min(1) < f[2]) & (bs.max(1) > f[1]) & (bs.min(1) < f[3])
+                see = np.flatnonzero((lim[0] > f[0]) & (lim[1] < f[2]) & (lim[2] > f[1]) & (lim[3] < f[3]))
+                if not len(see):
+                    continue
                 fb.use()
                 ctx.clear(0, 0, 0, 0)
-                for a, b in zip(cut[:-1], cut[1:]):
-                    if not see[a:b].any():
-                        continue
+                for a, b in zip(cut[see], cut[see + 1]):
                     q = int(tex[a])
                     prog["tex"].value = 1.0 if q >= 0 else 0.0
                     (texs.get(q) if q >= 0 else texs.colour((200, 200, 200))).use(0)
@@ -315,33 +354,51 @@ def main():
             a.release()
         return paint, depth, planes, walls
 
-    _, depth, planes, walls = draw(ax, fr, W, H, ss)
-    nrm = np.zeros((int(plane.max()) + 1, 3))
+    n_s = int(plane.max()) + 1
+    nrm = np.zeros((n_s, 3))
     np.add.at(nrm, plane, (n * area[:, None])[o])
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-9)[:, None]
-    seen4 = seen_round(draw, T, mpp * 2, nrm)
-    leaves = {}
-    body = body_colours(*seen4, plane, bld[o], upright, nrm, p, leaves)
-    ups = np.zeros(len(nrm), bool)
+    bld = bld[o]
+    own, size, leaves, facing = {}, np.zeros(n_s, np.int64), {}, np.zeros(n_s)
+    for g in groups_of(T[..., :2].mean(1), bld, p["group_m"]):
+        mine = np.zeros(n_s, bool)
+        mine[plane[g]] = True
+        a, b = own_colours(*look_round(draw, T[g], mine, mpp * 2, nrm, facing), n_s, p, leaves)
+        own |= a
+        size += b
+        while len(texs.lru) > p["sheets_kept"]:
+            texs.lru.popitem(last=False)[1].release()
+    outward(nrm, facing)
+    body = bodies(own, size, plane, bld, upright, nrm, p)
+    ups = np.zeros(n_s, bool)
     ups[plane[upright]] = True
-    size = np.bincount(seen4[1].ravel(), minlength=len(nrm) + 1)[1:]
     groups = {}
     for i in np.unique(plane, return_index=True)[1]:
-        groups.setdefault((int(bld[o][i]), bool(upright[i])), []).append(int(plane[i]))
-    ways = by_direction(body, nrm, np.bincount(seen4[1].ravel(), minlength=len(nrm) + 1)[1:], ups, p)
+        groups.setdefault((int(bld[i]), bool(upright[i])), []).append(int(plane[i]))
+    ways = by_direction(body, nrm, size, ups, p)
     settle(body, size, groups, (np.array(p["wall_tone"]), np.array(p["roof_tone"])), p["settle"], nrm, leaves)
-    n = int(plane.max()) + 1
-    B_ = np.zeros((n + 1, 3), np.float32)
+    B_ = np.zeros((n_s + 1, 3), np.float32)
     for k, (c, _) in body.items():
         B_[k + 1] = np.asarray(c) * 255
-    bodyim = B_[planes]
-    tint = np.where(walls[..., None], np.array(p["wall_tone"], np.float32), np.array(p["roof_tone"], np.float32))
-    for name in ("paint", "body"):
-        cv2.imwrite(str(out / f"{name}.png"), np.clip(np.round(bodyim * tint), 0, 255).astype(np.uint8)[:, :, ::-1])
-    np.save(out / "depth.npy", depth)
+    B_[1:] *= np.where(ups[:, None], np.array(p["wall_tone"], np.float32), np.array(p["roof_tone"], np.float32))
+    B_ = np.clip(np.round(B_), 0, 255).astype(np.uint8)
+    (out / "tiles").mkdir()
+    big, made = BLOCK * 8, 0
+    for by in range(0, H, big):                              # a stretch of squares at a time
+        for bx in range(0, W, big):
+            w, h = min(big, W - bx), min(big, H - by)
+            _, depth, planes, _ = draw(ax, (fr[0] + bx * mpp, fr[3] - (by + h) * mpp, fr[0] + (bx + w) * mpp, fr[3] - by * mpp), w, h, ss)
+            for y in range(0, h, BLOCK):
+                for x in range(0, w, BLOCK):
+                    d_, k_ = depth[y:y + BLOCK, x:x + BLOCK], planes[y:y + BLOCK, x:x + BLOCK]
+                    if (k_ > 0).any():
+                        np.savez_compressed(out / "tiles" / f"{(bx + x) // BLOCK}_{(by + y) // BLOCK}.npz", body=B_[k_], depth=d_)
+                        made += 1
+            while len(texs.lru) > p["sheets_kept"]:
+                texs.lru.popitem(last=False)[1].release()
     many = [len({tuple(np.round(body[k][0], 3)) for k in ks if k in body}) for (_, wall), ks in groups.items() if not wall]
     print(json.dumps({"planes": len(body), "buildings": len(np.unique(bld)), "triangles": len(T),
-                      "roof_colours": np.bincount(many).tolist(), "walls_by_direction": ways}))
+                      "tiles": made, "roof_colours": np.bincount(many).tolist(), "walls_by_direction": ways}))
 
 
 def planes_of(P, n, area, bld, upright):
@@ -350,8 +407,8 @@ def planes_of(P, n, area, bld, upright):
     A roof and a wall are never one: a spire's side is nearly in line with the tower wall under it."""
     out = np.full(len(P), -1)
     k = 0
-    for b in np.unique(bld):
-        g = np.flatnonzero(bld == b)
+    by = np.argsort(bld, kind="stable")
+    for g in np.split(by, np.flatnonzero(np.diff(bld[by])) + 1):
         c = P[g].reshape(-1, 3).mean(0)
         q = P[g].mean(1) - c
         left = np.ones(len(g), bool)

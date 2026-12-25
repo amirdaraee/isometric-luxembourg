@@ -32,6 +32,12 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
    building's.
    *Guard rail*: the median lightness of the walls may not differ by more than `even_most` between the eight ways they
    face (those with `even_least_walls`), or the build stops.
+   *A city at a time* (25 Dec 2026): the commune's picture is 12 billion pixels, so it is never held whole. The photos
+   are looked at in groups of neighbours (`group_m`), with all that stands before them; what is read of each surface is
+   kept, the colours are settled over all buildings at once, and the picture is written in squares of 1024 px, only
+   those with a building. The four views lie on one grid of pixels, so a house has the same colour in any area. Checked
+   on `square`: with the old alignment every pixel is as before; with the common grid 1.4% of them, a few houses on the
+   border between two of the art's colours, fall to the other one.
 5. *Clean surfaces* (`settle`; the owner, 24 Dec 2026: "the patch of colours in the roof should not happen, roofs are
    mostly single colour"): a surface is one flat colour, a building's walls that are nearly one colour are one, and its roof is one
    colour a material (`material`: tile, copper, a paved terrace, or grey: slate, zinc, glass). A second grey stays only
