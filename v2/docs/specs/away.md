@@ -6,7 +6,9 @@ only runs the stage's function.
 
 1. **Pack** (`python -m v2.build.away pack <area> job.json <stage> ...`). The job names each stage's key, parameters,
    code sum, the finished folders it reads and the sums of its raw files. No path, name or key of the laptop is in it.
-   The command prints the folders to send.
+   The command prints the folders to send; `... send job.json` writes them as a tar file. A scene names its parts by
+   their full paths: the parts are sent too, and in what travels the data folder's path is a mark that each machine
+   replaces with its own.
 2. **Run** there (`... run job.json`), with `ISOLUX_DATA` set. It stops when the code is not the job's, a raw file's
    sum is another or a folder is missing. A stage done before is not run again. Each result carries `away.json`: the
    sum of every file.

@@ -1,6 +1,7 @@
 """Running stages on another machine (spec: v2/docs/specs/away.md).
 
     python -m v2.build.away pack <area> <file.json> <stage> ...    here: write the job (what to run, what to send)
+    python -m v2.build.away send <file.json> | (tar -xf - there)    here: the folders the job needs, as a tar file
     python -m v2.build.away run <file.json>                        there: run it
     python -m v2.build.away take <file.json> <folder>              here: check what came back and file it
 
@@ -12,9 +13,11 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import io
 import json
 import shutil
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -22,8 +25,16 @@ from v2.build.graph import Ctx, module_source_hash
 from v2.config import REPO, data_root, v2_data
 
 
+HERE = "{isolux-data}"            # stands for the data folder in what travels: a scene names its parts by their full paths
+
+
 def digest(path: Path) -> str:
+    """The sum of a file, or of a folder's files and their names."""
     h = hashlib.sha256()
+    if path.is_dir():
+        for p in sorted(q for q in path.rglob("*") if q.is_file()):
+            h.update(f"{p.relative_to(path)} {digest(p)}\n".encode())
+        return h.hexdigest()
     with open(path, "rb") as f:
         while part := f.read(1 << 22):
             h.update(part)
@@ -47,6 +58,39 @@ def place(where) -> Path:
     return {"repo": REPO, "data": data_root()}[where[0]] / where[1]
 
 
+def swap(folder: Path, old: str, new: str):
+    """In a stage's own JSON files, one data folder's path for the other's."""
+    for p in folder.glob("*.json"):
+        b = p.read_bytes()
+        if old.encode() in b:
+            p.write_bytes(b.replace(old.encode(), new.encode()))
+
+
+def parts_of(folder: Path):
+    """The folders a scene names, below the data folder."""
+    f = folder / "scene.json"
+    parts = json.loads(f.read_text()).get("parts", {}) if f.exists() else {}
+    return [str(Path(p["folder"]).relative_to(v2_data())) for p in parts.values()]
+
+
+def send(job, to):
+    """The folders the job needs, as a tar file, without this machine's paths."""
+    with tarfile.open(fileobj=to, mode="w|") as tar:
+        for f in job["send"]:
+            for p in sorted(q for q in (v2_data() / f).rglob("*") if q.is_file()):
+                info = tarfile.TarInfo(str(p.relative_to(v2_data())))
+                if p.suffix == ".json" and p.parent == v2_data() / f:
+                    b = p.read_bytes()
+                    for path, mark in ((data_root(), HERE), (REPO, "{repo}"), (data_root().parent, "{repo}")):
+                        b = b.replace(str(path).encode(), mark.encode())
+                    info.size = len(b)
+                    tar.addfile(info, io.BytesIO(b))
+                else:
+                    info.size = p.stat().st_size
+                    with open(p, "rb") as h:
+                        tar.addfile(info, h)
+
+
 def pack(g, area, names):
     """The job: the stages in order, and the folders of finished stages they need sent."""
     order = [n for n in g.order(names) if n in names]
@@ -61,7 +105,7 @@ def pack(g, area, names):
             if d not in order:
                 if g.status(d, area) != "ok":
                     raise SystemExit(f"{n} needs {d}, which is not built here")
-                send.append(deps[d])
+                send += [deps[d], *parts_of(g.folder(d, area))]
         raw = [getattr(p, "path", p) for p in (s.raw(area) if s.raw else [])]
         stages.append({"stage": n, "key": key, "folder": str(g.folder(n, area).relative_to(v2_data())), "params": spec["params"],
                        "code": spec["code"], "deps": deps, "raw": [{"at": under(p), "sha256": digest(Path(p))} for p in raw]})
@@ -75,6 +119,8 @@ def files_of(folder: Path):
 def run(g, job, workers=2, seen=None):
     """Run the job's stages. A stage done before is not run again. Each leaves away.json beside its files."""
     seen = {} if seen is None else seen
+    for f in job["send"]:
+        swap(v2_data() / f, HERE, str(data_root()))
     for j in job["stages"]:
         s, out = g.stages[j["stage"]], v2_data() / j["folder"]
         if (out / "away.json").exists():
@@ -98,7 +144,7 @@ def run(g, job, workers=2, seen=None):
                            deps={d: v2_data() / f for d, f in j["deps"].items()})) or {}
         if s.kind == "check" and not summary.get("passed", False):
             raise SystemExit(f"{j['stage']}: the check failed: " + "; ".join(summary.get("lines", [])))
-        done = {"stage": j["stage"], "key": j["key"], "seconds": round(time.time() - t0, 1), "summary": summary, "files": files_of(tmp)}
+        done = {"stage": j["stage"], "key": j["key"], "seconds": round(time.time() - t0, 1), "summary": summary, "files": files_of(tmp), "root": str(data_root())}
         (tmp / "away.json").write_text(json.dumps(done, default=str))
         shutil.rmtree(out, ignore_errors=True)
         tmp.rename(out)
@@ -122,6 +168,7 @@ def take(g, job, folder: Path):
         tmp = dest.with_name(dest.name + ".tmp-away")
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.copytree(src, tmp, ignore=shutil.ignore_patterns("away.json"))
+        swap(tmp, done["root"], str(data_root()))
         (tmp / "manifest.json").write_text(json.dumps({
             "stage": n, "area": job["area"], "scope": spec["scope"], "kind": g.stages[n].kind, "key": key, "status": "ok",
             "code_hash": spec["code"], "params": spec["params"],
@@ -144,6 +191,8 @@ def main(argv=None):
         job = pack(graph(), a[1], a[3:])
         Path(a[2]).write_text(json.dumps(job, indent=1, default=str))
         print("send:", *job["send"], sep="\n  ")
+    elif len(a) == 2 and a[0] == "send":
+        send(json.loads(Path(a[1]).read_text()), sys.stdout.buffer)
     elif len(a) == 2 and a[0] == "run":
         run(graph(), json.loads(Path(a[1]).read_text()), int(os.environ.get("V2_WORKERS", 2)))
     elif len(a) == 3 and a[0] == "take":

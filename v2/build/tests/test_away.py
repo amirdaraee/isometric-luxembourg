@@ -1,11 +1,12 @@
 """Stages run on another machine: the job, its refusals, and what is filed when it comes back (away.py, away_gpu.py)."""
 import json
-import shutil
+import tarfile
 
 import numpy as np
 import pytest
 
 from v2.build import away, away_gpu
+from v2.build.graph import Graph, Stage
 from v2.build.tests import test_graph as toy
 
 
@@ -20,8 +21,11 @@ def here(tmp_path, monkeypatch):
 
 def there(tmp_path, monkeypatch, job, g=None):
     """The other machine: only what the job says to send is there."""
-    for f in job["send"]:
-        shutil.copytree(tmp_path / "here/v2" / f, tmp_path / "there/v2" / f)
+    with open(tmp_path / "sent.tar", "wb") as f:
+        away.send(job, f)
+    assert str(tmp_path).encode() not in (tmp_path / "sent.tar").read_bytes()      # no path of this machine is sent
+    with tarfile.open(tmp_path / "sent.tar") as tar:
+        tar.extractall(tmp_path / "there/v2", filter="data")
     monkeypatch.setenv("ISOLUX_DATA", str(tmp_path / "there"))
     away.run(g or toy.graph(3), job)
     monkeypatch.setenv("ISOLUX_DATA", str(tmp_path / "here"))
@@ -31,7 +35,7 @@ def test_a_stage_run_there_is_up_to_date_here(here, monkeypatch):
     tmp_path, g = here
     job = json.loads(json.dumps(away.pack(g, "test", ["use", "gate"])))
     assert [j["stage"] for j in job["stages"]] == ["use", "gate"] and len(job["send"]) == 1
-    assert str(tmp_path) not in json.dumps(job)                          # no path of this machine is sent
+    assert str(tmp_path) not in json.dumps(job)
     there(tmp_path, monkeypatch, job)
     assert g.status("use", "test") == "missing"
     away.take(g, job, tmp_path / "there/v2")
@@ -67,6 +71,38 @@ def test_a_job_that_was_packed_from_other_inputs_is_not_filed(here, monkeypatch)
     there(tmp_path, monkeypatch, job)
     with pytest.raises(SystemExit, match="have changed since"):
         away.take(toy.graph(4), job, tmp_path / "there/v2")
+
+
+def scene(ctx):
+    (ctx.out / "scene.json").write_text(json.dumps({"parts": {"make": {"folder": str(ctx.dep("make"))}}}))
+
+
+def draw(ctx):
+    part = away.Path(json.loads((ctx.dep("scene") / "scene.json").read_text())["parts"]["make"]["folder"])
+    (ctx.out / "drawn.json").write_text(json.dumps({"from": str(part), "x": (part / "x.txt").read_text()}))
+
+
+def test_a_scene_finds_its_parts_on_the_other_machine(tmp_path, monkeypatch):
+    def g():
+        return Graph([Stage("make", toy.make, params={"n": 3}), Stage("scene", scene, deps=("make",)), Stage("draw", draw, deps=("scene",))])
+    monkeypatch.setenv("ISOLUX_DATA", str(tmp_path / "here"))
+    here = g()
+    assert here.build("test", ["scene"]) == 0
+    job = away.pack(here, "test", ["draw"])
+    assert len(job["send"]) == 2                                         # the scene, and the part it names
+    there(tmp_path, monkeypatch, job, g())
+    away.take(here, job, tmp_path / "there/v2")
+    got = json.loads((here.folder("draw", "test") / "drawn.json").read_text())
+    assert got == {"from": str(here.folder("make", "test")), "x": "3"}   # this machine's path again
+
+
+def test_the_sum_of_a_folder_changes_with_a_file_or_its_name(tmp_path):
+    (tmp_path / "a").write_text("1")
+    one = away.digest(tmp_path)
+    (tmp_path / "a").rename(tmp_path / "b")
+    two = away.digest(tmp_path)
+    (tmp_path / "b").write_text("2")
+    assert len({one, two, away.digest(tmp_path)}) == 3
 
 
 def test_the_work_is_dealt_out_whole():
