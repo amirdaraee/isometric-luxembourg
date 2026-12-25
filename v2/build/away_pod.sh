@@ -6,8 +6,8 @@
 #   away_pod.sh sample            time the two networks on the sample
 #   away_pod.sh run               the job
 set -eu
-export ISOLUX_DATA=/work/data HF_HOME=/work/hf HF_HUB_CACHE=/work/hub HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1
-export V2_TORCH_PYTHON=/work/bin/uv PATH=/work/bin:$PATH V2_GPU_PROCS="${V2_GPU_PROCS:-3}" OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 V2_HEADING=0
+export ISOLUX_DATA=/work/data HF_HOME=/work/hf HF_HUB_CACHE="${HUB:-/work/hub}" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1
+export V2_TORCH_PYTHON=/work/bin/uv PATH=/work/bin:$PATH V2_GPU_PROCS="${V2_GPU_PROCS:-3}" OMP_NUM_THREADS="${OMP:-4}" OPENBLAS_NUM_THREADS="${OMP:-4}" V2_HEADING=0
 BATI=/work/data/raw/bati3d/act2023v2-bati3d-luxembourg.zip
 case "$1" in
 guard)
