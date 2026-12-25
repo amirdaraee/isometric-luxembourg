@@ -27,7 +27,7 @@
   "test": {"terrain_step_m": 0.5, "margin_m": 150},
   "square": {"terrain_step_m": 0.5, "margin_m": 150},
   "centre": {"terrain_step_m": 0.5, "margin_m": 150},
-  "commune": {"terrain_step_m": 1.0, "margin_m": 300}
+  "commune": {"terrain_step_m": 0.5, "margin_m": 300}
  },
  "wall_chances": {"about": "The walls the front reader looks at (openings.look): of least_len_m by least_height_m, their photo fitting within fit_px, with no building within open_at_m for min_open of the places tried. The first two and min_open stand in openings too.",
   "least_len_m": 1.4, "least_height_m": 2.5, "fit_px": 3.0, "open_at_m": [4.0, 9.0], "min_open": 0.5},
@@ -376,7 +376,7 @@
    "station_stops": ["000200417051"],
    "peak_hours": [[6.5, 9.5], [16.0, 19.0]]
   },
-  "twin_min_m": 1.5,
+  "points_m": 100.0, "twin_min_m": 1.5,
   "twin_m": 8.0,
   "covered_within_m": 15.0
  },

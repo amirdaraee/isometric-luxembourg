@@ -5,7 +5,7 @@ One scene per area, built once from raw data and versioned by the build graph (`
 
 ## Terrain (`scene_terrain`)
 - **Inputs:** LiDAR 2024 ground (MNT) and surface (MNS) models, read as windows of ACT's national COGs: 0.5 m on
-  the test area, 1 m on the commune (`params.json` areas.*.terrain_step_m), over the area's bounding box + margin.
+  every area (`params.json` areas.*.terrain_step_m), over the area's bounding box + margin.
 - **Rules:** cells without data are filled from their nearest neighbour and counted; slope in degrees;
   class 1 *steep* where slope ≥ 35°, class 2 *cliff* where slope ≥ 60° and the drop over 3 m ≥ 2.5 m. OSM
   retaining walls, city walls, walls, cliffs and embankments are kept as lines with their top and foot measured on

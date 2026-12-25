@@ -894,9 +894,10 @@ def check_structures(ctx):
         ts = np.linspace(0, b["length_m"], len(ln))
         clear = ln[:, 2] - ln[:, 3]
         op = clear > rule["min_clear_m"]
+        step = float(ts[1] - ts[0]) if len(ts) > 1 else 0.0          # the line's heights are rounded: a point more or less at an end
         ed = np.flatnonzero(np.diff(np.r_[False, op, False].astype(int)))
         for i0, i1 in zip(ed[::2], ed[1::2] - 1):
-            if ts[i1] - ts[i0] >= rule["min_open_m"] and not any(ts[i0] - 0.01 <= a["t"][0] and a["t"][1] <= ts[i1] + 0.01
+            if ts[i1] - ts[i0] >= rule["min_open_m"] and not any(ts[i0] - step - 0.01 <= a["t"][0] and a["t"][1] <= ts[i1] + step + 0.01
                                                                  for a in b["arches"]):
                 bare.append([b["spine"], round(float(ts[i0]), 1), round(float(ts[i1]), 1)])
         for a in b["arches"]:
@@ -976,9 +977,12 @@ def check_transit(ctx):
                 if abs(b - a) > c["transit_both_ways_min_m"]:
                     use.setdefault((s["kind"], eid), {}).setdefault(b >= a, []).append((min(a, b), max(a, b)))
     single = excepted("TT5")                       # a single track, driven both ways: named with its reason
-    both = []
+    both, points = [], []
     for (k, eid), d in sorted(use.items()):
         if len(d) < 2 or E[eid]["way"] in single or eid in t.get("both_ways", []):
+            continue
+        if k == "train" and eid in t.get("between_points", []):
+            points.append(eid)
             continue
         # where the two directions share it, inside the area (beyond it the graph may have one track of two)
         lo = max(min(a for a, _ in d[True]), min(a for a, _ in d[False]))
@@ -988,6 +992,7 @@ def check_transit(ctx):
     r.at_most("TT5", "stretches of track in the area matched in both directions (trams and trains through each other)", len(both), 0, both[:20])
     r.info("TT5a", "tracks tagged for both directions (OSM railway:preferred_direction=both), driven both ways",
            [eid for (k, eid), d in sorted(use.items()) if len(d) == 2 and eid in t.get("both_ways", [])])
+    r.info("TT5b", "crossovers and short rails between two sets of points, used by both directions", points)
     # a trip's matched run is whole where it is seen: no jump from one piece to the next inside the area
     cuts = []
     for s in rail:

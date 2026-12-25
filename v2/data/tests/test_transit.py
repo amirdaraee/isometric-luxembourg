@@ -47,3 +47,14 @@ def test_single_track_is_driven_both_ways():
     line = [[0, 1.0], [800, 1.0]]
     assert edges_of(net, line, "tram") == [["w1"]]
     assert edges_of(net, line[::-1], "tram") == [["w1"]]
+
+
+def test_short_rails_between_points_and_crossovers_are_shared():
+    from v2.data.scene.transit import between_points
+    e = lambda i, a, b, L: {"id": i, "way": i, "mode": "rail", "a": a, "b": b, "length": L}
+    edges = [e("mid", 1, 2, 60.0), e("w1", 1, 3, 500.0), e("w2", 1, 4, 500.0), e("e1", 2, 5, 500.0), e("e2", 2, 6, 500.0),
+             e("x", 7, 8, 300.0)]
+    assert between_points(edges, {}, {}, 100.0) == ["mid"]
+    assert between_points(edges, {"mid": "forward"}, {}, 100.0) == []              # it has a direction of its own
+    assert between_points(edges, {}, {"x": {"service": "crossover"}}, 100.0) == ["mid", "x"]
+    assert between_points(edges, {}, {}, 50.0) == []                               # a long line between stations is not one
