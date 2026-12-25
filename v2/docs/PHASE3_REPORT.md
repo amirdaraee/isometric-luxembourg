@@ -6363,3 +6363,7 @@ against the sun was all red and one with it all cream. A wall now takes one of e
 
 Later that day the owner named the pick as numbers 4 and 3: the sunny comic replaced the poster by day (real colours
 made vivid, warm sun, blue shade, blue slate, bold ink lines). The eight pairs of wall inks went with the poster.
+
+25 Dec 2026: the test area's front view is redrawn (47 of 47 stages) with the stronger source colours, terraces and
+awnings. The owner's six places were looked at again and are clean. Two faults of the style were put right by rule: a
+colour that is strong already is no longer made stronger, and a slope of ground is not scribbled over with lines.

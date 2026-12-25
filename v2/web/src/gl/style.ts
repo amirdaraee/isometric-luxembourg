@@ -88,7 +88,9 @@ const STYLE_MAIN = `
       else if (green) b = satur(c, 1.3) * 1.04;
       else if (layer <= 4) b = satur(b, 1.5) * 1.04 * ${v3(INKS.pavement)};
       else {
-        b = satur(layer >= 8 ? c : b, layer >= 8 ? 1.25 : 1.5) * 1.04;
+        // a pale colour is made vivid; one that is strong already is kept, or it would glare
+        float mx = max(b.r, max(b.g, b.b)), sat = (mx - min(b.r, min(b.g, b.b))) / max(mx, 0.01);
+        b = layer >= 8 ? satur(c, 1.25) * 1.04 : satur(b, mix(1.5, 0.88, smoothstep(0.28, 0.62, sat))) * 1.04;
         // slate and metal roofs are blue; a tiled roof keeps its own red
         float chroma = max(alb.r, max(alb.g, alb.b)) - min(alb.r, min(alb.g, alb.b));
         if (roof) b = mix(b, mix(satur(b, 0.75), ${v3(INKS.slate)} * (0.6 + 1.5 * min(la, 0.36)), 0.35 + 0.4 * smoothstep(0.3, 0.6, la)), 1.0 - smoothstep(0.17, 0.23, chroma));
@@ -171,7 +173,7 @@ void main() {
   float line = 0.0;
   if (d < 1e8) {
     vec3 n = octDecode(texelFetch(uNormal, p, 0).rg);
-    float cut = max(uInkK.x, uInkK.y);
+    float cut0 = max(uInkK.x, uInkK.y);
     bool leafy = lay == 7;
     float sil = leafy ? mix(0.6, 0.45, uDay) : mix(0.92, 0.96, uDay);
     int w = int(uInkW + 0.5);
@@ -180,6 +182,8 @@ void main() {
       ivec2 q = p + e;
       float dq = dAt(q);
       int lq = layAt(q);
+      // ground before ground is a bank's edge only where it is a real drop: a slope seen flat would be scribbled over
+      float cut = lay <= 4 && lq <= 4 ? 3.5 * cut0 : cut0;
       if (dq - d > cut || (w > 1 && dAt(p + 2 * e) - d > cut) || (w > 2 && !leafy && dAt(p + 3 * e) - d > cut)) line = max(line, sil);
       if (lay >= 8 && dq >= d && lq != lay) line = max(line, 0.9);
       if (i == 0 || i == 2) {
