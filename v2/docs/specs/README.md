@@ -18,6 +18,7 @@ Status of each check: **built** (implemented and run in Phase 0), **phase N** (w
 | [transport-graph.md](transport-graph.md) | Roads, rail and tram graph with height profiles; transit matching |
 | [structures.md](structures.md) | Bridges and the modelled viaducts |
 | [checks.md](checks.md) | The checks framework and every G0 data check |
+| [away.md](away.md) | Running stages on a rented machine: the job, its checks, the graphics card, the rules of a run |
 | [palette.md](palette.md) | The one palette |
 | [tiles-hosting.md](tiles-hosting.md) | Tile sets, versions and R2 hosting |
 | [compositor.md](compositor.md) | The viewer's WebGL layer compositor |
