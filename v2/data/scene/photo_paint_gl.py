@@ -153,7 +153,8 @@ def bodies(own, size, plane, bld, upright, nrm, p):
     for (_, wall), g in of_b.items():
         a, b = ([k for k in g if k in own and size[k] >= p["ref_min_px"] and dim[k] == t] for t in (False, True))
         if a and b:
-            took.setdefault(wall, []).append(np.median([own[k] for k in a], axis=0) / np.median([own[k] for k in b], axis=0))
+            took.setdefault(wall, []).append(np.median([own[k] for k in a], axis=0) /
+                                             np.maximum(np.median([own[k] for k in b], axis=0), 0.05))      # deep shade may hold no blue at all
     took = {w: np.maximum(np.median(x, axis=0), 1) for w, x in took.items() if len(x) >= 5}
     for (_, wall), g in of_b.items():
         big = sorted((k for k in g if k in own and size[k] >= p["ref_min_px"] and not dim[k]), key=lambda k: -own[k].mean())
@@ -221,6 +222,9 @@ def bodies(own, size, plane, bld, upright, nrm, p):
             strays(out, g, size, rf, dark, p)
         if not wall:
             spires(out, g, size, nrm)
+    wrong = sorted({int(bld[i]) for i in first if int(plane[i]) in out and not np.isfinite(out[int(plane[i])][0]).all()})
+    if wrong:
+        raise RuntimeError(f"no colour could be worked out for {len(wrong)} buildings of the photo model: {wrong[:10]}")
     return out
 
 

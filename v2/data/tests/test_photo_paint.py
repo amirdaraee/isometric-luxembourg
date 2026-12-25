@@ -194,3 +194,19 @@ def test_the_paint_is_read_from_its_squares(tmp_path):
     assert rgb[0].tolist() == own[0].tolist() == [10, 20, 30]
     rgb[0] *= 2                                              # shading the paint leaves the plain colour alone
     assert own[0].tolist() == [10, 20, 30]
+
+
+def test_shade_without_any_blue_does_not_spoil_the_citys_colours():
+    # what the shade took is a median over all buildings: a shaded wall with no blue on its photo is no division by nothing
+    n = 12                                                   # six houses, each a sunny and a shaded wall
+    planes = np.repeat(np.arange(1, n + 1), 5000)
+    cols = [c for _ in range(6) for c in ((0.8, 0.75, 0.6), (0.4, 0.3, 0.0))]
+    nrm = np.array([S, N] * 6, float)
+    b = gl.body_colours(np.array(cols)[planes - 1] * 255, planes, np.ones(len(planes), bool), np.arange(n), np.repeat(np.arange(6), 2), np.ones(n, bool), nrm, P)
+    assert all(np.isfinite(c).all() for c, _ in b.values())
+
+
+def test_a_colour_that_is_no_number_stops_the_build():
+    own = {0: np.array([np.nan, 0.5, 0.5])}
+    with pytest.raises(RuntimeError, match="1 buildings.*7"):
+        gl.bodies(own, np.array([5000]), np.array([0]), np.array([7]), np.ones(1, bool), np.array([S], float), P)
