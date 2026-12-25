@@ -15,6 +15,7 @@ first. `python -m v2.review_sense <area>` makes the page to look at. Code: `v2/c
 | Z4 | no | The ground stands over a house's eaves on more than `buried_share` of its sides |
 | Z5 | no | A ground way lies `deep_m` under the terrain |
 | Z6 | yes | A street front shows `blank_m2` or more over the ground, has no opening, and nothing says why: not blank in its photos, no fortification, no church, not mostly behind a lower house |
+| Z7 | yes | A shared wall `facades.over_the_neighbour.least_len_m` or longer shows `least_m2` or more over the lower house beside it, has no opening, and nothing says why: not blank in its photos, not surveyed bare, no fortification, no church |
 
 **Checked on the scene before the fixes** (24 Dec 2026): Z1 found the gap between the two viaducts and the road over the
 hole, Z2 the houses in the Clausen viaduct, Z3 773 walls.

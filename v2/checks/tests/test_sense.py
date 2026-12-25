@@ -75,3 +75,22 @@ def test_a_blank_front_is_one_without_a_reason():
     assert not blank_fronts([w], p, shown=lambda w: 6.5)      # 2.5 m of it over the ground
     strip = [[0, 9], [0, 5], [11.8, 5], [11.8, 0], [12, 0], [12, 9], [0, 9]]
     assert not blank_fronts([{**w, "outline": strip}], p)     # over a lower house's roof
+
+
+def test_a_long_shared_wall_bare_over_a_lower_house_is_named():
+    from v2.checks.sense_checks import bare_over_a_neighbour
+    from v2.config import params
+    f = params()["facades"]
+
+    class Flat:
+        def sample(self, e, n):
+            return np.full(np.shape(e), 300.0)
+
+    q = lambda h: [[0, 0], [14, 0], [14, h], [0, h], [0, 0]]
+    k = {"windows": [], "party": True, "no_windows": "party wall", "length": 14.0}
+    w = {**k, "wall": "w", "building": "b", "normal": [0, -1], "height": 16.0, "outline": q(16), "base": [[0, 0, 300.0], [14, 0, 300.0]]}
+    v = {**k, "wall": "v", "building": "c", "normal": [0, 1], "height": 6.0, "outline": q(6), "base": [[14, 0, 300.0], [0, 0, 300.0]]}
+    assert [x["id"] for x in bare_over_a_neighbour([w, v], f, Flat())] == ["w"]
+    assert not bare_over_a_neighbour([{**w, "windows": [[1, 9, 2, 10]]}, v], f, Flat())
+    assert not bare_over_a_neighbour([{**w, "no_windows": "fortification"}, v], f, Flat())
+    assert not bare_over_a_neighbour([w, {**v, "height": 15.0, "outline": q(15)}], f, Flat())

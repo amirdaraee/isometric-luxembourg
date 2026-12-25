@@ -123,6 +123,7 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | Z3 | yes | No wall facing into its own house |
 | Z4-Z5 | report | Houses sunk, ways under the ground: the review list |
 | Z6 | gate | No street front is blank without a reason (specs/sense.md) |
+| Z7 | gate | No long shared wall is bare over a lower house without a reason (specs/sense.md) |
 | **Build** | | |
 | N1, N2 | yes | No stage, stage function or module named like a fix on finished art (warp, repaint, fit_to_art, despeckle, …): brief 1 |
 | L1–L3 | yes | Ledger valid; total within the owner's cap; Phase 0 spend = 0 |

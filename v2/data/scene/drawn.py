@@ -35,6 +35,7 @@ import json
 
 import numpy as np
 from shapely.geometry import Polygon, box
+from shapely.ops import unary_union
 
 from v2.config import V2
 from v2.data.scene.wallphotos import load_photos
@@ -156,6 +157,8 @@ def guess(w, rec, house, p, ground=None):
         return []
     poly = Polygon(w["outline"]) if len(w.get("outline", [])) >= 4 else box(0, 0, L, H)
     poly = poly if poly.is_valid else poly.buffer(0)
+    if w.get("over_the_neighbour"):                      # rule 39: only the part over the lower house shows
+        poly = unary_union([Polygon(q) for q in w["over_the_neighbour"]])
     if rec and rec["state"] == "unsure" and rec.get("sure", 0) >= p["guess"]["reader_from"] and len(rec["boxes"]) >= 2:
         d = [x for x in read(rec, L, H) if poly.buffer(0.05).contains(box(*x["r"]))]
         if len(d) >= 2:

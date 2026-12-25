@@ -146,6 +146,20 @@ def blank_fronts(walls, p, shown=None):
     return out
 
 
+def bare_over_a_neighbour(walls, f, terrain):
+    """Long party walls that show a large bare part over the lower house beside them, for no reason (rule 39)."""
+    from v2.data.scene.facades import over_the_neighbour
+    out = []
+    for i, free in over_the_neighbour(walls, f, terrain).items():
+        w = walls[i]
+        if w["windows"] or w.get("no_windows") in BARE or w.get("surveyed") or w.get("worship") or w.get("landmark"):
+            continue
+        (e0, n0, z0), (e1, n1, _) = w["base"]
+        out.append({"what": "a bare wall over a lower house", "id": w["wall"], "name": w["building"], "size": round(free.area),
+                    "at": spot((e0 + e1) / 2, (n0 + n1) / 2, z0 + free.centroid.y)})
+    return out
+
+
 def inside_out(walls, B, p):
     """Walls that face into their own building: their windows are drawn inside it, and the street sees a blank wall."""
     F = {b["id"]: plan(b) for b in B}
@@ -189,6 +203,8 @@ def check_sense(ctx):
     r.info("Z4", "houses sunk in the ground or a rock on most sides", len(sunk))
     r.info("Z5", "ground ways under the terrain", len(under))
     r.at_most("Z6", "large street fronts with no opening and no reason for it", len(blank), 0, blank)
-    review = [x for k in (air, through, turned, sunk, under, blank) for x in sorted(k, key=lambda x: -x["size"])]
+    over = bare_over_a_neighbour(W, params()["facades"], terrain)
+    r.at_most("Z7", "long shared walls bare over a lower house, with no reason for it", len(over), 0, over)
+    review = [x for k in (air, through, turned, sunk, under, blank, over) for x in sorted(k, key=lambda x: -x["size"])]
     ctx.write_json("review.json", review)
     return r.result()

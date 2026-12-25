@@ -630,3 +630,61 @@ def test_windows_from_the_ground_leave_the_door_its_place():
     w = bare(doors=[[5.4, 0.0, 6.6, 2.2, "rule"]])
     from_the_ground([w], {}, Slope(100.0), P)
     assert w["windows"] and all(r[2] < 5.4 or r[0] > 6.6 or r[1] >= 2.2 for r in w["windows"])
+
+
+def beside(top, **k):
+    """A party wall 14 m long and 16 m high, and the wall of the house beside it, `top` m high."""
+    box_ = lambda h: [[0, 0], [14, 0], [14, h], [0, h], [0, 0]]
+    w = bare(party=True, no_windows="party wall", length=14.0, height=16.0, outline=box_(16.0), base=[[0, 0, 100.0], [14, 0, 100.0]], **k)
+    v = bare(building="c", wall="v", party=True, no_windows="party wall", length=14.0, height=top, outline=box_(top),
+             base=[[14, -0.1, 100.0], [0, -0.1, 100.0]], normal=[0, 1])
+    return [w, v]
+
+
+def test_a_long_party_wall_gets_windows_over_a_lower_house_only():
+    from v2.data.scene.facades import above_a_lower_house
+    ws = beside(6.0)
+    assert above_a_lower_house(ws, {}, Slope(100.0), P) == 1
+    assert ws[0]["windows"] and min(r[1] for r in ws[0]["windows"]) > 6.0 and not ws[0]["party"]
+    assert not ws[1]["windows"] and ws[1]["party"]            # the lower house's own wall is hidden
+    seen = {"b": {"rows_z": [[102.0, 103.5, 0], [110.0, 111.5, 0]], "window": [1.0, 1.5], "bay_m": 3.0}}
+    ws = beside(6.0)
+    above_a_lower_house(ws, seen, Slope(100.0), P)
+    assert {r[1] for r in ws[0]["windows"]} == {10.0}         # the house's own rows, where they show
+
+
+def test_windows_seen_on_a_party_wall_are_kept_where_they_show():
+    from v2.data.scene.facades import above_a_lower_house
+    ws = beside(6.0, floors=2, bays=1, windows=[[2.0, 1.0, 3.0, 2.5], [2.0, 9.0, 3.0, 10.5]])
+    assert above_a_lower_house(ws, {}, Slope(100.0), P) == 1
+    assert ws[0]["windows"] == [[2.0, 9.0, 3.0, 10.5]] and not ws[0]["party"]
+
+
+def test_a_gable_tip_over_a_lower_house_gets_one_window():
+    from shapely.geometry import Polygon
+    from v2.data.scene.facades import one_window
+    tip = Polygon([(0, 0), (12, 0), (6, 7)])
+    (a, b, c, d), = one_window(tip, P)
+    assert abs((a + c) / 2 - 6.0) < 0.01 and b > 0 and d < 7
+    assert one_window(Polygon([(0, 0), (12, 0), (6, 1.5)]), P) == []
+
+
+def test_a_party_wall_stays_bare_where_little_shows_or_for_a_reason():
+    from v2.data.scene.facades import above_a_lower_house
+    assert above_a_lower_house(beside(14.5), {}, Slope(100.0), P) == 0
+    short = beside(6.0)
+    short[0].update(length=9.0, base=[[0, 0, 100.0], [9, 0, 100.0]], outline=[[0, 0], [9, 0], [9, 16], [0, 16], [0, 0]])
+    assert above_a_lower_house(short, {}, Slope(100.0), P) == 0
+    fort = beside(6.0)
+    fort[0]["no_windows"] = "fortification"
+    assert above_a_lower_house(fort, {}, Slope(100.0), P) == 0
+
+
+def test_a_guess_over_a_lower_house_stays_over_it():
+    from v2.data.scene.drawn import guess
+    from v2.data.scene.facades import above_a_lower_house
+    ws = beside(6.0)
+    above_a_lower_house(ws, {}, Slope(100.0), P)
+    house = {"window": (1.0, 1.5), "bay_m": 3.0, "rows_z": [(102.0, 103.5, 4), (110.0, 111.5, 4)]}
+    got = guess(ws[0], None, house, {**P})
+    assert got and {x["r"][1] for x in got} == {10.0}

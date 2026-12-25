@@ -6380,3 +6380,7 @@ left bare over its whole height, however low the neighbour is, and Z6 does not c
 show 40 m2 or more bare above the neighbour, 49 of them 100 m2 or more; the largest is at 68583,32320. Many gables like that are
 blind in reality, the long ones probably not. Some dormers have no window either, where one does not fit the front's
 outline (rule 13).
+
+"Fix bare walls first" (the owner, 25 Dec 2026): rule 39 (specs/facades.md) gives a shared wall 12 m or longer windows
+on what shows of it over a lower house, 78 walls of the test area. Narrower ones are gable ends and stay bare. Z7 stops
+the build on a long one that is still blank; it stands at 0.

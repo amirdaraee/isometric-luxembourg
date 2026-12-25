@@ -349,6 +349,11 @@ crossing is still drawn in slate and stone: materials are per building (landmark
     counted from its foot are under the ground) gets typical ones counted from where it comes out of the ground, or
     from its own foot where it begins higher. They are guesses and marked so. A party wall, a wall blank in its
     photos and a fortification stay bare. Check Z6 stops the build on a large street front that is still blank.
+39. **A long shared wall has windows over a lower house** (`facades.over_the_neighbour`; the owner, 25 Dec 2026: "fix
+    bare walls first"). A party wall at least `least_len_m` long, of which `least_m2` or more shows over the neighbour's
+    wall and the ground, gets windows on that part only: the ones seen there, else the house's own rows, else the
+    rule's storeys, else (a gable's tip) one in its middle. Typical ones are guesses and marked so. A narrower wall is
+    a gable end and stays bare, as most in the old town are. Check Z7 stops the build on one that is still blank.
 
 ## Openings as the photos show them (rule 11)
 
