@@ -52,7 +52,8 @@ def colour_layer(name):
                          workers=ctx.workers)
         lv = levels_for(tiles)
         ids = name in ("transport", "buildings", "structures", "trees", "trees_bare")
-        idx = pyramid(folder, idx0, lv, lossless=name in LOSSLESS, q=QUALITY, has_ids=ids)
+        idx = pyramid(folder, idx0, lv, lossless=name in LOSSLESS, q=QUALITY, has_ids=ids,
+                      workers=ctx.workers)
         write_index(folder, name, idx, ["k.bin"] + (["i.bin"] if ids else []))
         return {"layer": name, "tiles_z0": len(idx0), "levels": lv, "note": OUT_OF_SCOPE_NOTE.get(name, ""),
                 "bytes_z0": sum(p.stat().st_size for p in (folder / "0").iterdir())}
@@ -106,7 +107,7 @@ def layer_buffers(ctx):
     folder = ctx.out / "tiles"
     idx0 = run_tiles(sc_folder, g, t, tiles, _BuffersJob(), folder / "0", workers=ctx.workers)
     lv = levels_for(tiles)
-    idx = pyramid(folder, idx0, lv, has_ids=True, has_h=True)
+    idx = pyramid(folder, idx0, lv, has_ids=True, has_h=True, workers=ctx.workers)
     # the pyramid writes an (empty) colour tile per parent; layer 8 has no colour
     for p in folder.rglob("*.c.webp"):
         p.unlink()
