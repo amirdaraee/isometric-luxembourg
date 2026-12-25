@@ -45,6 +45,10 @@ shade, trees and haze are taken out of the paint, and windows stay straight beca
    roof; shade and stains darken); not where the two are slopes pitched alike that face different ways: that is
    one roof in sun and shade, and it takes their mean (`one_roof_in_two_lights`). A wall far yellower than its house
    whose photo is partly leaves is sun on a tree, and takes the house's colour (`leafy`). Until then a large odd patch was kept as a shape: most were stains and shade.
+   *Grey is not blue* (the whole city, 25 Dec 2026: one house in five came out pale blue, one in nine in the test
+   area). `wall_tone` is a cool tone, and a grey or white wall with it on was nearest the palette's dove blue. A wall is
+   that blue only where its own photo is, before the tone (`blue_from`: houses that are blue
+   read 0.17 and more, white ones in the haze up to 0.12); else a grey is light stone, not anthracite either.
 6. *What the model calls a roof is one*, however steep: a spire's sides are slate, not a wall (they had come out blue,
    beige and green). A steep part paler or browner than the house's other roofs takes their colour (`spires`).
 7. *A stray wall* (`strays`): dark (`stray_dark`) in a light house, or blue or green on one that is neither, is a photo

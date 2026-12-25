@@ -506,8 +506,9 @@ def settle(body, size, groups, tone, p, nrm=None, leaves=None):
                 small = px < p["second_share"] * tot and not pale
                 if not wall and near is not first[0] and small:
                     c = first[1]                             # a patch: the roof's own colour
+                blue = not wall or c[2] - c[0] > p["art"]["blue_from"]      # as the photo has it: the tone below is a cool one
                 c = c * tone[0 if wall else 1]
-                c = grey_roof(c, p["art"]) if m == "grey" else art_colour(c, p["art"]["walls" if wall else m], p["art"])
+                c = grey_roof(c, p["art"]) if m == "grey" else art_colour(c, p["art"]["walls" if wall else m], p["art"], blue)
                 for k in near:
                     body[k] = (c / tone[0 if wall else 1], body[k][1])
 
@@ -522,12 +523,19 @@ def grey_roof(c, p):
     return np.clip(s + p["own_grey"] * ((c - c.mean()) - (s - s.mean())), 0, 1)
 
 
-def art_colour(c, swatches, p):
+def art_colour(c, swatches, p, blue=True):
     """A photo's colour as the art has it: drawn towards the nearest of a few colours chosen for the city (params
     photo_paint.settle.art: its creams, ochres, roses, sandstone; its slates, zinc, copper, tile), the more so the nearer its own
-    hue is; how light it is stays mostly its own. So a yellow house is that yellow's best self, and a street holds together."""
+    hue is; how light it is stays mostly its own. So a yellow house is that yellow's best self, and a street holds together.
+    `blue`: whether the photo's own colour is blue; a wall whose is not is never the palette's blue."""
     c, S = np.asarray(c, float), np.asarray(swatches, float) / 255
     r = p["render"]
+    if not blue:
+        S = S[S[:, 2] - S[:, 0] < 0.1]
+        if c[2] > c[0] and c[1] - max(c[0], c[2]) < 0.02:                      # the haze's blue and the tone's, on a grey or white wall
+            c = np.full(3, c.mean())
+        if np.ptp(c) < 0.1 and c.mean() > 0.38:                                # and a mid grey is light stone, not anthracite
+            S = S[S.mean(1) > c.mean() - 0.12]
     if len(S) > 2 and c.mean() > r["least"] and np.ptp(c) < r["most"] and c[2] - c[0] < r["blue"]:
         # pale and next to no colour: white render under the photo's haze, or cream the more colour it has; not grey stone
         k = (np.ptp(c) / r["most"]) ** 2

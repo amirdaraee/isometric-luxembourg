@@ -101,11 +101,12 @@ def test_stone_stays_stone():
 
 def test_white_render_under_the_haze_is_white_and_grey_stone_stays_grey():
     """Most of the old town's white houses are light grey on the photos: (203, 199, 197) of 255."""
-    white, cream, grey, blue = (settled([c], [9000], wall=True)[0] for c in
-                                ((0.796, 0.78, 0.773), (0.79, 0.74, 0.69), (0.6, 0.59, 0.58), (0.84, 0.87, 0.9)))
+    white, cream, grey, hazy, blue = (settled([c], [9000], wall=True)[0] for c in
+                                ((0.796, 0.78, 0.773), (0.79, 0.74, 0.69), (0.6, 0.59, 0.58), (0.84, 0.87, 0.9), (0.62, 0.72, 0.8)))
     assert white.mean() > 0.9 and np.ptp(white) < 0.12
     assert white.mean() > cream.mean() > 0.85 and np.ptp(cream) > np.ptp(white)
-    assert grey.mean() < 0.75 and blue[2] > blue[0]
+    assert grey.mean() < 0.75 and blue[2] > blue[0] + 0.08
+    assert hazy.mean() > 0.9 and np.ptp(hazy) < 0.12         # white houses read up to 0.12 bluer than red (25 Dec 2026)
 
 
 def test_a_yellow_house_is_not_lime_and_a_green_one_stays_green():
@@ -210,3 +211,18 @@ def test_a_colour_that_is_no_number_stops_the_build():
     own = {0: np.array([np.nan, 0.5, 0.5])}
     with pytest.raises(RuntimeError, match="1 buildings.*7"):
         gl.bodies(own, np.array([5000]), np.array([0]), np.array([7]), np.ones(1, bool), np.array([S], float), P)
+
+
+def test_a_grey_or_white_wall_is_not_painted_blue_and_a_blue_one_is():
+    art, tone = P["settle"]["art"], (np.array(P["wall_tone"]), np.array(P["roof_tone"]))
+    def wall(c):
+        body = {0: (np.array(c, float), np.ones(3))}
+        gl.settle(body, np.array([5000]), {(1, True): [0]}, tone, P["settle"])
+        return body[0][0] * tone[0]
+    for c in ((0.55, 0.55, 0.55), (0.7, 0.69, 0.7), (0.85, 0.84, 0.84), (0.6, 0.6, 0.62), (0.47, 0.51, 0.57)):
+        v = wall(c)
+        assert v[2] - v[0] < 0.03 and v.mean() > 0.5, (c, v)
+    v = wall((0.48, 0.58, 0.68))
+    assert v[2] - v[0] > 0.08
+    v = wall((0.8, 0.7, 0.45))                               # a yellow house is as it was
+    assert np.allclose(v, gl.art_colour(np.array((0.8, 0.7, 0.45)) * tone[0], art["walls"], art))
