@@ -6367,3 +6367,9 @@ made vivid, warm sun, blue shade, blue slate, bold ink lines). The eight pairs o
 25 Dec 2026: the test area's front view is redrawn (47 of 47 stages) with the stronger source colours, terraces and
 awnings. The owner's six places were looked at again and are clean. Two faults of the style were put right by rule: a
 colour that is strong already is no longer made stronger, and a slope of ground is not scribbled over with lines.
+
+Later on 25 Dec, "fix blank fronts first": of the 110 large street fronts listed blank, 32 were churches' walls whose
+windows are on the joined wall (a false alarm), 15 are bare for a reason (13 blank in their photos, 2 fortifications),
+3 are strips over a lower roof, and the others were the rule's own gap: rows seen on another wing, storeys counted from
+under the ground, set-back top floors. Rule 38 (specs/facades.md) gives those typical windows from where the wall comes
+out of the ground, on 687 walls of the test area in all. Z6 now stops the build, at 0.

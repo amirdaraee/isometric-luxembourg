@@ -344,6 +344,12 @@ crossing is still drawn in slate and stone: materials are per building (landmark
     draws it as a tunnel's mouth is drawn (`geometry.portal_mesh`), on the walls that face the camera. Places of
     worship and landmarks keep their walls as described. 42 gates on 23 buildings in the test area. Check F37.
 
+38. **No wall is left bare without a reason** (`facades.from_the_ground`; the owner, 25 Dec 2026: "fix blank fronts
+    first"). A wall the rules left without a window (the rows seen on the building are another wing's, or the storeys
+    counted from its foot are under the ground) gets typical ones counted from where it comes out of the ground, or
+    from its own foot where it begins higher. They are guesses and marked so. A party wall, a wall blank in its
+    photos and a fortification stay bare. Check Z6 stops the build on a large street front that is still blank.
+
 ## Openings as the photos show them (rule 11)
 
 Where the detector found a wall's windows on its photo (`fronts.md`, rules 6 to 10), the wall has those windows,

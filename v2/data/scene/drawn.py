@@ -164,11 +164,12 @@ def guess(w, rec, house, p, ground=None):
     if house:
         found = layout_rows(poly, L, float(w["base"][0][2]), house, p)[2]
         if found:
-            by, wins = "house", found
             if ground:
-                q = {**w, "windows": wins, "doors": [], "shopfronts": []}
+                q = {**w, "windows": found, "doors": [], "shopfronts": []}
                 ground(q)
-                wins = q["windows"]
+                found = q["windows"]
+            if found:                                    # else the known rows are under this wall's ground: the rule's
+                by, wins = "house", found
     return [{**DEFAULT, "r": [round(float(v), 3) for v in r], "kind": "window", "guess": by,
              "bars": [2 if r[2] - r[0] > 1.9 else 1, 1 if r[3] - r[1] > 1.3 * (r[2] - r[0]) else 0]} for r in wins]
 

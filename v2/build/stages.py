@@ -167,7 +167,7 @@ def graph() -> Graph:
               **dict(chk, raw=lambda area: [REPO / "v2/data/exceptions.json", REPO / "v2/data/structures/bridges.json"]),
               doc="viaducts: piers reach the ground, deck on the graph"),
         Stage("check_sense", sense.check_sense, deps=("scene_transport", "scene_structures", "scene_buildings", "scene_facades", "scene_terrain"),
-              kind="check", params=_p("sense"), code=GEO + CAM + ("v2.checks.framework", "v2.data.scene.structures", "v2.layers.common"),
+              kind="check", params=_p("sense", "facades"), code=GEO + CAM + ("v2.checks.framework", "v2.data.scene.structures", "v2.data.scene.facades", "v2.layers.common"),
               doc="anomalies: ways in the air, a viaduct through a house, houses sunk, ways buried, blank fronts"),
         Stage("check_transit", dc.check_transit, deps=("scene_transit", "scene_transport"), **chk,
               doc="trams and trains matched to rails, each direction on its own track; buses to roads"),

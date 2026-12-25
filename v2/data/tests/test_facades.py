@@ -591,3 +591,42 @@ def test_a_wall_behind_a_tunnels_mouth_has_no_windows_across_the_arch():
         ws = [{**wall(0, [0, -1]), "wall": "s"}, {**wall(10, [0, 1]), "wall": "n"}]
         assert windows_across_mouths(ws, g["edges"]) == ["s"]
         assert gateways(ws, [box(0, 0, 10, 10)], g, params()["facades"]) == (0, 1) and windows_across_mouths(ws, g["edges"]) == []
+
+
+class Slope:
+    """Ground at a fixed height."""
+    def __init__(self, z):
+        self.z = z
+
+    def sample(self, e, n):
+        return np.full(np.shape(e), float(self.z))
+
+
+def bare(**k):
+    return {"building": "b", "wall": "w", "base": [[0, 0, 100.0], [12, 0, 100.0]], "normal": [0, -1], "length": 12.0, "height": 9.6,
+            "outline": [[0, 0], [12, 0], [12, 9.6], [0, 9.6], [0, 0]], "windows": [], "doors": [], "shopfronts": [], "party": False,
+            "no_windows": None, **k}
+
+
+def test_a_wall_left_bare_gets_windows_from_where_it_comes_out_of_the_ground():
+    from v2.data.scene.facades import from_the_ground
+    w = bare()
+    assert from_the_ground([w], {}, Slope(105.0), P) == 1     # 5 of its 9.6 m are under the ground
+    assert w["windows"] and min(r[1] for r in w["windows"]) > 5.0 and max(r[3] for r in w["windows"]) < 9.6
+    up = bare()
+    assert from_the_ground([up], {}, Slope(80.0), P) == 1     # an upper storey's wall: from its own foot
+    assert min(r[1] for r in up["windows"]) < 1.5
+
+
+def test_a_wall_bare_for_a_reason_or_under_the_ground_stays_bare():
+    from v2.data.scene.facades import from_the_ground
+    ws = [bare(no_windows="blank in the photos"), bare(no_windows="fortification"), bare(party=True), bare(worship="round")]
+    assert from_the_ground(ws, {}, Slope(100.0), P) == 0
+    assert from_the_ground([bare()], {}, Slope(108.0), P) == 0    # 1.6 m of it to be seen
+
+
+def test_windows_from_the_ground_leave_the_door_its_place():
+    from v2.data.scene.facades import from_the_ground
+    w = bare(doors=[[5.4, 0.0, 6.6, 2.2, "rule"]])
+    from_the_ground([w], {}, Slope(100.0), P)
+    assert w["windows"] and all(r[2] < 5.4 or r[0] > 6.6 or r[1] >= 2.2 for r in w["windows"])

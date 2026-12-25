@@ -67,6 +67,7 @@ import math
 
 import numpy as np
 from shapely import STRtree
+from shapely.affinity import translate
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
@@ -530,6 +531,7 @@ def build(ctx):
     lost = ds.pop("not_placed_for_the_ground")
     grounded = on_ground(out, terrain, p["on_ground"])
     grounded = {k: grounded[k] + lost.get(k, 0) for k in grounded}
+    n_clear = from_the_ground(out, seen_of, terrain, p)
     # dormers (rule 7): each front a record after every other wall
     mesh = np.load(ctx.dep("scene_buildings") / "mesh.npz")
     dorm = dormer_fronts(mesh["verts"], mesh["tris"], mesh["tri_kind"], mesh["tri_bld"], mesh["origin_en"], blds, p)
@@ -554,7 +556,7 @@ def build(ctx):
             "landmark_walls": sum(v["walls"] for v in landmark_out.values()),
             "landmark_openings": sum(sum(v["openings"].values()) for v in landmark_out.values()),
             "fortifications": len(forts), "fortification_openings_left_out": n_fort,
-            "left_out_for_the_ground": grounded, "gateways": n_gates, "openings_left_out_for_a_gateway": n_gate_lost, **n_drawn}
+            "left_out_for_the_ground": grounded, "walls_laid_out_from_the_ground": n_clear, "gateways": n_gates, "openings_left_out_for_a_gateway": n_gate_lost, **n_drawn}
 
 
 def gateways(walls, fps, graph, p):
@@ -719,6 +721,55 @@ def on_ground(walls, terrain, p):
                     q = w.setdefault("left_out_for_the_ground", {})
                     q[kind] = q.get(kind, 0) + len(w[kind]) - len(keep)
                 w[kind] = keep
+    return n
+
+
+def shown_from(w, terrain, p):
+    """How high over its foot a wall comes out of the ground: (lowest, highest) along it, 0 where it is clear of it;
+    and whether it begins above the ground (the wall of an upper storey). None where the ground is not known."""
+    (e0, n0, z0), (e1, n1, _) = w["base"]
+    t = np.linspace(0.05, 0.95, 15)
+    nx, ny = w["normal"]
+    g = terrain.sample(e0 + (e1 - e0) * t + nx * p["near_m"], n0 + (n1 - n0) * t + ny * p["near_m"]) - z0
+    if not np.isfinite(g).any():
+        return None
+    return max(float(np.nanmin(g)), 0.0), max(float(np.nanmax(g)), 0.0), float(np.nanmedian(g)) < -1.5
+
+
+def wall_poly(w):
+    q = Polygon(w["outline"]) if len(w.get("outline") or []) >= 4 else box(0, 0, w["length"], w["height"])
+    return q if q.is_valid else q.buffer(0)
+
+
+def from_the_ground(walls, seen_of, terrain, p):
+    """Rule 38, in place: a wall the rules left without a window, though enough of it stands clear of the ground (the
+    rows seen on the building are another wing's, or the storeys counted from its foot are under the ground), gets
+    typical ones counted from where it comes out of the ground; a wall that begins higher, from its own foot. A wall
+    bare for a reason (party, short, blank in the photos, a fortification) stays so. Returns the number of walls."""
+    q, n = p["from_the_ground"], 0
+    for w in walls:
+        if w["windows"] or w.get("no_windows") or w.get("party") or w.get("dormer") or w.get("worship") or w.get("landmark") or w.get("merged"):
+            continue
+        at = shown_from(w, terrain, p["on_ground"])
+        if at is None:
+            continue
+        poly, L, H, seen = wall_poly(w), float(w["length"]), float(w["height"]), dict(seen_of.get(w["building"]) or {})
+        for start in dict.fromkeys(at[:2]):
+            part = poly.intersection(box(-1, start, L + 1, H + 50))
+            if H - start < q["least_h_m"] or part.area < q["least_m2"]:
+                continue
+            gf = p["floor_m"] if at[2] else seen.get("ground_m") or p["ground_floor_m"]
+            seen["ground_m"] = min(gf, H - start)
+            floors, bays, wins = layout(translate(part, 0, -start), L, H - start, p, seen)
+            taken = [x[:4] for k in ("doors", "shopfronts") for x in w.get(k, [])]
+            gap = p["door_window_gap_m"]
+            x = {**w, "windows": [[a, round(b + start, 3), c, round(d + start, 3)] for a, b, c, d in wins], "doors": [], "shopfronts": []}
+            on_ground([x], terrain, p["on_ground"])
+            keep = [a for a in x["windows"] if not any(a[0] < t[2] + gap and t[0] - gap < a[2] and a[1] < t[3] and t[1] < a[3] for t in taken)]
+            if keep:
+                w.update(windows=keep, floors=floors, bays=bays, from_the_ground=round(start, 2))
+                n += 1
+                break
     return n
 
 

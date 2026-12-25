@@ -11,6 +11,7 @@ import json
 
 import numpy as np
 import shapely
+from shapely.geometry import box
 
 from v2.checks.framework import Report
 from v2.config import params
@@ -121,15 +122,26 @@ def under_the_ground(g, ground_at, area, p):
     return out
 
 
-def blank_fronts(walls, p):
-    """Large walls on a street with no opening at all: often a photo no one could read, or a building that is not one."""
+BARE = ("blank in the photos", "fortification")
+
+
+def blank_fronts(walls, p, shown=None):
+    """Large walls on a street with no opening at all, though nothing says they are bare. Not one of them: a wall bare
+    for a reason (its photos, a fortification), a church's (the church rule lays those out, on
+    joined walls),
+    one the ground covers but for less than blank_m2, and one that
+    mostly stands behind a lower building (what shows over its roof is a strip or a gable). `shown(w)`: how high over its foot the ground covers it."""
+    from v2.data.scene.facades import wall_poly
     out = []
     for w in walls:
-        a = w["length"] * w["height"]
-        if w.get("street") and not w.get("party") and a > p["blank_m2"] and w["length"] > 5 and not (w["windows"] or w["doors"] or w["shopfronts"] or w.get("gates")
-                                                                              or w.get("church") or w.get("landmark")):
+        if not w.get("street") or w.get("party") or w.get("no_windows") in BARE or w.get("worship") or w.get("landmark") \
+                or w["windows"] or w["doors"] or w["shopfronts"] or w.get("gates") or w["length"] <= 5 or w["length"] * w["height"] <= p["blank_m2"]:
+            continue
+        up = shown(w) if shown else 0.0
+        q = wall_poly(w).intersection(box(-1, up, w["length"] + 1, w["height"] + 50))
+        if q.area > p["blank_m2"] and q.area > 0.5 * w["length"] * (q.bounds[3] - up):
             (e0, n0, z0), (e1, n1, _) = w["base"]
-            out.append({"what": "a blank front on a street", "id": w["wall"], "name": w["building"], "size": round(a),
+            out.append({"what": "a blank front on a street", "id": w["wall"], "name": w["building"], "size": round(q.area),
                         "at": spot((e0 + e1) / 2, (n0 + n1) / 2, z0 + w["height"] / 2)})
     return out
 
@@ -159,17 +171,24 @@ def check_sense(ctx):
     B = json.loads((ctx.dep("scene_buildings") / "buildings.json").read_text())["buildings"]
     W = json.loads((ctx.dep("scene_facades") / "facades.json").read_text())["walls"]
     T = np.load(ctx.dep("scene_terrain") / "terrain.npz")
-    ground = Grid(T["mnt"], T["e0"], T["n0"], T["step"]).sample
+    terrain = Grid(T["mnt"], T["e0"], T["n0"], T["step"])
+    ground = terrain.sample
     area = area_polygon(ctx.area)
     turned = inside_out(W, B, p)
+    from v2.data.scene.facades import shown_from
+    near = params()["facades"]["on_ground"]
+
+    def covered(w):
+        at = shown_from(w, terrain, near)
+        return at[1] if at else 0.0
     air, through, sunk, under, blank = (in_the_air(g, st, ground, area, p), through_houses(st, B, p), buried(B, ground, p),
-                                        under_the_ground(g, ground, area, p), blank_fronts(W, p))
+                                        under_the_ground(g, ground, area, p), blank_fronts(W, p, covered))
     r.at_most("Z1", f"roads, tracks and paths {p['air_clear_m']} m or more clear of the ground on nothing, for {p['air_least_m']} m or more", len(air), 0, air)
     r.at_most("Z2", "houses a viaduct's deck runs through", len(through), 0, through)
     r.at_most("Z3", "walls that face into their own house", len(turned), 0, turned)
     r.info("Z4", "houses sunk in the ground or a rock on most sides", len(sunk))
     r.info("Z5", "ground ways under the terrain", len(under))
-    r.info("Z6", "large street fronts with no opening", len(blank))
+    r.at_most("Z6", "large street fronts with no opening and no reason for it", len(blank), 0, blank)
     review = [x for k in (air, through, turned, sunk, under, blank) for x in sorted(k, key=lambda x: -x["size"])]
     ctx.write_json("review.json", review)
     return r.result()

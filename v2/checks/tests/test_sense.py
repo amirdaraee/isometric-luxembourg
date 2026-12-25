@@ -62,3 +62,16 @@ def test_a_house_in_the_rock_is_found():
 def test_a_way_lost_in_the_ground_is_found():
     hill = lambda e, n: np.where(np.abs(np.asarray(e) - 50) < 10, 4.0, 0.0)      # noqa: E731
     assert len(S.under_the_ground({"edges": [way("ground")]}, hill, AREA, P)) == 1
+
+
+def test_a_blank_front_is_one_without_a_reason():
+    from v2.checks.sense_checks import blank_fronts
+    p = {"blank_m2": 40.0}
+    w = {"wall": "w", "building": "b", "street": "Rue X", "party": False, "length": 12.0, "height": 9.0, "outline": [],
+         "windows": [], "doors": [], "shopfronts": [], "no_windows": None, "base": [[0, 0, 300.0], [12, 0, 300.0]]}
+    assert len(blank_fronts([w], p)) == 1
+    for q in ({"no_windows": "fortification"}, {"no_windows": "blank in the photos"}, {"worship": "round"}, {"windows": [[1, 1, 2, 2]]}):
+        assert not blank_fronts([{**w, **q}], p)
+    assert not blank_fronts([w], p, shown=lambda w: 6.5)      # 2.5 m of it over the ground
+    strip = [[0, 9], [0, 5], [11.8, 5], [11.8, 0], [12, 0], [12, 9], [0, 9]]
+    assert not blank_fronts([{**w, "outline": strip}], p)     # over a lower house's roof
