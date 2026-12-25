@@ -6384,3 +6384,6 @@ outline (rule 13).
 "Fix bare walls first" (the owner, 25 Dec 2026): rule 39 (specs/facades.md) gives a shared wall 12 m or longer windows
 on what shows of it over a lower house, 78 walls of the test area. Narrower ones are gable ends and stay bare. Z7 stops
 the build on a long one that is still blank; it stands at 0.
+The test area is redrawn with it (32 of 32 and 47 of 47 stages); twelve of the changed places and the owner's six were
+looked at close up. Still plain by the rule: shared walls under 12 m, among them a tall windowless house at
+61958,33203.
