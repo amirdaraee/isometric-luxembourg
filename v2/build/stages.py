@@ -31,10 +31,16 @@ def _with(base, *keys):
     return f
 
 
+def _chances(area):
+    """What the front reader's look at the walls depends on: of the paint's settings only where it is on, so that a
+    change of a colour does not read every wall again (79 minutes in the test area, 23 Dec 2026)."""
+    return {"wall_chances": params()["wall_chances"], "photo_paint": {"areas": params()["photo_paint"]["areas"]}}
+
+
 def graph() -> Graph:
-    from v2.data.scene import buildings, entrances, facades, fronts, wallphotos, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
+    from v2.data.scene import buildings, entrances, facades, fronts, openings, wallphotos, photopaint, groundcover, places, roofs, structures, terrain, transit, transport, trees, water, scene
     from v2.data.fetch import city_trees, city_works, monuments as fetch_monuments, worship as fetch_worship
-    from v2.checks import data_checks as dc, repo_checks as rc
+    from v2.checks import data_checks as dc, openings_checks as oc, repo_checks as rc, sense_checks as sense
     from v2.build import report
 
     S = []
@@ -78,16 +84,29 @@ def graph() -> Graph:
         Stage("scene_fronts", fronts.build, deps=("scene_buildings", "scene_wall_photos"), params=_p("fronts"),
               raw=lambda area: bati(area) + [REPO / "v2/data/structures/fronts_read.json", REPO / "v2/data/structures/fronts_style.json",
                                            REPO / "v2/data/structures/fronts_reader.npz", REPO / "v2/config/palette.json"],
-              code=GEO + ("v2.data.scene.buildings", "v2.data.scene.facades", "v2.data.scene.wallphotos", "v2.data.scene.reader"),
+              code=GEO + ("v2.data.scene.buildings", "v2.data.scene.frames", "v2.data.scene.wallphotos", "v2.data.scene.reader"),
               doc="each building's front as the state model's wall photos show it: colour, kind, storeys, windows"),
+        Stage("scene_wall_chances", openings.look, deps=("scene_buildings",), params=_chances,
+              raw=lambda area: bati(area) + [REPO / "v2/data/structures/openings_reader.npz", REPO / "v2/data/scene/front_reader_net.py"],
+              code=GEO + ("v2.data.scene.buildings", "v2.data.scene.frames", "v2.data.scene.wallphotos", "v2.data.scene.front_reader"),
+              doc="the front reader's look at every wall in view: each pixel's chance of being an opening"),
+        Stage("scene_openings", openings.build, deps=("scene_wall_chances",), params=_p("openings"),
+              raw=lambda area: [REPO / "v2/data/structures/openings_reader.json"], code=GEO + ("v2.data.scene.front_reader",),
+              doc="every wall's openings, how sure each reading is, and the list of the unsure"),
         Stage("scene_facades", facades.build, deps=("scene_buildings", "scene_transport", "fetch_osm_pois", "fetch_osm_worship",
-                                                     "scene_places", "scene_terrain", "scene_fronts"), params=_p("facades"),
-              code=GEO + ("v2.data.scene.entrances", "v2.data.scene.worship", "v2.data.scene.church", "v2.data.scene.landmarks"),
+                                                     "scene_places", "scene_terrain", "scene_fronts", "scene_wall_photos", "scene_openings"),
+              params=_p("facades", "photo_paint"),
+              code=GEO + ("v2.data.scene.frames", "v2.data.scene.drawn", "v2.data.scene.entrances", "v2.data.scene.worship", "v2.data.scene.church", "v2.data.scene.landmarks"),
               raw=lambda area: [REPO / "v2/data/structures/landmark_styles.json",
                                 REPO / "v2/data/structures/worship_exceptions.json",
-                                REPO / "v2/data/structures/landmark_facades.json"],
+                                REPO / "v2/data/structures/landmark_facades.json",
+                                REPO / "v2/data/structures/fronts_drawn.json"],
               doc="facade layout per wall: floors, windows, doors and shop fronts; the church rule on places of worship; "
                   "the openings of landmarks as they are"),
+        Stage("scene_photo_paint", photopaint.build, deps=("scene_buildings",), params=_with(_detail, "photo_paint"),
+              raw=lambda area: bati(area) + [v1_work() / "buildings.npz", REPO / "v2/data/scene/photo_paint_gl.py"],
+              code=GEO + CAM + ("v2.data.scene.buildings",),
+              doc="the buildings' paint from the state model's own photos, seen by the map's camera"),
         Stage("scene_trees", trees.build, deps=("fetch_trees", "scene_buildings", "scene_water", "scene_terrain",
                                                 "fetch_osm_ground", "fetch_osm_transport", "fetch_city_trees", "scene_transport"),
               params=_p("trees", "terrain"), code=GEO + ("v2.data.scene.tree_species", "v2.layers.cliffs"),
@@ -114,7 +133,7 @@ def graph() -> Graph:
               doc="GTFS trams and trains matched onto the rail graph, buses onto the roads"),
         Stage("scene", scene.build, deps=("scene_terrain", "scene_water", "scene_buildings", "scene_facades", "scene_trees",
                                           "scene_places", "scene_transport", "scene_structures", "scene_transit",
-                                          "scene_groundcover", "scene_roofs", "scene_fronts"),
+                                          "scene_groundcover", "scene_roofs", "scene_fronts", "scene_photo_paint"),
               code=GEO + CAM, doc="the scene index: every part, its files, counts and extent"),
     ]
     # ---------------------------------------------------------------- checks (gates)
@@ -127,7 +146,12 @@ def graph() -> Graph:
                  "raw": lambda area: chk["raw"](area) + bati(area) + [terrain.CASEMATES]},
               doc="terrain complete; buildings sit on it"),
         Stage("check_buildings", dc.check_buildings, deps=("scene_buildings",), **chk, doc="closed, valid, non-overlapping footprints"),
-        Stage("check_facades", dc.check_facades, deps=("scene_facades", "scene_buildings", "scene_terrain"), **chk, doc="facade layout sanity"),
+        Stage("check_facades", dc.check_facades, deps=("scene_facades", "scene_buildings", "scene_terrain", "scene_transport"), **chk, doc="facade layout sanity"),
+        Stage("check_openings", oc.check_openings, deps=("scene_openings", "scene_facades"), kind="check", params=_p("openings", "photo_paint"),
+              raw=lambda area: [REPO / "v2/data/structures/openings_reader.npz", REPO / "v2/data/structures/openings_reader.json",
+                                REPO / "v2/data/structures/fronts_drawn.json"],
+              code=GEO + ("v2.data.scene.frames", "v2.checks.framework", "v2.data.scene.drawn", "v2.data.scene.front_reader"),
+              doc="the reader's card, its agreement with the survey, and that every wall is accounted for"),
         Stage("check_trees", dc.check_trees, deps=("scene_trees", "scene_buildings", "scene_water", "scene_terrain", "scene_transport"), **chk,
               doc="no trees inside buildings or water or on a cliff's face; crowns, heights and species by their rules"),
         Stage("check_groundcover", dc.check_groundcover, deps=("scene_groundcover", "scene_buildings", "fetch_osm_ground"),
@@ -142,6 +166,9 @@ def graph() -> Graph:
         Stage("check_structures", dc.check_structures, deps=("scene_structures", "scene_transport", "scene_terrain"),
               **dict(chk, raw=lambda area: [REPO / "v2/data/exceptions.json", REPO / "v2/data/structures/bridges.json"]),
               doc="viaducts: piers reach the ground, deck on the graph"),
+        Stage("check_sense", sense.check_sense, deps=("scene_transport", "scene_structures", "scene_buildings", "scene_facades", "scene_terrain"),
+              kind="check", params=_p("sense", "facades"), code=GEO + CAM + ("v2.checks.framework", "v2.data.scene.structures", "v2.data.scene.facades", "v2.layers.common"),
+              doc="anomalies: ways in the air, a viaduct through a house, houses sunk, ways buried, blank fronts"),
         Stage("check_transit", dc.check_transit, deps=("scene_transit", "scene_transport"), **chk,
               doc="trams and trains matched to rails, each direction on its own track; buses to roads"),
         Stage("check_places", dc.check_places, deps=("scene_places",), **chk, doc="places round-trip to v1 pixels"),
@@ -197,7 +224,7 @@ def _detail(area):
 # and the light's groups that only the viewer reads (out of the release's index). No stage that draws tiles reads
 # them, so none is built again when one changes (graph.JsonPart; tested in v2/build/tests/test_graph.py).
 MODEL_PAINTS = ("vehicles", "events", "monuments", "furniture", "works")
-VIEWER_LIGHT = ("night", "water", "cutaway", "seasons", "xray", "moving", "airy", "weather")
+VIEWER_LIGHT = ("night", "water", "cutaway", "seasons", "xray", "moving", "airy", "weather", "painted")
 # The palette's groups only the cutaways paint with (v2/layers/cutaways.py, interiors.py): the cutaway stages take
 # them, no other tile stage does.
 CUTAWAY_PAINTS = ("cutaway",)
@@ -264,10 +291,10 @@ def phase1(g0_checks) -> list:
               code=LAYER_CODE, params=_detail, doc="the merged set of the leafless months: with the bare trees"),
         Stage("layer_models", models.build, deps=(), raw=lambda area: [_whole_raw(area)[0]],         # their paints: palette.json
               doc="layers 12 and 13: the vehicles and the events' objects as models"),
-        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport",
-                                                  "scene_transit", "fetch_osm_ground", "fetch_city_works", "fetch_osm_monuments"), params=_p("works"),
-              code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.monuments", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
-              raw=lambda area: [events.SOURCE, REPO / "v2/data/structures/monuments.json"],
+        Stage("layer_events", events.build, deps=("scene_buildings", "scene_trees", "scene_water", "scene_terrain", "layer_light", "scene_transport", "scene_facades",
+                                                  "scene_transit", "fetch_osm_ground", "fetch_city_works", "fetch_osm_monuments"), params=_p("works", "streetlife"),
+              code=GEO + ("v2.layers.models", "v2.layers.works", "v2.layers.monuments", "v2.layers.streetlife", "v2.layers.detail", "v2.data.scene.buildings", "v2.data.scene.water", "v2.data.scene.grid", "v2.layers.light"),
+              raw=lambda area: [raw_dir() / "osm" / "places.json", events.SOURCE, REPO / "v2/data/structures/monuments.json"],
               doc="layer 13: the events of the area and where their objects can stand; the sites, the road works, the monuments"),
     ]
     layers = tuple(s.name for s in S)
@@ -291,11 +318,11 @@ def phase1(g0_checks) -> list:
               doc="the shadow height map: nothing in it stands over, hangs under or is taller than the map can hold"),
         Stage("check_events", ec.check_events, deps=("layer_events", "layer_models", "scene_buildings", "scene_trees", "scene_water",
                                                       "scene_terrain", "layer_light", "scene_transport", "layer_vehicles"), kind="check",
-              params=_p("works"),
-              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works", "v2.layers.monuments"),
+              params=_p("works", "streetlife"),
+              code=GEO + ("v2.checks.framework", "v2.layers.events", "v2.layers.models", "v2.layers.works", "v2.layers.monuments", "v2.layers.streetlife"),
               raw=lambda area: [events.SOURCE, REPO / "v2/data/structures/monuments.json"],
               doc="layers 12 and 13: the models are sound, every event's objects, site's and monument stand where one may"),
-        Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "fetch_osm_transport"), kind="check", params=_p("lamps"),
+        Stage("check_lamps", lpc.check_lamps, deps=("layer_night", "scene", "scene_structures", "fetch_osm_transport"), kind="check", params=_p("lamps"),
               code=GEO + ("v2.checks.framework", "v2.layers.lamps", "v2.data.scene.access", "v2.layers.common"),
               doc="layer 10: every street lamp stands where one can, and the lit streets have them"),
         Stage("check_bare", tc2.check_bare, deps=("layer_trees", "layer_trees_bare"), kind="check",

@@ -54,3 +54,12 @@ def test_lamps_keep_apart():
     t = Taken()
     t.add((10.0, 10.0))
     assert t.near((14.0, 13.0), 6.0) and not t.near((14.0, 13.0), 4.0) and not t.near((60.0, 10.0), 20.0)
+
+
+def test_no_mast_under_a_low_deck():
+    """The rail viaduct over the Montee de Clausen: 4.6 m from the street to the deck's top, a mast of 8.6 m."""
+    from v2.config import params
+    from v2.layers.lamps import TALL, fits_under
+    Q = params()["lamps"]
+    assert not fits_under(270.8, 267.8, TALL, Q) and not fits_under(270.8, 267.8, POST, Q)
+    assert fits_under(277.0, 249.3, TALL, Q) and fits_under(float("inf"), 249.3, TALL, Q)

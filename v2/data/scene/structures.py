@@ -1,7 +1,9 @@
 """Scene: bridges and the modelled viaducts (spec: v2/docs/specs/structures.md).
 
 For each viaduct in v2/data/structures/viaducts.json that lies in the area:
-  1. its axis is the long axis of its OSM bridge outline (man_made=bridge), its width the outline's short side;
+  1. its axis is the middle line of its OSM bridge outline (man_made=bridge), bends and all, and its width the
+     outline's across that line. (Until 24 Dec 2026 both were the outline's bounding box's: a viaduct in a curve came
+     out 22 m wide for 10, straight, and over the houses beside it.)
   2. its deck height along the axis comes from the transport graph's rail edges on it (the LiDAR surface model of
      the deck, solved with the grade cap), binned every metre; stretches of the outline no rail edge covers take the
      nearest covered height (flagged "extended");
@@ -10,12 +12,16 @@ For each viaduct in v2/data/structures/viaducts.json that lies in the area:
      springing one radius lower (never below the ground at that point);
   4. piers stand between the arches, from the ground (LiDAR terrain, lowest point under the pier) to the springing;
      where the deck is less than a metre above that, there is no pier (abutment or embankment), and an arch whose
-     crown is within 1.5 m of the ground is marked as abutment (solid).
+     crown is within 1.5 m of the ground is marked as abutment (solid);
+  5. where the rails run on past a viaduct's end on a bridge that no viaduct covers, a plain deck of the same width
+     carries them ("joins": the bridge over the Montee de Clausen between two viaducts; the tracks hung in the air).
+A road or path the terrain model has cut a bridge out from under, with no bridge in OSM either (`raised`), gets the
+same arches as a bridge: the Montee de Clausen over the way into the Bock (the owner, 24 Dec 2026: "there is no bridge").
 Also lists every OSM bridge outline in the area (name, layer, structure) for the bridge layer in Phase 1.
 Every other bridge of the graph gets supports (v2/data/structures/bridges.json): a bridge named there as a frame
 (the Red Bridge) its girder and slanted legs; the rest one row of stone arches on piers per bridge, the span
 following the height, no pier on a way passing under where a layout near the rule's span allows it.
-structures.json: {"viaducts": [...], "bridge_outlines": [...], "supports": [...], "frames": [...]}
+structures.json: {"viaducts": [...], "joins": [...], "bridge_outlines": [...], "supports": [...], "frames": [...]}
 """
 from __future__ import annotations
 
@@ -270,12 +276,13 @@ def bridges(g, ground_at, area, viaduct_edges):
         if mine:
             frames.append(frame(f, mine, ground_at))
             named |= {e["id"] for e in mine}
-    E = [e for e in E if e["id"] not in named]
+    E = [e for e in E if e["id"] not in named] + raised(g, ground_at, area, rule)
     ch = chains(E)
     lines = [chain_line(E, c) for c in ch]
     widths = [max(float(E[k]["width"]) for k, _ in c) for c in ch]
+    own = {e["id"] for e in E if "raised" in e}
     under_ways = [(shapely.LineString(e["en"]), float(e["width"])) for e in g["edges"]
-                  if e["structure"] == "ground" and e["mode"] in ("road", "rail", "tram", "path") and len(e["en"]) > 1]
+                  if e["structure"] == "ground" and e["id"] not in own and e["mode"] in ("road", "rail", "tram", "path") and len(e["en"]) > 1]
     tree = shapely.STRtree([l for l, _ in under_ways])
     out = []
     for grp in side_by_side([l[0] for l in lines], widths, rule["parallel_gap_m"]):
@@ -292,7 +299,7 @@ def bridges(g, ground_at, area, viaduct_edges):
         out.append({"edges": ids, "spine": longest["id"], "name": longest.get("bridge_name") or longest.get("name") or "",
                     "length_m": round(float(ts[-1]), 2), "width_m": round(w, 2),
                     "height_m": round(float((under - ground).max()) + rule["deck_thickness_m"], 1),
-                    "crown_m": rule["crown_m"],
+                    "crown_m": rule["crown_m"], **({"raised": longest["raised"]} if "raised" in longest else {}),
                     "line": [[round(float(x), 2), round(float(y), 2), round(float(a), 2), round(float(b), 2)]
                              for (x, y), a, b in zip(P, under, ground)],
                     "arches": arches, "piers": piers, "walls": walls, "piers_on_a_way": on_way})
@@ -311,6 +318,72 @@ def axis_of(outline):
     pts = np.array(outline.exterior.coords)
     t = (pts - ctr) @ u
     return ctr, u, float(t.min()), float(t.max()), float(W)
+
+
+def middle_of(outline):
+    """A long outline's middle line, a point about every metre, with the distance along it, and its width across."""
+    ctr, u, t0, t1, W = axis_of(outline)
+    v = np.array([-u[1], u[0]])
+    ts, mid, wide = np.arange(t0, t1 + 0.5, 1.0), [], []
+    for t in ts:
+        c = shapely.LineString([ctr + u * t - v * 2 * W, ctr + u * t + v * 2 * W]).intersection(outline)
+        q = (shapely.get_coordinates(c) - ctr) @ v
+        mid.append((q.min() + q.max()) / 2 if len(q) > 1 else np.nan)
+        wide.append(q.max() - q.min() if len(q) > 1 else np.nan)
+    mid, wide = np.array(mid), np.array(wide)
+    ok = np.isfinite(mid) & (np.abs(wide - np.nanmedian(wide)) < 0.25 * np.nanmedian(wide))   # not the slanting ends
+    k = np.polynomial.Polynomial.fit(ts[ok], mid[ok], 4)                                       # the bend, not the outline's corners
+    m = np.where((ts >= ts[ok][0]) & (ts <= ts[ok][-1]), k(ts), np.interp(ts, ts[ok], k(ts[ok])))
+    en = ctr + np.outer(ts, u) + np.outer(m, v)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(en, axis=0), axis=1))]
+    lean = np.cos(np.arctan(np.gradient(m, ts)))                                               # cut slantwise in a bend
+    return s, en, float(np.median(wide[ok] * lean[ok]))
+
+
+def joins(viaducts, g, thickness, parapet):
+    """The viaducts' rails where they run on a bridge that no viaduct covers: a plain deck between two viaducts' ends,
+    or on to the bridge's end; as wide as the narrower one."""
+    vs = [v for v in viaducts if v.get("deck")]
+    lines = [shapely.LineString([p[:2] for p in v["deck"]]) for v in vs]
+    out = []
+    for a in range(len(vs)):
+        for b in range(a + 1, len(vs)):
+            ends = [(np.hypot(*(np.array(p[:2]) - q[:2])), p, q) for p in (vs[a]["deck"][0], vs[a]["deck"][-1])
+                    for q in (vs[b]["deck"][0], vs[b]["deck"][-1])]
+            d, p, q = min(ends, key=lambda x: x[0])
+            if not 0.5 < d < 60 or not set(vs[a]["deck_edges"]) & set(vs[b]["deck_edges"]):
+                continue
+            # along the rails between the two ends
+            both = [np.column_stack(_line(e)) for e in g["edges"] if e["id"] in set(vs[a]["deck_edges"]) & set(vs[b]["deck_edges"])]
+            n = max(int(np.ceil(d)), 2)
+            P = np.linspace(p, q, n + 1)
+            z = np.array([np.median([r[np.hypot(*(r[:, :2] - x[:2]).T).argmin(), 2] for r in both]) for x in P])
+            P[1:-1, 2] = z[1:-1]
+            out.append({"id": f"{vs[a]['id']}+{vs[b]['id']}", "status": "ok", "structure": "deck", "length_m": round(float(d), 1),
+                        "width_m": min(vs[a]["width_m"], vs[b]["width_m"]), "deck": np.round(P, 2).tolist(),
+                        "deck_thickness_m": thickness, "parapet_m": parapet, "arches": [], "piers": [],
+                        "edges": sorted(set(vs[a]["deck_edges"]) & set(vs[b]["deck_edges"]))})
+    return out
+
+
+def raised(g, ground_at, area, rule):
+    """The stretches of ground ways that stand clear of the terrain as a bridge does, with no bridge beside them (there
+    the abutment's sides stand): pieces of the edges, as edges of their own."""
+    ends = {n for e in g["edges"] if e["structure"] == "bridge" for n in (e["a"], e["b"])}
+    out = []
+    for e in g["edges"]:
+        if e["structure"] != "ground" or e["mode"] in ("elevator", "steps") or {e["a"], e["b"]} & ends or _line(e) is None:
+            continue
+        ts, P, z = resample(*_line(e))
+        c = z - ground_at(P[:, 0], P[:, 1])
+        i = np.flatnonzero(np.diff(np.r_[False, c > rule["raised_from_m"], False].astype(int)))
+        for a, b in zip(i[::2], i[1::2] - 1):
+            if ts[b] - ts[a] < rule["raised_least_m"] or c[a:b + 1].max() < rule["raised_clear_m"] \
+                    or not shapely.contains_xy(area, *P[(a + b) // 2]):
+                continue
+            out.append({**e, "en": P[a:b + 1].tolist(), "z": z[a:b + 1].tolist(), "length": float(ts[b] - ts[a]),
+                        "a": f"{e['id']}/{a}", "b": f"{e['id']}/{b}", "raised": [round(float(ts[a]), 2), round(float(ts[b]), 2)]})
+    return out
 
 
 def build(ctx):
@@ -338,8 +411,10 @@ def build(ctx):
         if outline is None or not outline.intersects(area):
             out.append({"id": v["id"], "status": "outside area" if outline is not None else "outline missing"})
             continue
-        ctr, u, t0, t1, W = axis_of(outline)
-        L = t1 - t0
+        ts, en, W = middle_of(outline)
+        L = float(ts[-1])
+        on = shapely.LineString(en)
+        at = lambda q: np.array([np.interp(q, ts, en[:, 0]), np.interp(q, ts, en[:, 1])])      # noqa: E731, B023
         # the deck: every rail or tram bridge edge of the graph over this outline (the listed OSM ways, and any
         # other way the outline covers: OSM splits the line where it likes)
         inside = outline.buffer(2.0)
@@ -347,18 +422,17 @@ def build(ctx):
         for e in g["edges"]:
             if e["mode"] not in ("rail", "tram") or e["structure"] != "bridge":
                 continue
-            en = np.array(e["en"]); z = np.array([np.nan if q is None else q for q in e["z"]], float)
-            k = shapely.contains_xy(inside, en[:, 0], en[:, 1]) & np.isfinite(z)
+            way = np.array(e["en"]); z = np.array([np.nan if q is None else q for q in e["z"]], float)
+            k = shapely.contains_xy(inside, way[:, 0], way[:, 1]) & np.isfinite(z)
             if not k.any():
                 continue
             eds.append(e)
-            t = (en - ctr) @ u
+            t = shapely.line_locate_point(on, shapely.points(way))
             tt += list(t[k]); zz += list(z[k])
         if not tt:
             out.append({"id": v["id"], "status": "no deck edges in the graph"})
             continue
         tt, zz = np.array(tt), np.array(zz)
-        ts = np.arange(t0, t1 + 0.5, 1.0)
         zs = np.full(len(ts), np.nan)
         for i, t in enumerate(ts):
             k = np.abs(tt - t) <= 1.0
@@ -369,7 +443,6 @@ def build(ctx):
             out.append({"id": v["id"], "status": "deck edges off the outline"})
             continue
         zs = np.interp(ts, ts[covered], zs[covered])        # extended flat beyond the covered stretch
-        en = ctr + np.outer(ts, u)
         ground = mnt.sample(en[:, 0], en[:, 1])
         pier = dflt["pier_thickness_m"]
         sp = v["spans"]
@@ -378,22 +451,22 @@ def build(ctx):
         arches, piers = [], []
         r = span / 2
         for i in range(n):
-            a = t0 + i * (span + pier)
+            a = i * (span + pier)
             b = a + span
             mid = (a + b) / 2
             zdeck = float(np.interp(mid, ts, zs))
             crown = zdeck - dflt["deck_thickness_m"]
             gmid = float(np.nanmin(np.interp([a, mid, b], ts, ground)))
             spring = min(crown, max(crown - r, gmid)) if v["structure"] == "arch" else crown
-            pa, pb = ctr + u * a, ctr + u * b
-            arches.append({"i": i, "t": [round(a - t0, 2), round(b - t0, 2)], "from": [round(pa[0], 2), round(pa[1], 2)],
+            pa, pb = at(a), at(b)
+            arches.append({"i": i, "t": [round(a, 2), round(b, 2)], "from": [round(pa[0], 2), round(pa[1], 2)],
                            "to": [round(pb[0], 2), round(pb[1], 2)], "span_m": round(span, 2), "crown_z": round(crown, 2),
                            "spring_z": round(spring, 2), "radius_m": round(r, 2), "ground_min_z": round(gmid, 2),
                            "clipped_by_ground": bool(crown - r < gmid)})
             if crown - gmid < 1.5:
                 arches[-1]["abutment"] = True          # the deck is (nearly) on the ground here: solid, no arch
             if i < n - 1:
-                pc = ctr + u * (b + pier / 2)
+                pc = at(b + pier / 2)
                 ks = np.abs(ts - (b + pier / 2)) <= pier / 2 + 0.5
                 foot = float(np.nanmin(ground[ks]))
                 top = min(spring, float(np.interp(b + pier / 2, ts, zs)) - dflt["deck_thickness_m"])
@@ -411,8 +484,10 @@ def build(ctx):
                     "arches": arches, "piers": piers, "spans_rule": sp})
     via_edges = {i for v in out for i in v.get("deck_edges", [])}
     supports, frames = bridges(g, mnt.sample, area, via_edges)
-    ctx.write_json("structures.json", {"viaducts": out, "bridge_outlines": outlines, "supports": supports, "frames": frames})
-    return {"viaducts": {v["id"]: v["status"] for v in out}, "bridge_outlines": len(outlines),
+    links = joins(out, g, dflt["deck_thickness_m"], dflt["parapet_m"])
+    ctx.write_json("structures.json", {"viaducts": out, "joins": links, "bridge_outlines": outlines, "supports": supports, "frames": frames})
+    return {"viaducts": {v["id"]: [v["status"], v.get("width_m")] for v in out}, "joins": [[j["id"], j["length_m"]] for j in links],
+            "raised": [[b["name"], b["length_m"]] for b in supports if b.get("raised")], "bridge_outlines": len(outlines),
             "arches": {v["id"]: len(v.get("arches", [])) for v in out},
             "bridges_with_supports": len(supports), "bridge_arches": sum(len(b["arches"]) for b in supports),
             "bridge_piers": sum(len(b["piers"]) for b in supports),

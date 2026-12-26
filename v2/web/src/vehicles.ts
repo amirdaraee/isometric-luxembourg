@@ -148,9 +148,10 @@ export class Vehicles {
   /** Park cars along the streets (the owner, 4 Dec 2026: "Cars parked in the street"): on the streets people live
    * on and the small ones (residential, unclassified, tertiary; not a living street, where people walk), at the kerb just outside the way's
    * lanes, one every PARK_SLOT_M, PARK_SHARE of the places taken; none near a junction, on a bridge or in a tunnel,
-   * and none where `blocked(le, ln)` (local metres: a building, a wall, a bridge in the height map) is under it.
+   * and none where `blocked(le, ln, z)` (local metres: a building, a wall, a bridge in the height map, or ground that is
+   * not at the street's height z: a rock face, a bank; the owner, 24 Dec 2026: "a house is in the cliffs", two vans) is under it.
    * Two-way streets wider than PARK_BOTH_M have cars on both sides, the others on their right side only. */
-  setParking(blocked: (le: number, ln: number) => boolean) {
+  setParking(blocked: (le: number, ln: number, z: number) => boolean) {
     const U = this.data.unit_m, out: typeof this.parked = [];
     let seed = 99173;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -174,12 +175,13 @@ export class Vehicles {
           const le = x * U, ln = -y * U;
           // the car's corners and middle: nothing that stands is there
           const ca = Math.cos(Math.atan2(-ty, tx)), sa = Math.sin(Math.atan2(-ty, tx));
+          const z = this.roadZ(r.id, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
           let free = true;
           for (const [u, v] of [[0, 0], [2.2, 0.9], [2.2, -0.9], [-2.2, 0.9], [-2.2, -0.9]]) {
-            if (blocked(le + u * ca - v * sa, ln + u * sa + v * ca)) { free = false; break; }
+            if (blocked(le + u * ca - v * sa, ln + u * sa + v * ca, z)) { free = false; break; }
           }
           if (!free) continue;
-          out.push({ x, y, z: this.roadZ(r.id, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f), hs: Math.atan2(ty, tx) + (side < 0 ? Math.PI : 0),
+          out.push({ x, y, z, hs: Math.atan2(ty, tx) + (side < 0 ? Math.PI : 0),
             variant: Math.floor(rnd() * 64), rid: r.id });
         }
       }

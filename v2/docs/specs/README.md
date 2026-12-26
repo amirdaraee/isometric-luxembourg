@@ -11,10 +11,14 @@ Status of each check: **built** (implemented and run in Phase 0), **phase N** (w
 | [conventions.md](conventions.md) | Words, units, tile format and the check numbering used by every spec |
 | [camera.md](camera.md) | Projection and map-pixel coordinates (kept from v1) |
 | [scene.md](scene.md) | The scene: terrain, water, buildings, trees, places |
+| [sense.md](sense.md) | The anomaly rules: does the scene make sense, and the list for a person to look at |
+| [photo-paint.md](photo-paint.md) | Buildings painted from the state model's photos, openings drawn over them (sample area) |
+| [art-style.md](art-style.md) | The art style: a sunny comic by day, the blue hour at night; terraces and awnings |
 | [facades.md](facades.md) | Facade layout: floors and windows per wall |
 | [transport-graph.md](transport-graph.md) | Roads, rail and tram graph with height profiles; transit matching |
 | [structures.md](structures.md) | Bridges and the modelled viaducts |
 | [checks.md](checks.md) | The checks framework and every G0 data check |
+| [away.md](away.md) | Running stages on a rented machine: the job, its checks, the graphics card, the rules of a run |
 | [palette.md](palette.md) | The one palette |
 | [tiles-hosting.md](tiles-hosting.md) | Tile sets, versions and R2 hosting |
 | [compositor.md](compositor.md) | The viewer's WebGL layer compositor |

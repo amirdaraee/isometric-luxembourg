@@ -5870,7 +5870,10 @@ a tree or a yard instead. Shade is blue-grey.
 - Measuring a colour by code is hazy (median saturation 0.04) and calls shaded walls blue (103 buildings in a first
   try). It is kept as a fallback, and only between plain renders.
 - OSM does not help: of the centre's 9,461 buildings, 8 have a material, 8 a colour, 1,511 a number of levels.
-- No open oblique imagery or textured mesh of the city was found.
+- No open oblique imagery was found. (Corrected 24 Dec 2026: an open textured mesh does exist, the state's *Maquette 3D du
+  Grand-Duché de Luxembourg*, CC0, from the aerial images of summer 2020:
+  https://data.public.lu/en/datasets/maquette-3d-du-grand-duche-de-luxembourg/. How sharp it is over the city has not
+  been measured yet.)
 
 ### 59.4 The fronts stage
 
@@ -6145,3 +6148,242 @@ reading.
 - A historic front is never recognised for sure; such a building is drawn as the first reading or the rule has it.
 - The reader learned from 436 buildings of one district. Other districts' houses may differ; a few hundred more
   readings from elsewhere, once, would be the way to widen it, not a reading of every building.
+
+## 63. The colour of a building nobody read (7 Dec 2026)
+
+Specs: [fronts](specs/fronts.md) rules 5 and 13.
+
+### 63.1 What the centre's first pass showed
+
+The centre's wall photos went through the detector (11,035 photos of 3,427 buildings, 19,132 boxes, 90 minutes),
+and the fronts were decided: 1,143 buildings with their windows seen (1,538 walls, 12,078 windows), 770 dressed by
+the reader, 1,878 kinds from it. And 1,366 of the centre's 3,864 buildings concrete grey.
+
+That was not the reader's doing. A building that was never read got the plain render nearest to its measured
+colour (section 59), and a wall in shade measures dark and blue. In the test area only 94 buildings were decided
+that way, and it did not show; in the centre 2,564 are. Held against the readings, on the test area's 869 read
+buildings:
+
+| a building's colour by | right | far from the read colour (over 60 in the palette) |
+|---|---|---|
+| the nearest plain render to its measure (until now) | 0.21 | 0.35 |
+| plain white for every building | 0.36 | 0.14 |
+| the reader, of its measure | 0.50 | 0.13 |
+
+The build was stopped before its drawing began.
+
+### 63.2 The reader's fourth question
+
+The reader (section 62) is asked a fourth question: which colour would a reading have given this building. It is
+asked of the measured colour (thirteen numbers: the photo's colour, the same without its haze, its chromaticity,
+how warm it is, its share of dark), not of the detector's vectors, which add nothing here. The examples are the read
+colours of the test area: the reading of the dressings where it is sure, else the first. A colour read on fewer
+than fifteen buildings is no answer of its own (it counts as the commoner colour nearest to it): the reader answers
+white, ivory, beige, grey, ochre or brick.
+
+It learns what the rule could not know: that a light, bluish measure is a white wall in shade.
+
+The colour between the windows of a lit wall (section 60.3) was held against the readings too, on 174 buildings:
+right for 0.52, and never far off. It stays as it is.
+
+The centre's fronts, decided again:
+
+| | before | now |
+|---|---|---|
+| white | 1,180 | 2,080 |
+| ivory | 308 | 561 |
+| beige | 265 | 501 |
+| grey | 391 | 298 |
+| concrete | 1,366 | 8 |
+| ochre, brick and the other read colours | 143 | 205 |
+
+### 63.3 Limits
+
+- Half the unread buildings get the colour a reading would have given them. Most of the misses are between white,
+  ivory and beige, which lie close together.
+- The reader says white more often than the readings did (56 against 36 in 100 on the test area): where it cannot
+  tell, white is the likeliest. The centre is drawn whiter than it is.
+- A painted front (pink, rose, blue, butter) is never found by the reader: too few were read to learn from.
+
+## 64. Painted from the photos: a sample of the square (23 Dec 2026)
+
+**Asked.** The owner: "I want to redo a sample part of the map to make it close to reality as possible. 1- do a review of
+what we already have 2- look at why I do not like the current result 3- apply the change and one shot it."
+
+**Review.** The state model's photos were rendered from the map's own camera and laid beside the drawing, same place, same
+pixels. The shapes agree. The surfaces do not: a photo was used to class and to count, and what it showed was thrown
+away. The Cercle's hall windows and loggia were a house's window grid, a brick front flat pink, a sandstone front cream,
+every roof one slate; zinc, glass roofs, rooflights and terraces were missing. A two-pixel near-black outline and
+near-black shadows added the look of a cartoon.
+
+**Changed** (`specs/photo-paint.md`), in a new small area, `square` (Place Guillaume II, 190 x 230 m):
+- walls and roofs painted from their own photos, cleaned of haze, shade and trees, flattened into patches;
+- 31 fronts surveyed by eye off the straightened photos (windows, arches, shops, cornices, corner stones); the other
+  walls take the detector's boxes as they are, and nothing is filled in by a rule;
+- a thinner, softer outline, lighter shadows, and the square's paving in pale stone.
+
+**Checked.** All 45 stages build; 321 tests pass (6 new). Seen in the viewer at zoom 1.2 and 3, at 13:00 and 22:30, beside
+the photo render: no tile missing.
+
+**Not right yet.**
+- Ground floors behind trees and stalls are drawn plain: `unseen` in the survey says where.
+- A front without a survey is soft close up (the brick house's middle bay and the cream house beside it; houses west of
+  the Hotel de Ville). Small specks stay on some roofs.
+- Only heading 0 is built. 52 of the area's 284 walls at its cut edge had no detector findings to reuse.
+- The survey by eye does not scale to the commune. The paint does: it took 21 s for 267 buildings, without a reading.
+- The gate's checks have not been run on this area.
+
+### Second round, the same day: drawn, not photographed
+
+**Asked.** Shown the first sample, the owner chose a mixture of two answers: "Closer, refine first" (fix the soft fronts
+and the roof specks) and "Too much like a photo" (keep the real colours and windows, flatten walls and roofs into
+cleaner drawn surfaces).
+
+**Changed.** A surface is one flat colour, its most common one; what is kept on it (rooflights, glass, zinc, terraces) is
+a clean shape, a true rectangle where it nearly is one; the slates' courses are drawn again, faintly. The surveyed
+fronts went from 31 to 53, the brick house's bay and the cream house among them.
+
+**Found on the way.** A wall's triangles were taken for separate surfaces (a rounded normal times a national coordinate),
+so a flat wall had streaks. A wall's colour was sampled from its whole photo sheet, the roofs standing in front of it
+included, which turned a brick front beige and a yellow one grey; it now comes only from the pixels the map sees.
+
+**Checked.** 45 of 45 stages; 323 tests pass; seen at zoom 1.2 and 3, at 13:00 and 22:30, no tile missing.
+
+**Not right yet.** Fronts nobody surveyed keep only the windows that are clear in the photo (the peach house at the right
+edge lost its arches). On the Cercle, one dormer is too white and three have no proper window. Hidden ground floors are
+still drawn plain. The gate's checks and the turned views are not run.
+
+### Third round, the same day: the leftovers
+
+**Asked.** "Fix the leftovers first": the peach house's arches, the Cercle's dormers, the unmeasured houses at the edges.
+
+**Changed.** 26 more fronts surveyed, 79 in all. Two flat pieces of one wall with the same size are told apart by where
+they start (`at`). A great gable that is no wall of its own in the model (the Cercle's, the peach house's) has its window
+from the wall below it, set back (`out` below zero) and above its top.
+
+**Found on the way.** The Cercle's white dormer: its front lies within 0.25 m of the facade's plane, so it was raised
+with the shaded facade and burnt out. A light patch on a wall is now at most 1.06 of the wall's own colour, and one that
+covers most of its wall is the wall. A wall of few pixels takes mostly its building's colour.
+
+**Checked.** 45 of 45 stages; 324 tests pass; seen at zoom 1.2 and 3, at 13:00 and 22:30, no tile missing.
+
+**Not right yet.** Small pieces of back walls between roofs are plain. Hidden ground floors are a guess. One arch of the
+peach house lies over the joint of its two pieces and has a flat head. The Cercle's first and last great gables are
+greyer than the others. The gate's checks and the turned views are not run.
+
+### Fourth round, the same day: a metal roof, and the other three sides
+
+**Asked.** "Do option 2" (the three turned views of the square) "and this roof does not seem right" (the rounded metal
+roof behind the Cercle).
+
+**The roof.** It is polished sheet metal in some four hundred flats, and each had taken what it mirrored for its colour.
+It is now one drawn shell (`landmark_styles.json`, `clad` with a `shell`; layer 5's spec).
+
+**The turned views.** Built with `V2_HEADING` 1, 2 and 3. 56 more fronts surveyed, 135 in all.
+
+**Found on the way.** Seen from behind, walls were dark blue, teal or brown and north roofs near black: the photos'
+morning shade. In the area's photos a north or west wall has some 55 % of the light of a sunny one, a north roof some
+45 %. A building's colours now come from all four sides at once, and a shaded side is given back what the shade took
+(spec, rule 4). The front view changed with it, a little.
+
+## 65. Reading the fronts without a hand (23 Dec 2026)
+
+**Asked.** "Build the pipeline for an accurate replicating the 3d version of the city fully that can be reliable and
+have no mistake (with guard rails and tests)"; rented hardware once the test area is approved.
+
+**Measured first.** Against the 137 surveyed wall pieces (1,105 openings) the detector in use found 24 % of the openings; 90 %
+of what it drew was there.
+
+**Built.** The front reader (`specs/front-reader.md`): a small network taught on the survey, run in numpy; stage
+`scene_openings`, a record for every wall; stage `check_openings`, the guard rails; tests.
+
+**Its card, on buildings it was not taught.** Openings in view: 76 % found, 78 % of its findings right. All openings,
+those hidden by trees and later work too: 72 % and 74 %. On the 36 of 137 fronts it is surest of: 90 % and 90 %
+(88 % and 86 % with the hidden ones counted). Only readings that sure are drawn.
+
+**On the square.** Of the 341 walls in view that were not surveyed: 12 read, 103 blank, 226 unsure and on the list. So a
+third is settled without a hand. That is too little for the city: the reader needs to be better before it is let loose.
+
+**Found by the guard rails.** The painted area had lost every entrance mapped in OSM (kept now); a window read off a
+slanting wall (now dropped).
+
+**Still failing in gate G0 on the square**, which had never been run there: F30 (8 surveyed openings the ground covers
+or leaves hanging), F8 (93 buildings with no door on the street: none is known, and none is invented), F28 (landmark
+descriptions; the cathedral is cut by this area's edge), GC2 and G4 (ground cover and tram connection). The last three
+look like the edge of a small area; to be confirmed on the test area.
+
+### The second reader, the same day
+
+The network now also sees what a large ready-made vision model's tower makes of the photo (spec, rule 2). On the same
+held-out buildings: openings in view 80 % found and 82 % right (76 and 78 before); fronts read at 90 %: 69 of 137 (36
+before). With hidden openings counted: 76 % and 76 % over all fronts, 88 % and 86 % over those 69.
+
+On the square, of 341 walls in view and not surveyed: 23 read, 111 blank, 207 unsure. A sample of 30 of the unsure
+shows why: on most, the photo holds a neighbour's roof, a tree or a scaffold, not the wall. By what is seen on the map
+the unsure walls are 7 % of the wall in the front view and 16, 19 and 14 % in the turned ones; walls marked hidden
+15 to 22 %; the survey 51 to 71 %.
+
+For a quarter without a survey the held-out figure is the guide: about half the fronts, with some 60 % of the
+openings, would be drawn without a hand. The look takes about a second a wall on the laptop (576 walls, 580 s).
+
+**Outside the square.** Forty walls of over 40 m2 drawn at random in the test area, none of a building of the square,
+judged by eye beside the reader's boxes (so not blind). Read 10, unsure 24, blank 6. On the 10 read: about 78 of 81
+boxes right (one door taken for a window among them), two or three openings missed. Of the 6 blank at least 4 are photos
+of something else, so "blank" says only that nothing was found. The sureness carries over; the share read, a quarter,
+is lower than on the surveyed fronts, which were picked for being seen on the map.
+
+### The test area, first look
+
+The reader settled 642 of the 5,957 walls looked at and not surveyed (11 %), left 3,813 unsure, and found nothing on
+1,502. `check_openings` stopped on four walls where a row's common width ran close windows together; fixed. Trusting
+single windows on unsure walls was measured on the held-out fronts and rejected: right on 78 %.
+
+Seen on the map, colour mattered more than windows: whole streets were dark grey, brown or green. The photos' sun was
+taken to stand south-east and stood nearly south, and shade thrown by neighbours, trees and the valley was read as the
+houses' colour. Median lightness of the walls by the way they face, three quarters of the area: 0.54 to 0.80 before,
+0.78 to 0.82 after. The build now stops when that spread passes 0.1.
+
+## 24 Dec 2026: the art style
+
+The owner: "our version does not have an art style to it. if ours is not artistic what is the point?" Six directions
+were drawn from the map's own layers; the owner chose "sunny poster and blue hour for the night". It is in the viewer
+now (`specs/art-style.md`), for every area and with no rebuild of the tiles: a travel poster in a few inks while the
+sun is up, the blue hour with lit windows and lamps after it, a rose dusk between. `?off=style` shows the plain look.
+
+With it came street life (`v2/layers/streetlife.py`): in `square`, 21 of the 24 cafés OSM lists with seats outside
+have their terrace (141 tables; three had no room), and 87 metres of awning hang over surveyed shop fronts. The number of tables,
+the colours and which shops have an awning are by rule. Balconies are not added: nothing we hold says where they are.
+
+Known: from 9 degrees of sun down the poster gives way to the blue hour, so a low winter sun's last hour is rose;
+the test area's own release was built before the street life and has none yet.
+
+The same day, on the owner's choice "balance colours, then test area": with one pair of inks for all walls, a view
+against the sun was all red and one with it all cream. A wall now takes one of eight pairs by its real colour
+(`gl/style.ts` WALLS, wallFamily), the rock shows its beds in full sun, and names are light on the dark at night.
+
+Later that day the owner named the pick as numbers 4 and 3: the sunny comic replaced the poster by day (real colours
+made vivid, warm sun, blue shade, blue slate, bold ink lines). The eight pairs of wall inks went with the poster.
+
+25 Dec 2026: the test area's front view is redrawn (47 of 47 stages) with the stronger source colours, terraces and
+awnings. The owner's six places were looked at again and are clean. Two faults of the style were put right by rule: a
+colour that is strong already is no longer made stronger, and a slope of ground is not scribbled over with lines.
+
+Later on 25 Dec, "fix blank fronts first": of the 110 large street fronts listed blank, 32 were churches' walls whose
+windows are on the joined wall (a false alarm), 15 are bare for a reason (13 blank in their photos, 2 fortifications),
+3 are strips over a lower roof, and the others were the rule's own gap: rows seen on another wing, storeys counted from
+under the ground, set-back top floors. Rule 38 (specs/facades.md) gives those typical windows from where the wall comes
+out of the ground, on 687 walls of the test area in all. Z6 now stops the build, at 0.
+
+The test area's data checks (32 of 32 stages) and front view (47 of 47) are rebuilt with rule 38. Four of the formerly
+blank places, the owner's six and two at night were looked at close up. Still open: a wall shared with a neighbour is
+left bare over its whole height, however low the neighbour is, and Z6 does not count it. 264 such walls (5 m or longer)
+show 40 m2 or more bare above the neighbour, 49 of them 100 m2 or more; the largest is at 68583,32320. Many gables like that are
+blind in reality, the long ones probably not. Some dormers have no window either, where one does not fit the front's
+outline (rule 13).
+
+"Fix bare walls first" (the owner, 25 Dec 2026): rule 39 (specs/facades.md) gives a shared wall 12 m or longer windows
+on what shows of it over a lower house, 78 walls of the test area. Narrower ones are gable ends and stay bare. Z7 stops
+the build on a long one that is still blank; it stands at 0.
+The test area is redrawn with it (32 of 32 and 47 of 47 stages); twelve of the changed places and the owner's six were
+looked at close up. Still plain by the rule: shared walls under 12 m, among them a tall windowless house at
+61958,33203.

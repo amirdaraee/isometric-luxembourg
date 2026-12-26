@@ -45,7 +45,7 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | F5 | yes | Floor count fits the eave height |
 | F6 | yes | ≥ 90% of buildings ≥ 5 m tall and ≥ 40 m² have a window |
 | F7 | report | Walls, with windows, party walls, windows |
-| F8 | yes | Every building with a street-facing wall has a door on one (a street-facing wall that took none for want of ground counts) |
+| F8 | yes | Every building with a street-facing wall has a door on one (a street-facing wall that took none for want of ground counts; a front surveyed by eye has what was seen, F8c lists those without a door) |
 | F9 | yes | No door or shop front on a party (shared) wall |
 | F10 | yes | Shop fronts only on the ground floor |
 | F11 | yes | Doors and shop fronts inside their wall outline |
@@ -63,7 +63,7 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | F23 | yes | Buttresses are upright strips of the rule's width with one top line per wall, inside the outline, 0.4 m clear of every opening, never on a tower |
 | F24 | yes | No church wall's normal points into the building's footprint (where the footprint tells the side) |
 | F25 | report | Per place of worship: how the entrance front was told, portal, rose, windows by kind, tower walls, buttresses; the exceptions list |
-| F30 | yes | No window the ground mostly covers, no door or shop front hanging or opening onto a drop (facades.md rule 36) |
+| F30 | yes | No window the ground mostly covers, no door or shop front hanging or opening onto a drop (facades.md rule 36); on a front surveyed by eye it is reported as F30c |
 | F37 | yes | A gateway lies within its wall and no opening of the wall touches it (facades.md rule 37); F37b reports their number |
 | F30b | report | Openings left out or not placed for the ground (windows, doors, shop fronts) |
 | **Trees** | | |
@@ -111,12 +111,19 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | TT1 | yes | ≥ 99% of GTFS tram and train track in the area matched onto the rail graph |
 | TT2 | yes | ≥ 90% of GTFS samples within 17 m of their matched path (GTFS shapes are coarse) |
 | TT3 | yes | Every shape in the area has a matched run |
-| TT5 | yes | No stretch of track in the area is matched in both directions (trams or trains through each other); tracks tagged for both directions are listed (TT5a), a one-line tunnel is a named exception |
+| TT5 | yes | No stretch of track in the area is matched in both directions (trams or trains through each other); tracks tagged for both directions are listed (TT5a), so are crossovers and rails of at most `transit.points_m` between two sets of points, which a station's routes share (TT5b); a one-line tunnel is a named exception |
 | TT6 | yes | No tram or train run is cut inside the area (a train would jump from one piece to the next) |
 | TT7 | yes | ≥ 97% of the GTFS bus lines' way in the area matched onto roads a bus may drive |
 | **Places** | | |
 | PL1 | yes | 95th percentile round trip to v1 pixels ≤ 0.75 px |
 | PL2a | yes | Largest round trip ≤ 4 px (v1 stored whole pixels; on cliff edges half a pixel moves a ray off a cell) |
+| **Sense** ([sense.md](sense.md)) | | |
+| Z1 | yes | No road, track or path in the air |
+| Z2 | yes | No viaduct through a house |
+| Z3 | yes | No wall facing into its own house |
+| Z4-Z5 | report | Houses sunk, ways under the ground: the review list |
+| Z6 | gate | No street front is blank without a reason (specs/sense.md) |
+| Z7 | gate | No long shared wall is bare over a lower house without a reason (specs/sense.md) |
 | **Build** | | |
 | N1, N2 | yes | No stage, stage function or module named like a fix on finished art (warp, repaint, fit_to_art, despeckle, …): brief 1 |
 | L1–L3 | yes | Ledger valid; total within the owner's cap; Phase 0 spend = 0 |

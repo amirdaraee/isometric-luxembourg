@@ -66,49 +66,13 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from shapely import STRtree
+from shapely import STRtree, contains_xy
+from shapely.affinity import affine_transform, translate
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 from v2.data.scene.buildings import footprints, load
-
-
-def wall_frame(ring, centre):
-    """(origin, u axis, normal, (u, v) polygon, length, z0) of a 3D wall ring, normal pointing away from centre."""
-    p = np.asarray(ring, float)
-    if len(p) < 4:
-        return None
-    xy = p[:, :2]
-    # the wall's horizontal direction: the longest horizontal extent of its points
-    c = xy.mean(axis=0)
-    _, _, vt = np.linalg.svd(xy - c, full_matrices=False)
-    u = vt[0]
-    if np.linalg.norm(u) < 1e-9:
-        return None
-    nrm = np.array([u[1], -u[0]])
-    if np.dot(c - centre, nrm) < 0:
-        nrm = -nrm
-    # u runs so that the normal is to its right (u x n = +z): looking at the wall from outside, u goes left to right
-    if u[0] * nrm[1] - u[1] * nrm[0] > 0:
-        u = -u
-    s = (xy - c) @ u
-    o = c + u * s.min()
-    us = (xy - o) @ u
-    z0 = float(p[:, 2].min())
-    vs = p[:, 2] - z0
-    flat = float(np.abs((xy - o) @ nrm).max())          # how far the wall's points are from its plane
-    return o, u, nrm, Polygon(np.column_stack((us, vs))), float(us.max()), z0, flat
-
-
-def eave_height(poly: Polygon, L: float) -> float:
-    """Lowest top of the outline along the wall (a gable rises above it, so it is the eave)."""
-    tops = []
-    for f in np.linspace(0.02, 0.98, 25):
-        line = LineString([(f * L, -1), (f * L, 1e4)])
-        x = poly.intersection(line)
-        if not x.is_empty:
-            tops.append(x.bounds[3])
-    return min(tops) if tops else 0.0
+from v2.data.scene.frames import eave_height, wall_frame
 
 
 def layout(poly, L, H, p, seen=None):
@@ -357,7 +321,7 @@ def build(ctx):
     for bi, b in enumerate(blds):
         cen = np.array(fps[bi].centroid.coords[0])
         for w in b["walls"]:
-            fr = wall_frame(w["ring"], cen)
+            fr = wall_frame(w["ring"], cen, fps[bi])
             if fr is None:
                 continue
             o, u, nrm, poly, L, z0, flat = fr
@@ -567,10 +531,16 @@ def build(ctx):
     lost = ds.pop("not_placed_for_the_ground")
     grounded = on_ground(out, terrain, p["on_ground"])
     grounded = {k: grounded[k] + lost.get(k, 0) for k in grounded}
+    n_clear = from_the_ground(out, seen_of, terrain, p)
+    n_over = above_a_lower_house(out, seen_of, terrain, p)
     # dormers (rule 7): each front a record after every other wall
     mesh = np.load(ctx.dep("scene_buildings") / "mesh.npz")
     dorm = dormer_fronts(mesh["verts"], mesh["tris"], mesh["tri_kind"], mesh["tri_bld"], mesh["origin_en"], blds, p)
     out.extend(dorm)
+    # an area painted from the photos (specs/photo-paint.md): the openings are the photos' too, never a rule's
+    from v2.data.scene import drawn
+    n_drawn = drawn.apply(out, ctx.dep("scene_wall_photos"), p, _json.loads((ctx.dep("scene_openings") / "openings.json").read_text()),
+                          lambda w: on_ground([w], terrain, p["on_ground"])) if ctx.area in ctx.params["photo_paint"]["areas"] else {}
     ctx.write_json("facades.json", {"rule": p, "walls": out, "unplaced_entrances": unplaced,
                                     "commercial_streets": commercial, "worship": worship_out, "landmarks": landmark_out,
                                     "worship_exceptions": worship.load_exceptions()})
@@ -587,7 +557,7 @@ def build(ctx):
             "landmark_walls": sum(v["walls"] for v in landmark_out.values()),
             "landmark_openings": sum(sum(v["openings"].values()) for v in landmark_out.values()),
             "fortifications": len(forts), "fortification_openings_left_out": n_fort,
-            "left_out_for_the_ground": grounded, "gateways": n_gates, "openings_left_out_for_a_gateway": n_gate_lost}
+            "left_out_for_the_ground": grounded, "walls_laid_out_from_the_ground": n_clear, "party_walls_laid_out_over_a_lower_house": n_over, "gateways": n_gates, "openings_left_out_for_a_gateway": n_gate_lost, **n_drawn}
 
 
 def gateways(walls, fps, graph, p):
@@ -609,6 +579,9 @@ def gateways(walls, fps, graph, p):
         by_b.setdefault(w["b"], []).append(w)
     tree = STRtree(list(fps)) if len(fps) else None
     made, lost = 0, 0
+    for w, box_ in behind_mouths([w for ws in by_b.values() for w in ws], graph, g):
+        w.setdefault("mouths", []).append([round(float(v), 3) for v in box_])     # the photos' windows keep off it too (drawn.apply)
+        lost += leave_out(w, box_, ("windows", "shopfronts"))
     for e in graph["edges"]:
         if tree is None or e["structure"] != "passage" or e["mode"] not in ("road", "path") or float(e["width"]) < g["min_width_m"]:
             continue
@@ -645,12 +618,52 @@ def gateways(walls, fps, graph, p):
                 w.setdefault("gates", []).append(gate)
                 made += 1
                 box_ = (u - width / 2 - g["clear_m"], u + width / 2 + g["clear_m"], foot + height + g["clear_m"])
-                for kind in ("windows", "doors", "shopfronts"):
-                    keep = [r for r in w.get(kind, []) if float(r[2]) <= box_[0] or float(r[0]) >= box_[1] or float(r[1]) >= box_[2]]
-                    lost += len(w.get(kind, [])) - len(keep)
-                    if kind in w:
-                        w[kind] = keep
+                lost += leave_out(w, box_)
     return made, lost
+
+
+def leave_out(w, box_, kinds=("windows", "doors", "shopfronts")):
+    """Takes the openings of wall w that touch box_ (u from, u to, v up to[, v from]) out; how many."""
+    n, low = 0, box_[3] if len(box_) > 3 else -np.inf
+    for kind in kinds:
+        if kind in w:
+            keep = [r for r in w[kind] if float(r[2]) <= box_[0] or float(r[0]) >= box_[1] or float(r[1]) >= box_[2] or float(r[3]) <= low]
+            n += len(w[kind]) - len(keep)
+            w[kind] = keep
+    return n
+
+
+def behind_mouths(walls, graph, g):
+    """[(wall, box)]: where a tunnel's mouth (geometry.portal_mesh: an end that meets a way
+    in the open) stands against a wall, or up to mouth_m before it: no window is drawn
+    across its arch. A door there stays (it may be the house's only one), and so does what is over or under the arch."""
+    ends, at = [], {}
+    for k, e in enumerate(graph["edges"]):
+        for end in ("a", "b"):
+            if end in e:
+                at.setdefault(int(e[end]), []).append(k)
+    for k, e in enumerate(graph["edges"]):
+        if e["structure"] != "tunnel" or (e["mode"] in ("path", "steps") and float(e["width"]) < g["min_width_m"]) or len(e["en"]) < 2:
+            continue
+        for i, j, end in ((0, 1, "a"), (-1, -2, "b")):
+            if all(graph["edges"][o]["structure"] == "tunnel" for o in at.get(int(e[end]), []) if o != k):
+                continue
+            d = np.subtract(e["en"][i], e["en"][j])
+            ends.append((*e["en"][i], *(d / (np.hypot(*d) or 1.0)), float(e["z"][i]), float(e["width"]) + 1.0, float(e.get("clearance_m", 4.5))))
+    if not ends or not walls:
+        return []
+    ends, out = np.array(ends), []
+    for w in walls:
+        (e0, n0, z0), (e1, n1, _) = w["base"]
+        L = float(w["length"]) or 1.0
+        ux, uy = (e1 - e0) / L, (n1 - n0) / L
+        u = (ends[:, 0] - e0) * ux + (ends[:, 1] - n0) * uy
+        off = np.abs((ends[:, 0] - e0) * -uy + (ends[:, 1] - n0) * ux)
+        faces = ends[:, 2] * w["normal"][0] + ends[:, 3] * w["normal"][1] > 0.5
+        for i in np.flatnonzero(faces & (off < g["mouth_m"]) & (u > 0) & (u < L)):
+            half = ends[i, 5] / 2 + g["clear_m"]
+            out.append((w, (u[i] - half, u[i] + half, ends[i, 4] + ends[i, 6] - z0 + g["clear_m"], ends[i, 4] - z0)))
+    return out
 
 
 def stands(w, r, terrain, p):
@@ -709,6 +722,173 @@ def on_ground(walls, terrain, p):
                     q = w.setdefault("left_out_for_the_ground", {})
                     q[kind] = q.get(kind, 0) + len(w[kind]) - len(keep)
                 w[kind] = keep
+    return n
+
+
+def shown_from(w, terrain, p):
+    """How high over its foot a wall comes out of the ground: (lowest, highest) along it, 0 where it is clear of it;
+    and whether it begins above the ground (the wall of an upper storey). None where the ground is not known."""
+    (e0, n0, z0), (e1, n1, _) = w["base"]
+    t = np.linspace(0.05, 0.95, 15)
+    nx, ny = w["normal"]
+    g = terrain.sample(e0 + (e1 - e0) * t + nx * p["near_m"], n0 + (n1 - n0) * t + ny * p["near_m"]) - z0
+    if not np.isfinite(g).any():
+        return None
+    return max(float(np.nanmin(g)), 0.0), max(float(np.nanmax(g)), 0.0), float(np.nanmedian(g)) < -1.5
+
+
+def wall_poly(w):
+    q = Polygon(w["outline"]) if len(w.get("outline") or []) >= 4 else box(0, 0, w["length"], w["height"])
+    return q if q.is_valid else q.buffer(0)
+
+
+def from_the_ground(walls, seen_of, terrain, p):
+    """Rule 38, in place: a wall the rules left without a window, though enough of it stands clear of the ground (the
+    rows seen on the building are another wing's, or the storeys counted from its foot are under the ground), gets
+    typical ones counted from where it comes out of the ground; a wall that begins higher, from its own foot; a large
+    street front (whole_m2) whose outline no whole row fits, in the largest whole rectangle of it. A wall
+    bare for a reason (party, short, blank in the photos, a fortification) stays so. Returns the number of walls."""
+    q, n = p["from_the_ground"], 0
+    for w in walls:
+        if w["windows"] or w.get("no_windows") or w.get("party") or w.get("dormer") or w.get("worship") or w.get("landmark") or w.get("merged"):
+            continue
+        at = shown_from(w, terrain, p["on_ground"])
+        if at is None:
+            continue
+        poly, L, H, seen = wall_poly(w), float(w["length"]), float(w["height"]), dict(seen_of.get(w["building"]) or {})
+        starts = list(dict.fromkeys(at[:2]))
+        for start, whole in [(s, False) for s in starts] + [(starts[-1], True)] * bool(w.get("street")):
+            part = poly.intersection(box(-1, start, L + 1, H + 50))
+            if whole and (part.area < q["whole_m2"] or part.area < 0.5 * L * (part.bounds[3] - start)):
+                continue
+            if (H - start < q["least_h_m"] and not whole) or part.area < q["least_m2"]:
+                continue
+            gf = p["floor_m"] if at[2] else seen.get("ground_m") or p["ground_floor_m"]
+            if whole:
+                floors, bays, wins = in_whole_rectangle(translate(part, 0, -start), p, {**seen, "ground_m": gf})
+            else:
+                seen["ground_m"] = min(gf, H - start)
+                floors, bays, wins = layout(translate(part, 0, -start), L, H - start, p, seen)
+            taken = [x[:4] for k in ("doors", "shopfronts") for x in w.get(k, [])]
+            gap = p["door_window_gap_m"]
+            x = {**w, "windows": [[a, round(b + start, 3), c, round(d + start, 3)] for a, b, c, d in wins], "doors": [], "shopfronts": []}
+            on_ground([x], terrain, p["on_ground"])
+            keep = [a for a in x["windows"] if not any(a[0] < t[2] + gap and t[0] - gap < a[2] and a[1] < t[3] and t[1] < a[3] for t in taken)]
+            if keep:
+                w.update(windows=keep, floors=floors, bays=bays, from_the_ground=round(start, 2))
+                n += 1
+                break
+    return n
+
+
+def over_the_neighbour(walls, p, terrain):
+    """{index: outline} of each long party wall's part that no neighbour's wall covers, in the wall's own (u, v): what
+    is seen of it over a lower house's roof and over the ground. Only parts least_h_m or more across both ways, least_m2 or more in all."""
+    q, out = p["over_the_neighbour"], {}
+    use = [i for i, w in enumerate(walls) if "base" in w and not w.get("dormer") and not w.get("merged") and w["length"] > 0.5]
+    segs = [LineString([walls[i]["base"][0][:2], walls[i]["base"][1][:2]]) for i in use]
+    tree = STRtree(segs)
+    for k, i in enumerate(use):
+        w = walls[i]
+        if not (w.get("party") or w.get("over_the_neighbour")) or w["length"] < q["least_len_m"]:
+            continue
+        (e0, n0, z0), (e1, n1, _) = w["base"]
+        L, cover = w["length"], []
+        ux, uy = (e1 - e0) / L, (n1 - n0) / L
+        for j in tree.query(segs[k].buffer(q["near_m"])):
+            v = walls[use[j]]
+            if v["building"] == w["building"] or np.dot(v["normal"], w["normal"]) > -0.9:
+                continue
+            (a, b, z), (c, d, _) = v["base"]
+            s = (a - e0) * ux + (b - n0) * uy
+            t = ((c - e0) * ux + (d - n0) * uy - s) / v["length"]
+            cover.append(affine_transform(wall_poly(v), [t, 0, 0, 1, s, z - z0]).buffer(q["clear_m"], join_style=2))
+        half = q["least_h_m"] / 2
+        at = shown_from(w, terrain, p["on_ground"])
+        cover.append(box(-1, -100, L + 1, at[1] if at else 0.0))
+        free = wall_poly(w).difference(unary_union(cover)).buffer(-half, join_style=2).buffer(half, join_style=2).intersection(wall_poly(w))
+        free = unary_union([g for g in getattr(free, "geoms", [free]) if g.geom_type == "Polygon"])    # grown back, a sharp corner leaves the wall
+        if free.area >= q["least_m2"]:
+            out[i] = free
+    return out
+
+
+def whole_rectangle(poly, least=(0.0, 0.0), step=0.25):
+    """The largest upright rectangle (u0, v0, u1, v1) inside a wall's part, to `step`, `least` wide and high, or None: where its outline is
+    notched by a porch or a neighbour's roof, or its eave jumps, the rows laid out over its whole width fall outside it."""
+    u0, v0, u1, v1 = poly.bounds
+    nu, nv = int((u1 - u0) / step), int((v1 - v0) / step)
+    if nu < 1 or nv < 1:
+        return None
+    U, V = np.meshgrid(u0 + (np.arange(nu) + 0.5) * step, v0 + (np.arange(nv) + 0.5) * step)
+    inside, high, best = contains_xy(poly, U, V), np.zeros(nu, int), (0, None)
+    for j in range(nv):
+        high = np.where(inside[j], high + 1, 0)
+        stack = []                                       # columns of rising height: (first column, height)
+        for i, h in enumerate([*high.tolist(), 0]):
+            at = i
+            while stack and stack[-1][1] >= h:
+                at, k = stack.pop()
+                if k * (i - at) > best[0] and (i - at) * step >= least[0] and k * step >= least[1]:
+                    best = (k * (i - at), (at, j + 1 - k, i, j + 1))
+            stack.append((at, h))
+    if best[1] is None:
+        return None
+    a, b, c, d = best[1]
+    return u0 + a * step, v0 + b * step, u0 + c * step, v0 + d * step
+
+
+def in_whole_rectangle(poly, p, seen):
+    """(floors, bays, windows) of the rule in the largest whole rectangle of a wall's part; one window where no row fits."""
+    r = whole_rectangle(poly, (p["window_w_m"] + 2 * p["inset_m"] + 0.1, p["window_h_m"] + 2 * p["inset_m"] + 0.1))
+    if r is None:
+        return 0, 0, []
+    a, b, c, d = r
+    gf = min(seen.get("ground_m") or p["ground_floor_m"], d - b)
+    floors, bays, wins = layout(box(0, 0, c - a, d - b), c - a, d - b, p, {**seen, "ground_m": gf})
+    if not wins:
+        floors, bays, wins = 1, 1, one_window(box(0, 0, c - a, d - b), p)
+    return floors, bays, [[round(x, 3) for x in (q[0] + a, q[1] + b, q[2] + a, q[3] + b)] for q in wins]
+
+
+def one_window(poly, p):
+    """One window of the usual size in the middle of a wall's part, or none where it does not fit."""
+    u, v = poly.centroid.coords[0]
+    w, h = p["window_w_m"] / 2, p["window_h_m"] / 2
+    r = [round(x, 3) for x in (u - w, v - h, u + w, v + h)]
+    return [r] if poly.buffer(-p["inset_m"], join_style=2).contains(box(*r)) else []
+
+
+def above_a_lower_house(walls, seen_of, terrain, p):
+    """Rule 39, in place: a long party wall that stands well over the house beside it gets typical windows on the part
+    that shows: the house's own rows where its photos gave them, else the rule's storeys from the wall's foot, else
+    from where it comes out of the neighbour, else (a gable's tip) one window in its middle, else those of its largest whole rectangle. A narrower one is a gable end and stays bare. Returns the number of walls."""
+    def lifted(found, by):
+        return *found[:2], [[a, round(b + by, 3), c, round(d + by, 3)] for a, b, c, d in found[2]]
+
+    n = 0
+    for i, free in over_the_neighbour(walls, p, terrain).items():
+        w = walls[i]
+        if w.get("no_windows") in ("blank in the photos", "fortification") or w.get("worship") or w.get("landmark"):
+            continue
+        seen, L = dict(seen_of.get(w["building"]) or {}), float(w["length"])
+        low, H = free.bounds[1], free.bounds[3]
+        ways = [lambda: (w["floors"], w["bays"], [r for r in w["windows"] if free.contains(box(*r[:4]))])] if w["windows"] else []
+        ways += [lambda: layout_rows(free, L, w["base"][0][2], seen, p)] if seen.get("rows_z") else []
+        ways += [lambda: layout(free, L, H, p, seen),
+                 lambda: lifted(layout(translate(free, 0, -low), L, H - low, p,
+                                       {**seen, "ground_m": min(seen.get("floor_m") or p["floor_m"], H - low)}), low),
+                 lambda: (1, 1, one_window(free, p)),
+                 lambda: in_whole_rectangle(free, p, seen)]
+        for way in ways:
+            floors, bays, wins = way()
+            x = {**w, "windows": wins, "doors": [], "shopfronts": []}
+            on_ground([x], terrain, p["on_ground"])
+            if x["windows"]:
+                w.update(windows=x["windows"], floors=floors, bays=bays, party=False, no_windows=None,
+                         over_the_neighbour=[[[round(a, 3), round(b, 3)] for a, b in g.exterior.coords] for g in getattr(free, "geoms", [free])])
+                n += 1
+                break
     return n
 
 

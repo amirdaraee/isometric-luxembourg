@@ -11,7 +11,9 @@ Data: `v2/data/structures/viaducts.json` (in git, with sources). Code: `v2/data/
 | Pfaffenthal (Pafendaller Viaduc), line 1 | way 1512745574 | 257 m (lb: ~260 m), 32 m high | 15 m (15 arches) | assumption: same builders (Waring Brothers, 1859–62) as Clausen |
 
 **Rules.**
-1. **Axis and width:** the long axis of the OSM bridge outline (man_made=bridge) and its short side.
+1. **Axis and width:** the curved middle line of the OSM bridge outline (man_made=bridge) and its width across that
+   line (`middle_of`). The outline's box, used until 24 Dec 2026, made a curved viaduct twice as wide, and it ran
+   through the houses beside it.
 2. **Deck:** the transport graph's rail/tram bridge edges over the outline (the LiDAR surface model of the deck,
    solved with the grade cap), binned every metre along the axis; stretches no edge covers take the nearest
    covered height.
@@ -21,6 +23,12 @@ Data: `v2/data/structures/viaducts.json` (in git, with sources). Code: `v2/data/
 4. **Piers** between arches from the lowest LiDAR ground under them to the springing; none where the deck is less
    than 1 m above the ground (embankment).
 5. Every OSM bridge outline in the area is listed (name, layer, structure) for layer 6.
+6. **Joins:** two viaducts whose ends share a rail bridge get a plain deck between them (`joins`: Clausen and
+   Pfaffenthal over the Montee de Clausen, where the tracks hung in the air).
+7. **Raised roads:** the terrain model has bridges cut out, also some OSM maps as plain road. A ground way that stands
+   `raised_clear_m` clear for `raised_least_m` with no bridge beside it gets a slab, parapets and a row of arches (`raised`).
+8. **Ramps** (`geometry.ramp_walls`): the ramp into a tunnel (a car park's entrance) has walls along it and over its
+   mouth, up to 0.9 m over the ground beside it: a mouth facing away from the camera is never seen, these are.
 
 ## The other bridges
 

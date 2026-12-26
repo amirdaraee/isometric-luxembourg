@@ -151,3 +151,13 @@ def test_what_the_tile_stages_leave_out_of_their_keys_no_tile_code_reads():
         if cut and rel not in ("v2/layers/cutaways.py", "v2/layers/interiors.py", "v2/checks/cutaway_checks.py"):  # K3: the paints
             bad.append((rel, "cutaway paints", cut.group(1)))
     assert not bad, bad
+
+
+def test_a_colour_setting_does_not_read_the_walls_again(monkeypatch):
+    from v2.build import stages
+    from v2.config import params
+    p, before = params(), stages._chances("test")
+    monkeypatch.setattr(stages, "params", lambda: {**p, "photo_paint": {**p["photo_paint"], "photo_shade": 9}})
+    assert stages._chances("test") == before
+    monkeypatch.setattr(stages, "params", lambda: {**p, "photo_paint": {**p["photo_paint"], "areas": []}})
+    assert stages._chances("test") != before

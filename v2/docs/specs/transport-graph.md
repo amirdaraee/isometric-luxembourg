@@ -7,6 +7,9 @@ portals (PLAN_V2 section 6). Code: `v2/data/scene/transport.py`, `profile.py`, `
 ## Edges
 - **Ways:** OSM highway (not area=yes, not proposed/abandoned/razed/platform), railway rail, light_rail, subway,
   narrow_gauge, preserved, disused, tram, funicular. Unwarped: positions are OSM's, in LUREF.
+- **A street with rails:** a way that is both (highway=* with railway=tram: trams and buses on one bed) gives a road
+  edge and a track edge on the same line; the track has none of the street's width or lanes, and a one-way street's
+  trams run its way (25 Dec 2026: six such ways in the commune had lost their rails, and Line T1 its northbound track).
 - **Splitting:** at every node shared with another way (a junction) and at way ends; ways are cut where they leave
   the terrain grid (those ends are *boundary* nodes, as are nodes whose other edges lie outside the selection).
   Edges are kept when they touch the area + half its margin.

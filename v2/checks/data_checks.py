@@ -184,6 +184,37 @@ def check_buildings(ctx):
 
 
 # ------------------------------------------------------------------------------------------------ facades
+def windows_across_mouths(walls, edges, near_m=2.0):
+    """F37c: the walls with a window or a shop front across the arch of a tunnel's mouth that stands within near_m of
+    them. The mouths are worked out here from the ways, of whatever kind, not taken from the facade rule's marks: a
+    kind of way the rule left out (the funicular, 24 Dec 2026) would pass by its own marks."""
+    open_ends = {n for e in edges if e["structure"] != "tunnel" for n in (e["a"], e["b"])}
+    ends = []
+    for e in edges:
+        if e["structure"] != "tunnel" or (e["mode"] in ("path", "steps") and e["width"] < 1.5) or len(e["en"]) < 2:
+            continue
+        for node, i, j in ((e["a"], 0, 1), (e["b"], -1, -2)):
+            if node in open_ends:
+                p, q = np.array(e["en"][i], float), np.array(e["en"][j], float)
+                ends.append((p, (p - q) / (np.hypot(*(p - q)) or 1.0), e["z"][i], e["width"] / 2, e.get("clearance_m", 4.5)))
+    bad = []
+    for w in walls:
+        if "base" not in w or any(w.get(k) for k in ("dormer", "party", "worship", "landmark")) or not (w.get("windows") or w.get("shopfronts")):
+            continue
+        a, b = np.array(w["base"][0], float), np.array(w["base"][1], float)
+        t = (b - a)[:2] / (np.hypot(*(b - a)[:2]) or 1.0)
+        for p, out, z, half, high in ends:
+            d = p - a[:2]
+            u = float(d @ t)
+            if not 0 < u < w["length"] or abs(d[0] * t[1] - d[1] * t[0]) > near_m or out @ np.array(w["normal"][:2]) <= 0.5:
+                continue
+            v = z - a[2]
+            if any(q[2] > u - half and q[0] < u + half and q[3] > v and q[1] < v + high for k in ("windows", "shopfronts") for q in w.get(k, [])):
+                bad.append(w["wall"])
+                break
+    return bad
+
+
 def check_facades(ctx):
     r = Report("facades")
     f = json.loads((ctx.dep("scene_facades") / "facades.json").read_text())
@@ -192,14 +223,20 @@ def check_facades(ctx):
     import copy
     from v2.data.scene.facades import on_ground
     from v2.data.scene.grid import Grid
-    left = on_ground(copy.deepcopy([w for w in walls if not w.get("dormer")]),
-                     Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt"), p["on_ground"])
+    ground = (Grid.load(ctx.dep("scene_terrain") / "terrain.npz", "mnt"), p["on_ground"])
+    left = on_ground(copy.deepcopy([w for w in walls if not w.get("dormer") and not w.get("surveyed")]), *ground)
+    # a front read by eye has its doors where they are seen: over steps, which the ground model does not have
+    r.info("F30c", "openings of surveyed fronts over ground that lies lower (a dip in the ground model), but for those at the head of steps",
+           on_ground([dict(w, doors=[d for d in w["doors"] if not any(
+               abs(d[1] - s["top"]) < 0.1 and s["u"] - s["w"] / 2 <= d[0] and d[2] <= s["u"] + s["w"] / 2 for s in w.get("steps", []))])
+               for w in copy.deepcopy([w for w in walls if w.get("surveyed")])], *ground))
     r.at_most("F30", "windows the ground mostly covers, doors and shop fronts hanging or opening onto a drop", sum(left.values()), 0, [left])
     fm = json.loads((ctx.dep("scene_facades") / "manifest.json").read_text())["summary"]
     r.info("F30b", "openings left out for the ground (windows, doors, shop fronts)", fm.get("left_out_for_the_ground"))
     outside, overlap, misrow, party_win, bad_floors = [], [], [], [], []
     lines = lambda n: [0.0] + [p["ground_floor_m"] + (k - 1) * p["floor_m"] for k in range(1, n)]  # noqa: E731
-    for w in walls:
+    ruled = [w for w in walls if "drawn" not in w]              # openings read off the photos: check_openings is theirs
+    for w in ruled:
         if not w["windows"]:
             continue
         if w["party"]:
@@ -258,7 +295,7 @@ def check_facades(ctx):
     for w in walls:
         by_b.setdefault(w["building"], []).append(w)
     bmap = {b["id"]: b for b in blds}
-    missing, forts = [], []
+    missing, forts, by_eye = [], [], []
     for bid, ws in by_b.items():
         b = bmap.get(bid)
         if b is None or b["height"] < p["min_wall_height_m"] or b["footprint_m2"] < p["door_min_footprint_m2"]:
@@ -269,10 +306,15 @@ def check_facades(ctx):
         # nor has a fortification the house rule's door (facades.fortify, rule 36): a tower of a gate has none to the street
         if sw and all(w.get("no_windows") == "fortification" for w in sw):
             forts.append(bid)
+        # nor a house whose street front was read by eye (drawn.py rule 1): it has what was seen, a shop's glass door or
+        # a foot no photo shows; F8c lists them
+        elif sw and not any(w["doors"] for w in sw) and any(w.get("surveyed") for w in sw):
+            by_eye.append(bid)
         elif sw and not any(w["doors"] or w.get("gates") or w.get("left_out_for_the_ground", {}).get("doors") for w in sw):
             missing.append(bid)
     r.at_most("F8", "buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b; a gateway is a way in)", len(missing), 0, missing)
     r.info("F8b", "fortifications on a street, drawn without the house rule's door (rule 36)", forts)
+    r.info("F8c", "houses whose street front was surveyed by eye and shows no door of its own", by_eye)
     # F37: a gateway (facades.gateway) lies within its wall, and no opening of the wall touches it
     gw = p["gateway"]
     bad_gate, n_gate = [], 0
@@ -286,11 +328,13 @@ def check_facades(ctx):
             if not inside or touch:
                 bad_gate.append([w["building"], w["wall"], g["edge"]])
     r.at_most("F37", "gateways that reach out of their wall, or that an opening of the wall touches", len(bad_gate), 0, bad_gate[:5])
+    over = windows_across_mouths(walls, json.loads((ctx.dep("scene_transport") / "graph.json").read_text())["edges"])
+    r.at_most("F37c", "walls with a window or a shop front across a tunnel's mouth", len(over), 0, over[:5])
     r.info("F37b", "gateways; buildings with one", [n_gate, len({w["building"] for w in walls if w.get("gates")})])
     on_party = [w["wall"] for w in walls if w["party"] and (w.get("doors") or w.get("shopfronts"))]
     r.at_most("F9", "doors or shop fronts on a party (shared) wall", len(on_party), 0, on_party)
     high, outside, floating, clash = [], [], [], []
-    for w in walls:
+    for w in ruled:
         if not (w.get("doors") or w.get("shopfronts")):
             continue
         poly = Polygon(w["outline"]) if len(w["outline"]) >= 4 else None
@@ -372,7 +416,7 @@ def check_facades(ctx):
     by_church = {}
     for w in cw:
         by_church.setdefault(w["building"], []).append(w)
-    fronts, bell, butt, inward = [], [], [], []
+    fronts, bell, butt, inward, enclosed = [], [], [], [], []
     fp = {b["id"]: g for b, g in zip(blds, footprints(blds))}
     for bid, ws in by_church.items():
         v = wor.get(bid)
@@ -380,7 +424,11 @@ def check_facades(ctx):
             continue
         portals = [w for w in ws for d in w["doors"] if len(d) > 5 and d[5] == "portal"]
         # exactly one front with a portal on a building that is a church all over; never more than one
-        if len(portals) > 1 or (v["whole_building"] and len(portals) != 1) or len({w["wall"] for w in ws if w.get("front")}) != len(portals):
+        # a chapel other houses stand against on every side has no wall an entrance could be seen on
+        shut = all(w.get("party") for w in ws)
+        if shut:
+            enclosed.append(bid)
+        if len(portals) > 1 or (v["whole_building"] and len(portals) != 1 and not shut) or len({w["wall"] for w in ws if w.get("front")}) != len(portals):
             fronts.append(bid)
         for w in ws:
             roses = [x for x in w["windows"] if x[4] == "rose"]
@@ -417,8 +465,9 @@ def check_facades(ctx):
                 if votes < 0:
                     inward.append(w["wall"])
     r.at_most("F21", "places of worship without exactly one entrance front (one wall with a portal on a building that is "
-              "a church all over, at most one on a church part), or with a rose that is not over the portal",
+              "a church all over, unless other houses enclose it; at most one on a church part), or with a rose that is not over the portal",
               len(fronts), 0, fronts)
+    r.info("F21b", "places of worship other houses stand against on every side: no wall for an entrance", enclosed)
     r.at_most("F22", "church walls with a belfry opening that are not a tower's (their top under the tower rise over the "
               "main eave) or whose opening starts under the main eave", len(bell), 0, bell)
     r.at_most("F23", "church walls whose buttresses are not upright strips of the rule's width with one top line, inside "
@@ -850,9 +899,10 @@ def check_structures(ctx):
         ts = np.linspace(0, b["length_m"], len(ln))
         clear = ln[:, 2] - ln[:, 3]
         op = clear > rule["min_clear_m"]
+        step = float(ts[1] - ts[0]) if len(ts) > 1 else 0.0          # the line's heights are rounded: a point more or less at an end
         ed = np.flatnonzero(np.diff(np.r_[False, op, False].astype(int)))
         for i0, i1 in zip(ed[::2], ed[1::2] - 1):
-            if ts[i1] - ts[i0] >= rule["min_open_m"] and not any(ts[i0] - 0.01 <= a["t"][0] and a["t"][1] <= ts[i1] + 0.01
+            if ts[i1] - ts[i0] >= rule["min_open_m"] and not any(ts[i0] - step - 0.01 <= a["t"][0] and a["t"][1] <= ts[i1] + step + 0.01
                                                                  for a in b["arches"]):
                 bare.append([b["spine"], round(float(ts[i0]), 1), round(float(ts[i1]), 1)])
         for a in b["arches"]:
@@ -932,9 +982,12 @@ def check_transit(ctx):
                 if abs(b - a) > c["transit_both_ways_min_m"]:
                     use.setdefault((s["kind"], eid), {}).setdefault(b >= a, []).append((min(a, b), max(a, b)))
     single = excepted("TT5")                       # a single track, driven both ways: named with its reason
-    both = []
+    both, points = [], []
     for (k, eid), d in sorted(use.items()):
         if len(d) < 2 or E[eid]["way"] in single or eid in t.get("both_ways", []):
+            continue
+        if k == "train" and eid in t.get("between_points", []):
+            points.append(eid)
             continue
         # where the two directions share it, inside the area (beyond it the graph may have one track of two)
         lo = max(min(a for a, _ in d[True]), min(a for a, _ in d[False]))
@@ -944,6 +997,7 @@ def check_transit(ctx):
     r.at_most("TT5", "stretches of track in the area matched in both directions (trams and trains through each other)", len(both), 0, both[:20])
     r.info("TT5a", "tracks tagged for both directions (OSM railway:preferred_direction=both), driven both ways",
            [eid for (k, eid), d in sorted(use.items()) if len(d) == 2 and eid in t.get("both_ways", [])])
+    r.info("TT5b", "crossovers and short rails between two sets of points, used by both directions", points)
     # a trip's matched run is whole where it is seen: no jump from one piece to the next inside the area
     cuts = []
     for s in rail:

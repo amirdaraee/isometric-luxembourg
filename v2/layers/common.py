@@ -317,7 +317,14 @@ def read_tile(folder: Path, name: str, dmin: int, size=TILE, z=0):
 
 
 # ------------------------------------------------------------------------------------------------ palette
+PAINTED = {}          # {"group.name": rgb}: what an area painted from its photos has other colours for (params photo_paint.palette)
+
+
 def pal(group: str, name: str) -> np.ndarray:
+    if PAINTED:
+        got = PAINTED.get(f"{group}.{name}")
+        if got is not None:
+            return np.array(got, float)
     return np.array(palette_cfg()[group][name]["rgb"], float)
 
 
@@ -397,6 +404,15 @@ class Scene:
         if "fronts" not in self.index["parts"]:
             return {}
         return load_fronts(self.part("fronts"))["buildings"]
+
+    @cached_property
+    def paint(self):
+        """The buildings' paint from the state model's photos (scene/photopaint.py), or None where the area has none."""
+        from v2.data.scene.photopaint import Paint
+        if "photo_paint" not in self.index["parts"]:
+            return None
+        f = self.part("photo_paint")
+        return Paint(f) if json.loads((f / "paint.json").read_text()).get("on") else None
 
     @cached_property
     def groundcover(self):
