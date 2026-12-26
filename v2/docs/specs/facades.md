@@ -170,6 +170,8 @@ church's footprint; nothing is placed by hand, so it carries to the whole city.
     high as wide; it must fit the outline and stand no more than 3 m above the church's lowest wall bottom. It is
     a door of kind `portal` on the joined wall. A door it covers is dropped: the portal is that door and keeps its
     source (an OSM entrance stays placed). Windows within 0.5 m give way.
+    A chapel none of whose walls can hold it gets a small one (`church_small_portal`); one that other houses stand
+    against on every side has none (F21b lists them).
 27. **The rose** stands over the portal, on its axis: the largest circle from 5.0 m across (and 0.4 of the wall)
     down to 2.2 m whose square fits the outline 1.0 m or more above the portal and 0.6 m under the top; placed
     in the middle of where it fits. No rose where none of 2.2 m fits.
@@ -347,12 +349,13 @@ crossing is still drawn in slate and stone: materials are per building (landmark
 38. **No wall is left bare without a reason** (`facades.from_the_ground`; the owner, 25 Dec 2026: "fix blank fronts
     first"). A wall the rules left without a window (the rows seen on the building are another wing's, or the storeys
     counted from its foot are under the ground) gets typical ones counted from where it comes out of the ground, or
-    from its own foot where it begins higher. They are guesses and marked so. A party wall, a wall blank in its
+    from its own foot where it begins higher. Where a street front of `whole_m2` or more is notched (a porch, a neighbour's roof) and no row fits
+    its whole width, they go in the largest whole rectangle of it (`whole_rectangle`). They are guesses and marked so. A party wall, a wall blank in its
     photos and a fortification stay bare. Check Z6 stops the build on a large street front that is still blank.
 39. **A long shared wall has windows over a lower house** (`facades.over_the_neighbour`; the owner, 25 Dec 2026: "fix
     bare walls first"). A party wall at least `least_len_m` long, of which `least_m2` or more shows over the neighbour's
     wall and the ground, gets windows on that part only: the ones seen there, else the house's own rows, else the
-    rule's storeys, else (a gable's tip) one in its middle. Typical ones are guesses and marked so. A narrower wall is
+    rule's storeys, else (a gable's tip) one in its middle, else those of its largest whole rectangle. Typical ones are guesses and marked so. A narrower wall is
     a gable end and stays bare, as most in the old town are. Check Z7 stops the build on one that is still blank.
 
 ## Openings as the photos show them (rule 11)

@@ -368,6 +368,8 @@ def plan(gs, walls, recs, part, main_ids, p):
                 if str(d[4]).removeprefix("osm:") in main_ids:
                     main_walls.setdefault(i, (d[0] + d[2]) / 2)
     front, portal, how = entrance_front(gs, walls, part, ground, main_walls, door_walls, p)
+    if front is None:                                        # a chapel too low for a church's portal: a small one
+        front, portal, how = entrance_front(gs, walls, part, ground, main_walls, door_walls, {**p, **p["church_small_portal"]})
     gap = p["church_opening_gap_m"]
     for g in gs:
         if g["reason"]:

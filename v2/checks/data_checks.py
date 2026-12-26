@@ -416,7 +416,7 @@ def check_facades(ctx):
     by_church = {}
     for w in cw:
         by_church.setdefault(w["building"], []).append(w)
-    fronts, bell, butt, inward = [], [], [], []
+    fronts, bell, butt, inward, enclosed = [], [], [], [], []
     fp = {b["id"]: g for b, g in zip(blds, footprints(blds))}
     for bid, ws in by_church.items():
         v = wor.get(bid)
@@ -424,7 +424,11 @@ def check_facades(ctx):
             continue
         portals = [w for w in ws for d in w["doors"] if len(d) > 5 and d[5] == "portal"]
         # exactly one front with a portal on a building that is a church all over; never more than one
-        if len(portals) > 1 or (v["whole_building"] and len(portals) != 1) or len({w["wall"] for w in ws if w.get("front")}) != len(portals):
+        # a chapel other houses stand against on every side has no wall an entrance could be seen on
+        shut = all(w.get("party") for w in ws)
+        if shut:
+            enclosed.append(bid)
+        if len(portals) > 1 or (v["whole_building"] and len(portals) != 1 and not shut) or len({w["wall"] for w in ws if w.get("front")}) != len(portals):
             fronts.append(bid)
         for w in ws:
             roses = [x for x in w["windows"] if x[4] == "rose"]
@@ -461,8 +465,9 @@ def check_facades(ctx):
                 if votes < 0:
                     inward.append(w["wall"])
     r.at_most("F21", "places of worship without exactly one entrance front (one wall with a portal on a building that is "
-              "a church all over, at most one on a church part), or with a rose that is not over the portal",
+              "a church all over, unless other houses enclose it; at most one on a church part), or with a rose that is not over the portal",
               len(fronts), 0, fronts)
+    r.info("F21b", "places of worship other houses stand against on every side: no wall for an entrance", enclosed)
     r.at_most("F22", "church walls with a belfry opening that are not a tower's (their top under the tower rise over the "
               "main eave) or whose opening starts under the main eave", len(bell), 0, bell)
     r.at_most("F23", "church walls whose buttresses are not upright strips of the rule's width with one top line, inside "

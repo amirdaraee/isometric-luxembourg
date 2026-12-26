@@ -75,7 +75,9 @@ known walls; `rule`, the facade rule's. A known opening is never mixed with a gu
 them), a party wall stays bare, and the rule's doors and shop fronts stay as guesses where nothing known is in the way.
 4. A house the facade rule gave a door has one (check F8): where known openings took its place, the opening seen down to
 the ground is the door, else a clear place gets one, a guessed window or part of a guessed shop front giving way; with
-no room at all, the lowest opening read is it. All are marked `guess`. Dormers, churches and described landmarks keep theirs. An entry
+no room at all, the lowest opening read is it, or an end of glass seen over the whole front, or a window over a high
+foot, which the door then reaches up to. All are marked `guess`. Openings read only where the drawn ground covers them
+do not make a wall known: it gets typical ones above the ground. Dormers, churches and described landmarks keep theirs. An entry
 says under `unseen` what no photo shows and is drawn plain. A wall in several flat pieces has an entry a piece,
 known by length, height and where it starts (`at`).
 

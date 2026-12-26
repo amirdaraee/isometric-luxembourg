@@ -14,7 +14,7 @@
   "parallel_gap_m": {"value": 2.5, "assumption": "ways of one bridge (a road and its footways, two tracks) run within this of each other: they share one row of arches"},
   "way_margin_m": {"value": 0.5, "assumption": "room kept between a pier and a road, track or path passing under the bridge"},
   "raised_from_m": {"value": 1.5, "note": "a ground way this far over the terrain, with no bridge in OSM, stands on arches too (the terrain model has the bridge cut out): from where"},
-  "raised_clear_m": {"value": 3.0, "note": "... if it is somewhere at least this far over it"},
+  "raised_clear_m": {"value": 2.0, "note": "... if it is somewhere at least this far over it (params sense.air_clear_m: from there a way with nothing under it is in the air)"},
   "raised_least_m": {"value": 12.0, "assumption": "... along at least this much: shorter is a rough edge of the terrain"}
  },
  "frames": [

@@ -14,7 +14,9 @@ crisp drawing, at the places the evidence gives and nowhere else:
      rule stays, as a guess, where no known opening stands in its place;
   4. a house the facade rule gave a door has one (`entrance`): where the known openings took its place, the opening
      seen at the foot of a street wall is the door ("seen"), else a clear place beside the windows gets one ("rule"),
-     a guessed window or a part of a guessed shop front giving way, a known opening never. A house with neither has none, and check_facades F8 counts it.
+     a guessed window or a part of a guessed shop front giving way. Only where all that fails does a known opening give
+     way: an end of glass over the whole front, or a window over a high foot, which the door then reaches up to.
+     A house with none of these has no door, and check_facades F8 counts it.
 A dormer's window, a church's walls and a described landmark's keep what they have.
 
 A surveyed row: {"kind", "v": [sill, head], "u": [centres], "w": width, ...}, metres in the wall's frame (facades
@@ -42,6 +44,7 @@ from v2.data.scene.wallphotos import load_photos
 
 DEFAULT = {"frame": "trim_white", "stone": None, "bars": [1, 1], "surround": 0.0, "head": 0.0, "sill": 0.0, "rail": 0.0, "glass": "sky"}
 DOORS, SHOPS = ("door", "gate"), ("shop",)
+OPENINGS = ("window", "band")                          # what the photos show, that may hold the door (rule 4)
 BOX = {0: "window", 2: "window", 4: "window"}          # the detector's queries that are a window (params wall_photos.queries)
 
 
@@ -106,10 +109,18 @@ def seen(boxes, L, H, least=0.16):
                 row[-1][2], q[0] = m - 0.03, m + 0.03
             row.append(q)
         for q in row:
+            if any(shared(q, x["r"]) > 0.05 for x in out):  # set straight, it runs into another row's: that one stays
+                continue
             ww = q[2] - q[0] + 0.1
             out.append({"r": [round(float(x), 3) for x in q], "kind": "window", **DEFAULT,
                         "bars": [2 if ww > 1.9 else 1, 1 if (v1 - v0) > 1.3 * ww else 0]})
     return out
+
+
+def shared(a, b) -> float:
+    """What two rectangles share, of what they cover together."""
+    i = max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    return i / max((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i, 1e-9)
 
 
 def read(rec, L, H):
@@ -249,7 +260,37 @@ def entrance(ws, p, ground=None):
                     w["drawn"].remove(x)
                 w["drawn"].append({**DEFAULT, "r": r, "kind": "door", "bars": [0, 0], "guess": "rule"})
                 return "rule"
-    return seen_low(1.95, 1.8)                            # no room at all: the lowest window read is taken for the door
+    if seen_low(1.95, 1.8):                              # no room at all: the lowest window read is taken for the door
+        return "seen"
+    wide, gap = p["door_w_m"], p["door_window_gap_m"]
+    for w in ws:                                         # glass seen over the whole front: the door is at one end of it
+        for x in sorted(w["drawn"], key=lambda x: x["r"][1]):
+            a, low, b, top = x["r"]
+            if x["kind"] not in OPENINGS or b - a < wide + gap + 0.9:
+                continue
+            for u in (b - wide, a):
+                foot = bottom_at(shapes[id(w)], u, u + wide)
+                if foot is None or low - foot > 2.4:
+                    continue
+                r = [round(float(v), 3) for v in (u, foot, u + wide, foot + p["door_h_m"])]
+                if not shapes[id(w)].buffer(0.02).contains(box(*r)) or not stands(w, r) \
+                        or not all(x is y or y["kind"] == "field" or apart(r, y["r"]) for y in w["drawn"]):
+                    continue
+                x["r"] = [a, low, round(u - gap, 3), top] if u > a else [round(a + wide + gap, 3), low, b, top]
+                w["drawn"].append({**DEFAULT, "r": r, "kind": "door", "bars": [0, 0], "guess": "rule"})
+                return "rule"
+    return seen_low(2.4, 1.8)                            # a high ground floor: the door reaches up to its windows' heads
+
+
+def clear_of_ground(w, d, ground):
+    """In place: seen or guessed, what the ground covers cannot be drawn."""
+    if not ground:
+        return
+    q = {**w, **{k: [x["r"] for x in d if x["kind"] in ks] for k, ks in (("doors", DOORS), ("shopfronts", SHOPS))},
+         "windows": [x["r"] for x in d if x["kind"] not in DOORS + SHOPS + ("field",)], "left_out_for_the_ground": {}}
+    ground(q)
+    left = q["windows"] + q["doors"] + q["shopfronts"]
+    d[:] = [x for x in d if x["kind"] == "field" or x["r"] in left]
 
 
 def apart(r, q, m=0.05):
@@ -337,6 +378,9 @@ def apply(walls, photos, p, openings=(), ground=None) -> dict:
         d, sure, rec = w["drawn"], w.pop("_known"), w.pop("_rec")
         if not w.get("surveyed", False):
             shape = Polygon(w["outline"]).convex_hull.buffer(0.05) if len(w.get("outline", [])) >= 4 else box(0, 0, w["length"], w["height"])
+            if sure:                                     # all that was seen is under the drawn ground or in a gateway: not known after all
+                clear_of_ground(w, d, ground)
+                sure = any(x["kind"] not in DOORS for x in d)
             g = [{**DEFAULT, "r": [round(float(v), 3) for v in q[:4]], "kind": k, "bars": b, "guess": "rule", **s}
                  for k, kind, b, s in (("shop", "shopfronts", [2, 1], {"frame": "frame_modern", "glass": "dark"}), ("door", "doors", [0, 0], {}))
                  for q in w.get(kind, []) if not (len(q) > 4 and str(q[4]).startswith("osm:") and k == "door")
@@ -348,12 +392,7 @@ def apply(walls, photos, p, openings=(), ground=None) -> dict:
                 if all(apart(x["r"], y["r"]) for y in d) and all(x["r"][2] < q["u"] - q["width"] / 2 or x["r"][0] > q["u"] + q["width"] / 2
                                                                  or x["r"][1] > q["foot"] + q["height"] for q in w.get("gates", [])):
                     d.append(x)
-            if ground:                                   # seen or guessed: what the ground covers cannot be drawn
-                q = {**w, **{k: [x["r"] for x in d if x["kind"] in ks] for k, ks in (("doors", DOORS), ("shopfronts", SHOPS))},
-                     "windows": [x["r"] for x in d if x["kind"] not in DOORS + SHOPS + ("field",)], "left_out_for_the_ground": {}}
-                ground(q)
-                left = q["windows"] + q["doors"] + q["shopfronts"]
-                d[:] = [x for x in d if x["kind"] == "field" or x["r"] in left]
+            clear_of_ground(w, d, ground)
             kinds = {x["guess"] for x in d if "guess" in x and x["kind"] not in DOORS + SHOPS}
             for k in kinds:
                 n["guessed_by_" + k] += 1

@@ -118,3 +118,39 @@ def test_windows_read_off_a_photo_keep_off_a_tunnels_mouth(tmp_path, monkeypatch
     w = {"building": "b", "wall": "w", "length": 12.0, "height": 9.0, "windows": [], "doors": [], "shopfronts": [], "mouths": [[4, 8, 5, 0]]}
     drawn.apply([w], tmp_path, {})
     assert [round((q[0] + q[2]) / 2) for q in w["windows"]] == [2, 10] and len(w["drawn"]) == 2
+
+
+def test_two_rows_set_straight_do_not_run_into_each_other():
+    """The city, 26 Dec 2026: a row's shared head reached into the row above it."""
+    boxes = [box(2, 1.0, h=2.0), box(4, 1.0, h=2.0), box(6, 1.0, h=1.6), box(6, 2.65, h=1.5), box(8, 2.65, h=1.5)]
+    d = [x["r"] for x in drawn.seen(boxes, 10, 9)]
+    assert len(d) >= 4 and all(drawn.shared(a, b) <= 0.05 for i, a in enumerate(d) for b in d[:i])
+
+
+def test_glass_over_the_whole_front_leaves_an_end_to_the_door(tmp_path, monkeypatch):
+    strip = [0.4, 0.9, 7.6, 3.0, 0.9]
+    (tmp_path / "walls.json").write_text("{}")
+    (tmp_path / "boxes.json").write_text("{}")
+    monkeypatch.setattr(drawn, "survey", dict)
+    w = {"building": "b", "wall": "w", "length": 8.0, "height": 9.0, "street": "Rue", "windows": [], "shopfronts": [],
+         "base": [[0, 0, 100.0], [8, 0, 100.0]], "doors": [[3.4, 0, 4.6, 2.3, "rule:street door", "door"]]}
+    drawn.apply([w], tmp_path, DOOR, [{"building": "b", "wall": "w", "L": 8.0, "mid": [4, 0], "state": "read", "boxes": [strip]}])
+    assert len(w["doors"]) == 1 and w["doors"][0][1] == 0 and len(w["windows"]) == 1
+    assert drawn.apart(w["doors"][0], w["windows"][0], 0.15) and w["windows"][0][2] - w["windows"][0][0] > 5
+
+
+def test_windows_over_a_high_foot_with_no_room_between_them_hold_the_door(tmp_path, monkeypatch):
+    w, n = house(tmp_path, monkeypatch, [box(u, 2.15, w=1.5) for u in (1.0, 2.9, 4.8, 6.9)])
+    assert len(w["doors"]) == 1 and w["doors"][0][1] == 0 and w["doors"][0][3] > 3.5 and len(w["windows"]) == 3
+
+
+def test_windows_read_only_where_the_ground_is_drawn_over_them_leave_a_guess(tmp_path, monkeypatch):
+    (tmp_path / "walls.json").write_text(json.dumps({"0": {"building": "b", "wall": "w", "L": 8.0}}))
+    (tmp_path / "boxes.json").write_text(json.dumps({"0": [box(3, 1.0), box(5, 1.0)]}))
+    monkeypatch.setattr(drawn, "survey", dict)
+    w = {"building": "b", "wall": "w", "length": 8.0, "height": 9.0, "windows": [[3, 5, 4, 6.5]], "doors": [], "shopfronts": []}
+
+    def ground(q):                                           # 4 m of the wall are under it
+        q["windows"] = [r for r in q["windows"] if r[1] > 4]
+    drawn.apply([w], tmp_path, {}, ground=ground)
+    assert w["windows"] == [[3, 5, 4, 6.5]] and w["drawn"][0]["guess"] == "rule"

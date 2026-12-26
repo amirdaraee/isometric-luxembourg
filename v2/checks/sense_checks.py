@@ -128,14 +128,12 @@ BARE = ("blank in the photos", "fortification")
 def blank_fronts(walls, p, shown=None):
     """Large walls on a street with no opening at all, though nothing says they are bare. Not one of them: a wall bare
     for a reason (its photos, a fortification), a church's (the church rule lays those out, on
-    joined walls),
-    one the ground covers but for less than blank_m2, and one that
-    mostly stands behind a lower building (what shows over its roof is a strip or a gable). `shown(w)`: how high over its foot the ground covers it."""
+    joined walls), one with a tunnel's mouth in it, one the ground covers but for less than blank_m2, and one that mostly stands behind a lower building (what shows over its roof is a strip or a gable). `shown(w)`: how high over its foot the ground covers it."""
     from v2.data.scene.facades import wall_poly
     out = []
     for w in walls:
         if not w.get("street") or w.get("party") or w.get("no_windows") in BARE or w.get("worship") or w.get("landmark") \
-                or w["windows"] or w["doors"] or w["shopfronts"] or w.get("gates") or w["length"] <= 5 or w["length"] * w["height"] <= p["blank_m2"]:
+                or w["windows"] or w["doors"] or w["shopfronts"] or w.get("gates") or w.get("mouths") or w["length"] <= 5 or w["length"] * w["height"] <= p["blank_m2"]:
             continue
         up = shown(w) if shown else 0.0
         q = wall_poly(w).intersection(box(-1, up, w["length"] + 1, w["height"] + 50))

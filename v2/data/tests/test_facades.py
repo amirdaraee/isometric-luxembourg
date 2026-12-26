@@ -688,3 +688,37 @@ def test_a_guess_over_a_lower_house_stays_over_it():
     house = {"window": (1.0, 1.5), "bay_m": 3.0, "rows_z": [(102.0, 103.5, 4), (110.0, 111.5, 4)]}
     got = guess(ws[0], None, house, {**P})
     assert got and {x["r"][1] for x in got} == {10.0}
+
+
+def test_a_notched_wall_gets_its_windows_where_it_is_whole():
+    """The city, 26 Dec 2026: house fronts behind a porch, whose rows all fell across the notch."""
+    from shapely.geometry import Polygon
+    from v2.data.scene.facades import from_the_ground, whole_rectangle
+    ring = [[0, 0], [2.0, 0], [2.0, 4.4], [6.5, 4.4], [6.5, 0], [8.0, 0], [8.0, 7.9], [0, 7.9], [0, 0]]
+    a, b, c, d = whole_rectangle(Polygon(ring))
+    assert Polygon(ring).buffer(1e-6).contains(box(a, b, c, d)) and (c - a) * (d - b) > 0.85 * 8.0 * 3.5
+    w = bare(length=8.0, height=7.9, base=[[0, 0, 100.0], [8, 0, 100.0]], outline=ring)
+    assert from_the_ground([dict(w)], {}, Slope(100.0), P) == 0            # off the street it stays plain
+    w["street"] = "Rue"
+    assert from_the_ground([w], {}, Slope(100.0), P) == 1
+    assert w["windows"] and all(Polygon(ring).contains(box(*r)) for r in w["windows"])
+
+
+def test_a_chapel_too_low_for_a_church_portal_gets_a_small_one():
+    from v2.data.scene.church import portal_at
+    wall = box(0, 0, 3.3, 2.8)
+    assert portal_at(wall, 3.3, 2.8, 1.65, 100.0, 100.0, P) is None
+    r = portal_at(wall, 3.3, 2.8, 1.65, 100.0, 100.0, {**P, **P["church_small_portal"]})
+    assert r and r[1] == 0 and 1.8 <= r[3] <= 2.5 and 0.9 <= r[2] - r[0] <= 1.4
+
+
+def test_the_whole_part_taken_can_hold_a_window_and_what_shows_stays_on_the_wall():
+    from shapely.geometry import Polygon
+    from v2.data.scene.facades import in_whole_rectangle, over_the_neighbour
+    arch = Polygon([[16, 0], [19, 0], [19, 4.1], [0, 4.1], [0, 0], [3, 0], [3, 2.9], [16, 2.9]])    # the long strip over it is 1.2 m high
+    wins = in_whole_rectangle(arch, P, {})[2]
+    assert wins and all(arch.contains(box(*r)) for r in wins)
+    ws = beside(6.0)
+    ws[0]["outline"] = [[0, 0], [14, 0], [14, 10.5], [7, 16], [0, 10.5], [0, 0]]
+    free = over_the_neighbour(ws, P, Slope(100.0))[0]
+    assert Polygon(ws[0]["outline"]).buffer(1e-6).contains(free)

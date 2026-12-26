@@ -66,7 +66,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from shapely import STRtree
+from shapely import STRtree, contains_xy
 from shapely.affinity import affine_transform, translate
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
@@ -745,7 +745,8 @@ def wall_poly(w):
 def from_the_ground(walls, seen_of, terrain, p):
     """Rule 38, in place: a wall the rules left without a window, though enough of it stands clear of the ground (the
     rows seen on the building are another wing's, or the storeys counted from its foot are under the ground), gets
-    typical ones counted from where it comes out of the ground; a wall that begins higher, from its own foot. A wall
+    typical ones counted from where it comes out of the ground; a wall that begins higher, from its own foot; a large
+    street front (whole_m2) whose outline no whole row fits, in the largest whole rectangle of it. A wall
     bare for a reason (party, short, blank in the photos, a fortification) stays so. Returns the number of walls."""
     q, n = p["from_the_ground"], 0
     for w in walls:
@@ -755,13 +756,19 @@ def from_the_ground(walls, seen_of, terrain, p):
         if at is None:
             continue
         poly, L, H, seen = wall_poly(w), float(w["length"]), float(w["height"]), dict(seen_of.get(w["building"]) or {})
-        for start in dict.fromkeys(at[:2]):
+        starts = list(dict.fromkeys(at[:2]))
+        for start, whole in [(s, False) for s in starts] + [(starts[-1], True)] * bool(w.get("street")):
             part = poly.intersection(box(-1, start, L + 1, H + 50))
-            if H - start < q["least_h_m"] or part.area < q["least_m2"]:
+            if whole and (part.area < q["whole_m2"] or part.area < 0.5 * L * (part.bounds[3] - start)):
+                continue
+            if (H - start < q["least_h_m"] and not whole) or part.area < q["least_m2"]:
                 continue
             gf = p["floor_m"] if at[2] else seen.get("ground_m") or p["ground_floor_m"]
-            seen["ground_m"] = min(gf, H - start)
-            floors, bays, wins = layout(translate(part, 0, -start), L, H - start, p, seen)
+            if whole:
+                floors, bays, wins = in_whole_rectangle(translate(part, 0, -start), p, {**seen, "ground_m": gf})
+            else:
+                seen["ground_m"] = min(gf, H - start)
+                floors, bays, wins = layout(translate(part, 0, -start), L, H - start, p, seen)
             taken = [x[:4] for k in ("doors", "shopfronts") for x in w.get(k, [])]
             gap = p["door_window_gap_m"]
             x = {**w, "windows": [[a, round(b + start, 3), c, round(d + start, 3)] for a, b, c, d in wins], "doors": [], "shopfronts": []}
@@ -799,10 +806,49 @@ def over_the_neighbour(walls, p, terrain):
         half = q["least_h_m"] / 2
         at = shown_from(w, terrain, p["on_ground"])
         cover.append(box(-1, -100, L + 1, at[1] if at else 0.0))
-        free = wall_poly(w).difference(unary_union(cover)).buffer(-half, join_style=2).buffer(half, join_style=2)
+        free = wall_poly(w).difference(unary_union(cover)).buffer(-half, join_style=2).buffer(half, join_style=2).intersection(wall_poly(w))
+        free = unary_union([g for g in getattr(free, "geoms", [free]) if g.geom_type == "Polygon"])    # grown back, a sharp corner leaves the wall
         if free.area >= q["least_m2"]:
             out[i] = free
     return out
+
+
+def whole_rectangle(poly, least=(0.0, 0.0), step=0.25):
+    """The largest upright rectangle (u0, v0, u1, v1) inside a wall's part, to `step`, `least` wide and high, or None: where its outline is
+    notched by a porch or a neighbour's roof, or its eave jumps, the rows laid out over its whole width fall outside it."""
+    u0, v0, u1, v1 = poly.bounds
+    nu, nv = int((u1 - u0) / step), int((v1 - v0) / step)
+    if nu < 1 or nv < 1:
+        return None
+    U, V = np.meshgrid(u0 + (np.arange(nu) + 0.5) * step, v0 + (np.arange(nv) + 0.5) * step)
+    inside, high, best = contains_xy(poly, U, V), np.zeros(nu, int), (0, None)
+    for j in range(nv):
+        high = np.where(inside[j], high + 1, 0)
+        stack = []                                       # columns of rising height: (first column, height)
+        for i, h in enumerate([*high.tolist(), 0]):
+            at = i
+            while stack and stack[-1][1] >= h:
+                at, k = stack.pop()
+                if k * (i - at) > best[0] and (i - at) * step >= least[0] and k * step >= least[1]:
+                    best = (k * (i - at), (at, j + 1 - k, i, j + 1))
+            stack.append((at, h))
+    if best[1] is None:
+        return None
+    a, b, c, d = best[1]
+    return u0 + a * step, v0 + b * step, u0 + c * step, v0 + d * step
+
+
+def in_whole_rectangle(poly, p, seen):
+    """(floors, bays, windows) of the rule in the largest whole rectangle of a wall's part; one window where no row fits."""
+    r = whole_rectangle(poly, (p["window_w_m"] + 2 * p["inset_m"] + 0.1, p["window_h_m"] + 2 * p["inset_m"] + 0.1))
+    if r is None:
+        return 0, 0, []
+    a, b, c, d = r
+    gf = min(seen.get("ground_m") or p["ground_floor_m"], d - b)
+    floors, bays, wins = layout(box(0, 0, c - a, d - b), c - a, d - b, p, {**seen, "ground_m": gf})
+    if not wins:
+        floors, bays, wins = 1, 1, one_window(box(0, 0, c - a, d - b), p)
+    return floors, bays, [[round(x, 3) for x in (q[0] + a, q[1] + b, q[2] + a, q[3] + b)] for q in wins]
 
 
 def one_window(poly, p):
@@ -816,7 +862,7 @@ def one_window(poly, p):
 def above_a_lower_house(walls, seen_of, terrain, p):
     """Rule 39, in place: a long party wall that stands well over the house beside it gets typical windows on the part
     that shows: the house's own rows where its photos gave them, else the rule's storeys from the wall's foot, else
-    from where it comes out of the neighbour, else (a gable's tip) one window in its middle. A narrower one is a gable end and stays bare. Returns the number of walls."""
+    from where it comes out of the neighbour, else (a gable's tip) one window in its middle, else those of its largest whole rectangle. A narrower one is a gable end and stays bare. Returns the number of walls."""
     def lifted(found, by):
         return *found[:2], [[a, round(b + by, 3), c, round(d + by, 3)] for a, b, c, d in found[2]]
 
@@ -832,7 +878,8 @@ def above_a_lower_house(walls, seen_of, terrain, p):
         ways += [lambda: layout(free, L, H, p, seen),
                  lambda: lifted(layout(translate(free, 0, -low), L, H - low, p,
                                        {**seen, "ground_m": min(seen.get("floor_m") or p["floor_m"], H - low)}), low),
-                 lambda: (1, 1, one_window(free, p))]
+                 lambda: (1, 1, one_window(free, p)),
+                 lambda: in_whole_rectangle(free, p, seen)]
         for way in ways:
             floors, bays, wins = way()
             x = {**w, "windows": wins, "doors": [], "shopfronts": []}
