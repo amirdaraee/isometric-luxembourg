@@ -24,6 +24,12 @@ The raw building file is fetched by the rented machine from the state's own site
 in the order one process gives. The networks are the ones used here; a card rounds a little differently, so before a run
 a few hundred walls that the laptop has read are read there too and compared.
 
+## The drawing on many processors
+
+`away_pod.sh setup-draw` and `draw` run the drawing stages (ground to buffers, light, far) without a graphics card, one
+worker a processor, all sharing one copy of the scene (`layers/tiles.py`). The test area is drawn there first: its time
+gives the city's price before the city is started.
+
 ## Rules of a run
 
 - The price is asked and agreed first, with a cap.
