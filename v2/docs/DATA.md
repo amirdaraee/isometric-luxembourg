@@ -59,3 +59,13 @@ commune's scene outputs.
 Owner-supplied level-20 textured OBJ, with permission stated for noncommercial use. No publisher or open
 redistribution licence documented. Local inspection and preview only. Excluded from the public build, Git,
 and hosted releases. See [the experiment](specs/obj.md).
+
+### Street details, private pilot (27 December 2026)
+
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, via Overpass.
+Run `python -m v2.data.fetch.details` to cache the commune bounding box plus 100 m in
+`data/raw/osm/v2-street-details.json`. The initial snapshot contains 6,113 records. The query
+in the snapshot covers artwork, memorials, street furniture, hedges and fences. Counts include
+ways, relations and points outside the city boundary. These are mapped features, with uneven
+coverage. Tags give no permission to reproduce mural images. Keep private model files and
+pilot output out of the public release.

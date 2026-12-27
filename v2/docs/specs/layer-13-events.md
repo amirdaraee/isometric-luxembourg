@@ -233,3 +233,21 @@ looks like, nor which way it faces, so each is drawn by its kind, one rule:
 
 For placement, retain only the building and structure top bytes. A positive encoded height and its
 decoded height have identical occupancy. Do not retain a citywide decoded shadow volume for this lookup.
+
+### Private street furniture trial
+
+Run `python -m v2.build.detail_pilot data/detail-study/view1` with a fresh destination.
+The pilot extends a separate copy of the current test release's event and model files and
+links its unchanged assets. Serve with `V2_RELEASE="$PWD/data/detail-study/view1" python -m v2.view test --port 5186`.
+Never point the approved release at the trial.
+
+1. Only place mapped ground-level outdoor nodes within the area, skipping private and
+   no-access records. Use numeric bearings where supplied, otherwise face a nearby path
+   or use the default angle. Distinguish seats with and without backs.
+2. Reject conflicts with buffered transport, existing objects and the normal standing-object
+   exclusions. Reject a ground range above 18 cm. Report accepted points and refusal counts.
+3. Append meshes and optional `street.furniture` instances, visible year-round under the street
+   switch. Keep all existing objects, including authored monuments, unchanged. Both packed and
+   unpacked files must agree. Releases without furniture retain their previous behaviour.
+4. Record mural candidates for review only. A point within one metre of a building boundary
+   still needs verified imagery and wall identification before drawing.

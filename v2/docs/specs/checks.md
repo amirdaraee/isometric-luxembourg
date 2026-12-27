@@ -204,3 +204,14 @@ building that is a church all over; and L5.8: the mullions of traceried church w
 line score, the same 95%). And L5.9: no building's base stands over the ground at its outline without its walls
 reaching that ground. And L6.4 (layer-06-structures.md): every arch, pier and leg the scene gives a bridge is in
 layer 6's mesh.
+
+### Private commune source preflight
+
+After caching street details, run `python -m v2.build.ready MODEL_FOLDER REPORT.json` offline.
+Use the level-20 folder containing model.obj and the corresponding local mesh index.
+Check the nine fetch manifests and their cached outputs, resolve build input keys, check
+archive CRCs and the extracted transit inputs, decode aerial tiles with an 80 m margin,
+and load the local reader and paint context. Check OBJ identity by size and modification time,
+index bounds and gaps, material names and texture lengths. This does not decode every texture.
+A passing report covers local inputs only. Derived scene and drawing checks still apply,
+and a remote worker needs its own staged inputs and environment.

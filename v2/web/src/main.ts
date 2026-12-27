@@ -281,6 +281,7 @@ async function main() {
   let eventsShown = "?";                       // the day and the pick the objects on the map are for
   let eventsNow: EventInfo[] = [];             // the events on, for their points of light (events.ts eventSparks)
   let works: EventInfo | null = null;          // the construction sites' objects
+  let furniture: EventInfo | null = null;
   let terraces: EventInfo | null = null, awnings: EventInfo | null = null;      // street life (v2/layers/streetlife.py)
   let monuments: EventInfo | null = null;      // the statues and memorials: always on the map, with their own switch
   const sparkData = new Float32Array(SPARK_FLOATS * 2048);
@@ -291,9 +292,10 @@ async function main() {
   let eventsChanged: () => void = () => {};
   let objectsMove = false;
   const showEvents = () => {
-    if (!models || (!events.length && !works && !monuments && !terraces && !awnings)) return;
+    if (!models || (!events.length && !works && !monuments && !terraces && !awnings && !furniture)) return;
     // what always stands, each kind with its own switch
     const always = [works && !off.has("works") ? works : null, monuments && !off.has("monuments") ? monuments : null,
+      furniture && !off.has("street") ? furniture : null,
       // a café's terrace stands from April to October; an awning all year
       terraces && !off.has("street") && terraceSeason(now()) ? terraces : null, awnings && !off.has("street") ? awnings : null].filter((g): g is EventInfo => !!g);
     const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${off.has("events") ? 0 : 1} ${always.map((g) => g.id).join(",")}`;
@@ -315,7 +317,7 @@ async function main() {
   const loadEvents = async () => {
     if (!idx.events) { hooks.eventsReady = true; return; }     // a release built before the events: none
     const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] }; monuments?: { objects: number[][] };
-      street?: { terraces: number[][]; awnings: number[][] } }>(idx.events.file);
+      street?: { terraces: number[][]; awnings: number[][]; furniture?: number[][] } }>(idx.events.file);
     events = file.events;
     // the construction sites (v2/layers/works.py): objects that are always on the map
     if (file.works?.objects.length) works = { id: "works", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.works.objects };
@@ -324,6 +326,7 @@ async function main() {
     const always = (id: string, objects: number[][]): EventInfo => ({ id, name: "", rule: "", season: null, hour: null, note: "", places: [], objects });
     if (file.street?.terraces.length) terraces = always("terraces", file.street.terraces);
     if (file.street?.awnings.length) awnings = always("awnings", file.street.awnings);
+    if (file.street?.furniture?.length) furniture = always("furniture", file.street.furniture);
     hooks.eventList = events;
     showEvents();
     hooks.eventsReady = true;
