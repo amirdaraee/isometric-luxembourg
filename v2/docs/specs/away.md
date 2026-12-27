@@ -119,3 +119,16 @@ The loader checks the ID, deadline and downloaded hashes before unpacking and st
 the pilot wrapper. The provider deadline must cover bootstrap failures. A new measurement
 requires a new pilot ID. A separate recovery test uses the same V2_CHECKPOINT_RUN across
 two fresh workspaces and compares all output digests except run-specific manifests.
+
+### Provider-managed pilot shutdown
+
+For the three-layer timing job on a CPU pod with an independently configured stopAt,
+restart policy NEVER and terminateOnExit enabled, use the separate provider_pilot.py
+entrypoint with pilot_boot.py beside it. Enforce an earlier wall-clock timeout around
+the whole container command including setup. Verify the provider returned those controls
+and the agreed rate. This path needs the private bucket secret only. The worker has no
+RunPod account key. It uses the same checked bundle, setup-draw and draw commands,
+a fresh checkpoint namespace and one process per vCPU on the 16-vCPU pilot.
+Read private-v2/benchmarks/POD_ID/progress.json for the phase and the sibling POD_ID.json
+for verified results. Confirm both the result and pod deletion from outside the worker.
+A deadline stop alone does not establish deletion. No automatic city launch.
