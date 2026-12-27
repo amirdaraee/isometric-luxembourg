@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import time
+import subprocess
+import sys
 import traceback
 
 from v2.build.archive import client_for, upload, download
@@ -125,7 +127,19 @@ def main():
         inputs = {k: os.environ[k] for k in ("CODE_KEY", "DATA_KEY", "V2_HEADING", "V2_DETAIL")}
         delivery.put("inputs.json", io.BytesIO(json.dumps(inputs).encode()))
         restored = set()
-        if "RESUME_POD" in os.environ:
+        if os.environ.get("RESTORE_PATCHES"):
+            from v2.bakeoff.obj.patches import restore_patches
+
+            report("restoring patches", {})
+            restore_patches(
+                client,
+                bucket,
+                "renders/" + os.environ["RESUME_POD"],
+                Path.cwd(),
+                inputs,
+                os.environ["RESTORE_PATCHES"].split(","),
+            )
+        if os.environ.get("RESUME_LAYER"):
             report("restoring", {})
             restored = restore_layers(
                 client,
@@ -135,6 +149,12 @@ def main():
                 inputs,
                 os.environ["RESUME_LAYER"],
             )
+        if Scene(Path.cwd()).area == "commune":
+            for module in ("patches", "live", "counts"):
+                subprocess.Popen(
+                    ["nice", "-n", "10", sys.executable, "-u", "-m", "v2.bakeoff.obj." + module],
+                    stdin=subprocess.DEVNULL,
+                )
         release, times = run(
             Path.cwd(), report, int(os.environ["V2_WORKERS"]), delivery=delivery, restored=restored
         )

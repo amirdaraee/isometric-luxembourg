@@ -102,6 +102,10 @@ def run_tiles(scene_folder, ground_osm, transport_osm, tiles, job, folder, q=90,
                     _ = _R.hf
             mx, my = (np.median([getattr(t, k) for t in tiles]) if tiles else 0 for k in ("tx", "ty"))
             for a in sorted(args, key=lambda a: abs(a[1].tx - mx) + abs(a[1].ty - my))[:WARM_TILES]:
+                # Restored receipts can bypass rendering. Warm shared geometry before the fork anyway.
+                receipt = folder.parent.parent.with_suffix(".receipts") / a[1].name
+                if folder.parent.parent.name.endswith(".part") and receipt.exists():
+                    job(_R, a[1])
                 n, d = _render_one(a)
                 done[n] = d
                 if d is not None:

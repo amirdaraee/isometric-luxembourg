@@ -105,3 +105,29 @@ def test_canopy_requires_texture_relief_and_tree_evidence():
     assert not scene.canopy(foliage, j, i, dark, 0)
     assert not scene.canopy(foliage, j, i, [145, 145, 145], 3)
     assert not scene.canopy(foliage, j, i, [116, 117, 88], 1)
+
+
+def test_patch_restores_complete_tiles_and_rejects_bad_bytes(tmp_path):
+    import json
+    from types import SimpleNamespace
+    from v2.bakeoff.obj.patches import save, restore_batch
+    from v2.build.tests.test_archive import Bucket
+    from v2.layers.tiles import _sums, _render_one
+
+    name, layer = "15_23", "layer_ground"
+    receipts = tmp_path / "layer_ground.receipts"
+    folder = tmp_path / "layer_ground.part/tiles/0"
+    receipts.mkdir()
+    folder.mkdir(parents=True)
+    (folder / (name + ".g.bin")).write_bytes(b"test data")
+    (receipts / name).write_text(json.dumps({"depth": 45, "files": _sums(folder, name)}))
+    storage = Bucket()
+    save(storage, "bucket", "run", tmp_path, layer, [name])
+    key = next(k for k in storage if k.endswith(".tar"))
+    record = json.loads(storage[key[:-4] + ".json"])
+    target = tmp_path / "restored"
+    restore_batch(storage, "bucket", key, record, target, layer)
+    assert _render_one((None, SimpleNamespace(name=name), target / "layer_ground.part/tiles/0", 90)) == (name, 45)
+    storage[key] = b"corrupt"
+    with pytest.raises(ValueError, match="Damaged patch"):
+        restore_batch(storage, "bucket", key, record, target, layer)

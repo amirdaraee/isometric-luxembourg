@@ -117,3 +117,16 @@ Run ground first to exercise shared terrain allocations early. Back up the auxil
 individually under aux/STAGE using the same read-back verification. RESTORE_AUX lists verified stage
 names separated by commas when restoring from an identical job. The completion marker for the full
 map remains separate from the auxiliary manifests.
+
+## Per-tile recovery and live previews
+On a city worker, patches.py watches only atomically committed tile receipts. Each batch of 256 (and the
+final remainder) includes the tiles' original files and their receipts. Verify the archive before writing
+its JSON record. RESTORE_PATCHES is a comma-separated list of incomplete stage names such as layer_ground.
+Use with RESUME_POD and identical inputs. Restore complete layers with RESUME_LAYER and avoid overlapping
+stage names. Check every channel and commit each receipt last. Always warm shared scene data before forking.
+Pyramids and merged views can be rebuilt from the stored detailed layers. A live backup may trail rendering.
+
+The independent live.py process samples completed colour layers at a quarter of full resolution. It composes
+them with depth and the relief rule in blocks of eight tiles per side. These are unlit, illustrative progress
+snapshots, separate from the verified release. Start the private monitor with
+`python -m v2.bakeoff.obj.progress POD_ID` and open http://127.0.0.1:5304/. Check for changes every 30 seconds.
