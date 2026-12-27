@@ -79,7 +79,7 @@ def mesh(data):
     return name, xyz, uv, faces
 
 
-def sample(root, dest, out, lon, lat, radius):
+def sample(root, dest, out, lon, lat, radius, *, grid=None):
     import moderngl as gl
     import pyproj
     from PIL import Image
@@ -103,7 +103,9 @@ def sample(root, dest, out, lon, lat, radius):
     void main(){col=vec4(texture(tex,t).rgb,height);}""",
     )
     ctx.enable(gl.DEPTH_TEST)
-    side = radius * 8
+    if grid is not None:
+        e, n = grid
+    side = radius * (4 if grid is not None else 8)
     fb = ctx.simple_framebuffer((side, side), components=4, dtype="f4")
     fb.use()
     fb.clear()
@@ -125,8 +127,16 @@ def sample(root, dest, out, lon, lat, radius):
         buf = ctx.buffer(np.c_[V, U][F].astype("f4"))
         vao = ctx.simple_vertex_array(shader, buf, "p", "uv")
         vao.render()
-        objects.append((lo, hi, tex, buf, vao))
+        if grid is not None:
+            vao.release()
+            buf.release()
+            tex.release()
+        else:
+            objects.append((lo, hi, tex, buf, vao))
     img = np.frombuffer(fb.read(components=4, dtype="f4"), "f4").reshape(side, side, 4)
+    if grid is not None:
+        ctx.release()
+        return img
     if np.mean(img[:, :, 3] == 0) > 0.01:
         raise ValueError(f"Incomplete mesh coverage: {np.mean(img[:, :, 3] == 0)} missing")
     np.savez(out / "plan.npz", en=[e, n], rgb=(img[:, :, :3] * 255).astype("u1"), height=img[:, :, 3])

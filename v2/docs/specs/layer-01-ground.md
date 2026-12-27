@@ -83,3 +83,6 @@ needed (layer 5 covers them), but the ground is complete under them so a buildin
   else.
 - Unit test (phase 3): each pattern keeps its class's median within 3% of the class colour and is the
   same on every call (`test_drawn_detail_is_even_and_knows_no_side`). L1.2 and the shadow detector gate the result.
+
+Compute the terrain gradient in strips of 512 rows, including a neighbouring row on both sides where
+available. Interior derivatives must be identical to those on the full grid.

@@ -230,3 +230,6 @@ looks like, nor which way it faces, so each is drawn by its kind, one rule:
   L13.5a every site of the area has its fence.
 - L13.6 (gate) No object of a road work or a dig stands on a way that stays open; L13.6a no vehicle may drive a
   stretch closed for works; L13.6b every end of a closed stretch that meets an open street has its barrier.
+
+For placement, retain only the building and structure top bytes. A positive encoded height and its
+decoded height have identical occupancy. Do not retain a citywide decoded shadow volume for this lookup.

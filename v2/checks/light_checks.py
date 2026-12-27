@@ -60,7 +60,8 @@ def over_and_under(hm, hi, lo, top, bottom=None, least=0.0):
 
 
 def _examples(hm, a, n=4):
-    idx = np.argsort(a, axis=None)[::-1][:n]
+    idx = np.argpartition(a, -min(a.size, n), axis=None)[-n:]
+    idx = idx[np.argsort(a.flat[idx])[::-1]]
     i, j = np.unravel_index(idx, a.shape)
     return [{"e": round(hm.e0 + (jj + 0.5) * hm.step, 2), "n": round(hm.n0 + (ii + 0.5) * hm.step, 2), "m": round(float(a[ii, jj]), 2)}
             for ii, jj in zip(i, j) if a[ii, jj] > 0]
@@ -75,28 +76,49 @@ def check_heightmap(ctx):
     A = unpack_bin((rel / "shadow_a.bin").read_bytes(), shape, np.uint8)
     B = unpack_bin((rel / "shadow_b.bin").read_bytes(), shape, np.uint8)
     U = li["encoding"]
-    hm = HeightMap.decode(A, B, li["e0"], li["n0"], li["step"], li["zbase"], U)
-    if R.building_meshes:
-        m = R.building_meshes[0]
-        hi, lo = face_bounds(hm, m["V"], m["T"])
-        over, _ = over_and_under(hm, hi, lo, hm.b_top)
-        lim = round(U["building_unit_m"] + ROUND_M, 3)
-        rep.at_most("L9.7", f"cells where a building stands more than {lim} m over the highest corner of the faces over it "
-                    f"(of {int((hm.b_top > 0).sum())})", int((over > lim).sum()), 0, _examples(hm, over))
-        rep.info("L9.7a", "the most a building's cell stands over its faces (m; the map rounds up by its unit)", round(float(over.max()), 3))
+    shell = R.building_shell
     meshes = [m for m in (R.structure_meshes or []) + [R.decks] if len(m["T"])]
+    groups = []
+    if shell is not None:
+        groups.append(("building", shell["V"], shell["T"]))
     if meshes:
         V = np.concatenate([m["V"] for m in meshes])
         off = np.cumsum([0] + [len(m["V"]) for m in meshes])[:-1]
         T = np.concatenate([m["T"] + o for m, o in zip(meshes, off)])
-        hi, lo = face_bounds(hm, V, T)
-        over, under = over_and_under(hm, hi, lo, hm.s_top, hm.s_bot, least=0.25)
-        lim = round(U["structure_unit_m"] + ROUND_M, 3)
-        n = int((hm.s_top > 0).sum())
-        rep.at_most("L9.8", f"cells where a structure stands more than {lim} m over the highest corner of the faces over it (of {n})",
-                    int((over > lim).sum()), 0, _examples(hm, over))
-        rep.at_most("L9.9", f"cells where a structure's underside hangs more than {lim} m under the lowest corner of the faces over it (of {n})",
-                    int((under > lim).sum()), 0, _examples(hm, under))
+        groups.append(("structure", V, T))
+    for kind, V, T in groups:
+        lim = round(U[kind + "_unit_m"] + ROUND_M, 3)
+        building = kind == "building"
+        north = (V[T, 1] - li["n0"]) / li["step"]
+        first = np.ceil(north.min(1) - REACH - 0.5)
+        last = np.floor(north.max(1) + REACH - 0.5)
+        n = above = below = 0
+        peak = 0.
+        high, low = [], []
+        for i in range(0, len(A), 512):
+            j = min(len(A), i + 512)
+            hm = HeightMap.decode(A[i:j], B[i:j], li["e0"], li["n0"] + i * li["step"], li["step"], li["zbase"], U)
+            hi, lo = face_bounds(hm, V, T[(first < j) & (last >= i)])
+            top = hm.b_top if building else hm.s_top
+            over, under = over_and_under(hm, hi, lo, top, None if building else hm.s_bot, least=0 if building else 0.25)
+            n += int((top > 0).sum())
+            above += int((over > lim).sum())
+            below += int((under > lim).sum())
+            peak = max(peak, float(over.max()))
+            if over.max() > 0:
+                high.extend(_examples(hm, over))
+            if under.max() > 0:
+                low.extend(_examples(hm, under))
+        high.sort(key=lambda x: -x["m"])
+        low.sort(key=lambda x: -x["m"])
+        rep.at_most("L9.7" if building else "L9.8",
+                    f"cells where a {kind} stands more than {lim} m over the highest corner of the faces over it (of {n})",
+                    above, 0, high[:4])
+        if building:
+            rep.info("L9.7a", "the most a building's cell stands over its faces (m; the map rounds up by its unit)", round(peak, 3))
+        else:
+            rep.at_most("L9.9", f"cells where a structure's underside hangs more than {lim} m under the lowest corner of the faces over it (of {n})",
+                        below, 0, low[:4])
     full = {name: int((a == 255).sum()) for name, a in (("building top", A[..., 2]), ("tree top", A[..., 3]), ("tree underside", B[..., 0]),
                                                          ("structure top", B[..., 1]), ("structure underside", B[..., 2]))}
     rep.at_most("L9.10", "cells whose height sits at the most the map can store (255 units)", sum(full.values()), 0,

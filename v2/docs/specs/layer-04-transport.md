@@ -65,3 +65,6 @@ lossless "drivable" id tile set (edge id per pixel) for the vehicle check.
   length (bars and gaps are equal, so about half). L4.7b (info): the crossings, their metres on a carriageway and
   the share striped.
 - L4.5 (gate) Line score: drawn edges deviate from the projected graph by ≤ 1 px over 95% of their length (brief 6).
+
+L4.1 looks up neighbours only when a centre sample lacks a finite depth. Compute terrain visibility
+for unresolved samples only. Keep the same centre spacing, neighbours and depth thresholds.

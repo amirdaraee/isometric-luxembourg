@@ -201,14 +201,14 @@ def torch_route(graph, area, spec, ground):
 
 
 def height_map(folder):
-    """The released shadow height map of a layer_light folder."""
+    """Only the two occupied-height channels needed by standing(), in encoded units."""
     from v2.layers.common import unpack_bin
-    from v2.layers.light import HeightMap
+    from types import SimpleNamespace
     li = json.loads((folder / "light.json").read_text())
     shape = (li["height"], li["width"], 4)
-    A = unpack_bin((folder / "shadow_a.bin").read_bytes(), shape, np.uint8)
-    B = unpack_bin((folder / "shadow_b.bin").read_bytes(), shape, np.uint8)
-    return HeightMap.decode(A, B, li["e0"], li["n0"], li["step"], li["zbase"], li["encoding"])
+    buildings = unpack_bin((folder / "shadow_a.bin").read_bytes(), shape, np.uint8)[..., 2].copy()
+    structures = unpack_bin((folder / "shadow_b.bin").read_bytes(), shape, np.uint8)[..., 1].copy()
+    return SimpleNamespace(b_top=buildings, s_top=structures, shape=shape[:2], e0=li["e0"], n0=li["n0"], step=li["step"])
 
 
 def build(ctx):

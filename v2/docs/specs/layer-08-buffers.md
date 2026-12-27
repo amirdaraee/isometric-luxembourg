@@ -22,3 +22,11 @@ layer's own depth must equal this buffer where that layer is the nearest surface
 - L8.2 (gate) Normals are unit length (±1%) and face the camera.
 - L8.3 (gate) Every id in the id tiles exists in the scene, and every scene object in view has ≥ 1 id pixel.
 - L8.4 (gate) Seams: depth continuous across tile borders where the surface is.
+
+For L8.4 measure a step in both directions across a border and at the same control lines. All three
+depths for a comparison must be finite and have the same object and class. A transition from trim to
+glass is not a slope on glass. Keep the 3 times local slope plus 5 cm test and the 1.5 rate ratio.
+
+Compute file deltas in unsigned bytes, with subtraction wrapping modulo 256. For large Linux runs,
+split the checks into ordered batches. Each border belongs to the batch of its first tile. Look up
+its neighbour in the full index even when the neighbour belongs to another batch.

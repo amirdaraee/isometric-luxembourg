@@ -27,8 +27,13 @@ class HeightField:
     def __init__(self, z, e0, n0, step):
         self.z = np.asarray(z, np.float32)
         self.e0, self.n0, self.step = float(e0), float(n0), float(step)
-        gy, gx = np.gradient(self.z.astype(np.float64), self.step)
-        self.gx, self.gy = gx.astype(np.float32), gy.astype(np.float32)
+        self.gx, self.gy = np.empty_like(self.z), np.empty_like(self.z)
+        for start in range(0, len(self.z), 512):
+            end = min(start + 512, len(self.z))
+            first = max(0, start - 1)
+            gy, gx = np.gradient(self.z[first:end+1].astype(np.float64), self.step)
+            self.gx[start:end] = gx[start-first:end-first]
+            self.gy[start:end] = gy[start-first:end-first]
 
     def ij(self, e, n):
         return (np.asarray(n) - self.n0) / self.step - 0.5, (np.asarray(e) - self.e0) / self.step - 0.5

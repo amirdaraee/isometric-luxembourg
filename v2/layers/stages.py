@@ -136,13 +136,16 @@ def shadow_pages(folder, A, B, side=512):
 
 
 def layer_light(ctx):
-    from v2.layers.light import build_heightmap
+    from v2.layers.light import build_heightmap, encode_bands
     from v2.layers.render import Renderer
     sc = Scene(ctx.dep("scene"))
     g, t = _osm(ctx)
     R = Renderer(sc, g, t)
-    hm = build_heightmap(R)
-    A, B = hm.encode()
+    if sc.area == "commune":
+        hm, A, B = encode_bands(R, ctx.out)
+    else:
+        hm = build_heightmap(R)
+        A, B = hm.encode()
     (ctx.out / "shadow_a.bin").write_bytes(pack_bin(A))
     (ctx.out / "shadow_b.bin").write_bytes(pack_bin(B))
     np.save(ctx.out / "building_id.npy", hm.b_id.astype(np.int32))

@@ -134,3 +134,8 @@ on top; a crown under 1.2 m radius stays one shape.
 - L7.3 (gate) Flat-share: no photo texture in crowns (the London check: share of near-flat 8×8 blocks within bounds).
 - L7.4 (gate) Seams, layer-off and no-cars checks.
 - Data checks TE1–TE4 (checks.md) gate the tree data.
+
+## City rendering
+Query projected tree bounds before building trunks and winter branches. Draw only the selected crowns in
+the original order, restoring global tuft and tree numbers before calculating colour and IDs. Tile edges
+must preserve the same grain, normals, depth and object IDs. Keep shadow geometry independent of the tile.

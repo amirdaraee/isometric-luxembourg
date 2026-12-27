@@ -1218,10 +1218,14 @@ class Renderer:
         return out
 
     @cached_property
+    def building_shell(self):
+        return None if "buildings" in self.omit else G.buildings_mesh(self.scene)
+
+    @cached_property
     def building_meshes(self):
         if "buildings" in self.omit:
             return []
-        b = G.buildings_mesh(self.scene)
+        b = self.building_shell
         if self.art == "a":
             o = self.art_a.openings_mesh()
         else:
@@ -1232,7 +1236,7 @@ class Renderer:
     @cached_property
     def art_a(self):
         from v2.layers.art_a import ArtA
-        return ArtA(self.scene, G.buildings_mesh(self.scene))
+        return ArtA(self.scene, self.building_shell)
 
     def _shade_buildings_a(self, mi, ti, P, nrm, base, px, py, cls, obj):
         A = self.art_a
@@ -1422,18 +1426,31 @@ class Renderer:
         owner, kind = np.arange(len(e)), np.zeros(len(e), np.int64)
         group, sky = owner * 1024, np.ones(len(e))
         r0, b0 = r.copy(), b.copy()
-        if self.art != "plain":
-            C, r, b, owner, kind, group, sky = crown_lobes(C, r, b, typ, tree_forms.form_of(sp), tree_keys(T))
-        # a conifer keeps its needles (the survey's type 2); every other tree is bare when the trees are
-        leafless = (typ != 2) & bool(bare) & (self.art != "plain")
-        if bare:
-            keep = ~leafless[owner]
-            C, r, b, owner, kind, group, sky = (a[keep] for a in (C, r, b, owner, kind, group, sky))
-        # trunks: thin boxes from the ground to the crown's centre, in the species' bark; a leafless tree: its limbs
-        from v2.layers import bare as bare_
         keys = tree_keys(T)
+        leafless = (typ != 2) & bool(bare) & (self.art != "plain")
+        if self.art != "plain":
+            live = np.flatnonzero(~leafless)
+            C, r, b, owner, kind, group, sky = crown_lobes(
+                C[live], r[live], b[live], typ[live], tree_forms.form_of(sp[live]), keys[live])
+            owner = live[owner]
+            group = owner * 1024 + group % 1024
+        # A conservative screen box includes the crown, branch tips, flared roots and a sloping foot.
+        x, y, _ = project(e, n, base + h / 2)
+        dx = ((2 if bare else 1) * r0 + 0.06 * h + 2) / cam()["mpp"]
+        dy = dx + (h * 0.5 + 3) / cam()["mpp"]
+        index = STRtree(shapely.box(x - dx, y - dy, x + dx, y + dy))
+        order = np.argsort(owner, kind="stable").astype(np.int32)
+        starts = np.searchsorted(owner, np.arange(len(e) + 1), sorter=order)
+        return {"C": C, "r": r, "b": b, "type": typ, "species": sp, "tree": owner, "kind": kind, "group": group,
+                "sky": sky, "key": keys, "index": index, "order": order, "starts": starts,
+                "wood": (e, n, base, cz, leafless, h, r0, b0, sp, keys)}
+
+    def _trunks(self, wood, indices):
+        from v2.layers import bare as bare_
+        e, n, base, cz, leafless, h, r0, b0, sp, keys = wood
+        F = tree_forms.table()
         M = G.Mesh()
-        for i in range(len(e)):
+        for i in indices:
             if cz[i] - base[i] < 0.5:
                 continue
             w = F["trunk_w"][sp[i]] if self.art != "plain" else 0.35
@@ -1450,8 +1467,7 @@ class Renderer:
                 (fv, ft), (ev, et) = bare_.foot(e[i], n[i], base[i], w * (bare_.TRUNK if leafless[i] else 1.0), self.hf.sample)
                 M.add(fv, ft, CLASS["trunk"], i, bark)
                 M.add(ev, et, CLASS["trunk"], i, "trees.earth")
-        return {"C": C, "r": r, "b": b, "type": typ, "species": sp, "tree": owner, "kind": kind, "group": group,
-                "sky": sky, "trunks": M.done(), "key": tree_keys(T)}
+        return M.done()
 
     def trees_bare(self, tile) -> LayerTile:
         """Layer 7 from mid November to the end of March (layer-07-trees.md, "Bare trees")."""
@@ -1469,12 +1485,25 @@ class Renderer:
         if g is None:
             return out
         H = W = tile.size
-        tr = self._mesh_layer(tile, [g["trunks"]], outline=False)
+        bounds = box(tile.px0, tile.py0, tile.px0 + tile.size, tile.py0 + tile.size)
+        indices = np.sort(g["index"].query(bounds))
+        if not len(indices):
+            return out
+        trunks = self._trunks(g["wood"], indices)
+        tr = self._mesh_layer(tile, [trunks], outline=False)
+        self.__dict__.get("_mesh_index", {}).pop(id(trunks), None)
         zb = tr.depth.copy()
         ib = np.full((H, W), -1, np.int64)
         nb = tr.normal.copy()
-        raster_ellipsoids(g["C"], g["r"], g["b"], tile, zb, ib, nb)
+        # Restore global order for ties and global tuft IDs for colour across tile boundaries.
+        ptr = g["starts"]
+        subset = np.sort(np.concatenate([g["order"][ptr[i]:ptr[i + 1]] for i in indices]))
+        raster_ellipsoids(g["C"][subset], g["r"][subset], g["b"][subset], tile, zb, ib, nb)
         crown = ib >= 0
+        ib[crown] = subset[ib[crown]]
+        if not len(g["tree"]):
+            tr.k = np.where(np.isfinite(zb), 8, 0).astype(np.uint8)
+            return tr
         lobe = ib.copy()                               # the crown shape (a lobe of a tree) seen at each pixel
         ib = np.where(crown, g["tree"][np.maximum(ib, 0)], -1)      # ... and its tree
         rgb = tr.rgb.astype(float)
@@ -1514,7 +1543,7 @@ class Renderer:
                 col = ArtA.crown_rgb(light[typ], dark[typ], np.column_stack([wx, wy, wz]), nb[crown][:, 2], ib[crown],
                                      g["group"][lobe[crown]], g["kind"][lobe[crown]], X, Y, g["r"][lobe[crown]],
                                      tuft_id=lobe[crown], sky=g["sky"][lobe[crown]],
-                                     tall=(g["b"] / g["r"])[lobe[crown]])
+                                     tall=g["b"][lobe[crown]] / g["r"][lobe[crown]])
             rgb[crown] = col
             # outlines (the nearer shape's edge): heavy ink where foliage meets anything else, nearly as heavy
             # where two clumps meet, of one tree or of two (so a wood is one mass of clumps, not a row of crowns),

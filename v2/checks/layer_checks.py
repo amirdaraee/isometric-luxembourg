@@ -15,6 +15,7 @@ P-1   no colour literal in the layer code: every colour from the palette
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 import math
 import re
 from pathlib import Path
@@ -45,8 +46,15 @@ def unproject_map(px, py, depth):
     return unproject(np.asarray(px, float) * LINE, np.asarray(py, float) * LINE, depth)
 
 
+@lru_cache(maxsize=2)
+def _release_index(path, inode, modified, size):
+    return json.loads(path.read_text())
+
+
 def release_tiles(rel: Path, layer: str, z: int = 0):
-    idx = json.loads((rel / "index.json").read_text())
+    path = rel / "index.json"
+    stat = path.stat()
+    idx = _release_index(path.resolve(), stat.st_ino, stat.st_mtime_ns, stat.st_size)
     return idx["layers"][layer]["tiles"].get(str(z), {})
 
 
@@ -90,14 +98,39 @@ class TileCache:
         return out
 
 
-def check_layers(ctx):
-    P = ctx.params["g1"]
-    rel = ctx.dep("release")
-    sc = Scene(ctx.dep("scene"))
-    R = Renderer(sc, ctx.dep("fetch_osm_ground") / "ground.json", ctx.dep("fetch_osm_transport") / "transport.json")
-    rep = Report("layers")
-    names = sorted(release_tiles(rel, "buffers"))
-    # ------------------------------------------------------------------ L1.1, L1.2, L2.1, L8.1, L8.2, L8.3
+
+_batch = None
+
+
+def _apply_batch(names):
+    return _batch(names)
+
+
+def by_tile(ctx, names, fn):
+    """Fork after warming shared terrain. Return small reductions in the original tile order."""
+    import gc
+    import multiprocessing
+    import sys
+    from concurrent.futures import ProcessPoolExecutor
+    global _batch
+    count = min(12, getattr(ctx, "workers", 1))
+    if count <= 1 or len(names) < 128 or sys.platform != "linux":
+        yield fn(names)
+        return
+    if _batch is not None:
+        raise RuntimeError("Nested tile checks")
+    _batch = fn
+    gc.collect()
+    gc.freeze()
+    try:
+        with ProcessPoolExecutor(count, mp_context=multiprocessing.get_context("fork")) as pool:
+            yield from pool.map(_apply_batch, (names[i:i+64] for i in range(0, len(names), 64)))
+    finally:
+        _batch = None
+        gc.unfreeze()
+
+
+def _pixel_counts(names, R, rel, sc, P):
     missing_cls, area_px = 0, 0
     miss_ex = []
     slope_lum = {}
@@ -151,7 +184,7 @@ def check_layers(ctx):
             continue
         which = b["k"]
         for li, L in enumerate(COLOUR_LAYERS):
-            lt = load(rel, L, name)
+            lt = g if L == "ground" else r if L == "relief" else load(rel, L, name)
             if lt is None:
                 continue
             m = (which == li + 1) & np.isfinite(lt["depth"])
@@ -178,6 +211,33 @@ def check_layers(ctx):
         if bad_ids.any() and len(id_ex) < 8:
             id_ex.append({"tile": name, "ids": [int(x) for x in ids[bad_ids][:3]]})
         seen_b.update(obj[np.isin(cls, [CLASS[c] for c in BUILDING_CLASSES])].tolist())
+    return ((missing_cls, area_px, flat_bad, flat_n, align_bad, align_n, nrm_bad, nrm_n, id_bad),
+            (miss_ex, flat_ex, align_ex, id_ex), slope_lum, seen_b)
+
+
+def check_layers(ctx):
+    P = ctx.params["g1"]
+    rel = ctx.dep("release")
+    sc = Scene(ctx.dep("scene"))
+    R = Renderer(sc, ctx.dep("fetch_osm_ground") / "ground.json", ctx.dep("fetch_osm_transport") / "transport.json")
+    rep = Report("layers")
+    names = sorted(release_tiles(rel, "buffers"))
+    # ------------------------------------------------------------------ L1.1, L1.2, L2.1, L8.1, L8.2, L8.3
+    totals = [0] * 9
+    miss_ex, flat_ex, align_ex, id_ex = [], [], [], []
+    slope_lum, seen_b = {}, set()
+    if names:
+        # Force scene-wide arrays into the parent before workers take their copy-on-write views.
+        R.hf, sc.buildings, sc.graph, sc.trees, sc.z_range
+    for counts, examples, slopes, buildings in by_tile(ctx, names, lambda batch: _pixel_counts(batch, R, rel, sc, P)):
+        totals = [a + b for a, b in zip(totals, counts)]
+        for target, subset in zip((miss_ex, flat_ex, align_ex, id_ex), examples):
+            target.extend(subset[:8-len(target)])
+        for k, values in slopes.items():
+            previous = slope_lum.setdefault(k, [0.0, 0, 0.0, 0])
+            slope_lum[k] = [a + b for a, b in zip(previous, values)]
+        seen_b.update(buildings)
+    missing_cls, area_px, flat_bad, flat_n, align_bad, align_n, nrm_bad, nrm_n, id_bad = totals
     rep.at_most("L1.1", "ground pixels of the area without a class (of %d)" % area_px, missing_cls, 0, miss_ex)
     worst, wex = 0.0, []
     for k, (sn, nn_, ss, ns) in sorted(slope_lum.items()):
@@ -192,11 +252,11 @@ def check_layers(ctx):
     rep.at_most("L8.1", f"pixels where a layer's depth differs from layer 8's by > {P['align_cm']} cm (of {align_n})", align_bad, 0, align_ex)
     rep.at_most("L8.2", f"normals not unit or facing away from the camera (of {nrm_n})", nrm_bad, 0)
     rep.at_most("L8.3", "ids not in the scene", id_bad, 0, id_ex)
-    rep.info("L8.3b", "buildings with at least one pixel in layer 8", f"{len(seen_b)} of {nb}")
+    rep.info("L8.3b", "buildings with at least one pixel in layer 8", f"{len(seen_b)} of {len(sc.buildings)}")
     # ------------------------------------------------------------------ L2.2 walls
     _l22(rep, R, rel, P)
     # ------------------------------------------------------------------ L3.1 water
-    _l31(rep, R, rel, P)
+    _l31(rep, R, rel, P, ctx)
     # ------------------------------------------------------------------ L4.1, L4.3
     _l41(rep, R, rel, P)
     _l47(rep, R, rel)
@@ -277,7 +337,7 @@ def _l22(rep, R, rel, P):
                 f"{P['wall_drawn_share']:.0%} of their visible length (of {total})", bad, 0, ex)
 
 
-def _l31(rep, R, rel, P):
+def _l31(rep, R, rel, P, ctx):
     water = release_tiles(rel, "water")
     tol = P["water_px_tol"] * 0.125 * 2.5          # 1 px of screen is up to ~0.3 m of plan on the ground
     polys = R.water_drawn                       # a river's water is its area drawn in by its stone edge (rule 4)
@@ -287,25 +347,32 @@ def _l31(rep, R, rel, P):
     from shapely.ops import unary_union
     W = unary_union(polys).intersection(R.scene.polygon)
     inner, outer = W.buffer(-tol), W.buffer(tol)
-    bad_in, bad_out, n = 0, 0, 0
-    names = set(water) | {nm for nm in release_tiles(rel, "buffers")}
-    for name in sorted(names):
-        tx, ty = (int(v) for v in name.split("_"))
-        t = R.terrain(Tile(tx, ty, apron=0))
-        m = t["inarea"]
-        if not m.any():
-            continue
-        e, nn = t["e"][m], t["n"][m]
-        must = shapely.contains_xy(inner, e, nn)
-        may = shapely.contains_xy(outer, e, nn)
-        if not may.any():
-            continue
-        wt = load(rel, "water", name)
-        isw = np.zeros(m.shape, bool) if wt is None else (wt["k"] > 0) & np.isfinite(wt["depth"])
-        isw = isw[m]
-        bad_in += int((must & ~isw).sum())
-        bad_out += int((isw & ~may).sum())
-        n += int(must.sum())
+    shapely.prepare(inner)
+    shapely.prepare(outer)
+    names = sorted(set(water) | set(release_tiles(rel, "buffers")))
+
+    def water_counts(batch):
+        bad_in, bad_out, n = 0, 0, 0
+        for name in batch:
+            tx, ty = (int(v) for v in name.split("_"))
+            t = R.terrain(Tile(tx, ty, apron=0))
+            m = t["inarea"]
+            if not m.any():
+                continue
+            e, nn = t["e"][m], t["n"][m]
+            must = shapely.contains_xy(inner, e, nn)
+            may = shapely.contains_xy(outer, e, nn)
+            if not may.any():
+                continue
+            wt = load(rel, "water", name)
+            isw = np.zeros(m.shape, bool) if wt is None else (wt["k"] > 0) & np.isfinite(wt["depth"])
+            isw = isw[m]
+            bad_in += int((must & ~isw).sum())
+            bad_out += int((isw & ~may).sum())
+            n += int(must.sum())
+        return bad_in, bad_out, n
+
+    bad_in, bad_out, n = map(sum, zip(*by_tile(ctx, names, water_counts)))
     rep.at_most("L3.1", f"OSM water pixels not drawn as water, and water pixels outside OSM water (+- {P['water_px_tol']} px; "
                 f"{n} water pixels)", bad_in + bad_out, 0, [{"missing": bad_in, "outside": bad_out}])
 
@@ -516,6 +583,8 @@ def _l41(rep, R, rel, P):
     step = P["centreline_step_m"]
     n_in, n_hidden, bad, ex, n_edge = 0, 0, 0, [], 0
     tunnel_px = 0
+    interior = sc.polygon.buffer(-0.5)
+    shapely.prepare(interior)
     for i, e in enumerate(sc.graph["edges"]):
         if e["mode"] not in ("road", "rail", "tram") or e["structure"] in ("tunnel", "indoor"):
             continue
@@ -526,7 +595,7 @@ def _l41(rep, R, rel, P):
             continue
         s = np.arange(step / 2, s0[-1], step)
         ee, nn = np.interp(s, s0, en[:, 0]), np.interp(s, s0, en[:, 1])
-        ok = shapely.contains_xy(sc.polygon.buffer(-0.5), ee, nn)
+        ok = shapely.contains_xy(interior, ee, nn)
         if not ok.any():
             continue
         ee, nn, s = ee[ok], nn[ok], s[ok]
@@ -536,21 +605,25 @@ def _l41(rep, R, rel, P):
         z = np.where(deck, np.interp(s, s0, z0), R.hf.sample(ee, nn))
         px, py, d = project(ee, nn, z)
         tdep = tr.lookup(px, py, "depth")
-        near = [tr.lookup(px + dx, py + dy, "depth") for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
-        tx_, ty_ = (px // TILE).astype(int), (py // TILE).astype(int)
-        gdep = np.full(len(px), np.inf)
-        for key in set(zip(tx_.tolist(), ty_.tolist())):
-            mm = (tx_ == key[0]) & (ty_ == key[1])
-            T = R.terrain(Tile(key[0], key[1], apron=0))          # the terrain seen (also outside the area)
-            gdep[mm] = T["depth"][(py[mm] - key[1] * TILE).astype(int), (px[mm] - key[0] * TILE).astype(int)]
+        missing = np.flatnonzero(~np.isfinite(np.asarray(tdep, float)))
+        if not len(missing):
+            n_in += len(ee)
+            continue
+        close = np.zeros(len(ee), bool)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                nearby = np.asarray(tr.lookup(px[missing] + dx, py[missing] + dy, "depth"), float)
+                close[missing] |= np.isfinite(nearby) & (np.abs(nearby - d[missing]) < 2.0)
         for k in range(len(ee)):
             drawn = tdep[k] is not None and np.isfinite(tdep[k])
-            if not drawn and any(v[k] is not None and np.isfinite(v[k]) and abs(v[k] - d[k]) < 2.0 for v in near):
+            if not drawn and close[k]:
                 n_edge += 1                       # on the surface's edge: the pixel next to it is drawn
                 drawn = True
             if not drawn:
                 # a drape is drawn where its terrain is seen: behind a hill it is not in view at all
-                g = gdep[k]
+                tx, ty = int(px[k] // TILE), int(py[k] // TILE)
+                terrain = R.terrain(Tile(tx, ty, apron=0))
+                g = terrain["depth"][int(py[k] - ty * TILE), int(px[k] - tx * TILE)]
                 if not deck[k] and np.isfinite(g) and g < d[k] - 0.5:
                     n_hidden += 1
                     continue

@@ -694,3 +694,30 @@ def test_steps_mesh_climbs_from_the_ground_to_the_doors():
     assert np.isclose(V[:, 2].max(), 302.0) and np.isclose(V[:, 1].max(), 1.2) and V[:, 1].min() > -1e-6
     assert np.isclose(V[:, 0].min(), 3.0) and np.isclose(V[:, 0].max(), 7.0)
     assert np.allclose(sorted({round(z, 3) for z in V[:, 2] if z > 301}), [301.4, 301.6, 301.8, 302.0])      # the lowest step is one rise up
+
+
+def test_shadow_bands_match_one_grid_at_roofs_trees_and_structures(tmp_path):
+    import shapely
+    from types import SimpleNamespace
+    from v2.layers.light import build_heightmap, encode_bands
+    mesh = dict(V=np.array([[5., 3., 260.], [22., 3., 260.], [5., 27., 362.]]),
+                T=np.array([[0, 1, 2]]), obj=np.array([9]))
+    trees = dict(C=np.array([[7., 13., 262.]]), r=np.array([4.3]), b=np.array([3.5]))
+    R = SimpleNamespace(scene=SimpleNamespace(polygon=shapely.box(0, 0, 40, 40), z_range=(250., 360.)),
+                        hf=SimpleNamespace(sample=lambda E, N: 250. + E * .06 + N * .07),
+                        tree_geo=trees, building_shell=mesh, structure_meshes=[], decks=mesh)
+    full = build_heightmap(R)
+    part, A, B = encode_bands(R, tmp_path, rows=61)
+    assert full.encoding() == part.encoding()
+    assert np.array_equal(full.b_id, part.b_id)
+    for got, want in zip((A, B), full.encode()):
+        np.testing.assert_array_equal(got, want)
+
+
+def test_banded_ground_gradient_at_last_single_row():
+    from v2.layers.raster import HeightField
+    z = np.random.default_rng(42).normal(size=(1025, 23)).astype("f4")
+    hf = HeightField(z, 0, 0, 0.5)
+    y, x = np.gradient(z.astype(float), 0.5)
+    np.testing.assert_array_equal(hf.gx, x.astype("f4"))
+    np.testing.assert_array_equal(hf.gy, y.astype("f4"))

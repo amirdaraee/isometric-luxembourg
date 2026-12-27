@@ -162,3 +162,9 @@ fixed. Load up to four pages per axis around the camera, with 240 m on either si
 the pair and coarse tops together when all pages arrive, discard stale requests and invalidate kept shadows.
 A city view uses at most 32 MiB for the two RGBA textures and 2 MiB for coarse tops. Distant views approximate
 thin casters. Test fine and overview shadows on real data before publication.
+
+## Whole-city working memory
+Render large height maps in horizontal strips with one extra row on both sides for ground levelling.
+Calculate units from maxima across the complete map before encoding any strip. Reassemble the same two
+RGBA arrays and the same building IDs in row order. The shell mesh is shared with the artist. Openings
+are absent from the shadow geometry. Check height bounds by strips with the original limits.

@@ -250,7 +250,7 @@ def pack_bin(a: np.ndarray) -> bytes:
     raw = a.view(np.uint8).reshape(H, -1)
     bpp = a.dtype.itemsize * (a.shape[2] if a.ndim == 3 else 1)
     d = raw.copy()
-    d[:, bpp:] = (raw[:, bpp:].astype(np.int16) - raw[:, :-bpp].astype(np.int16)).astype(np.uint8)
+    np.subtract(raw[:, bpp:], raw[:, :-bpp], out=d[:, bpp:])  # byte deltas wrap modulo 256
     return zlib.compress(d.tobytes(), 6)
 
 

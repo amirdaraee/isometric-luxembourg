@@ -54,3 +54,47 @@ street furniture, events, labels and tree placement may reflect the earlier buil
 does not reconstruct entrances or shop fronts. Before scaling, split neighbouring houses, test seams across
 overlapping neighbourhoods, validate openings and rerun the dependent layers and all gates. Never load the
 whole commune as one sample.
+
+## Private city front view
+Use a 512 m LUREF grid and a 32 m overlap on every side. Stream one material at a time for the plan,
+freeing its graphics resources after drawing. Keep a separate missing-data mask and check coverage inside
+the commune. Commit each block with an atomic rename. Start near the square. No state buildings as fallback.
+
+For the city use two samples per metre. Align heights with bare earth, join the core masks across sections
+before fitting roofs and split connected terraces by a watershed of local roof peaks and distance to edges.
+Reject very small slivers. Estimate eaves and ridges from height percentiles. Use the existing palette for
+roof and wall samples, measuring walls between the ground and roof at their rolled edges. Select the longest
+well-sampled wall per lot. Use the existing illustrated opening layout, with an estimated entrance on long
+fronts. This does not claim surveyed windows. Reuse the non-building scene, including its legacy masks.
+Exclude state building meshes, front captures, surveyed paint, cutaways and their identifiers.
+
+The private preview uses the normal drawing stages and checks of heights, layers and seams. Full publication
+gates, including source-specific scene checks, remain separate. This cannot promote a release to the live map.
+The source remains private. The laptop needs rasterio, scikit-image and boto3 in addition to the v2 requirements.
+
+```sh
+d=data/v2/obj-review
+pipeline/.venv/bin/python -m v2.bakeoff.obj.city "$MODEL" "$d/plans"
+.venv/bin/python -m v2.bakeoff.obj.footprints "$d" commune
+.venv/bin/python -m v2.bakeoff.obj.houses "$d" commune "$d/commune-front"
+.venv/bin/python -m v2.bakeoff.obj.pack "$d/commune.tar" commune "$d/commune-front"
+.venv/bin/python -m v2.bakeoff.obj.pack "$d/main-code.tgz"
+```
+
+The two pack commands upload and verify private objects. Run only with the intended bucket configured.
+For an approved disposable worker use the provider's absolute stop time, terminate on exit and an earlier
+PID 1 timeout covering installation, rendering and delivery. Keep account credentials off the worker.
+Bootstrap checks both input hashes and starts without an SSH session. Each completed tile layer gets
+a SHA-256 verified checkpoint. For an interrupted worker, start a fresh approved machine with the same
+two keys, detail and heading. RESUME_POD and RESUME_LAYER select the last checkpoint (e.g. buildings).
+The worker restores finished tile layers, regenerates metadata and runs the checks again. Partial layers
+on a lost disk must be redrawn. A pending manifest is diagnostic only. Only complete.json is deliverable.
+
+```sh
+.venv/bin/python -m v2.bakeoff.obj.view POD_ID
+.venv/bin/python -m v2.bakeoff.obj.view POD_ID --download NEW_DIRECTORY
+```
+
+The first command needs the viewer dependencies installed and serves on 127.0.0.1 port 5300. It loads a
+compressed offset directory once, then requests individual byte ranges. Only the local process authenticates.
+The second command verifies every archive part before extraction. It resumes on a subsequent invocation.

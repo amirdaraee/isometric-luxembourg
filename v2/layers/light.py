@@ -145,9 +145,12 @@ def _plan_cover(hm, V, T, bottom=False, block=256):
             if not len(sel):
                 continue
             bh, bw = (i1 - i0) * SUB, (j1 - j0) * SUB
-            Q = P - np.array([j0 * SUB, i0 * SUB])
+            # Shift only vertices referenced in this block.
+            verts, local = np.unique(T[sel].ravel(), return_inverse=True)
+            local = local.reshape(-1, 3)
+            Q = P[verts] - np.array([j0 * SUB, i0 * SUB])
             zb = np.full((bh, bw), np.inf); tb = np.full((bh, bw), -1, np.int64)
-            raster_tris(Q, -V[:, 2], T[sel], bw, bh, zb, tb)
+            raster_tris(Q, -V[verts, 2], local, bw, bh, zb, tb)
             ok = np.isfinite(zb)
             if not ok.any():
                 continue
@@ -161,7 +164,7 @@ def _plan_cover(hm, V, T, bottom=False, block=256):
             tri[i0:i1, j0:j1] = np.where(n > 0, sel[np.take_along_axis(cells(np.maximum(tb, 0)), best[..., None], -1)[..., 0]], -1)
             if bottom:
                 zu = np.full((bh, bw), np.inf); tu = np.full((bh, bw), -1, np.int64)
-                raster_tris(Q, V[:, 2], T[sel], bw, bh, zu, tu)
+                raster_tris(Q, V[verts, 2], local, bw, bh, zu, tu)
                 oku = cells(np.isfinite(zu))
                 nu = oku.sum(-1)
                 zbot[i0:i1, j0:j1] = np.where(nu > 0, cells(np.where(np.isfinite(zu), zu, 0.0)).sum(-1) / np.maximum(nu, 1), np.nan)
@@ -196,7 +199,7 @@ def cast_tris(mesh):
     return T[np.asarray(mesh["cls"]) != G.CLASS["parapet"]]
 
 
-def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures")) -> HeightMap:
+def grid_spec(R):
     """The shadow height map of a scene, from the renderer's geometry (R: render.Renderer)."""
     sc = R.scene
     Hc = LIGHT["heightmap"]
@@ -206,12 +209,18 @@ def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures")) 
     w = int(math.ceil((x1 - x0) / step))
     h = int(math.ceil((y1 - y0) / step))
     zmin, _ = sc.z_range
-    hm = HeightMap(x0, y0, step, (h, w), math.floor(zmin) - 5)
+    return x0, y0, step, (h, w), math.floor(zmin) - 5
+
+
+def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures"), grid=None) -> HeightMap:
+    hm = HeightMap(*(grid or grid_spec(R)))
+    step = hm.step
+    h, w = hm.shape
     ee, nn = hm.grid_en()
     E, N = np.meshgrid(ee, nn)
     hm.terrain = R.hf.sample(E, N)
-    if "buildings" in sources and R.building_meshes:
-        B = R.building_meshes[0]
+    if "buildings" in sources and R.building_shell is not None:
+        B = R.building_shell
         cov, z, tb, _ = _plan_cover(hm, B["V"], B["T"])
         ok = np.isfinite(z)
         hm.terrain = level_at_walls(hm.terrain, z)
@@ -229,7 +238,8 @@ def build_heightmap(R, sources=("terrain", "buildings", "trees", "structures")) 
         rim = np.full(hm.shape, np.inf)                 # the least "thickness below nothing" of the rims over a cell
         rim_top = np.zeros(hm.shape); rim_bot = np.zeros(hm.shape)
         pad = RING_CELLS * step
-        for i in range(len(C)):
+        selected = (C[:, 1]+r+pad >= hm.n0) & (C[:, 1]-r-pad <= hm.n0+h*step)
+        for i in np.flatnonzero(selected):
             j0 = int((C[i, 0] - r[i] - pad - hm.e0) / step); j1 = int((C[i, 0] + r[i] + pad - hm.e0) / step) + 1
             i0 = int((C[i, 1] - r[i] - pad - hm.n0) / step); i1 = int((C[i, 1] + r[i] + pad - hm.n0) / step) + 1
             j0, i0 = max(j0, 0), max(i0, 0)
@@ -418,3 +428,40 @@ def shadow_ref(hm: HeightMap, e, n, z, az_deg, el_deg, sources=("terrain", "buil
 def lambert(normal, sunv):
     w = LIGHT["sun"]["wrap"]
     return np.clip((normal @ sunv + w) / (1 + w), 0, 1)
+
+
+def encode_bands(R, folder, rows=512):
+    """Two passes over temporary strips so every page uses the same units (layer-09-light.md)."""
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    x, y, step, (h, w), base = grid_spec(R)
+    if h <= rows:
+        hm = build_heightmap(R)
+        return hm, *hm.encode()
+    fields = ("terrain", "b_top", "b_cov", "s_top", "s_bot", "s_cov", "t_top", "t_bot")
+    units = {key: 0. for key in UNITS}
+    ids = np.empty((h, w), dtype=np.int32)
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        for i in range(0, h, rows):
+            end = min(i + rows, h)
+            low, high = max(i - 1, 0), min(h, end + 1)
+            hm = build_heightmap(R, grid=(x, y + step * low, step, (high - low, w), base))
+            keep = slice(i - low, end - low)
+            for key in UNITS:
+                units[key] = max(units[key], hm.units[key])
+            ids[i:end] = hm.b_id[keep]
+            np.savez(Path(temp) / f"{i}.npz", **{k: getattr(hm, k)[keep] for k in fields})
+            del hm
+        A = np.empty((h, w, 4), dtype=np.uint8)
+        B = np.empty_like(A)
+        for i in range(0, h, rows):
+            end = min(i + rows, h)
+            hm = HeightMap(x, y + step * i, step, (end - i, w), base, units)
+            with np.load(Path(temp) / f"{i}.npz") as f:
+                for k in fields:
+                    setattr(hm, k, f[k])
+            A[i:end], B[i:end] = hm.encode()
+    meta = SimpleNamespace(e0=x, n0=y, step=step, shape=(h, w), zbase=base,
+                           b_id=ids, encoding=lambda: {**LIGHT["heightmap"], **units})
+    return meta, A, B

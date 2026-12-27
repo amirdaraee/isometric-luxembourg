@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from functools import lru_cache
 import math
 import os
 import shutil
@@ -326,15 +327,15 @@ def _jumps(lab, valid, pos, axis, CH=64, NEAR=0, FAR=4):
     return out
 
 
-def seams_of(get, names, P, at=TILE):
+def seams_of(get, names, P, at=TILE, batch=None):
     """v1's rule: a border chunk is a seam when its jump is clearly larger than the jumps on parallel lines inside
     the tiles (or simply large), over a run of >= 3 chunks whose colour shift points the same way. v1 compared
     56 px strips 80 and 160 px away, for painted cells blended over 24 px; code tiles have no blend, so the strips
     here are the 4 px either side of a line and the parallel lines 8 and 16 px inside each tile (the same rule at
     the tiles' own scale: a content edge crossing the border changes the lines next to it as much)."""
     bad, total, ex = 0, 0, []
-    have = set(names)
-    for name in sorted(names):
+    have = names if isinstance(names, dict) else set(names)
+    for name in sorted(names) if batch is None else batch:
         tx, ty = (int(v) for v in name.split("_"))
         for dx, dy, axis in ((1, 0, 1), (0, 1, 0)):
             other = f"{tx + dx}_{ty + dy}"
@@ -343,11 +344,19 @@ def seams_of(get, names, P, at=TILE):
             a, b = get(name), get(other)
             if a is None or b is None:
                 continue
-            rgb = np.concatenate([a[0], b[0]], axis=1 if axis == 1 else 0)
-            val = np.concatenate([a[1], b[1]], axis=1 if axis == 1 else 0)
-            lab = _lab(rgb)
-            line = _jumps(lab, val, at, axis)
-            side = [_jumps(lab, val, at + o, axis) for o in (-16, -8, 8, 16)]
+            # Only the 20 pixels either side enter any of the five strip comparisons.
+            def strip(k):
+                def piece(tile, start, end):
+                    return tile[k][:, start:end] if axis else tile[k][start:end]
+                if at < TILE:
+                    return piece(a, at-20, at+20)
+                if at > TILE:
+                    return piece(b, at-TILE-20, at-TILE+20)
+                return np.concatenate([piece(a, TILE-20, TILE), piece(b, 0, 20)], axis=axis)
+
+            lab, val = _lab(strip(0)), strip(1)
+            line = _jumps(lab, val, 20, axis)
+            side = [_jumps(lab, val, 20 + o, axis) for o in (-16, -8, 8, 16)]
             hit = []
             for k, (pos, d, skip, vec) in enumerate(line):
                 local = float(np.median([s[k][1] for s in side]))
@@ -392,6 +401,20 @@ class _Straddle(Tile):
     @property
     def name(self):
         return f"s{self.tx}_{self.ty}_{self.dx}_{self.dy}"
+
+
+def depth_steps(depth, ids):
+    """L8.4. Compare the central step with each neighbour on the same surface."""
+    jumps = total = 0
+    for direction in (1, -1):
+        a, b, c = depth[:, ::direction][:, :3].T
+        i, j, k = ids[:, ::direction][:, :3].T
+        same = (i == j) & (j == k) & np.isfinite(a) & np.isfinite(b) & np.isfinite(c)
+        previous = np.abs(b[same] - a[same])
+        step = np.abs(c[same] - b[same])
+        jumps += int((step > 3 * previous + 0.05).sum())
+        total += int(same.sum())
+    return jumps, total
 
 
 def check_seams(ctx):
@@ -445,48 +468,60 @@ def check_seams(ctx):
                     f"built tiles vs one render across the border ({len(pick)} borders, {nchunks} chunks)",
                     round(worst, 3), P["seam_de_max"], ex)
 
-        def get(n, L=L):
-            t = load(rel, L, n)
-            return None if t is None else (t["rgb"], np.isfinite(t["depth"]))
-        bad, total, _ = seams_of(get, names, P)
-        c1, _, _ = seams_of(get, names, P, at=TILE // 2)
-        c2, _, _ = seams_of(get, names, P, at=TILE + TILE // 2)
+        from v2.checks.layer_checks import by_tile
+
+        def colour_counts(batch):
+            @lru_cache(maxsize=160)
+            def get(n, L=L):
+                from PIL import Image
+                from v2.layers.common import unpack_bin, EMPTY
+                folder = rel / L / "0"
+                with Image.open(folder / f"{n}.c.webp") as image:
+                    rgb = np.asarray(image.convert("RGB"))
+                raw = unpack_bin((folder / f"{n}.g.bin").read_bytes(), (TILE, TILE, 4), np.uint8)
+                code = raw[..., 0].astype(np.uint16) | (raw[..., 1].astype(np.uint16) << 8)
+                return rgb, code != EMPTY
+            bad, total, _ = seams_of(get, names, P, batch=batch)
+            c1, _, _ = seams_of(get, names, P, batch=batch, at=TILE // 2)
+            c2, _, _ = seams_of(get, names, P, batch=batch, at=TILE + TILE // 2)
+            get.cache_clear()
+            return bad, total, c1, c2
+
+        bad, total, c1, c2 = map(sum, zip(*by_tile(ctx, sorted(names), colour_counts)))
         rep.info(f"S-{L}-v1", f"{L}: v1's seam rule, flagged chunks at the borders and (control) through the tiles' "
                  f"middles, of {total}", {"borders": bad, "middles": (c1 + c2) / 2})
     # depth continuity across tile borders where the same surface goes on (L8.4)
     names = release_tiles(rel, "buffers")
-    jumps, n, ctrl_j, ctrl_n = 0, 0, 0, 0
-    for name in names:
-        tx, ty = (int(v) for v in name.split("_"))
-        a = load(rel, "buffers", name)
-        for dx, dy in ((1, 0), (0, 1)):
-            o = f"{tx + dx}_{ty + dy}"
-            if o not in names:
-                continue
-            b = load(rel, "buffers", o)
-            if dx:
-                da, db, ia, ib_ = a["depth"][:, -1], b["depth"][:, 0], a["ids"][:, -1], b["ids"][:, 0]
-                da2 = a["depth"][:, -2]
-            else:
-                da, db, ia, ib_ = a["depth"][-1, :], b["depth"][0, :], a["ids"][-1, :], b["ids"][0, :]
-                da2 = a["depth"][-2, :]
-            same = (ia == ib_) & np.isfinite(da) & np.isfinite(db) & np.isfinite(da2)
-            # the step across the border against the step one pixel before it
-            step = np.abs(db - da)[same]
-            prev = np.abs(da - da2)[same]
-            n += int(same.sum())
-            jumps += int((step > 3 * prev + 0.05).sum())
-            # the same measure across the tile's middle line (no border there): the natural rate of such steps
-            d = a["depth"]
-            if dx:
-                ca, cb, c2, ia2, ib2 = d[:, 255], d[:, 256], d[:, 254], a["ids"][:, 255], a["ids"][:, 256]
-            else:
-                ca, cb, c2, ia2, ib2 = d[255, :], d[256, :], d[254, :], a["ids"][255, :], a["ids"][256, :]
-            s2 = (ia2 == ib2) & np.isfinite(ca) & np.isfinite(cb) & np.isfinite(c2)
-            ctrl_n += int(s2.sum())
-            ctrl_j += int((np.abs(cb - ca)[s2] > 3 * np.abs(ca - c2)[s2] + 0.05).sum())
+    def count_depth(batch):
+        jumps, n, ctrl_j, ctrl_n = 0, 0, 0, 0
+        for name in batch:
+            tx, ty = (int(v) for v in name.split("_"))
+            a = load(rel, "buffers", name)
+            for dx, dy in ((1, 0), (0, 1)):
+                o = f"{tx + dx}_{ty + dy}"
+                if o not in names:
+                    continue
+                b = load(rel, "buffers", o)
+                # Both directions, with the same three-sample surface test at borders and controls.
+                def lines(field):
+                    left, right = a[field], b[field]
+                    if not dx:
+                        left, right = left.T, right.T
+                    return np.column_stack((left[:, -2:], right[:, :2])), left[:, 254:258]
+
+                depth, mid = lines("depth")
+                ids, mid_ids = lines("ids")
+                bad, count = depth_steps(depth, ids)
+                jumps += bad
+                n += count
+                bad, count = depth_steps(mid, mid_ids)
+                ctrl_j += bad
+                ctrl_n += count
+        return jumps, n, ctrl_j, ctrl_n
+
+    jumps, n, ctrl_j, ctrl_n = map(sum, zip(*by_tile(ctx, sorted(names), count_depth)))
     rate, ctrl = jumps / max(n, 1), ctrl_j / max(ctrl_n, 1)
-    rep.at_most("L8.4", f"depth: share of border pixels with a step on one surface, over the share across the tiles' "
+    rep.at_most("L8.4", f"depth: share of directional samples with a step on one surface, over the share across the tiles' "
                 f"middle lines ({jumps} of {n} vs {ctrl_j} of {ctrl_n}; a seam would make it larger)",
                 round(rate / max(ctrl, 1e-9), 3) if ctrl > 0 else (0.0 if jumps == 0 else 99.0), 1.5)
     return rep.result()
