@@ -17,6 +17,11 @@ from v2.build.archive import download
 from v2.config import V2
 
 
+class MapServer(ThreadingHTTPServer):
+    # A first frame opens many tile connections together.
+    request_queue_size = 128
+
+
 def directory(s3, bucket, prefix):
     with s3.get_object(Bucket=bucket, Key=prefix + "/complete.json")["Body"] as f:
         hashes = json.load(f)
@@ -101,7 +106,7 @@ def main():
             ["node", "node_modules/vite/bin/vite.js", "build", "--outDir", dist], cwd=V2 / "web", check=True
         )
         app = handler(Path(dist).resolve(), s3, bucket, prefix, entries)
-        with ThreadingHTTPServer(("127.0.0.1", args.port), app) as http:
+        with MapServer(("127.0.0.1", args.port), app) as http:
             print(f"http://127.0.0.1:{http.server_port}/", flush=True)
             http.serve_forever()
 
