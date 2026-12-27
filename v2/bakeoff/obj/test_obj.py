@@ -31,3 +31,15 @@ def test_roof_contour_preserves_courtyard_and_outward_normals():
     assert len(block.interiors) == 1 and block.is_valid
     assert shapely.is_ccw(block.exterior) and not shapely.is_ccw(block.interiors[0])
     assert block.bounds == (120, 140, 136, 156)
+
+
+def test_paint_bands_require_a_sustained_change_and_valid_coverage():
+    from v2.bakeoff.obj.preview import bands
+
+    im = np.full((32, 256, 3), 205, dtype="u1")
+    assert bands(im) == []
+    im[:, 128:] = [190, 100, 65]
+    left, right = bands(im)
+    assert left[0] == 0 and right[0] == 8 and left[1] != right[1]
+    im[:, 120:136] = 0
+    assert bands(im) == []

@@ -292,6 +292,9 @@ class ArtA:
             self.church[bi] = Style(b["id"], b.get("roof_shape", ""), mat, church=True, roof=photo.get(b["id"]))
             if rec.get("share", 1.0) >= 0.5:
                 self.styles[bi] = self.church[bi]
+        self.paint_bands = {i: (np.array([a for a, _ in wall["paint_bands"]]),
+                                np.array([c for _, c in wall["paint_bands"]]))
+                            for i, wall in enumerate(walls) if wall.get("paint_bands")}
         self.wall_paint = None
         if any("paint_rgb" in w for w in walls):
             self.wall_paint = np.asarray([w.get("paint_rgb", [-1, -1, -1]) for w in walls], float)
@@ -528,6 +531,12 @@ class ArtA:
             if self.wall_paint is not None:
                 paint = self.wall_paint[w]
                 c = np.where(paint[:, :1] >= 0, paint, c)
+                if self.paint_bands:
+                    for idx in self.paint_bands.keys() & set(np.unique(w)):
+                        starts, colors = self.paint_bands[idx]
+                        selected = w == idx
+                        strip_idx = np.searchsorted(starts, u[selected], side="right") - 1
+                        c[selected] = colors[strip_idx.clip(min=0)]
             ch = self.w_church[w]                                              # a church's walls: their own style
             if ch.any():
                 c[ch] = np.array([self.church[b].wall for b in bi[has][ch]])
@@ -940,7 +949,7 @@ class ArtA:
         def col(name):
             if name in (None, "wall"):
                 return wall
-            return np.array([int(name[i:i + 2], 16) for i in (1, 3, 5)], float) * tone_ if name[0] == "#" else B(name)
+            return np.array([int(name[i:i + 2], 16) for i in range(1, 6, 2)], float) * tone_ if name[0] == "#" else B(name)
         if x["kind"] == "field":
             return np.tile(col(x["colour"]), (len(s), 1)), np.full(len(s), CLASS["building" if x["colour"] == "wall" else "trim"])
         G = params()["facades"]["glass"]

@@ -47,6 +47,47 @@ def roofs(folder):
     write(folder / "roofs.json", {"roofs": out})
 
 
+def paint(pixels):
+    rgb = np.percentile(pixels, 72, axis=0)
+    palette = np.array(params()["photo_paint"]["settle"]["art"]["walls"])
+    chroma = rgb - rgb.mean()
+    if 0 < rgb[2] - rgb[0] < 27:
+        chroma *= 0.2
+    target = np.clip(rgb.mean() * 0.5 + 128, 155, 241) + 1.55 * chroma
+    return palette[np.argmin(np.linalg.norm(palette - target, axis=1))].tolist()
+
+
+def bands(im):
+    """Look for sustained changes between adjacent two-metre strips, ignoring gaps."""
+    from scipy.signal import find_peaks
+
+    width = im.shape[1]
+    if width < 128:
+        return []
+    valid = im.max(2) > 0
+    values = np.where(valid[:, :, None], im, np.nan)
+    columns = np.zeros((width, 3))
+    ok = valid.mean(0) >= 0.6
+    columns[ok] = np.nanpercentile(values[:, ok], 72, axis=0)
+    sums = np.vstack((np.zeros(3), columns.cumsum(0)))
+    means = (sums[32:] - sums[:-32]) / 32
+    change = np.linalg.norm(means[32:] - means[:-32], axis=1)
+    change[np.convolve(~ok, np.ones(64), mode="valid") > 0] = 0
+    cuts = find_peaks(change, height=32, distance=64)[0] + 32
+    edges = [0, *(int(x) for x in cuts if 64 <= x <= width - 64), width]
+    if len(edges) == 2:
+        return []
+    strips = []
+    for a, b in zip(edges, edges[1:]):
+        samples = im[:, a:b][valid[:, a:b]]
+        if not len(samples):
+            return []
+        color = paint(samples)
+        if not strips or strips[-1][1] != color:
+            strips.append([a / 16, color])
+    return strips if len(strips) > 1 else []
+
+
 def prepare(folder, area):
     if any(folder.glob("in_*.npz")):
         raise ValueError("Wait for the front reader to finish")
@@ -71,14 +112,9 @@ def prepare(folder, area):
         good = im[im.max(2) > 0]
         if len(good) < im.shape[0] * im.shape[1] * 0.6:
             continue
-        rgb = np.percentile(good, 72, axis=0)
-        # Discard the captured light. Match hue to the illustrated wall palette.
-        s = np.array(params()["photo_paint"]["settle"]["art"]["walls"])
-        chroma = rgb - rgb.mean()
-        if rgb[2] - rgb[0] < 27 and rgb[2] > rgb[0]:
-            chroma *= 0.2
-        target = np.clip(rgb.mean() * 0.5 + 128, 155, 241) + 1.55 * chroma
-        w["paint_rgb"] = s[np.argmin(np.linalg.norm(s - target, axis=1))].tolist()
+        w["paint_rgb"] = paint(good)
+        if strips := bands(im):
+            w["paint_bands"] = strips
     write(folder / "facades.json", dict(walls=walls))
     scene = json.loads((current(area, "scene") / "scene.json").read_text())
     for k in ("fronts", "roofs", "photo_paint"):
@@ -105,6 +141,10 @@ def draw(folder, area, names):
     for name in (
         "layer_light",
         "layer_night",
+        "layer_ground",
+        "layer_transport",
+        "layer_trees",
+        "layer_trees_bare",
         "layer_buildings",
         "layer_buffers",
         "layer_far",
@@ -120,14 +160,38 @@ def draw(folder, area, names):
         print(name, flush=True)
         s = g.stages[name]
         out.mkdir(exist_ok=True)
-        result = s.fn(Ctx(area, out, s.params_for(area), deps, 1))
+        result = s.fn(Ctx(area, out, s.params_for(area), deps, 2))
         print(result, flush=True)
         write(out / "ready", result)
+
+
+def check(folder, area):
+    """Run the same geometric and tile checks on the isolated release."""
+    g = graph()
+    deps = {name: g.folder(name, area) for name in ("fetch_osm_ground", "fetch_osm_transport")}
+    deps.update(scene=folder, release=folder / "release")
+    failed = []
+    for name in ("check_heightmap", "check_layers", "check_seams"):
+        stage = g.stages[name]
+        out = folder / name
+        out.mkdir(exist_ok=True)
+        result = stage.fn(Ctx(area, out, stage.params_for(area), deps, 1))
+        (out / "results.json").write_text(json.dumps(result, default=str))
+        print(name, result["passed"], flush=True)
+        if not result["passed"]:
+            failed.append(name)
+            for line in result["lines"]:
+                if line.startswith("FAIL"):
+                    print(line)
+    if failed:
+        raise SystemExit(", ".join(failed))
 
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1]).resolve()
     if sys.argv[3:] == ["prepare"]:
         prepare(folder, sys.argv[2])
+    elif sys.argv[3:] == ["check"]:
+        check(folder, sys.argv[2])
     else:
         draw(folder, sys.argv[2], sys.argv[3:])

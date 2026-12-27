@@ -53,6 +53,7 @@ def extract(folder, area):
     kinds = []
     owners = []
     roof = nd.maximum_filter(top.z, size=13)
+    detail = nd.maximum_filter(top.z, size=5)
     for poly in polygons(mask, origin):
         if not poly.is_valid:
             raise ValueError("Invalid outline")
@@ -76,13 +77,26 @@ def extract(folder, area):
             u, v = ((xy - origin) * 4).astype(int).T
             return roof[v.clip(0, len(z) - 1), u.clip(0, len(z) - 1)]
 
-        inner = poly.buffer(-2, join_style=2).simplify(0.6)
-        levels = [poly.difference(inner), inner]
+        levels = []
+        outer = poly
+        for distance in range(2, 24, 2):
+            inner = poly.buffer(-distance, join_style=2).intersection(outer)
+            if inner.is_empty:
+                break
+            inner = sh.segmentize(inner, 2.5)
+            levels.append(outer.difference(inner))
+            outer = inner
+        levels.append(outer)
+        border = poly.boundary
+        sh.prepare(border)
         ridge = base
         for part in levels:
             for tri in sh.get_parts(sh.constrained_delaunay_triangles(part)):
                 xy = np.asarray(sh.orient_polygons(tri).exterior.coords)[:3]
                 h = np.maximum(height(xy), base + 4)
+                inside = sh.distance(border, sh.points(xy)) > 1
+                u, v = ((xy[inside] - origin) * 4).astype(int).T
+                h[inside] = np.maximum(detail[v, u], base + 4)
                 ridge = max(ridge, h.max())
                 add(np.c_[xy, h], [[0, 1, 2]], 1)
         for ring in rings:

@@ -11,13 +11,17 @@ viewer. The preview does not edit the live release, the ordinary scene or any ch
 2. `scene.py` aligns the vertical datum by the dominant difference to the existing terrain grid. Ground and
    streets come from the existing scene. All building outlines and heights are inferred from the OBJ.
    Find raised, predominantly non-green surfaces over 4.5 m, remove narrow noise, preserve courtyards, simplify
-   the rings and triangulate the roofs with an inset. Keep the outside to the right of each facade.
+   the rings and triangulate the roofs with successive two-metre insets, sampling each
+   inset at intervals of at most 2.5 m. Keep the outside to the right of each facade.
 3. Render the mesh again in each wall's frame at 16 pixels per metre, within 2.5 m either side of the plane.
    `read.py` reads fronts 3–70 m long with at least 70% coverage. Keep the existing reader threshold.
    `preview.py` keeps the standard guessed layout on other fronts. Map a light wall percentile and median
-   roof texture to the illustration palette. The viewer computes light, glass, shadows and ink.
-4. Redraw buildings, depth buffers, light, windows and both merged sets. Reuse the reference release's other
-   layers and disable cutaways because their building IDs have changed. The stage markers in this experimental
+   roof texture to the illustration palette. Compare adjacent two-metre strips of valid columns.
+   Split the paint where the RGB distance peaks at 32 or higher, keeping four metres between cuts and at
+   either end. Adjacent strips of identical palette colour are combined. This changes neither building IDs
+   nor detected openings. The viewer computes light, glass, shadows and ink.
+4. Redraw ground, transport, both tree sets, buildings, depth buffers, light, windows and both merged sets.
+   Reuse the reference release's other layers and disable cutaways because their building IDs have changed. The stage markers in this experimental
    folder are for one fixed set of inputs. Use a fresh directory for a new experiment.
 
 ## Reproduce the square locally
@@ -37,6 +41,7 @@ pipeline/.venv/bin/python -m v2.bakeoff.obj.source sample "$MODEL" "$idx" "$d" 6
 .venv/bin/python -m v2.bakeoff.obj.read "$d"
 .venv/bin/python -m v2.bakeoff.obj.preview "$d" square prepare
 .venv/bin/python -m v2.bakeoff.obj.preview "$d" square
+.venv/bin/python -m v2.bakeoff.obj.preview "$d" square check
 V2_RELEASE="$PWD/$d/release" .venv/bin/python -m v2.view square --port 5193
 ```
 

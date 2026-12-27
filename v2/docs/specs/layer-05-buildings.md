@@ -170,3 +170,5 @@ index) for hover.
 
 For private OBJ previews (obj.md), an optional wall `paint_rgb` supplies the flat colour before the same trim,
 shutters and openings as other method A walls. The viewer uses the painted area's light and ink settings.
+A preview wall may have ordered `paint_bands` pairs giving the start in metres along its base and the
+palette colour from there up to the next start. The first strip begins at zero.
