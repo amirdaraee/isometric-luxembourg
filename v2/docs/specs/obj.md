@@ -105,3 +105,10 @@ excluded as canopy when its median red byte is under 125 (under 90 with a single
 24% of its samples lie on locally planar surfaces. Measure the norm of the second differences at one
 metre along the two axes, with 0.25 m as the planar threshold. A dark flat or pitched roof stays.
 A rough roof with no corroborating tree stays. No tree supplies a building outline or a height.
+
+Exclude a candidate where more than 35% of the outline covers existing elevated transport decks.
+Use the mapped road half-width plus 1.5 m, at least 2 m. Exclude dark or tree-occupied candidates
+with their interior sample in mapped woodland. Reject wide sloped surfaces over 2,000 square metres
+with more than 6 m between the low and high roof percentiles if at least ten trunks or a dark
+texture (red below 95) corroborate them. These suppress broad interpolated forest surfaces at the
+source margins. Existing non-building layers supply negative evidence only.

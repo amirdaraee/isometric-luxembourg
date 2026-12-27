@@ -59,6 +59,32 @@ def wall_color(a, b, normal, base, eave, z, rgb, offset):
     return paint(samples)
 
 
+def landscape(area):
+    """Existing non-building layers identify woods and elevated transport decks."""
+    from v2.data.geo import osm_area_en
+    from v2.layers.render import ground_class
+
+    ground = json.loads((current("_shared", "fetch_osm_ground") / "ground.json").read_text())
+    woods = sh.union_all(
+        [
+            osm_area_en(el)
+            for el in ground["elements"]
+            if el["type"] in ("way", "relation") and ground_class(el.get("tags", {})) == "wood"
+        ]
+    )
+    sh.prepare(woods)
+    graph = json.loads((current(area, "scene_transport") / "graph.json").read_text())
+    decks = sh.union_all(
+        [
+            sh.LineString(e["en"]).buffer(max(2, e["width"] / 2 + 1.5), cap_style="flat")
+            for e in graph["edges"]
+            if e["structure"] == "bridge" and len(e["en"]) > 1
+        ]
+    )
+    sh.prepare(decks)
+    return woods, decks
+
+
 def build(root, area, out):
     d = root / ("assembled-" + area)
     state = json.loads((d / "joined.json").read_text())
@@ -68,6 +94,7 @@ def build(root, area, out):
     # The existing tree layer corroborates vegetation, never supplies a footprint or height.
     with np.load(current(area, "scene_trees") / "trees.npz") as trees:
         trunks = sh.STRtree(sh.points(trees["e"], trees["n"]))
+    woods, decks = landscape(area)
     scope = polygon(area)
     sh.prepare(scope)
     buildings, walls, roofs = [], [], {}
@@ -112,7 +139,15 @@ def build(root, area, out):
             if ridge - base > 160:
                 raise ValueError(f"Unreasonable height {ridge - base} at {poly.centroid}")
             color = np.median(rgb[j[valid], i[valid]], axis=0)
-            if canopy(z, j, i, color, len(trunks.query(poly, predicate="contains"))):
+            stems = len(trunks.query(poly, predicate="contains"))
+            if decks.intersects(poly) and decks.intersection(poly).area > 0.35 * poly.area:
+                continue
+            if woods.contains(poly.representative_point()) and (stems or color[0] < 125):
+                continue
+            # At the coarse edges of the source even a whole hillside can be a smooth plane.
+            if poly.area > 2000 and high - low > 6 and (stems >= 10 or color[0] < 95):
+                continue
+            if canopy(z, j, i, color, stems):
                 continue
             roof = "roof_flat" if flat else roof_keys[np.linalg.norm(colors - color, axis=1).argmin()]
             bi = len(buildings)
