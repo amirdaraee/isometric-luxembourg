@@ -26,6 +26,7 @@ from shapely.strtree import STRtree
 from v2.layers import detail
 from v2.layers import geometry as G
 from v2.layers import tree_forms
+from v2.config import params
 from v2.config.camera import from_uf, to_uf
 from v2.layers.common import (C30, CLASS, LINE, R2, S30, VIEW, cam, grain, ink_mask, pal, project)
 from v2.layers.raster import HeightField, bary, raster_ellipsoids, raster_tris, terrain_scan
@@ -239,6 +240,8 @@ class Renderer:
     def __init__(self, scene, ground_osm=None, transport_osm=None, omit=frozenset(), art=None):
         from v2.config.art import art_method
         self.scene = scene
+        from v2.layers import common
+        common.PAINTED = params()["photo_paint"]["palette"] if getattr(scene, "paint", None) is not None else {}
         self.art = art or art_method()
         self.ground_osm_path = ground_osm
         self.transport_osm_path = transport_osm
@@ -375,6 +378,29 @@ class Renderer:
         yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
         near = ndimage.binary_dilation(zone, structure=xx * xx + yy * yy <= r * r)
         return zone, low, near, face
+
+    @cached_property
+    def town_soft(self):
+        """The faces that are built walls (cliffs.town_faces), as a smooth field on the terrain's grid."""
+        from v2.data.scene.grid import soft_mask
+        from v2.layers import cliffs
+        T = self.scene.terrain
+        step, zone = float(T["step"]), self.rock_grids[0]
+        town = np.zeros(zone.shape, bool)
+        ii, jj = np.nonzero(zone)
+        urban = self.ground_polys[1]
+        if len(ii) and not urban.is_empty:
+            shapely.prepare(urban)
+            town[ii, jj] = shapely.contains_xy(urban, float(T["e0"]) + (jj + 0.5) * step, float(T["n0"]) + (ii + 0.5) * step)
+        built = cliffs.town_faces(zone, cliffs.face_height(T["mnt"], step), town, step)
+        r = 2                                               # the soft border of the face itself lies inside it
+        return soft_mask(ndimage.binary_dilation(built, iterations=r), cliffs.ZONE["edge_m"] / step)
+
+    def town_at(self, e, n):
+        """True at world points on (or just beside) a built face."""
+        from v2.data.scene.grid import read_soft
+        gi, gj = self.hf.ij(np.asarray(e, float), np.asarray(n, float))
+        return read_soft(self.town_soft, gi, gj)
 
     def near_rock(self, e, n):
         """True at world points within cliffs.ZONE["wall_reach_m"] of a rock face (in plan): a wall there is part of
@@ -535,6 +561,10 @@ class Renderer:
             rgb[hi_] = self.rock_rgb(t["e"][hi_], t["n"][hi_], t["z"][hi_])
         if lo_.any():
             rgb[lo_] = cliffs.dry_stone(t["e"][lo_], t["n"][lo_], t["z"][lo_])
+        if rockface.any():
+            wall_ = rockface.copy()
+            wall_[rockface] = self.town_at(t["e"][rockface], t["n"][rockface])
+            rgb[wall_] = cliffs.town_wall(t["e"][wall_], t["n"][wall_], t["z"][wall_])
         # class borders: soft ink (40%), one map pixel wide, where the class changes to the right or below
         eh, ev = np.zeros(m.shape, bool), np.zeros(m.shape, bool)
         eh[:, :-1] = (k[:, :-1] != k[:, 1:]) & m[:, :-1] & m[:, 1:]
@@ -974,7 +1004,9 @@ class Renderer:
             if face.any():
                 fid = cv.sample(cids, t["u"][face], t["f"][face]).astype(np.uint32)
                 off = self._off_the_way((fid >> 8).astype(np.int64) - 1, t["e"][face], t["n"][face], t["z"][face])
-                on.reshape(-1)[np.flatnonzero(face.ravel())[off]] = False
+                # nor does a kerbstone run up a face: 0.3 m of plan is a smear metres high there
+                edge = (cv.sample(crgb, t["u"][face], t["f"][face]) == np.array(_c("transport.kerb"))).all(-1)
+                on.reshape(-1)[np.flatnonzero(face.ravel())[off | edge]] = False
             # a path or steps on a rock face (not a low one) are not drawn: such a way runs on a wall or a ledge the
             # ground model does not hold, and on the model it falls down the face (the Bock's top paths, 26 Nov 2026).
             # Where the ground does hold it (a ledge at the way's own height: _held) it is drawn
@@ -1169,7 +1201,8 @@ class Renderer:
             eh = np.zeros((H, W), bool); eh[:, :-1] = (gdh | dz) & (got[:, :-1] | got[:, 1:])
             ev = np.zeros((H, W), bool); ev[:-1, :] = (gdv | dzy) & (got[:-1, :] | got[1:, :])
             e2 = ink_mask(eh, ev, right_nearer, down_nearer) & got
-            rgb[e2] = rgb[e2] * 0.35 + ink * 0.65
+            soft = params()["photo_paint"]["ink"] if self._paint is not None and meshes is self.building_meshes else 0.65
+            rgb[e2] = rgb[e2] * (1 - soft) + ink * soft
         n = np.zeros((H, W, 3))
         nn = nr[t]
         nn = nn * np.sign(-(nn @ VIEW) + 1e-12)[:, None]          # the side seen by the camera
@@ -1236,6 +1269,7 @@ class Renderer:
                 pc[~vert] = CLASS["roof"]
                 sc_[part] = pc
                 pcls[on_b] = sc_
+            metal = np.zeros(len(P_), bool)
             if A.clad_parts:
                 # a part in sheet metal: its walls and roofs one colour, a material of its own (class trim: the
                 # shadow detector and a painting's colours take a building's walls and roofs apart from it)
@@ -1245,11 +1279,74 @@ class Renderer:
                     sc_ = pcls[on_b]
                     sc_[cm] = CLASS["trim"]
                     pcls[on_b] = sc_
+                metal = cm
+            if self._paint is not None:
+                own = sub[metal]                          # sheet metal mirrors: its photo is not its colour
+                sub = self._painted(P_, x_, y_, sub, kind, bi, A.tri_wall[tb_], n_)
+                sub[metal] = own
             rgb[on_b] = sub
         on_o = mi == 1
         if on_o.any():
-            rgb[on_o], pcls[on_o] = A.openings_rgb(o, ti[on_o], P[on_o], o["open_bld"][ti[on_o]])
+            body = None
+            if self._paint is not None:                  # the wall's own colour round each opening, as painted
+                ob = o["open_bld"][ti[on_o]]
+                _, _, d = project(P[on_o][:, 0], P[on_o][:, 1], P[on_o][:, 2])
+                _, body, ok = self._paint.at(px[on_o], py[on_o], d, params()["photo_paint"]["same_m"])
+                body = np.where(ok[:, None], body, np.array([A.styles[i].wall for i in ob]).reshape(-1, 3))
+            rgb[on_o], pcls[on_o] = A.openings_rgb(o, ti[on_o], P[on_o], o["open_bld"][ti[on_o]], body)
         return rgb, pcls
+
+    @property
+    def _paint(self):
+        """The area's photo paint; None for an area without one, and for a renderer made without a scene."""
+        return getattr(getattr(self, "scene", None), "paint", None)
+
+    def _painted(self, P, px, py, drawn, kind, bi, wi, nrm):
+        """The buildings' own photos in place of the drawn materials (scene/photopaint.py), where the photo's
+        surface is this one. A wall carried down to the ground past the model's foot has no photo: it takes the
+        colour of its own building's paint."""
+        _, _, d = project(P[:, 0], P[:, 1], P[:, 2])
+        p = params()["photo_paint"]
+        rgb, body, ok = self._paint.at(px, py, d, p["same_m"])
+        roof = (kind == 1) & (np.abs(rgb - body).max(-1) < 3)     # the slates' courses, drawn on the plain roof
+        if roof.any():
+            own = np.array([self.art_a.styles[i].roof for i in bi[roof]]).reshape(-1, 3).mean(-1)
+            rgb[roof] *= np.clip(1 + p["slates"] * (drawn[roof].mean(-1) / np.maximum(own, 1) - 1), 0.8, 1.15)[:, None]
+        # a roof behind something that is not drawn here (a spire of the next area): its own surface's colour beside it
+        hid = ~ok & (kind == 1)
+        if hid.any():
+            key = np.column_stack([bi, np.round(nrm * 6)]).astype(np.int64)
+            for q in np.unique(key[hid], axis=0):
+                same = (key == q).all(1)
+                if (same & ok).sum() >= 24:
+                    rgb[same & hid] = np.median(body[same & ok], axis=0)
+                    ok = ok | (same & hid)
+        left = ~ok & (kind == 2)
+        for b in np.unique(bi[left]):
+            c = self._paint_of(int(b))
+            if c is not None:
+                drawn[left & (bi == b)] = c
+        return np.where(ok[:, None], rgb, drawn)
+
+    def _paint_of(self, b):
+        """A building's wall colour as painted: the median of its painted walls' own colours (None: none is seen)."""
+        got = self.__dict__.setdefault("_paint_walls", {})
+        if b not in got:
+            by = self.__dict__.setdefault("_walls_by_b", {})
+            if not by:
+                for w in self.scene.facades["walls"]:
+                    if not w.get("dormer"):
+                        by.setdefault(w["building"], []).append(w)
+            cols = []
+            for w in by.get(self.scene.buildings[b]["id"], []):
+                (e0, n0, z0), (e1, n1, _) = w["base"]
+                u, v = (a.ravel() for a in np.meshgrid(np.linspace(0.1, 0.9, 7), np.linspace(0.1, 0.9, 7)))
+                px, py, d = project(e0 + (e1 - e0) * u, n0 + (n1 - n0) * u, z0 + w["height"] * v)
+                _, body, ok = self._paint.at(px, py, d, params()["photo_paint"]["same_m"])
+                cols.append(body[ok])
+            cols = np.concatenate(cols) if cols else np.zeros((0, 3))
+            got[b] = np.median(cols, axis=0) if len(cols) >= 8 else None
+        return got[b]
 
     def buildings(self, tile) -> LayerTile:
         """Layer 5 by the art method (config art_method): "a" the inked code render with generated detail

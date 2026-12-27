@@ -87,6 +87,12 @@ export function luxDate(y: number, m: number, d: number, hour: number): Date {
   return new Date(guess - 3600_000);
 }
 
+/** Do the cafés' terraces stand on this day? From April to the end of October. */
+export function terraceSeason(t: Date): boolean {
+  const m = +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Luxembourg", month: "numeric" }).format(t);
+  return m >= 4 && m <= 10;
+}
+
 /** Are the broadleaved trees leafless on this day? From 15 November to the end of March (the owner, 1 Dec 2026:
  * "trees in winter and end of automn does not have leaves"; here the leaves are down by mid November and the buds
  * open in April). */

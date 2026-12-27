@@ -25,8 +25,41 @@
  },
  "areas": {
   "test": {"terrain_step_m": 0.5, "margin_m": 150},
+  "square": {"terrain_step_m": 0.5, "margin_m": 150},
   "centre": {"terrain_step_m": 0.5, "margin_m": 150},
-  "commune": {"terrain_step_m": 1.0, "margin_m": 300}
+  "commune": {"terrain_step_m": 0.5, "margin_m": 300}
+ },
+ "wall_chances": {"about": "The walls the front reader looks at (openings.look): of least_len_m by least_height_m, their photo fitting within fit_px, with no building within open_at_m for min_open of the places tried. The first two and min_open stand in openings too.",
+  "least_len_m": 1.4, "least_height_m": 2.5, "fit_px": 3.0, "open_at_m": [4.0, 9.0], "min_open": 0.5},
+ "openings": {"about": "The front reader (v2/data/scene/openings.py; specs/front-reader.md): the walls it looks at, and when a wall without a found opening counts as blank (no pixel likelier than blank_most, less than tree_most of it behind leaves). How sure a reading must be stands in its card, v2/data/structures/openings_reader.json. check: what the build asks of the reader and of what is drawn (openings_checks.py).",
+  "least_len_m": 1.4, "least_height_m": 2.5, "min_open": 0.5, "blank_most": 0.35, "tree_most": 0.35,
+  "check": {"right": 0.9, "found": 0.75, "survey_agrees": 0.85}},
+ "sense": {
+  "about": "The anomaly rules (specs/sense.md). air_clear_m, air_least_m: how far a way stands clear of the ground on nothing, and for how long, to be in the air. through_m2: how much of a house a viaduct may touch. buried_share, buried_least_m2: a house with this share of its surroundings over its eaves is sunk; smaller ones are sheds. deep_m: a ground way this far under the terrain is lost in it. blank_m2: a street front this large with no opening is odd.",
+  "air_clear_m": 2.0, "air_least_m": 6.0, "through_m2": 4.0, "buried_share": 0.5, "buried_least_m2": 25.0, "deep_m": 1.0, "blank_m2": 40.0
+ },
+ "photo_paint": {
+  "about": "The buildings painted from the state model's own photos (specs/photo-paint.md; the owner, 23 Dec 2026: 'redo a sample part of the map to make it close to reality as possible'). areas: where. lo, hi: the haze's level and the brightest render's, per channel; sat: the colour the haze washed out. wall_gain, roof_gain: how far a plane may be brought to the building's lit colour, wall_even, roof_even: how much of that is done. plain: a colour this near the wall's own (of 255) is the wall's own, one this far is kept. stray_dark, stray_most: a wall darker than this in a light house, or bluer than it, takes the house's colour, unless such walls are more than this share of it.",
+  "areas": ["square", "test", "commune"],
+  "supersample": 3, "group_m": 400.0, "sheets_kept": 400, "lo": [0.16, 0.19, 0.235], "hi": [0.895, 0.90, 0.90], "sat": 1.3, "cool": 0.75, "gamma": 1.12, "roof_tone": [0.86, 0.87, 0.94], "wall_tone": [0.915, 0.925, 1.0], "shadow_px": 13, "tree_px": 150,
+  "body_min_px": 12, "small_wall_px": 1000, "stray_dark": 0.5, "stray_most": 0.5, "photo_sun": [0.18, -0.68, 0.707], "photo_shade": 0.3, "photo_shade_wall": -0.15, "even_most": 0.1, "even_least_walls": 100, "dark_wall": 0.5, "dark_wall_px": 4000, "shade_lift_to": 0.74, "same_tint": 0.2, "ref_min_px": 750, "body_least": [0.2, 0.17], "wall_gain": 1.8, "roof_gain": 1.45, "wall_even": 0.85, "roof_even": 0.6,
+  "no_photo_wall": [0.86, 0.83, 0.76], "no_photo_roof": [0.52, 0.55, 0.60],
+  "settle": {
+   "about": "One colour a material (specs/photo-paint.md rule 5; the owner, 24 Dec 2026: 'roofs are mostly single colour'). one_wall, one_roof: colours this near (0 to 1, any channel) are one. second_share: a second colour of the same material on a roof must cover this share of it, else it is a stain. tile, copper: red over green, green over red, of a surface that is tile or copper whatever the rest (greenish glass is 0.05); sand: red over blue of a paved terrace; pale, pale_px: a part this much lighter than its roof and this large is glass or white, not a stain; the second number where such surfaces are more than cast_share of the roof.",
+   "one_wall": 0.1, "one_roof": 0.16, "second_share": 0.25, "tile": [0.22, 0.12], "copper": [0.12, 0.09], "sand": 0.14, "cast_share": 0.5, "pale": 0.2, "pale_px": 1500,
+   "light_about": "Two greys on slopes pitched alike (the upright part of their normals within same_pitch, both under pitched) that never face the same way (no two normals nearer than same_way; parts under light_px do not count) are one roof in sun and shade: one colour, the mean. leafy: a wall under most_px whose photo is more than `leaves` leaves, whose green over blue is this much (yellow) more than its red over green, and which is this much fuller than its house, is sun on leaves, unless such walls are more than share of the house.",
+   "pitched": 0.97, "same_pitch": 0.1, "same_way": 0.94, "light_px": 400, "leafy": {"leaves": 0.5, "yellow": 0.2, "fuller": 0.12, "most_px": 20000, "share": 0.45},
+   "art": {
+    "about": "The art's colours (the owner, 24 Dec 2026: 'can the colour of the buildings be more vivid? we lack a certain art style'): how far a hue (pull) and a lightness (pull_light) go towards the nearest swatch; fuller: its own hue is first made this much fuller, the first number for a wall as pale as the first of fuller_from (largest less smallest channel), the second for one as coloured as the second; light_weight: how much lightness counts in choosing it. walls: white, cream, butter, ochre, sand, apricot, salmon, rose, brick, terracotta, sandstone, grey stone, dove blue, sage, anthracite, brown. copper, tile, sand: those roofs' colours. greys: a grey roof's ramp by lightness (dark slate, slate, light slate, zinc, pale zinc, glass), own_grey: how much of its own hue it keeps; blue_from: a wall is the palette's blue only where its photo's blue is this much over its red.",
+    "fuller": [1.35, 2.2], "fuller_from": [0.15, 0.26], "pull": 0.8, "pull_light": 0.75, "render": {"least": 0.68, "most": 0.115, "blue": 0.03}, "green_from": 0.03, "blue_from": 0.13, "light_weight": 0.6,
+    "walls": [[249, 246, 244], [252, 235, 208], [252, 219, 142], [238, 184, 88], [228, 196, 146], [249, 199, 148], [240, 160, 128], [236, 180, 172], [188, 88, 66], [208, 118, 80], [212, 190, 154], [188, 184, 180], [172, 188, 206], [186, 198, 160], [80, 82, 96], [150, 108, 80]],
+    "copper": [[84, 160, 136], [120, 190, 166]], "tile": [[222, 112, 66], [170, 98, 72]], "sand": [[222, 206, 176], [188, 168, 138]],
+    "own_grey": 0.3, "greys_at": [0.248, 0.397, 0.518, 0.648, 0.782, 0.907], "greys": [[36, 42, 56], [52, 62, 82], [68, 82, 104], [92, 110, 132], [146, 164, 178], [220, 234, 236]]}},
+   "slates": 0.42,
+  "smooth": 3, "smooth_tone": 26, "patch_tone": 12,
+  "wall_plain": [10, 30], "wall_keep": 0.3, "roof_plain": [6, 26], "roof_keep": 0.55, "sharpen": 0.9, "same_m": 0.5, "ink": 0.42,
+  "palette_about": "The ground of a painted area as its photographs show it: the squares are laid in pale grey and beige stone.",
+  "palette": {"trees.summer_light": [86, 130, 43], "trees.summer_light_warm": [99, 137, 39], "trees.summer_light_cool": [66, 126, 53], "trees.conifer_light": [63, 111, 82], "trees.sp_maple_light": [83, 131, 45], "trees.sp_maple_column_light": [81, 129, 45], "trees.sp_lime_light": [79, 133, 61], "trees.sp_oak_light": [71, 114, 39], "trees.sp_oak_column_light": [71, 114, 39], "trees.sp_ash_light": [87, 134, 71], "trees.sp_plane_light": [94, 139, 55], "trees.sp_hornbeam_light": [84, 139, 49], "trees.sp_hornbeam_column_light": [83, 138, 49], "trees.sp_chestnut_light": [62, 109, 39], "trees.sp_elm_light": [74, 123, 47], "trees.sp_cherry_light": [81, 128, 51], "trees.sp_beech_light": [66, 119, 43], "trees.sp_birch_light": [100, 150, 73], "trees.sp_robinia_light": [91, 141, 82], "trees.sp_poplar_light": [75, 128, 51], "trees.sp_willow_light": [110, 156, 78], "trees.sp_ginkgo_light": [92, 146, 61], "trees.sp_pine_light": [57, 96, 74], "trees.sp_spruce_light": [45, 89, 71], "trees.sp_yew_light": [36, 74, 51], "ground.paved": [178, 173, 164], "ground.square": [186, 181, 172], "transport.pedestrian": [180, 174, 164], "transport.path": [188, 180, 164], "transport.kerb": [206, 201, 192], "relief.rock": [178, 170, 154], "relief.rock_1": [190, 183, 169], "relief.rock_2": [182, 175, 161], "relief.rock_3": [174, 167, 153], "relief.rock_cleft": [138, 130, 118], "ground.rock": [186, 178, 162], "transport.road": [128, 127, 128], "buildings.window_sky_top": [158, 184, 206], "buildings.window_sky_low": [58, 78, 108]}
  },
  "terrain": {
   "steep_deg": 35.0,
@@ -51,6 +84,7 @@
    "min_gap_m": 0.1, "sample_m": 0.5, "outside_m": 0.5, "below_m": 0.5
   }
  },
+ "streetlife": {"about": "Terraces and awnings (v2/layers/streetlife.py; the owner, 24 Dec 2026: an art style, with awnings and richer streets). A terrace stands at a place OSM maps as eating or drinking with seats outside: rows x cols tables pitch_m apart before one of the fronts_tried fronts nearest it (within front_m), at the first of the distances off_m from the wall where `enough` fit, at most `most`. An awning hangs over a surveyed shop front at least least_wide_m wide whose top is at top_m, with a shop or a place to eat within shop_m, over `share` of them; its foot is drop_m under the front's top. road_clear_m: a terrace keeps so far from a carriageway, but for the classes walked.", "fronts_tried": 4, "front_m": 14.0, "off_m": [2.4, 4.0, 6.5, 9.0, 12.0], "rows": 2, "cols": 5, "pitch_m": 3.1, "enough": 6, "most": 8, "road_clear_m": 0.5, "walked": ["pedestrian", "living_street", "footway"], "shop_m": 9.0, "share": 0.6, "least_wide_m": 1.8, "top_m": [2.4, 5.0], "drop_m": 0.55},
  "works": {
   "about": "Construction sites (v2/layers/works.py; owner, 1 Dec 2026: \"construction sites and work, can we add that?\"). OSM maps a site as an area and says what is built; nothing says what stands on it, so each is drawn by one rule: a fence of panels every panel_m along its outline; inside, inset_m from the outline, on the points of a grid of grid_m tried in an order that is a hash of the site's id: a cabin on sites of cabin_min_m2 or more, an excavator, a heap of earth and pallets on sites of machine_min_m2 or more, a tower crane on sites of crane_min_m2 or more where a building is built (construction one of crane_for, or not given). A piece that cannot stand by the rules an event's objects stand by is left out.",
   "panel_m": 2.5, "inset_m": 1.2, "grid_m": 2.0, "cabin_min_m2": 150, "machine_min_m2": 300, "crane_min_m2": 800,
@@ -71,10 +105,13 @@
   }
  },
  "facades": {
+  "guess": {"about": "Typical openings on a wall no photo settles, each marked as a guess (drawn.guess; the owner, 23 Dec 2026). reader_from: from this sureness up the front reader's own boxes are the guess: 72 in 100 are right (held-out fronts read between 0.60 and its limit).", "reader_from": 0.6},
   "gateway": {
-   "about": "A way through a building has a gateway in each wall it crosses (owner, 1 Dec 2026, of the gate tower over the Rue du Rham: \"building on the road\"). OSM's passages (tunnel=building_passage, covered=yes) of roads and paths min_width_m wide or more, at least min_inside_m (or half their length) inside the building; the way's line is run on reach_m past its ends to meet the wall. The gate is as wide as the way, margin_m from the wall's ends at the least, as high as the way's clearance, under_eave_m under the wall's top at the most, min_height_m high at the least; openings within clear_m of it are left out. Drawn as a tunnel's mouth is (geometry.portal_mesh).",
-   "min_width_m": 1.5, "reach_m": 1.5, "min_inside_m": 2.0, "margin_m": 0.4, "under_eave_m": 1.0, "min_height_m": 2.0, "clear_m": 0.3
+   "about": "A way through a building has a gateway in each wall it crosses (owner, 1 Dec 2026, of the gate tower over the Rue du Rham: \"building on the road\"). OSM's passages (tunnel=building_passage, covered=yes) of roads and paths min_width_m wide or more, at least min_inside_m (or half their length) inside the building; the way's line is run on reach_m past its ends to meet the wall. The gate is as wide as the way, margin_m from the wall's ends at the least, as high as the way's clearance, under_eave_m under the wall's top at the most, min_height_m high at the least; openings within clear_m of it are left out; so are those behind a tunnel's mouth that stands within mouth_m before a wall. Drawn as a tunnel's mouth is (geometry.portal_mesh).",
+   "min_width_m": 1.5, "reach_m": 1.5, "min_inside_m": 2.0, "margin_m": 0.4, "under_eave_m": 1.0, "min_height_m": 2.0, "clear_m": 0.3, "mouth_m": 3.0
   },
+  "from_the_ground": {"about": "Rule 38 (25 Dec 2026): a wall left without a window gets typical ones counted from where it comes out of the ground, when least_h_m of its height and least_m2 of it stand clear.", "least_h_m": 2.4, "least_m2": 12.0, "whole_m2": 40.0},
+  "over_the_neighbour": {"about": "Rule 39 (25 Dec 2026): a party wall at least least_len_m long gets windows on what shows of it over the lower house beside it: least_m2 or more, parts least_h_m or more across. near_m: how close the neighbour's wall stands; clear_m: kept free over its top. Narrower walls are gable ends and stay bare.", "least_len_m": 12.0, "least_m2": 40.0, "least_h_m": 2.4, "near_m": 1.0, "clear_m": 0.3},
   "on_ground": {
    "about": "Openings stand on ground (owner, 28 Nov 2026, of a door opening onto a cliff and windows half under rock). A window is left out where the ground near_m outside its wall covers more than buried_share of its height. A door or shop front has ground where that ground is no more than hang_m under its foot (else it hangs) and the ground front_m before it no more than drop_m under it (else it opens onto a drop); one the ground partly covers has. The house rule places none without ground: the windows it would have replaced stay, and the door goes to the next bay or wall that has ground (a first build left the door out after the windows had made way for it: blank walls). Doors of places of worship and landmarks stay as described.",
    "near_m": 0.6, "buried_share": 0.5, "hang_m": 1.0, "front_m": 2.0, "drop_m": 1.5
@@ -172,7 +209,7 @@
   "church_portal_h_share": 1.8,
   "church_portal_wall_share": 0.5,
   "church_portal_min_h_m": 2.6,
-  "church_portal_max_step_m": 3.0,
+  "church_portal_max_step_m": 3.0, "church_small_portal": {"church_portal_min_w_m": 0.9, "church_portal_w_share": 0.2, "church_portal_h_share": 2.1, "church_portal_wall_share": 0.8, "church_portal_min_h_m": 1.8, "church_top_m": 0.3},
   "church_rose_min_d_m": 2.2,
   "church_rose_max_d_m": 5.0,
   "church_rose_wall_share": 0.4,
@@ -219,8 +256,8 @@
    "max_fill": 3, "col_gap": 0.6, "fill_tol": 0.2, "min_windows": 3, "green_by": 8, "clear_m": 0.6, "ring_m": 0.4, "ring_in_m": 0.08,
    "end_m": 0.6, "min_px": 60, "darker": 0.95, "warmer": 0.03, "head_min_m": 0.5},
   "lit_lum": 170,
-  "reader": {"about": "The reader on the laptop (v2/data/scene/reader.py; fronts.md rule 13). lam: the ridge's shrinkage (of 30, 300 and 3000 the best on the test area's readings). An answer is sure from the margin at which the held-back buildings were answered rightly sure_at of the time, on min_sure cases at least. trim_by_front: the trim's colour where the reader finds one, by the wall's colour (the commonest in the test area's readings: sandstone on a white, cream or beige render, 107 of 202; white paint on the other colours, 31 of 51): a rule, right in about six of ten.",
-             "lam": 300.0, "sure_at": 0.9, "min_sure": 15,
+  "reader": {"about": "The reader on the laptop (v2/data/scene/reader.py; fronts.md rule 13). lam: the ridge's shrinkage (of 30, 300 and 3000 the best on the test area's readings); lam_front: the same for the colour, which is asked of thirteen numbers, not 768. An answer is sure from the margin at which the held-back buildings were answered rightly sure_at of the time, on min_sure cases at least. trim_by_front: the trim's colour where the reader finds one, by the wall's colour (the commonest in the test area's readings: sandstone on a white, cream or beige render, 107 of 202; white paint on the other colours, 31 of 51): a rule, right in about six of ten.",
+             "lam": 300.0, "lam_front": 1.0, "sure_at": 0.9, "min_sure": 15,
              "trim_by_front": {"facade_white": "sandstone", "facade_ivory": "sandstone", "facade_beige": "sandstone"}, "trim_else": "white"},
   "read_min_m2": 40.0, "read_min_height_m": 4.0, "ground_m": 3.6, "floor_range_m": [2.4, 6.0], "bay_range_m": [1.2, 8.0],
   "forms": {"small": [0.9, 1.2], "tall": [1.1, 1.8], "wide": [1.8, 1.45], "band": [2.6, 1.5]}
@@ -339,7 +376,7 @@
    "station_stops": ["000200417051"],
    "peak_hours": [[6.5, 9.5], [16.0, 19.0]]
   },
-  "twin_min_m": 1.5,
+  "points_m": 100.0, "twin_min_m": 1.5,
   "twin_m": 8.0,
   "covered_within_m": 15.0
  },
@@ -433,7 +470,9 @@
   "tall": ["primary", "secondary", "tertiary", "primary_link", "secondary_link", "tertiary_link"],
   "lit_by_default": ["primary", "secondary", "tertiary", "primary_link", "secondary_link", "tertiary_link", "residential", "living_street",
                      "unclassified", "pedestrian"],
-  "both_sides_width_m": 9.0, "kerb_m": 0.8, "path_kerb_m": 0.4, "deck_inset_m": 0.4, "min_gap": 0.55, "max_drop_m": 1.5, "wall_lamps": true
+  "both_sides_width_m": 9.0, "kerb_m": 0.8, "path_kerb_m": 0.4, "deck_inset_m": 0.4, "min_gap": 0.55, "max_drop_m": 1.5, "wall_lamps": true,
+  "height_about": "No lamp stands under a deck lower than its own height (post, tall, wall) and under_deck_m more, nor within that of its edge.",
+  "height_m": [4.9, 8.6, 3.7], "under_deck_m": 0.5
  },
  "tunnels": {
   "about": "The tunnel tubes of the tunnel view (v2/layers/tunnels.py). sample_m: spacing of the casemate galleries' samples (the graph's edges keep their own). An indoor or passage edge is underground, and drawn, when at least underground_share of its samples lie a clearance or more under the ground. portal_face_m: how far out of a tunnel's end layer 4 draws its portal (geometry.portal_mesh); a tube ends there. junction: where tubes join at a node, a wall is left out as far as it runs inside another of them (looked for every step_m, up to max_m along the wall, against the other tube's first `segments` segments, slack_m inside its edge).",

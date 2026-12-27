@@ -331,6 +331,19 @@ def runs_of(path):
     return [r for r in runs if abs(r[2] - r[1]) > 0.05]
 
 
+def between_points(edges, pref, tags, most_m):
+    """Rails without a direction of their own that every route through a station's throat shares: a crossover (OSM
+    service=crossover), or a piece of at most most_m between two sets of points (ends where three rails or more
+    meet). Trains of both directions use these, one after the other."""
+    deg = defaultdict(int)
+    for e in edges:
+        if e["mode"] == "rail":
+            deg[e["a"]] += 1; deg[e["b"]] += 1
+    return sorted(e["id"] for e in edges if e["mode"] == "rail" and pref.get(e.get("way")) not in ("forward", "backward")
+                  and (tags.get(e.get("way"), {}).get("service") == "crossover"
+                       or (deg[e["a"]] > 2 and deg[e["b"]] > 2 and e["length"] <= most_m)))
+
+
 def path_line(net, runs):
     pts = []
     for wi, a, b in runs:
@@ -352,7 +365,9 @@ def build(ctx):
     for e in edges:
         e["_en"] = np.array(e["en"], float)
     tags = way_tags(json.loads((ctx.dep("fetch_osm_transport") / "transport.json").read_text())["elements"])
-    pref = {w: t.get("railway:preferred_direction") for w, t in tags.items()}
+    # a street with rails that is one-way: its trams run its way
+    pref = {w: t.get("railway:preferred_direction") or ("forward" if t.get("railway") == "tram" and t.get("highway") and t.get("oneway") == "yes" else None)
+            for w, t in tags.items()}
     net = Network(edges, pref, P["twin_m"], back_cost=P["back_cost"])
     # the roads a bus may drive, each the way it may drive it: a one-way street as drawn, unless buses may also
     # come the other way
@@ -441,6 +456,7 @@ def build(ctx):
     ctx.write_json("transit.json", {"source": "GTFS, Administration des transports publics / data.public.lu, CC BY",
                                      "days": P["days"], "shapes": out,
                                      # tracks the map says are driven both ways (a single line)
+                                     "between_points": between_points(edges, pref, tags, P["points_m"]),
                                      "both_ways": sorted(e["id"] for e in edges if pref.get(e.get("way")) == "both")})
     rail_in = sum(v for k, v in tot_in.items() if k != "bus")
     rail_cov = sum(v for k, v in tot_cov.items() if k != "bus")

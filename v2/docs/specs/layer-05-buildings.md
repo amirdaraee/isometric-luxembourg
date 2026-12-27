@@ -86,8 +86,11 @@ Chosen by `params.json` art.method (or `V2_ART`); each method builds into its ow
   an upright cylinder, the altitude it starts at, and a palette colour (`roof_copper`). Whatever the model has of
   that building inside the cylinder, walls and roofs alike, is that one colour with the paper's grain: no slate
   courses, no ashlar. It is a material of its own (class trim), so the shadow detector compares it with itself and
-  a painting's colours do not reach it. The cathedral's central spire and its lantern are the one entry; its two
-  tower spires are slate, as they are.
+  a painting's colours do not reach it. The cathedral's central spire and its lantern are one entry; its two
+  tower spires are slate, as they are. **A rounded shell** (owner, 23 Dec 2026: "this roof does not seem right"): the
+  metal roof behind the Cercle Cite is some four hundred small flats in the model, and its photo is what it mirrors. A
+  part with a `shell` is a box (`half`, from the centre) instead of a cylinder, one metal in even bands from foot to top
+  (`levels`, `tones`) with a light line along its `shoulder` and the sheets' seams (`seam_m`) running up to it.
 - **A, a rendered church (owner, 23 Nov 2026: the three churches' real wall colours, "yes"):** a church whose
   own entry in `landmark_styles.json` gives a `facade` colour is rendered in that colour with a faint mottle,
   not stone: Saint-Michel cream, Sainte-Cunégonde white, Neumünster Abbey with Saint-Jean du Grund ochre (the

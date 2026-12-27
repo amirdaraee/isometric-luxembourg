@@ -9,7 +9,7 @@
     "PASS S2 trees outside the area: 0 (<= 0)",
     "PASS S3 places outside the area: 0 (<= 0)",
     "PASS S4 transport edges not touching the area + 300 m: 0 (<= 0)",
-    "PASS S5 terrain grid covers the area and its margin: (72550.5, 69291.0, 82868.5, 80332.0)",
+    "PASS S5 terrain grid covers the area and its margin: (72551.0, 69291.0, 82867.5, 80332.0)",
     "PASS S6 the area (z 180-450 m) lies inside the v2 pixel frame: [16238, 8305]",
     "info S7 area km2: 51.737"
    ]
@@ -20,10 +20,16 @@
     "PASS TR1 share of terrain cells that had no data (filled): 0.0 (<= 0.001)",
     "PASS TR2 non-finite terrain cells after filling: 0 (<= 0)",
     "PASS TR3 share of cells where the surface is > 0.5 m below the ground: 0.0 (<= 0.001)",
-    "PASS TR4 median |building ground - LiDAR terrain| (m): 0.71 (<= 1.5)",
-    "info TR5 90th percentile |building ground - terrain| (m): 2.16",
-    "info TR6 steep / cliff area (m2): [1890085.0, 216656.0]",
-    "info TR7 OSM walls and cliffs measured: [2733, 157.79]"
+    "PASS TR4 median |building ground - LiDAR terrain| (m): 0.55 (<= 1.5)",
+    "info TR5 90th percentile |building ground - terrain| (m): 1.85",
+    "info TR6 steep / cliff area (m2): [2327087.5, 309046.0]",
+    "info TR7 OSM walls and cliffs measured: [2733, 157.79]",
+    "PASS TR8 small deep pits left in paved squares: 0 (<= 0)",
+    "info TR8b paved squares; pits filled in them; cells filled: [80, 54, 1907]",
+    "PASS TR9 terrain cells inside a building's outline that stand through its roof (over the lowest point of the roof surface over them less 0.5 m), not counting paved squares, the casemates' galleries, the ground of roads, rails, tunnels and passages, a path's ground under cover, and ground that is itself the top over 1000 m2 or more: 0 (<= 0)",
+    "info TR9b buildings with ground lowered in them by more than 0.5 m; such cells; the most (m); crust cells taken down beside buildings; the tallest crust (m); cells beside a wall taken down to the roof's lowest point; the most (m): [5904, 2629397, 18.8, 80386, 21.73, 53427, 19.08]",
+    "info TR9c ground kept inside outlines: cells of ways' ground; wide open tops (earthworks, decks) and their area (m2); cells standing through a roof for a way, a path under cover, an open top: [474154, 28, 62613.5, 26244, 330, 178685]",
+    "PASS TR10 cells under the lines of roads and rails under the sky that the buildings' rule lowered by more than 0.1 m: 0 (<= 0)"
    ]
   },
   "check_buildings": {
@@ -42,21 +48,59 @@
   "check_facades": {
    "passed": true,
    "lines": [
+    "info F30c openings of surveyed fronts over ground that lies lower (a dip in the ground model), but for those at the head of steps: {'windows': 1, 'doors': 0, 'shopfronts': 2}",
+    "PASS F30 windows the ground mostly covers, doors and shop fronts hanging or opening onto a drop: 0 (<= 0)",
+    "info F30b openings left out for the ground (windows, doors, shop fronts): {'windows': 63232, 'doors': 1638, 'shopfronts': 715}",
     "PASS F1 walls with a window outside the wall outline: 0 (<= 0)",
     "PASS F2 walls with windows closer than the minimum gap: 0 (<= 0)",
     "PASS F3 walls whose window rows are not on their floor lines (straight rows): 0 (<= 0)",
     "PASS F4 party walls with windows: 0 (<= 0)",
     "PASS F5 walls with more floors than their eave height allows: 0 (<= 0)",
-    "PASS F6 share of buildings >= 5 m tall and >= 40 m2 with at least one window: 0.9977 (>= 0.9)",
-    "PASS F8 buildings with a street-facing wall but no door on one: 0 (<= 0)",
+    "PASS F26 dormer fronts that are not on their building's roof, are outside the rule's sizes, or do not have exactly one window and nothing else: 0 (<= 0)",
+    "info F27 dormer windows, and the buildings that have them: [14919, 5934]",
+    "PASS F6 share of buildings >= 5 m tall and >= 40 m2 with at least one window: 0.9968 (>= 0.9)",
+    "PASS F8 buildings with a street-facing wall but no door on one (a door left out for the ground counts: F30b; a gateway is a way in): 0 (<= 0)",
+    "info F8b fortifications on a street, drawn without the house rule's door (rule 36): ['ACT_e984598e-c7a2-4700-9039-bcfe9a96b95e', 'ACT_1b25e618-447e-492f-93c4-75a9385ab4f8']",
+    "info F8c houses whose street front was surveyed by eye and shows no door of its own: ['ACT_f2da243f-2549-4ee8-87f4-923b615517cc', 'ACT_feadc513-93ea-43a1-b2c4-5847167fc2e9', 'ACT_f5c0de23-aae5-4a8b-8931-5f948f1cd595', 'ACT_ff19d44f-756a-4679-9f46-c2c406efa080', 'ACT_daf8617a-5d42-40b7-aab7-1d8e1d155e63', 'ACT_e4d79403-8e8e-451a-a63f-c3489384fdb7', 'ACT_cf1a3f9f-44ab-456b-9a6e-9cc99ac93462', 'ACT_cf2e4a40-15cc-4888-8df7-064a302ce8e9', 'ACT_c807158c-7c93-442c-a33b-d99de535bdcc', 'ACT_c0ab13a8-7c7d-4066-ba54-1c65dc9308be', 'ACT_bba2921b-ef2a-491a-a4d0-f040cc68b38e', 'ACT_b74afec3-53e7-4724-85d4-982c352c7189', 'ACT_ad5850e6-579c-428e-bbcb-4ad4b3daf612', 'ACT_a3513263-89bb-4148-b20f-2d9758370d76', 'ACT_9ef7a0dd-e8d9-4204-976e-04cbf1e6858b', 'ACT_8c467d98-51a7-46dd-8903-ebe02ed0398d', 'ACT_7a85cd97-418e-4c19-b3f5-46635992f303', 'ACT_6cf50fe1-cc9c-4c39-9a70-3205df7329f4', 'ACT_6ca19c0e-b75b-42d7-b559-fca63d6ac133', 'ACT_5c23de3e-0f22-4bb5-a7d7-d8c73a495a01', 'ACT_5b859dca-0b92-43e5-9eb0-764d6f642d4d', 'ACT_4c7b8665-cf9e-4491-9c50-18bed4e44edd', 'ACT_4c4465e9-c1ea-4849-a9f9-bebf2a60d151', 'ACT_46ce3693-e9dd-48f6-9661-9f8e60d817e6', 'ACT_42b465ed-9bcd-4beb-af5a-99190f3041a5', 'ACT_4127b8f2-c641-4237-a3f4-c20fa0984d95', 'ACT_3ff30de3-1dfe-4ef2-9b9c-e9fc31b7196a', 'ACT_3b430ba7-c151-4321-a369-61c2faf88b3b', 'ACT_3a538c1b-6d0e-4407-bab8-0ba4783981e1', 'ACT_38bcf478-0dcc-487a-ad4c-f56685823d90', 'ACT_2f2d0609-51d6-4f5f-901b-59e2980ac5ba', 'ACT_29975445-1668-40b1-8fdd-85ca12709616', 'ACT_2942bcde-e6c5-4ee7-9dcf-529c2ce0a7b0', 'ACT_1cd6b72b-e4cc-454a-a178-a9d9f2fc8cf3', 'ACT_1b960e6a-cd9c-452d-952b-04bc70b58130', 'ACT_15d4f9d7-63d6-41cb-832d-1d0182bf2736', 'ACT_108d7869-c151-4352-b586-03fcda6eb99a', 'ACT_10673e68-405f-443d-bf2f-03af8496564d', 'ACT_087e38ed-2814-4cc0-9e2d-e6e193aaf97c']",
+    "PASS F37 gateways that reach out of their wall, or that an opening of the wall touches: 0 (<= 0)",
+    "PASS F37c walls with a window or a shop front across a tunnel's mouth: 0 (<= 0)",
+    "info F37b gateways; buildings with one: [199, 78]",
     "PASS F9 doors or shop fronts on a party (shared) wall: 0 (<= 0)",
     "PASS F10 shop fronts reaching above the ground floor: 0 (<= 0)",
     "PASS F11 doors or shop fronts outside their wall outline: 0 (<= 0)",
     "PASS F12 doors or shop fronts not standing on the bottom of their wall (the ground): 0 (<= 0)",
     "PASS F13 windows overlapping a door or a shop front: 0 (<= 0)",
-    "PASS F14 share of OSM entrances at a building placed as doors: 0.9704 (>= 0.9)",
-    "info F15 doors and shop fronts by source: {'door rule': 21559, 'shopfront osm': 1684, 'shopfront rule': 2910, 'door osm': 721, 'door osm garage': 1}",
-    "info F7 walls, with windows, party walls, windows: [406531, 129001, 69766, 729407]"
+    "PASS F14 share of OSM entrances at a building placed as doors: 0.9394 (>= 0.9)",
+    "info F15 doors and shop fronts by source: {'door guess': 21462, 'shopfront guess': 2873, 'shopfront survey': 89, 'door osm': 681, 'door survey': 21, 'door rule': 51, 'door osm garage': 1}",
+    "PASS F16 church walls with a window that is not the church rule's (its kind's width for its height and wall): 0 (<= 0)",
+    "PASS F17 church walls with a window lower than its kind's least height, or reaching into the eave: 0 (<= 0)",
+    "PASS F18 church walls with a shop front: 0 (<= 0)",
+    "PASS F19 church walls of a building that is not a listed place of worship; listed places of worship without a church wall: 0 (<= 0)",
+    "info F20 places of worship: by source; church walls; church windows; house windows they replaced: [{'ACT_e92ec91a-b2d2-445e-9305-4dd27f787994': ['landmark_styles', 'Notre-Dame Cathedral', 560], 'ACT_188adc48-3e88-4334-b5b0-b7ee2604f97c': ['osm:way/52093593', 'Grande Synagogue de Luxembourg', 108], 'ACT_f168f482-4608-419d-923a-fd8840718ef8': ['osm:way/48994118', 'Sainte-Cun\u00e9gonde', 162], 'ACT_e2e45ff9-0be5-48e5-94ef-a72c44a4da4a': ['osm:way/161967550', None, 22], 'ACT_d6177297-9a99-4429-be85-c2b1ab5d78e5': ['osm:way/434330377', 'Saint-Martin', 139], 'ACT_ba889d8b-bc53-4d55-b0e6-246aef455525': ['osm:way/162076851', 'Saint-Hubert', 11], 'ACT_b8ff3c5f-46f6-4e01-8703-c00052ad1a01': ['osm:way/137663988', 'Sainte-Famille de Nazareth', 51], 'ACT_abb903ed-43ae-4bf1-bd2e-b29a65b9610d': ['osm:way/467246107', 'Saint-Fiacre', 30], 'ACT_93abab20-08f5-4ceb-9fc4-3f7129bd68e2': ['osm:way/224126316', None, 8], 'ACT_7fe16456-591d-42f9-a81d-eb93b124fdb6': ['osm:way/458496151', 'Notre-Dame, Salut des Infirmes', 36], 'ACT_4d441e97-60d5-41a4-b520-2f4e5ce10f10': ['osm:way/162076986', 'Chapelle du Siechenhof', 23], 'ACT_1dccfb5a-83d9-4bdb-aeaa-ffb4bddfdf29': ['osm:way/123811449', 'Saint-Henri', 82], 'ACT_1bb64953-88e1-4207-9c3e-f6de1c954a58': ['osm:way/162076851', 'Saint-Hubert', 43], 'ACT_c2d735f1-ae17-43b6-a27d-1c7160c81fd0': ['osm:way/51071557', 'Saint-Mathieu', 62], 'ACT_8c7c97bc-2f33-4356-aa5f-e9a9f9298154': ['osm:way/162119577', 'Saints Cosme et Damien', 42], 'ACT_85cd4450-d089-4629-9d06-93054fdaaa84': ['osm:way/48995724', 'Saint-Alphonse', 143], 'ACT_7915d1d0-8ade-4921-baf2-d85a89b46974': ['osm:way/162041608', None, 18], 'ACT_4df67993-baf9-45db-890c-acb665692493': ['osm:way/48994777', '\u00c9glise de Saint-Michel', 95], 'ACT_4c7940b0-6848-485e-8f18-95afe02fdfa3': ['osm:way/458496150', 'Chapelle Nativit\u00e9 de la Bienheureuse Vierge Marie', 59], 'ACT_3a50b74c-f994-48f2-aae0-44f0991d7039': ['osm:way/48994393', 'Al Kapell', 39], 'ACT_221c9194-94ad-47d9-807a-60553478a3d2': ['osm:way/32858724', 'Saint-Jean-Baptiste', 98], 'ACT_20cad4fa-f296-448f-890a-f37e32e16eb6': ['osm:way/52096616', 'Saint-Esprit', 264], 'ACT_1ebe8d99-0378-4f08-80c7-d8ee16fb82e8': ['osm:way/219169128', None, 24], 'ACT_0dff6fd6-a9bf-429d-af73-72f6ac168bee': ['osm:way/8937539', 'Exaltation-de-la-Sainte-Croix', 106], 'ACT_06acefd4-faad-4255-9191-c11c49fe6fe2': ['osm:way/52469831', 'Trinit\u00e9', 61], 'ACT_f90034d2-0bb2-4552-a5bd-0261d244b8f9': ['osm:way/681138451', 'Sacr\u00e9-C\u0153ur', 130], 'ACT_f668aa33-53f8-4abc-bcd6-dd6e351f15a8': ['osm:way/58880049', 'Saint-Joseph', 30], 'ACT_f421aaaf-d0c8-4f2e-8637-00eedcff5463': ['osm:way/52096296', 'Saints-Pierre-et-Paul', 132], 'ACT_ef53e379-0ae9-4c6e-82f1-d4e7ea8dcd99': ['osm:way/1298847217', None, 15], 'ACT_c59dd6b2-8704-4a3d-8e11-bf3be45b8511': ['osm:way/112487137', 'Salle du Royaume des t\u00e9moins de J\u00e9hovah', 26], 'ACT_7e074afa-4006-4bb4-a556-3dcfbc8600bd': ['osm:way/207233997', 'Christian Hope Center', 40], 'ACT_759754e9-418f-4c2f-8965-9a42ccfd297c': ['osm:way/164255316', 'Sainte-Th\u00e9r\u00e8se de Lisieux', 44], 'ACT_600489df-0711-4fd8-808a-3270a5bd9859': ['osm:way/1298847217', None, 7], 'ACT_4d4ba9c8-c201-4760-8db6-4abe3a499096': ['osm:way/9248510', 'Marie Reine de la Paix', 57], 'ACT_3f71a59c-a591-4847-bd06-a77f798742d2': ['osm:way/164329335', 'Neuapostolische Kirche', 38], 'ACT_f2decab6-3d16-407e-a99e-5009b2733d4a': ['osm:way/1230811018', 'Chapelle du Christ-Roi', 56], 'ACT_ee6827fe-b384-44d6-b190-7894e7eb4ce3': ['osm:way/163650157', 'Evangelische Gemeinde deutscher Sprache in Luxemburg', 64], 'ACT_c33f19b6-6353-4139-884f-c8580bfaca0e': ['osm:way/161818104', None, 60], 'ACT_b41b5500-6a4e-4d55-8722-69381b98d99f': ['osm:way/51193110', 'Saint-Joseph', 99], 'ACT_8b49d137-e772-4ee0-82d8-9c02c8e43031': ['osm:way/107422862', 'Saint-Gengoul', 103], 'ACT_698211af-249a-44b3-899f-104491a94d7a': ['osm:way/299671448', 'Saints-Ap\u00f4tres-Pierre-et-Paul', 124], 'ACT_5ea01a96-662f-400d-a4a5-6f21aadc9021': ['osm:way/37928266', 'Saint-Pie X', 215], 'ACT_1376e490-5e49-4c93-a0d6-1458c95193e4': ['osm:way/1230811018', 'Chapelle du Christ-Roi', 4], 'ACT_00fb1542-02b6-4ef5-89b8-815601906bc2': ['osm:way/1339869692', 'Chapelle Notre-Dame', 8]}, 3538, 1075, 2352]",
+    "PASS F21 places of worship without exactly one entrance front (one wall with a portal on a building that is a church all over, unless other houses enclose it; at most one on a church part), or with a rose that is not over the portal: 0 (<= 0)",
+    "info F21b places of worship other houses stand against on every side: no wall for an entrance: ['ACT_1376e490-5e49-4c93-a0d6-1458c95193e4']",
+    "PASS F22 church walls with a belfry opening that are not a tower's (their top under the tower rise over the main eave) or whose opening starts under the main eave: 0 (<= 0)",
+    "PASS F23 church walls whose buttresses are not upright strips of the rule's width with one top line, inside the outline and clear of every opening, or stand on a tower: 0 (<= 0)",
+    "PASS F24 church walls whose normal points into the building's footprint: 0 (<= 0)",
+    "info F25 places of worship: how the entrance front was told, portal, rose; windows by kind; tower walls; buttresses; exceptions (tagged as a place of worship, not drawn as one): [{'Notre-Dame Cathedral': ['the OSM main entrance', True, True, {'traceried': 34, 'lancet': 44, 'rose': 1, 'belfry': 10, 'oculus': 1}, 7, 0], 'Grande Synagogue de Luxembourg': ['the wall with a door', True, False, {'traceried': 11, 'lancet': 4}, 0, 0], 'Sainte-Cun\u00e9gonde': ['the tower end', True, True, {'lancet': 28, 'traceried': 5, 'oculus': 2, 'belfry': 8}, 4, 0], 'osm:way/161967550': ['no wall can hold a portal', False, False, {'traceried': 4, 'oculus': 2, 'lancet': 3}, 0, 0], 'Saint-Martin': ['the tower end', True, False, {'traceried': 19, 'lancet': 7, 'belfry': 8, 'oculus': 2}, 4, 10], 'Saint-Hubert': ['the tower end', True, False, {'traceried': 8, 'lancet': 6, 'belfry': 6, 'oculus': 1}, 4, 7], 'Sainte-Famille de Nazareth': ['the wall with a door', True, True, {'traceried': 7, 'rose': 1, 'lancet': 10}, 0, 14], 'Saint-Fiacre': ['the OSM main entrance', True, False, {'traceried': 11, 'belfry': 8, 'lancet': 6}, 4, 9], 'osm:way/224126316': ['no wall can hold a portal', False, False, {'traceried': 6, 'oculus': 2}, 0, 0], 'Notre-Dame, Salut des Infirmes': ['the end onto a street', True, False, {'lancet': 11, 'oculus': 4}, 0, 4], 'Chapelle du Siechenhof': ['opposite the apse', True, True, {'oculus': 5, 'lancet': 1, 'rose': 1}, 0, 0], 'Saint-Henri': ['the OSM main entrance', True, True, {'lancet': 9, 'traceried': 8, 'oculus': 3, 'belfry': 8, 'rose': 1}, 4, 6], 'Saint-Mathieu': ['the tower end', True, True, {'traceried': 7, 'lancet': 9, 'oculus': 5, 'rose': 1, 'belfry': 8}, 4, 4], 'Saints Cosme et Damien': ['opposite the apse', True, True, {'rose': 1, 'lancet': 2, 'oculus': 1}, 0, 0], 'Saint-Alphonse': ['the end onto a street', True, True, {'lancet': 50, 'traceried': 2, 'rose': 1, 'oculus': 2}, 0, 17], 'osm:way/162041608': ['opposite the apse', True, False, {'traceried': 6, 'oculus': 1, 'lancet': 1}, 0, 5], '\u00c9glise de Saint-Michel': ['the tower end', True, False, {'lancet': 24, 'traceried': 4, 'belfry': 5}, 4, 4], 'Chapelle Nativit\u00e9 de la Bienheureuse Vierge Marie': ['the tower end', True, False, {'traceried': 6, 'oculus': 5, 'lancet': 5, 'belfry': 3}, 4, 7], 'Al Kapell': ['the end onto a street', True, True, {'lancet': 12, 'rose': 1, 'traceried': 2}, 0, 0], 'Saint-Jean-Baptiste': ['the OSM main entrance', True, True, {'lancet': 20, 'rose': 1, 'belfry': 4}, 4, 1], 'Saint-Esprit': ['the tower end', True, True, {'traceried': 8, 'lancet': 26, 'rose': 1, 'belfry': 4}, 4, 0], 'osm:way/219169128': ['the OSM main entrance', True, True, {'traceried': 3, 'rose': 1}, 0, 0], 'Exaltation-de-la-Sainte-Croix': ['the tower end', True, True, {'traceried': 10, 'lancet': 7, 'oculus': 2, 'rose': 1, 'belfry': 8}, 4, 4], 'Trinit\u00e9': ['the OSM main entrance', True, True, {'traceried': 12, 'rose': 1, 'lancet': 2}, 0, 12], 'Sacr\u00e9-C\u0153ur': ['the tower end', True, True, {'oculus': 16, 'lancet': 24, 'traceried': 14, 'belfry': 8, 'rose': 1}, 4, 14], 'Saint-Joseph': ['the tower end', True, True, {'traceried': 15, 'oculus': 10, 'rose': 1, 'lancet': 23, 'belfry': 8}, 4, 6], 'Saints-Pierre-et-Paul': ['the tower end', True, True, {'traceried': 6, 'lancet': 15, 'oculus': 6, 'belfry': 8, 'rose': 1}, 4, 3], 'osm:way/1298847217': ['the wall with a door', True, False, {'oculus': 1}, 0, 0], 'Salle du Royaume des t\u00e9moins de J\u00e9hovah': ['opposite the apse', True, True, {'lancet': 14, 'traceried': 1, 'rose': 1}, 0, 5], 'Christian Hope Center': ['the end onto a street', True, False, {'oculus': 8, 'lancet': 19}, 0, 0], 'Sainte-Th\u00e9r\u00e8se de Lisieux': ['the tower end', True, True, {'oculus': 6, 'lancet': 11, 'rose': 1, 'belfry': 8, 'traceried': 3}, 4, 8], 'Marie Reine de la Paix': ['the OSM main entrance', True, True, {'lancet': 19, 'traceried': 19, 'rose': 1, 'belfry': 8, 'oculus': 2}, 4, 6], 'Neuapostolische Kirche': ['the wall with a door', True, True, {'lancet': 9, 'rose': 1}, 0, 0], 'Chapelle du Christ-Roi': ['no wall to lay out', False, False, {}, 0, 0], 'Evangelische Gemeinde deutscher Sprache in Luxemburg': ['the wall with a door', True, True, {'oculus': 9, 'lancet': 7, 'rose': 1}, 0, 0], 'osm:way/161818104': ['the tower end', True, True, {'lancet': 14, 'traceried': 7, 'oculus': 4, 'belfry': 8, 'rose': 1}, 4, 6], 'Saint-Gengoul': ['the tower end', True, True, {'lancet': 20, 'traceried': 5, 'oculus': 3, 'belfry': 8, 'rose': 1}, 4, 3], 'Saints-Ap\u00f4tres-Pierre-et-Paul': ['opposite the apse', True, False, {'oculus': 2}, 0, 0], 'Saint-Pie X': ['opposite the apse', True, False, {'traceried': 34, 'lancet': 13, 'oculus': 1, 'belfry': 7}, 5, 24], 'Chapelle Notre-Dame': ['the end onto a street', True, False, {}, 0, 0]}, [['relation/11371126', 'Back to a house']]]",
+    "PASS F28 landmark descriptions that are on no wall or on two, openings outside their wall or over another, described walls that still carry the rule's: 0 (<= 0)",
+    "info F29 landmarks as they are: per building its walls set, openings by kind, how they were measured, blank walls, walls turned round: {'ACT_e92ec91a-b2d2-445e-9305-4dd27f787994': ['Notre-Dame Cathedral', 21, {'traceried': 16, 'lancet': 32, 'belfry': 4}, {'capture': 15, 'mirror': 1, 'photo': 5}, 1, ['west tower, east face over the nave roof']], 'ACT_4df67993-baf9-45db-890c-acb665692493': ['Saint-Michel', 4, {'lancet': 12, 'belfry': 1}, {'capture': 3, 'photo': 1}, 1, []], 'ACT_221c9194-94ad-47d9-807a-60553478a3d2': ['Neum\u00fcnster Abbey and its church, Saint-Jean du Grund', 2, {'belfry': 2, 'lancet': 2}, {'photo': 2}, 0, []], 'ACT_f168f482-4608-419d-923a-fd8840718ef8': ['Sainte-Cun\u00e9gonde', 7, {'lancet': 18, 'belfry': 4}, {'capture': 2, 'photo': 5}, 0, []]}",
+    "info F7 walls, with windows, party walls, windows: [422939, 139681, 72744, 578683]"
+   ]
+  },
+  "check_openings": {
+   "passed": true,
+   "lines": [
+    "PASS O1 the reader's card is of these weights: None",
+    "PASS O2 of the openings it draws, the share that are there (buildings it was not taught): 0.902 (>= 0.9)",
+    "PASS O3 of the openings there, the share it finds on the fronts it draws (same): 0.905 (>= 0.75)",
+    "PASS O4 where the reader is sure of a surveyed wall, the share of the survey's openings it finds: 0.947 (>= 0.85)",
+    "PASS O5 walls with an opening off the wall or on another: 0 (<= 0)",
+    "info O6 walls by how their openings are known: {'survey': 181, 'read': 10344, 'unsure': 90492, 'blank': 32370, 'hidden': 20010}",
+    "info O7 walls without a usable photo: [72, 153469, [['ID_645a1da5-c2a9-4693-b2ca-43d3037bf53a', 4.1, 3.2], ['ID_0005bc88-141e-4188-99cd-9bf5d6dfe01c', 2.7, 2.6], ['ID_7f6ad824-9296-417d-8606-b3507cbfbb0d', 138.8, 18.7], ['ID_c269c416-e968-43ba-9342-023bd39b6ac4', 2.7, 2.7], ['ID_62752c7a-c283-4a67-af11-8195bfdadb10', 4.1, 5.3]]]",
+    "info O8 of the walls looked at and not surveyed, the share read; the share where nothing was found (blank, or a photo of something else): [0.078, 0.243]",
+    "PASS O9 walls with guessed windows among known ones: 0 (<= 0)",
+    "info O10 windows by what they go by: known (surveyed or read), or a guess from the reader, the house, the rule: {'rule': 289936, 'known': 86578, 'reader': 43326, 'house': 142849}"
    ]
   },
   "check_trees": {
@@ -64,9 +108,44 @@
    "lines": [
     "PASS TE1 trees standing inside a building: 0 (<= 0)",
     "PASS TE2 trees standing in water: 0 (<= 0)",
-    "PASS TE3 largest share of a crown over buildings or water: 0.3 (<= 0.32)",
-    "PASS TE4 heights within 2.0-50.0 m: [2.119999885559082, 49.16999816894531]",
-    "info TE5 trees: 475977"
+    "PASS TE3 largest share of a crown over buildings (crowns held at their least width apart: TE3b): 0.3 (<= 0.32)",
+    "info TE3b crowns held at 0.5 of their shaped radius that lie over a building by more than the share: 0",
+    "PASS TE3c crowns narrower than 0.5 of their shaped radius (a pole): 0 (<= 0)",
+    "PASS TE3d trunks nearer than 1.5 m to a building's outline: 0 (<= 0)",
+    "PASS TE4 measured heights within 2.0-50.0 m: [2.019993782043457, 49.16999816894531]",
+    "PASS TE9 trees not drawn at 0.7 of their measured height (within 1 cm): 0 (<= 0)",
+    "info TE5 trees: 471601",
+    "PASS TE13 trees whose trunk stands on what is drawn as a rock face, or on a cell that touches it: 0 (<= 0)",
+    "info TE13b trees whose trunk was put on the nearest ground off a face: 8509",
+    "PASS TE14 trees whose trunk stands on a carriageway, a track, a path or a stair: 0 (<= 0)",
+    "info TE14b trees whose trunk was put beside the way it stood on: 14605",
+    "PASS TE6 crowns wider than their species' and age's shape (or the survey's width, if that is wider), m: 0.0 (<= 0.01)",
+    "PASS TE7 no crown wider than before thinning (thinning only narrows): None",
+    "PASS TE10 trees whose species is not of their type's kind (a conifer drawn as a broadleaf, a red-leaved tree as a green one, or the other way): 0 (<= 0)",
+    "info TE11 trees by what set their species (register, osm, named: known; the others: by rule), and the share known: {'register': 15278, 'osm': 23, 'named': 99, 'type': 40287, 'water': 4293, 'street': 12302, 'wood': 325900, 'park': 73419, 'known_share': 0.0327}",
+    "info TE12 trees by species: {'maple': 113869, 'maple_column': 2774, 'lime': 34937, 'oak': 60487, 'oak_column': 1253, 'ash': 76049, 'plane': 7812, 'hornbeam': 43154, 'hornbeam_column': 3060, 'chestnut': 6605, 'elm': 6070, 'cherry': 5218, 'cherry_plum_red': 913, 'beech': 28397, 'copper_beech': 3744, 'birch': 16687, 'robinia': 19691, 'poplar': 216, 'willow': 223, 'ginkgo': 3108, 'pine': 22145, 'spruce': 11494, 'yew': 3695}",
+    "info TE8 drawn height over crown width, median (all trees; trees drawn 8 m or more): [1.4, 1.45]"
+   ]
+  },
+  "check_groundcover": {
+   "passed": true,
+   "lines": [
+    "PASS GC1 share of the area's cells the orthophoto covers: 1.0 (>= 0.99)",
+    "PASS GC2 share of OSM's squares, car parks and rail ground (outside buildings, 5353025 cells) the photo calls vegetated: 0.0346 (<= 0.15)",
+    "PASS GC3 share of OSM's gardens (1147431 cells) the photo calls vegetated: 0.7102 (>= 0.7)",
+    "info GC4 share vegetated by OSM class (cells): {'buildsite': (0.1072, 4062616), 'railground': (0.0387, 2654259), 'parking': (0.0294, 2540721), 'square': (0.0467, 158045), 'grass': (0.4814, 12093028), 'cemetery': (0.3394, 1301768), 'garden': (0.7102, 1147431), 'meadow': (0.3744, 31190397), 'scrub': (0.785, 5572429), 'wood': (0.9479, 64978527), 'pitch': (0.4217, 1789966), 'water': (0.7875, 1389741)}",
+    "info GC5 land OSM does not class, outside buildings: cells, and the share the photo calls vegetated: [54941304, 0.2842]"
+   ]
+  },
+  "check_roofs": {
+   "passed": true,
+   "lines": [
+    "PASS RF0 buildings without a roof record: 0 (<= 0)",
+    "PASS RF1 share of the 23373 buildings whose roof the orthophoto reads: 0.9616 (>= 0.85)",
+    "PASS RF2 roofs with a covering of the other kind (a flat roof in slate or tile, a pitched one a flat roof's): 0 (<= 0)",
+    "PASS RF3 coverings that are not one of the palette's roofs: 0 (<= 0)",
+    "info RF4 roofs by covering: {'roof_flat': 3497, 'roof_slate': 7095, 'roof_slate_warm': 4787, 'roof_slate_dark': 2902, 'roof_slate_blue': 3323, 'roof_flat_gravel': 426, 'roof_flat_green': 105, 'roof_tile_brown': 312, 'not_read': 897, 'roof_tile': 29}",
+    "info RF5 tile's share of the pitched roofs read: 0.0185"
    ]
   },
   "check_transport_profiles": {
@@ -81,12 +160,12 @@
     "PASS P7 vehicle tunnels (inside the area) not a clearance + cover below their cover beyond the portal zone: 0 (<= 0)",
     "PASS P8 vehicle tunnels (inside the area, past the portal mouth) rising more than 1 m above their cover: 0 (<= 0)",
     "PASS P9 portals of vehicle tunnels (>= 80 m, ends inside the area) not found within 40 m of the tunnel end: 0 (<= 0)",
-    "info P10 paths/steps with a jump or relaxed grade (not gated: stairs and lifts are often mapped as paths): [85, 101]",
+    "info P10 paths/steps with a jump or relaxed grade (not gated: stairs and lifts are often mapped as paths): [79, 94]",
     "info P11 median |deck - LiDAR surface| over bridge edges (m): 0.01",
     "info P12 portals found / total: [367, 383]",
-    "info P13 bridge edges excepted from P5/P6 (v2/data/exceptions.json): ['w483037581_22507', 'w532311327_23687', 'w532311331_23690', 'w643092132_26351', 'w1421705482_41155', 'w1421705482_41156', 'w1537425718_42677', 'w1537425718_42678']",
-    "info P14 approach edges found on a structure past the OSM bridge tag (edges, m): [53, 379.3]",
-    "info P15 share of deck samples not observed (under buildings, crowns or higher bridges): 0.157"
+    "info P13 bridge edges excepted from P5/P6 (v2/data/exceptions.json): ['w483037581_22505', 'w532311327_23685', 'w532311331_23688', 'w643092132_26349', 'w1421705482_41152', 'w1421705482_41153', 'w1537425718_42674', 'w1537425718_42675']",
+    "info P14 approach edges found on a structure past the OSM bridge tag (edges, m): [62, 600.3]",
+    "info P15 share of deck samples not observed (under buildings, crowns or higher bridges): 0.156"
    ]
   },
   "check_transport_graph": {
@@ -95,11 +174,11 @@
     "PASS G1 edges whose end nodes are missing: 0 (<= 0)",
     "PASS G2 vehicle dead ends within 0.5 m of another edge end (unjoined junctions): 0 (<= 0)",
     "PASS G3 share of roads length connected (to the main network or out of the area): 0.9974 (>= 0.97)",
-    "PASS G4 share of rail and tram length connected (to the main network or out of the area): 0.9843 (>= 0.97)",
-    "info G5c dead ends excepted (v2/data/exceptions.json): ['w727209075_28420', 'w1510587817_42427']",
+    "PASS G4 share of rail and tram length connected (to the main network or out of the area): 0.9844 (>= 0.97)",
+    "info G5c dead ends excepted (v2/data/exceptions.json): ['w727209075_28418', 'w1510587817_42424']",
     "PASS G5 vehicle bridges or tunnels with a dead end (driveways into garages excepted): 0 (<= 0)",
-    "info G5b service roads (garage driveways) ending in a tunnel or on a bridge: ['w26388002_2642', 'w49839120_5413', 'w199674825_15559', 'w272893618_17468', 'w347088630_19859', 'w406252558_21136', 'w607650875_25828', 'w743580069_28581', 'w769104937_29352', 'w772096037_29385', 'w772096038_29386', 'w772096039_29389', 'w1082162341_35112', 'w1118740758_35650', 'w1267786179_38044']",
-    "info G6 km by mode: {'elevator': 0.06, 'funicular': 0.63, 'path': 746.45, 'rail': 106.96, 'road': 682.03, 'steps': 16.43, 'tram': 30.01}"
+    "info G5b service roads (garage driveways) ending in a tunnel or on a bridge: ['w26388002_2642', 'w49839120_5412', 'w199674825_15557', 'w272893618_17466', 'w347088630_19857', 'w406252558_21134', 'w607650875_25826', 'w743580069_28579', 'w769104937_29350', 'w772096037_29383', 'w772096038_29384', 'w772096039_29387', 'w1082162341_35109', 'w1118740758_35647', 'w1267786179_38041']",
+    "info G6 km by mode: {'elevator': 0.06, 'funicular': 0.63, 'path': 746.45, 'rail': 106.96, 'road': 682.03, 'steps': 16.43, 'tram': 30.32}"
    ]
   },
   "check_structures": {
@@ -111,16 +190,40 @@
     "PASS V4 piers not between ground + 1 m and the deck: 0 (<= 0)",
     "PASS V5 arches with the crown above the deck or the springing above the crown: 0 (<= 0)",
     "PASS V6 viaducts whose modelled length is off the documented length by > 15%: 0 (<= 0)",
-    "info V7 modelled vs documented height (m): [['pulvermuhl', 34.5, 37], ['clausen', 33.2, 44], ['pfaffenthal', 30.7, 32]]"
+    "info V7 modelled vs documented height (m): [['pulvermuhl', 34.4, 37], ['clausen', 33.2, 44], ['pfaffenthal', 30.7, 32]]",
+    "PASS V8 bridge ways in the area that are in no viaduct, frame or row of arches: 0 (<= 0)",
+    "PASS V9 stretches of a bridge standing more than 1.5 m clear of the ground for 4.0 m or more with no arch under them: 0 (<= 0)",
+    "PASS V10 arches that rise less than 0.5 m or more than half their span, and piers whose foot is over the ground (> 0.5 m) or over the deck's underside: 0 (<= 0)",
+    "PASS V11 frames (the Red Bridge) in the area not modelled, without four slanted legs standing on the ground, or off the documented length by > 15%: 0 (<= 0)",
+    "info V12 bridges with a row of arches; arches; piers; piers standing on a road, track or path under their bridge: [240, 845, 658, 127]",
+    "info V13 frames: length, feet apart, leg tops apart, height (m; documented length and height): [['red_bridge', 357.0, 235.3, 188.2, 67.1, 355, 74]]"
+   ]
+  },
+  "check_sense": {
+   "passed": true,
+   "lines": [
+    "PASS Z1 roads, tracks and paths 2.0 m or more clear of the ground on nothing, for 6.0 m or more: 0 (<= 0)",
+    "PASS Z2 houses a viaduct's deck runs through: 0 (<= 0)",
+    "PASS Z3 walls that face into their own house: 0 (<= 0)",
+    "info Z4 houses sunk in the ground or a rock on most sides: 118",
+    "info Z5 ground ways under the terrain: 19",
+    "PASS Z6 large street fronts with no opening and no reason for it: 0 (<= 0)",
+    "PASS Z7 long shared walls bare over a lower house, with no reason for it: 0 (<= 0)"
    ]
   },
   "check_transit": {
    "passed": true,
    "lines": [
-    "PASS TT1 share of GTFS tram and train track in the area matched onto the rail graph: 0.9979 (>= 0.99)",
-    "PASS TT2 share of GTFS samples within 17 m of their matched rail path: 0.9943 (>= 0.9)",
+    "PASS TT1 share of GTFS tram and train track in the area matched onto the rail graph: 1.0 (>= 0.99)",
+    "PASS TT2 share of GTFS samples within 17 m of their matched rail path: 0.9933 (>= 0.9)",
     "PASS TT3 shapes in the area with no matched run: 0 (<= 0)",
-    "info TT4 shapes by kind: {'tram': 6, 'train': 67, 'funicular': 0}"
+    "info TT4 shapes by kind: {'tram': 6, 'train': 67, 'bus': 612, 'funicular': 0}",
+    "PASS TT5 stretches of track in the area matched in both directions (trams and trains through each other): 0 (<= 0)",
+    "info TT5a tracks tagged for both directions (OSM railway:preferred_direction=both), driven both ways: ['w123672826_10468', 'w762333713_29327', 'w762333713_29328']",
+    "info TT5b crossovers and short rails between two sets of points, used by both directions: ['w1510587812_42419', 'w1510587813_42420', 'w1510587814_42421', 'w1510587816_42423', 'w172705746_14099', 'w385805303_20926', 'w385805303_20927', 'w385805304_20928', 'w505099668_23127', 'w598473778_25678']",
+    "PASS TT6 tram and train runs cut inside the area (a train would jump): 0 (<= 0)",
+    "PASS TT7 share of the GTFS bus lines' way in the area matched onto roads a bus may drive: 0.9962 (>= 0.97)",
+    "info TT8 bus ways in one piece, in more: [409, 203]"
    ]
   },
   "check_places": {
@@ -128,7 +231,7 @@
    "lines": [
     "PASS PL1 95th percentile round-trip error back to v1 pixels (px): 0.028 (<= 0.75)",
     "PASS PL2a largest round-trip error back to v1 pixels (px; cliff edges): 2.83 (<= 4.0)",
-    "info PL2 median |v2 terrain - v1 terrain| at the places (m): 0.07",
+    "info PL2 median |v2 terrain - v1 terrain| at the places (m): 0.08",
     "info PL3 places, landmarks: [1161, 129]"
    ]
   },
@@ -137,27 +240,30 @@
    "lines": [
     "PASS N1 stages or stage functions named like a fix on finished art: 0 (<= 0)",
     "PASS N2 v2 modules named like a fix on finished art: 0 (<= 0)",
-    "info N3 stages in the build graph: 29"
+    "info N3 stages in the build graph: 82"
    ]
   },
   "check_ledger": {
    "passed": true,
    "lines": [
     "PASS L1 ledger problems (bad events, spends without an approved quote, goals over cap): 0 (<= 0)",
-    "PASS L2 total spent + committed (USD): 0 (<= 100.0)",
+    "PASS L2 total spent + committed (USD): 8.4 (<= 100.0)",
     "PASS L3 Phase 0 spend (USD): 0 (<= 0.0)"
    ]
   }
  },
  "scene": {
   "area_km2": 51.737,
-  "parts": 9,
-  "bytes": 1166387644,
+  "parts": 13,
+  "bytes": 5918120423,
   "counts": {
    "terrain": {
-    "step_m": 1.0,
-    "steep_m2": 1890085.0,
-    "cliff_m2": 216656.0,
+    "step_m": 0.5,
+    "squares": 80,
+    "square_pits_filled": 54,
+    "square_pit_cells": 1907,
+    "steep_m2": 2327087.5,
+    "cliff_m2": 309046.0,
     "walls": 2733,
     "walls_km": 157.79
    },
@@ -175,27 +281,69 @@
     "height_max_m": 121.3
    },
    "facades": {
-    "walls": 406531,
-    "with_windows": 129001,
-    "party_walls": 69766,
-    "windows": 729407,
-    "windows_before_doors": 758881,
+    "walls": 422939,
+    "with_windows": 139681,
+    "party_walls": 73554,
+    "dormer_windows": 14919,
+    "buildings_with_dormer_windows": 5934,
+    "windows": 578683,
+    "windows_before_doors": 610566,
+    "doors_moved_to_a_seen_column": 2553,
+    "walls_as_seen": 8730,
+    "windows_as_seen": 53263,
+    "walls_by_seen_rows": 43390,
     "floors_max": 39,
-    "street_facing_walls": 49021,
+    "street_facing_walls": 48807,
     "commercial_streets": 148,
     "osm_entrances_near_buildings": 744,
-    "osm_doors_placed": 722,
-    "osm_doors_unplaced": 22,
-    "shopfronts_from_osm": 1684,
-    "shopfronts": 4594,
-    "rule_doors": 21559,
-    "doors": 22281,
-    "windows_removed": 29474,
-    "doors_without_street_wall": 2239
+    "osm_doors_placed": 700,
+    "osm_doors_unplaced": 44,
+    "shopfronts_from_osm": 1340,
+    "shopfronts": 3879,
+    "rule_doors": 21509,
+    "doors": 22209,
+    "windows_removed": 22397,
+    "doors_without_street_wall": 2256,
+    "places_of_worship": 44,
+    "church_walls": 2049,
+    "church_walls_joined": 1489,
+    "church_windows": 1058,
+    "church_walls_turned": 22,
+    "church_party_walls_freed": 75,
+    "church_portals": 41,
+    "house_windows_replaced": 2352,
+    "shopfronts_removed_from_churches": 11,
+    "landmark_walls": 34,
+    "landmark_openings": 91,
+    "fortifications": 2,
+    "fortification_openings_left_out": 18,
+    "walls_laid_out_from_the_ground": 17358,
+    "party_walls_laid_out_over_a_lower_house": 803,
+    "gateways": 200,
+    "openings_left_out_for_a_gateway": 469,
+    "drawn_by_survey": 181,
+    "drawn_by_reader": 10086,
+    "mapped_doors_kept": 668,
+    "drawn_by_photo": 7929,
+    "openings_drawn": 587802,
+    "guessed_by_reader": 7585,
+    "guessed_by_house": 22672,
+    "guessed_by_rule": 75875,
+    "guessed_openings": 500446,
+    "doors_from_an_opening_seen": 207,
+    "doors_in_a_clear_place": 3009,
+    "houses_left_without_a_door": 98,
+    "surveyed_walls_not_here": 1
    },
    "trees": {
-    "trees": 475977,
-    "crowns_thinned": 800
+    "trees": 471601,
+    "moved_off_a_face": 8509,
+    "moved_off_a_wall": 3630,
+    "moved_off_a_way": 14605,
+    "crowns_thinned": 76,
+    "crowns_held_at_least_width": 0,
+    "crowns_widened": 450602,
+    "height_over_width_median": 1.4010000228881836
    },
    "places": {
     "places": 1161,
@@ -203,48 +351,107 @@
    },
    "transport": {
     "nodes": 24162,
-    "edges": 32956,
+    "edges": 32967,
     "portals": 383,
-    "grade_relaxed": 101,
-    "approach_on_structure_m": 379.3
+    "grade_relaxed": 94,
+    "approach_on_structure_m": 600.3
    },
    "structures": {
-    "bridge_outlines": 88
+    "bridge_outlines": 88,
+    "bridges_with_supports": 240,
+    "bridge_arches": 845,
+    "bridge_piers": 658,
+    "piers_on_a_way": 127
    },
    "transit": {
-    "shapes": 73,
+    "shapes": 685,
     "samples_in_area": 18208,
-    "covered": 18169,
-    "share": 0.9979,
-    "rail_edges": 1506
+    "covered": 18208,
+    "share": 1.0,
+    "bus_samples_in_area": 180297,
+    "bus_covered": 179603,
+    "bus_share": 0.9962,
+    "ways_matched": 514,
+    "rail_edges": 1517,
+    "bus_roads": 11053
+   },
+   "groundcover": {
+    "cells": 409031506,
+    "step_m": 0.5,
+    "photo_share": 0.6033,
+    "readable_share": 0.3891,
+    "vegetated_share": 0.3294
+   },
+   "roofs": {
+    "buildings": 23373,
+    "read": 22476,
+    "tile_share_of_pitched": 0.0185
+   },
+   "fronts": {
+    "walls": 406531,
+    "with_photo": 375047,
+    "measured": 100746,
+    "buildings": 23373,
+    "buildings_measured": 20947,
+    "walls_not_their_own_by_reader": 312,
+    "walls_not_their_own": 410,
+    "styled": 6076,
+    "styled_by_reader": 5696,
+    "framed_by_reader": 2053,
+    "kinds_by_reader": 13542,
+    "fronts_by_reader": 19883,
+    "seen": 6068,
+    "seen_walls": 8195,
+    "seen_windows": 57479,
+    "read": 863,
+    "read_not_sure": 226,
+    "by_measure": 19883
+   },
+   "photo_paint": {
+    "on": true,
+    "planes": 531596,
+    "buildings": 23373,
+    "triangles": 2213891,
+    "tiles": 3648
    }
   }
  },
  "on_disk_bytes_all_versions": {
-  "check_buildings": 16445,
-  "check_facades": 24418,
-  "check_ledger": 1892,
-  "check_no_patching": 42845,
-  "check_places": 9206,
-  "check_scope": 13655,
-  "check_structures": 20806,
-  "check_terrain": 14876,
-  "check_transit": 16696,
-  "check_transport_graph": 27837,
-  "check_transport_profiles": 35617,
-  "check_trees": 9788,
-  "fetch_lidar": 1244955460,
-  "g0": 0,
-  "previews": 9816410,
-  "scene": 29397,
-  "scene_buildings": 321419449,
-  "scene_facades": 733479651,
-  "scene_places": 530829,
-  "scene_structures": 269112,
-  "scene_terrain": 1648624864,
-  "scene_transit": 483525,
-  "scene_transport": 183599438,
-  "scene_trees": 49314108,
-  "scene_water": 686429
+  "check_buildings": 13072,
+  "check_facades": 96935,
+  "check_groundcover": 9829,
+  "check_ledger": 3493,
+  "check_no_patching": 69096,
+  "check_openings": 15697,
+  "check_places": 9658,
+  "check_roofs": 8339,
+  "check_scope": 10669,
+  "check_sense": 28796,
+  "check_structures": 18438,
+  "check_terrain": 19213,
+  "check_transit": 16006,
+  "check_transport_graph": 17521,
+  "check_transport_profiles": 21000,
+  "check_trees": 22742,
+  "fetch_lidar": 1784182041,
+  "g0": 14358,
+  "previews": 7147853,
+  "scene": 222983,
+  "scene_buildings": 160710281,
+  "scene_facades": 323880450,
+  "scene_fronts": 10190246,
+  "scene_groundcover": 7085632,
+  "scene_openings": 75422342,
+  "scene_photo_paint": 2900458447,
+  "scene_places": 265299,
+  "scene_roofs": 5657897,
+  "scene_structures": 833986,
+  "scene_terrain": 2439623194,
+  "scene_transit": 2524858,
+  "scene_transport": 46060995,
+  "scene_trees": 27013947,
+  "scene_wall_chances": 1677339701,
+  "scene_wall_photos": 1345027779,
+  "scene_water": 343276
  }
 }

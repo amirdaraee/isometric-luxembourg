@@ -75,6 +75,10 @@ without the paints only the models use, and the light without the groups only th
   1. Fix the layer or data that made the failure; there is no stage that edits finished outputs (check N1–N2).
 
 Heavy stages run one at a time and use at most `params.json` "workers" (or `V2_WORKERS`) cores.
+On Linux the workers that draw tiles are forked from a process that has loaded the scene, so they share one copy of it
+and a city fits in memory with any number of them. On macOS a forked process can crash in the system's maths library,
+so there each worker loads its own (`V2_WORKERS=1` for a big area). A layer's zoom levels are made by the same number
+of workers. Both ways write the same files (`layers/tests/test_tiles.py`).
 
 ## Areas
 

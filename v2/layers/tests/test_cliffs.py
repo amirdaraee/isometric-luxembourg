@@ -214,3 +214,29 @@ def test_a_small_low_patch_in_a_tall_face_is_rock_and_a_long_low_wall_is_not():
     low[36:40, 60:140] = True                                  # a low wall 40 m long at the face's foot
     out = cliffs.tall_faces(zone, low, step)
     assert not out[20:24, 20:26].any() and out[36:40, 60:140].all()
+
+
+def test_a_small_low_face_in_the_town_is_a_built_wall_and_a_cliff_is_not():
+    """The Knuedler's stairs and a car park's ramp had come out as wild rock (the owner, 24 Dec 2026)."""
+    zone, h, town = np.zeros((200, 200), bool), np.zeros((200, 200)), np.ones((200, 200), bool)
+    zone[10:14, 10:60], h[10:14, 10:60] = True, 4.0             # 50 m2, 4 m: a stair's side
+    zone[50:120, 20:180], h[50:120, 20:180] = True, 30.0        # the Bock
+    zone[150:154, 10:60], h[150:154, 10:60] = True, 12.0        # small, but tall
+    zone[180:184, 10:60], h[180:184, 10:60] = True, 4.0         # out in the valley
+    town[170:] = False
+    b = cliffs.town_faces(zone, h, town, 0.5)
+    assert b[10:14, 10:60].all() and not b[50:120].any() and not b[150:154].any() and not b[180:].any()
+
+
+def test_a_ramp_into_a_car_park_gets_walls_and_an_underpass_or_a_level_mouth_none():
+    from v2.layers.geometry import ramp_walls
+
+    def graph(depth, long=60):
+        return {"edges": [
+            {"id": "t", "structure": "tunnel", "mode": "road", "width": 3.5, "a": 1, "b": 2, "en": [[0, 0], [long, 0]], "z": [-depth, -depth]},
+            {"id": "r", "structure": "ground", "mode": "road", "width": 3.5, "a": 3, "b": 1, "en": [[-20, 0], [0, 0]], "z": [0, -depth]}]}
+    flat = lambda e, n: np.zeros(np.shape(e))      # noqa: E731
+    walls = ramp_walls(graph(2.0), flat)
+    assert len(walls) == 3 and all((top - foot).max() > 2.5 for _, foot, top, _ in walls)
+    assert all(np.ptp(line[:, 0]) > 10 for line, *_ in walls[1:])          # the two sides run along the ramp
+    assert not ramp_walls(graph(0.2), flat) and not ramp_walls(graph(2.0, long=12), flat)

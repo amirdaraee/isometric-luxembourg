@@ -682,3 +682,15 @@ def test_a_big_bare_slope_under_a_face_is_the_face():
     assert add[200:300, 40:200].all() and not add[zone].any()
     assert not add[290:300, 300:320].any() and not add[20:120, 40:200].any()
     assert not cliffs.bare_slopes(zone, np.zeros_like(zone), step).any()
+
+
+def test_steps_mesh_climbs_from_the_ground_to_the_doors():
+    from v2.layers import geometry as G
+    M = G.Mesh()
+    wall = {"base": [[10.0, 0.0, 300.0], [0.0, 0.0, 300.0]], "normal": [0.0, 1.0],
+            "steps": [{"u": 5.0, "w": 4.0, "top": 2.0, "n": 4, "tread": 0.3}]}
+    G.steps_mesh(M, [wall, {"base": wall["base"], "normal": wall["normal"]}], lambda e, n: np.full(len(e), 301.2), 0)
+    V = np.asarray(M.done()["V"])
+    assert np.isclose(V[:, 2].max(), 302.0) and np.isclose(V[:, 1].max(), 1.2) and V[:, 1].min() > -1e-6
+    assert np.isclose(V[:, 0].min(), 3.0) and np.isclose(V[:, 0].max(), 7.0)
+    assert np.allclose(sorted({round(z, 3) for z in V[:, 2] if z > 301}), [301.4, 301.6, 301.8, 302.0])      # the lowest step is one rise up

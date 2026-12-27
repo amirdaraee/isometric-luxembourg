@@ -158,3 +158,17 @@ def test_a_bridge_that_lies_on_the_ground_is_ground():
     ways2 = ways + [way(4, [5, 6], [(E0 + 213, y - 50), (E0 + 213, y + 50)], highway="path")]
     _, edges, _, _ = _solve(ways2, flat, flat)
     assert next(e for e in edges if e["way"] == 2)["structure"] == "bridge"
+
+
+def test_a_street_with_tram_rails_gives_a_road_and_a_track():
+    import shapely
+    mnt, _ = grids()
+    here = shapely.geometry.box(E0, N0, E0 + 800, N0 + 400)
+    street = way(1, [1, 2, 3], [(E0 + 50, N0 + 100), (E0 + 100, N0 + 100), (E0 + 150, N0 + 100)], highway="residential", railway="tram", oneway="yes", lanes="2", width="9")
+    side = way(2, [4, 5], [(E0 + 50, N0 + 200), (E0 + 150, N0 + 200)], highway="residential")
+    edges, _ = ways_to_edges([street, side], mnt, here, P)
+    assert [(e["el"]["id"], e["mode"]) for e in edges] == [(1, "road"), (2, "road"), (1, "tram")]     # not split at node 2
+    assert "width" not in edges[2]["el"]["tags"] and edges[0]["el"]["tags"]["width"] == "9"
+    assert (edges[0]["a"], edges[0]["b"]) == (edges[2]["a"], edges[2]["b"])
+    old = way(3, [6, 7], [(E0 + 50, N0 + 300), (E0 + 150, N0 + 300)], highway="residential", railway="razed")
+    assert [e["mode"] for e in ways_to_edges([old], mnt, here, P)[0]] == ["road"]

@@ -19,7 +19,8 @@ lossless "drivable" id tile set (edge id per pixel) for the vehicle check.
    A way's surface is at the way's own height: on the scene's cliff cells (the face of a cliff or a wall) it is
    drawn only where the ground is within 1.0 m of the ground under the nearest point of the way's centre line
    (owner, 25 Nov 2026: weird patches on cliffs), and always within 0.5 m of a centre line, so a way that itself
-   climbs a face keeps its line (L4.1). Where a road's width in plan reaches over a face, the face stays rock;
+   climbs a face keeps its line (L4.1). Where a road's width in plan reaches over a face, the face stays rock,
+   and no kerbstone runs up it (24 Dec 2026: 0.3 m of kerb was a white smear on the cliff);
    steps and paths cut into a face are at their own height and stay. A face is layer 1's rock face, top to foot
    (the scene's cliff cells until 26 Nov 2026, which left a way's surface on the steep ground between them).
    **A path, steps or a pedestrian street on a rock face is drawn where the ground holds it** (`render._held`;

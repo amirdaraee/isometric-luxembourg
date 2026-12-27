@@ -5,17 +5,21 @@ the geometry (depth, normal, class, ids) from the nearest of the four pixels, ne
 """
 from __future__ import annotations
 
+import gc
 import json
 import math
-import os
+import multiprocessing
+import sys
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
 
-from v2.layers.common import EMPTY, TILE, Tile, pack_bin, read_tile, unpack_bin, write_tile
+from v2.layers.common import EMPTY, TILE, Tile, oct_decode, pack_bin, read_tile, unpack_bin, write_tile
 
 _R = None
+WARM_TILES = 40           # tiles tried, at most, for one that holds something before the workers are forked
 
 
 def _init(scene_folder, ground_osm, transport_osm, omit):
@@ -34,25 +38,50 @@ def _render_one(args):
     return tile.name, out(folder, tile, q)
 
 
-def run_tiles(scene_folder, ground_osm, transport_osm, tiles, job, folder, q=90, workers=2, omit=()):
-    """Run job(renderer, tile) -> writer(folder, tile, q) -> dmin (or None) over tiles; returns {name: dmin}."""
+def shares_memory() -> bool:
+    """Whether workers can be forked from a process that holds the scene. On Linux only: a forked process on macOS may
+    crash in the system's own libraries, so there every worker loads its own scene."""
+    return sys.platform.startswith("linux")
+
+
+def run_tiles(scene_folder, ground_osm, transport_osm, tiles, job, folder, q=90, workers=2, omit=(), share=None):
+    """Run job(renderer, tile) -> writer(folder, tile, q) -> dmin (or None) over tiles; returns {name: dmin}.
+
+    With `share` (by default where shares_memory() says so) the scene is loaded once, here, and the workers are forked
+    from this process, so they read the same copy: a city's scene is too large to hold once per worker. Tiles are drawn
+    here, from the middle of the area outwards, until one holds something: that loads what the layer needs before the
+    fork."""
+    global _R
     folder.mkdir(parents=True, exist_ok=True)
     args = [(job, t, folder, q) for t in tiles]
-    out = {}
-    if workers <= 1:
-        _init(scene_folder, ground_osm, transport_osm, omit)
-        for a in args:
-            n, d = _render_one(a)
-            if d is not None:
-                out[n] = d
-        return out
-    with ProcessPoolExecutor(max_workers=workers, initializer=_init,
-                             initargs=(str(scene_folder), str(ground_osm) if ground_osm else None,
-                                       str(transport_osm) if transport_osm else None, tuple(omit))) as ex:
-        for n, d in ex.map(_render_one, args, chunksize=4):
-            if d is not None:
-                out[n] = d
-    return out
+    init = (str(scene_folder), str(ground_osm) if ground_osm else None,
+            str(transport_osm) if transport_osm else None, tuple(omit))
+    done = {}
+    try:
+        if workers <= 1:
+            _init(*init)
+            done.update(map(_render_one, args))
+        elif shares_memory() if share is None else share:
+            _init(*init)
+            mx, my = (np.median([getattr(t, k) for t in tiles]) if tiles else 0 for k in ("tx", "ty"))
+            for a in sorted(args, key=lambda a: abs(a[1].tx - mx) + abs(a[1].ty - my))[:WARM_TILES]:
+                n, d = _render_one(a)
+                done[n] = d
+                if d is not None:
+                    break
+            gc.collect()
+            gc.freeze()                       # the collector then leaves the shared pages alone in the workers
+            try:
+                with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as ex:
+                    done.update(ex.map(_render_one, [a for a in args if a[1].name not in done], chunksize=4))
+            finally:
+                gc.unfreeze()
+        else:
+            with ProcessPoolExecutor(workers, initializer=_init, initargs=init) as ex:
+                done.update(ex.map(_render_one, args, chunksize=4))
+    finally:
+        _R = None
+    return {t.name: done[t.name] for t in tiles if done[t.name] is not None}
 
 
 def layer_writer(name, lossless=False):
@@ -82,61 +111,69 @@ class _LayerJob:
 
 
 # ------------------------------------------------------------------------------------------------ pyramid
-def pyramid(folder: Path, index0: dict, levels: int, lossless=False, q=90, has_k=True, has_ids=False,
-            has_h=False):
-    """Build zoom 1..levels from zoom 0 in folder/0. Returns {z: {name: dmin}}."""
-    from PIL import Image
-    idx = {0: dict(index0)}
-    for z in range(1, levels + 1):
-        prev = idx[z - 1]
-        parents = sorted({(int(n.split("_")[0]) >> 1, int(n.split("_")[1]) >> 1) for n in prev})
-        out = {}
-        src, dst = folder / str(z - 1), folder / str(z)
-        dst.mkdir(parents=True, exist_ok=True)
-        for (px, py) in parents:
-            big = {"rgb": np.zeros((2 * TILE, 2 * TILE, 3)), "depth": np.full((2 * TILE, 2 * TILE), np.inf),
-                   "oct": np.zeros((2 * TILE, 2 * TILE, 2), np.uint8), "k": np.zeros((2 * TILE, 2 * TILE), np.uint8),
-                   "ids": np.zeros((2 * TILE, 2 * TILE), np.uint32), "h": np.zeros((2 * TILE, 2 * TILE), np.uint16)}
-            for dy in (0, 1):
-                for dx in (0, 1):
-                    n = f"{2 * px + dx}_{2 * py + dy}"
-                    if n not in prev:
-                        continue
-                    t = read_tile(src, n, prev[n], z=z - 1)
-                    sl = (slice(dy * TILE, (dy + 1) * TILE), slice(dx * TILE, (dx + 1) * TILE))
-                    if "rgb" in t:
-                        big["rgb"][sl] = t["rgb"]
-                    big["depth"][sl] = t["depth"]
-                    big["oct"][sl] = t["oct"]
-                    if "k" in t:
-                        big["k"][sl] = t["k"]
-                    if "ids" in t:
-                        big["ids"][sl] = t["ids"]
-                    hp = src / f"{n}.h.bin"
-                    if hp.exists():
-                        big["h"][sl] = unpack_bin(hp.read_bytes(), (TILE, TILE), np.uint16)
-            d4 = big["depth"].reshape(TILE, 2, TILE, 2).transpose(0, 2, 1, 3).reshape(TILE, TILE, 4)
-            arg = np.argmin(d4, axis=2)
-            dmin = np.take_along_axis(d4, arg[..., None], 2)[..., 0]
-            if not np.isfinite(dmin).any():
+def _parent(job):
+    """One tile of zoom z from its four at zoom z - 1 (kids: their names and depth minima). Returns its depth minimum,
+    or None where nothing is in it."""
+    src, dst, z, name, kids, lossless, q, has_k, has_ids, has_h = job
+    px, py = (int(v) for v in name.split("_"))
+    big = {"rgb": np.zeros((2 * TILE, 2 * TILE, 3)), "depth": np.full((2 * TILE, 2 * TILE), np.inf),
+           "oct": np.zeros((2 * TILE, 2 * TILE, 2), np.uint8), "k": np.zeros((2 * TILE, 2 * TILE), np.uint8),
+           "ids": np.zeros((2 * TILE, 2 * TILE), np.uint32), "h": np.zeros((2 * TILE, 2 * TILE), np.uint16)}
+    for dy in (0, 1):
+        for dx in (0, 1):
+            n = f"{2 * px + dx}_{2 * py + dy}"
+            if n not in kids:
                 continue
+            t = read_tile(src, n, kids[n], z=z - 1)
+            sl = (slice(dy * TILE, (dy + 1) * TILE), slice(dx * TILE, (dx + 1) * TILE))
+            if "rgb" in t:
+                big["rgb"][sl] = t["rgb"]
+            big["depth"][sl] = t["depth"]
+            big["oct"][sl] = t["oct"]
+            if "k" in t:
+                big["k"][sl] = t["k"]
+            if "ids" in t:
+                big["ids"][sl] = t["ids"]
+            hp = src / f"{n}.h.bin"
+            if hp.exists():
+                big["h"][sl] = unpack_bin(hp.read_bytes(), (TILE, TILE), np.uint16)
+    d4 = big["depth"].reshape(TILE, 2, TILE, 2).transpose(0, 2, 1, 3).reshape(TILE, TILE, 4)
+    arg = np.argmin(d4, axis=2)
+    dmin = np.take_along_axis(d4, arg[..., None], 2)[..., 0]
+    if not np.isfinite(dmin).any():
+        return None
 
-            def pick(a):
-                s = a.shape[2:] if a.ndim > 2 else ()
-                a4 = a.reshape((TILE, 2, TILE, 2) + s).swapaxes(1, 2).reshape((TILE, TILE, 4) + s)
-                return np.take_along_axis(a4, arg.reshape(TILE, TILE, 1, *([1] * len(s))), 2)[:, :, 0]
-            valid = np.isfinite(big["depth"]).astype(float)
-            v4 = valid.reshape(TILE, 2, TILE, 2).sum((1, 3))
-            rgb = (big["rgb"] * valid[..., None]).reshape(TILE, 2, TILE, 2, 3).sum((1, 3)) / np.maximum(v4, 1)[..., None]
-            from v2.layers.common import oct_decode
-            name = f"{px}_{py}"
-            dm = write_tile(dst, name, rgb=np.round(rgb).astype(np.uint8), depth=dmin, normal=oct_decode(pick(big["oct"])),
-                            k=pick(big["k"]) if has_k else None, ids=pick(big["ids"]) if has_ids else None,
-                            q=101 if lossless else q, z=z)
-            if has_h:
-                (dst / f"{name}.h.bin").write_bytes(pack_bin(pick(big["h"])))
-            out[name] = dm
-        idx[z] = out
+    def pick(a):
+        s = a.shape[2:] if a.ndim > 2 else ()
+        a4 = a.reshape((TILE, 2, TILE, 2) + s).swapaxes(1, 2).reshape((TILE, TILE, 4) + s)
+        return np.take_along_axis(a4, arg.reshape(TILE, TILE, 1, *([1] * len(s))), 2)[:, :, 0]
+    valid = np.isfinite(big["depth"]).astype(float)
+    v4 = valid.reshape(TILE, 2, TILE, 2).sum((1, 3))
+    rgb = (big["rgb"] * valid[..., None]).reshape(TILE, 2, TILE, 2, 3).sum((1, 3)) / np.maximum(v4, 1)[..., None]
+    dm = write_tile(dst, name, rgb=np.round(rgb).astype(np.uint8), depth=dmin, normal=oct_decode(pick(big["oct"])),
+                    k=pick(big["k"]) if has_k else None, ids=pick(big["ids"]) if has_ids else None,
+                    q=101 if lossless else q, z=z)
+    if has_h:
+        (dst / f"{name}.h.bin").write_bytes(pack_bin(pick(big["h"])))
+    return dm
+
+
+def pyramid(folder: Path, index0: dict, levels: int, lossless=False, q=90, has_k=True, has_ids=False,
+            has_h=False, workers=1):
+    """Build zoom 1..levels from zoom 0 in folder/0, each zoom's tiles in `workers` processes. Returns
+    {z: {name: dmin}}."""
+    idx = {0: dict(index0)}
+    with ProcessPoolExecutor(workers) if workers > 1 else nullcontext() as ex:
+        for z in range(1, levels + 1):
+            kids = {}
+            for n, d in idx[z - 1].items():
+                x, y = (int(v) >> 1 for v in n.split("_"))
+                kids.setdefault((x, y), {})[n] = d
+            src, dst = folder / str(z - 1), folder / str(z)
+            dst.mkdir(parents=True, exist_ok=True)
+            jobs = [(src, dst, z, f"{x}_{y}", kids[x, y], lossless, q, has_k, has_ids, has_h) for x, y in sorted(kids)]
+            dmins = ex.map(_parent, jobs, chunksize=4) if ex and len(jobs) > 4 else map(_parent, jobs)
+            idx[z] = {j[3]: d for j, d in zip(jobs, dmins) if d is not None}
     return idx
 
 

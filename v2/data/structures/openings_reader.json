@@ -1,0 +1,30 @@
+{
+ "about": "The front reader's report card: read on buildings the network was not taught (three-fold). 'visible' leaves out what trees, shops and later work hide; 'strict' counts all. least_sure: a reading less sure than this is not used; chosen on these same fronts as the lowest that keeps 'right' at 0.9 (specs/front-reader.md).",
+ "fronts": 137,
+ "least_sure": 0.698,
+ "visible": {
+  "fronts": 137,
+  "openings": 978,
+  "found": 0.803,
+  "right": 0.819
+ },
+ "strict": {
+  "fronts": 137,
+  "openings": 1105,
+  "found": 0.759,
+  "right": 0.763
+ },
+ "accepted": {
+  "fronts": 69,
+  "openings": 612,
+  "found": 0.905,
+  "right": 0.902
+ },
+ "accepted_strict": {
+  "fronts": 69,
+  "openings": 661,
+  "found": 0.882,
+  "right": 0.855
+ },
+ "sha256": "e1b989b6bed23b53e41c8039cdef4e9be61784dcac7606bd2575246dbf34afa2"
+}

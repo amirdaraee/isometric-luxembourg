@@ -7,7 +7,9 @@ drawn windows (A), the material windows (B), the line score of painted windows (
 
 **Rule** (code: `v2/data/scene/facades.py`):
 1. **Wall frame.** u runs along the wall's base (left to right seen from outside), v up from the wall's lowest
-   point; the outward normal points away from the footprint's centre. The wall's outline in (u, v) is its polygon.
+   point; the outward normal points to the side outside the footprint, and only where
+   that does not tell, away from its centre (by the centre alone, 773 of the test area's walls, those of wings and inner
+   corners, had their windows drawn inside the house; check Z3). The wall's outline in (u, v) is its polygon.
 2. **No windows** on walls shorter than 2.2 m, lower than 2.4 m, not planar (> 0.5 m off their plane), or **party
    walls**: another building's wall within 0.4 m, facing the other way, overlapping ≥ 50% of the shorter one.
 3. **Floors.** Eave height H = the lowest top of the outline along the wall (a gable rises above it).
@@ -168,6 +170,8 @@ church's footprint; nothing is placed by hand, so it carries to the whole city.
     high as wide; it must fit the outline and stand no more than 3 m above the church's lowest wall bottom. It is
     a door of kind `portal` on the joined wall. A door it covers is dropped: the portal is that door and keeps its
     source (an OSM entrance stays placed). Windows within 0.5 m give way.
+    A chapel none of whose walls can hold it gets a small one (`church_small_portal`); one that other houses stand
+    against on every side has none (F21b lists them).
 27. **The rose** stands over the portal, on its axis: the largest circle from 5.0 m across (and 0.4 of the wall)
     down to 2.2 m whose square fits the outline 1.0 m or more above the portal and 0.6 m under the top; placed
     in the middle of where it fits. No rose where none of 2.2 m fits.
@@ -337,9 +341,22 @@ crossing is still drawn in slate and stone: materials are per building (landmark
     `covered=yes`). Each wall of that building the way's line crosses gets a gate where it crosses: as wide as
     the way, 0.4 m from the wall's ends at the least; its foot at the way's level; as high as the way's clearance,
     1 m under the wall's top at the most; none where there is no room for one 1.5 m wide and 2 m high. The wall's
-    openings within 0.3 m of the gate are left out, and the gate is the building's way in for rule 8. Layer 5
+    openings within 0.3 m of the gate are left out (so are windows across a tunnel's mouth up to 3 m before a
+    wall, of any kind of way whose mouth is drawn, those read off the photos too: check F37c), and the gate is the building's way in for rule 8. Layer 5
     draws it as a tunnel's mouth is drawn (`geometry.portal_mesh`), on the walls that face the camera. Places of
     worship and landmarks keep their walls as described. 42 gates on 23 buildings in the test area. Check F37.
+
+38. **No wall is left bare without a reason** (`facades.from_the_ground`; the owner, 25 Dec 2026: "fix blank fronts
+    first"). A wall the rules left without a window (the rows seen on the building are another wing's, or the storeys
+    counted from its foot are under the ground) gets typical ones counted from where it comes out of the ground, or
+    from its own foot where it begins higher. Where a street front of `whole_m2` or more is notched (a porch, a neighbour's roof) and no row fits
+    its whole width, they go in the largest whole rectangle of it (`whole_rectangle`). They are guesses and marked so. A party wall, a wall blank in its
+    photos and a fortification stay bare. Check Z6 stops the build on a large street front that is still blank.
+39. **A long shared wall has windows over a lower house** (`facades.over_the_neighbour`; the owner, 25 Dec 2026: "fix
+    bare walls first"). A party wall at least `least_len_m` long, of which `least_m2` or more shows over the neighbour's
+    wall and the ground, gets windows on that part only: the ones seen there, else the house's own rows, else the
+    rule's storeys, else (a gable's tip) one in its middle, else those of its largest whole rectangle. Typical ones are guesses and marked so. A narrower wall is
+    a gable end and stays bare, as most in the old town are. Check Z7 stops the build on one that is still blank.
 
 ## Openings as the photos show them (rule 11)
 

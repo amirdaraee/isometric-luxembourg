@@ -23,6 +23,8 @@ And two rules on where rock is:
   ledges      a strip of bare ground narrower than ledge_m inside a face is rock too (28 Nov 2026); a way on it is
               drawn at its own width where the ground holds it (render._held)
   tall_faces  a small low patch that is part of a tall face is rock like the face
+  town_faces  a small low face in the built-up area is a built wall, in masonry: beside a stair or a ramp in a
+              square there is no cliff (the owner, 24 Dec 2026, of the Knuedler: "not like this in reality")
   bare_slopes a big bare steep slope that runs on from a face is the face (a stone-clad embankment, 6 Dec 2026)
 """
 from __future__ import annotations
@@ -56,6 +58,8 @@ ZONE = {"reach_m": 2.5, "gap_m2": 60.0, "height_r_m": 2.5,
         "ledge_m": 6.0,             # a strip of bare ground narrower than this inside a face is rock (ledges)
         "low_patch_m2": 10.0,       # a low patch smaller than this that is part of a tall face is rock like the face
         "bare_slope_m2": 1500.0,    # a bare steep slope this big that runs on from a face is the face (bare_slopes)
+        "town_face_m2": 300.0,      # a face in the built-up area smaller than this ...
+        "town_face_h_m": 8.0,       # ... and lower than this is a built wall (town_faces); the Bock's are 800 m2 and up
         "held_dz_m": 0.35,          # a path on a face is drawn where the ground is within this of its own height
         "held_beyond_m": 0.25,      # ... and within its half width and this (render._held)
         "way_share": 0.3}           # wall_reach_m: a wall this near a rock face (in plan) is part of the face, not drawn
@@ -173,6 +177,14 @@ def dry_stone(e, n, z):
                     pal("relief", "drystone_joint"), 31)
 
 
+def town_wall(e, n, z):
+    """A built wall's colours (m, 3) at world points of the terrain itself (town_faces): masonry's courses, laid
+    across the screen, for the terrain's own normals are too rough to lay them along."""
+    e, n, z = (np.asarray(v, float) for v in (e, n, z))
+    return _courses(to_uf(e, n)[0], z, MASONRY, _tones("relief", ("masonry_1", "masonry_2", "masonry_3")),
+                    pal("relief", "masonry_joint"), 41)
+
+
 def masonry(P, nrm):
     """A built wall's colours (m, 3) at world points P (m, 3) on faces with normals nrm: coursed grey stone along
     the wall; the wall's flat top (not upright) is its coping."""
@@ -258,6 +270,18 @@ def tall_faces(zone, low, step, p=ZONE):
     area = ndi.sum(low, lab, idx) * step * step
     touch = ndi.maximum(ndi.binary_dilation(zone & ~low, iterations=2), lab, idx) > 0
     return low & ~np.r_[False, (area < p["low_patch_m2"]) & touch][lab]
+
+
+def town_faces(zone, height, town, step, p=ZONE):
+    """The faces that are built walls: pieces of `zone` smaller than town_face_m2 and nowhere as tall as
+    town_face_h_m, most of them on built-up land (`town`)."""
+    lab, k = ndi.label(zone, structure=np.ones((3, 3)))
+    if not k:
+        return np.zeros(zone.shape, bool)
+    idx = np.arange(1, k + 1)
+    small = np.bincount(lab.ravel(), minlength=k + 1)[1:] * step * step < p["town_face_m2"]
+    low = ndi.maximum(height, lab, idx) < p["town_face_h_m"]
+    return np.r_[False, small & low & (ndi.mean(town, lab, idx) > 0.5)][lab]
 
 
 def face_height(z, step, p=ZONE):

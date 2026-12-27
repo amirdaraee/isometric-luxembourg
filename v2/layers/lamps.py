@@ -28,6 +28,11 @@ def is_lit(mode, cls, lit, P):
     return cls in P["lit_by_default"]
 
 
+def fits_under(ceiling, z, kind, P):
+    """Whether a lamp of this kind with its foot at z stands clear under a deck whose underside is at `ceiling`."""
+    return ceiling >= z + P["height_m"][kind] + P["under_deck_m"]
+
+
 def along(ways, P, place):
     """Lamps along ways. ways: [{key, cls, width, bridge, pts (n, 2), z (n,) or None}], the pieces of one street
     one after the other under the same `key` (the distance since its last lamp carries over from piece to piece).
@@ -108,7 +113,7 @@ def place_all(R, P, way_tags, mapped):
     roads = [i for i, e in enumerate(edges) if e["mode"] == "road"]
     rtree = STRtree([lines[i] for i in roads])
     taken = Taken()
-    out, count = [], {"mapped": 0, "by_rule": 0, "on_walls": 0, "no_place": 0}
+    out, count = [], {"mapped": 0, "by_rule": 0, "on_walls": 0, "no_place": 0, "under_deck": 0}
 
     def in_building(p, r=0.0):
         if btree is None:
@@ -146,6 +151,11 @@ def place_all(R, P, way_tags, mapped):
                 best = (d, int(k))
         return best
 
+    def under_deck(p, z, kind):
+        """Whether a lamp of this kind would run into a deck over it (the owner's rail viaduct over the Montee de
+        Clausen, 24 Dec 2026: a mast of 8 m under a deck of 5 stood through the tracks)."""
+        return not fits_under(R.deck_ceiling(float(p[0]), float(p[1]), z, P["under_deck_m"]), z, kind, P)
+
     # 1. the lamps of the map
     for e_, n_, tg in mapped:
         p = np.array([e_, n_])
@@ -172,7 +182,11 @@ def place_all(R, P, way_tags, mapped):
                     heading, wall = math.atan2(v[1], v[0]), True
                     z = float(R.hf.sample(np.array([p[0]]), np.array([p[1]]))[0])
                     break
-        out.append((float(p[0]), float(p[1]), z, heading, WALL if wall else kind_at(p)))
+        kind = WALL if wall else kind_at(p)
+        if under_deck(p, z, kind):
+            count["under_deck"] += 1
+            continue
+        out.append((float(p[0]), float(p[1]), z, heading, kind))
         taken.add(p)
         count["mapped"] += 1
 
@@ -193,6 +207,9 @@ def place_all(R, P, way_tags, mapped):
         z, zc = (float(v) for v in R.hf.sample(np.array([p[0], w["at"][0]]), np.array([p[1], w["at"][1]])))
         if abs(z - zc) > P["max_drop_m"]:
             return None                                  # the kerb is at a wall's foot or a drop's edge
+        if under_deck(p, z, kind):
+            count["under_deck"] += 1
+            return None
         if in_building(p, 0.3):
             # a house at the kerb: a lantern on its wall, where the wall is (between the street and the place)
             if not P["wall_lamps"]:

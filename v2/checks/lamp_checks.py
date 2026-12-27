@@ -66,6 +66,17 @@ def check_lamps(ctx):
                 break
     rep.at_most("LP2", "posts and masts standing in a building", len(in_house), 0, in_house[:10])
     rep.at_most("LP3", "lamps standing in water", len(in_water), 0, in_water[:10])
+    # no lamp's top reaches the deck of a viaduct it stands under (measured on the structures, not on what placed it)
+    S = json.loads((ctx.dep("scene_structures") / "structures.json").read_text())
+    through = []
+    for v in S["viaducts"] + S["joins"]:
+        D = np.array(v["deck"], float)
+        ln, cum = LineString(D[:, :2]), np.r_[0.0, np.cumsum(np.hypot(*np.diff(D[:, :2], axis=0).T))]
+        for i in np.flatnonzero(shapely.distance(shapely.points(E, N), ln) < v["width_m"] / 2):
+            top = float(np.interp(ln.project(Point(E[i], N[i])), cum, D[:, 2]))
+            if L[i, 2] < top - 1.0 and L[i, 2] + P["height_m"][kind[i]] > top - v["deck_thickness_m"]:
+                through.append([round(E[i], 1), round(N[i], 1), v["id"]])
+    rep.at_most("LP6", "lamps that stand through a viaduct's deck", len(through), 0, through[:10])
     rep.info("LP4", "lamps more than half a metre inside a carriageway (the map's own lamps among them)", [len(on_road), on_road[:6]])
     # the lit streets have lamps: of their length in the area, the share with a lamp within 1.5 spacings
     tags = way_tags(json.loads((ctx.dep("fetch_osm_transport") / "transport.json").read_text())["elements"])

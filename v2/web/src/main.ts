@@ -4,13 +4,14 @@
 import { BASE, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { HEADINGS, nextHeading, project, unproject } from "./heading.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
+import { dayShare } from "./gl/style.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
 import { declutter, type Label } from "./labels.ts";
 import { Ambience } from "./sound.ts";
 import { pick, render as renderInfo, type Info } from "./infobox.ts";
 import { BIRDS_FROM_PX_M, birdShare, birdsAt, drawBird, makeFlocks, type Flock } from "./birds.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
-import { bareOf, luxDate, params, seasonOf, today, type Season } from "./params.ts";
+import { bareOf, luxDate, params, seasonOf, terraceSeason, today, type Season } from "./params.ts";
 import { KINDS, LIVE_MS, live, parseWeather, picked, type Weather, type WeatherKind } from "./weather.ts";
 import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
@@ -99,10 +100,13 @@ async function main() {
     const d = params.date ?? (() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; })();
     return luxDate(d.y, d.m, d.d, hourOverride);
   };
+  // names are light once the style's blue hour is what shows (index.html #labels.dark)
+  const namesLight = () => document.getElementById("labels")!.classList.toggle("dark", !off.has("style") && !off.has("look") && !off.has("light") && dayShare(st.el) < 0.5);
   const updateSun = () => {
     const t = now();
     const p = sunPosition(t);
     st.az = p.az; st.el = p.el; st.sun = sunVector(p.az, p.el);
+    namesLight();
     st.hour = luxSeconds(t) / 3600;
     st.season = season ?? seasonOf(t);
     // leafless by the day; a season chosen by hand: in winter, and in no other
@@ -131,7 +135,7 @@ async function main() {
   hooks.setHour = (h: number) => { hourOverride = h; updateSun(); dirty = true; };
   // a switch changed, by the panel or by a test's hook: what stands on the map (the events' objects and the sites',
   // each with its own switch) is made anew, in one place
-  const offChanged = () => { showEvents(); dirty = true; };
+  const offChanged = () => { namesLight(); showEvents(); dirty = true; };
   hooks.setOff = (names: string[]) => { off.clear(); names.forEach((n) => off.add(n)); offChanged(); };
   hooks.setDebug = (d: string) => { st.debug = DEBUG[d] ?? 0; dirty = true; };
   hooks.missing = () => comp.missing(view, off, cutOn) + comp.pending;
@@ -153,11 +157,11 @@ async function main() {
     if (!hm || !veh || parkedFor === veh || off.has("parked")) return;
     parkedFor = veh;
     const L = idx.light, o = idx.camera.origin_en, { A, B } = hm;
-    veh.setParking((le, ln) => {
+    veh.setParking((le, ln, z) => {
       const i = Math.floor((le + o[0] - L.e0) / L.step), j = Math.floor((ln + o[1] - L.n0) / L.step);
       if (i < 0 || j < 0 || i >= L.width || j >= L.height) return true;
       const k = (j * L.width + i) * 4;
-      return A[k + 2] > 0 || B[k + 1] > 0;
+      return A[k + 2] > 0 || B[k + 1] > 0 || Math.abs(L.zbase + (A[k] + A[k + 1] * 256) / 100 - z) > 0.7;
     });
     hooks.parked = veh.parked.length;
     dirty = true;
@@ -207,6 +211,7 @@ async function main() {
   let eventsShown = "?";                       // the day and the pick the objects on the map are for
   let eventsNow: EventInfo[] = [];             // the events on, for their points of light (events.ts eventSparks)
   let works: EventInfo | null = null;          // the construction sites' objects
+  let terraces: EventInfo | null = null, awnings: EventInfo | null = null;      // street life (v2/layers/streetlife.py)
   let monuments: EventInfo | null = null;      // the statues and memorials: always on the map, with their own switch
   const sparkData = new Float32Array(SPARK_FLOATS * 2048);
   const luxDay = (t: Date): Day => {
@@ -216,9 +221,11 @@ async function main() {
   let eventsChanged: () => void = () => {};
   let objectsMove = false;
   const showEvents = () => {
-    if (!models || (!events.length && !works && !monuments)) return;
+    if (!models || (!events.length && !works && !monuments && !terraces && !awnings)) return;
     // what always stands, each kind with its own switch
-    const always = [works && !off.has("works") ? works : null, monuments && !off.has("monuments") ? monuments : null].filter((g): g is EventInfo => !!g);
+    const always = [works && !off.has("works") ? works : null, monuments && !off.has("monuments") ? monuments : null,
+      // a café's terrace stands from April to October; an awning all year
+      terraces && !off.has("street") && terraceSeason(now()) ? terraces : null, awnings && !off.has("street") ? awnings : null].filter((g): g is EventInfo => !!g);
     const d = luxDay(now()), key = `${d} ${pickedEvent ?? ""} ${off.has("events") ? 0 : 1} ${always.map((g) => g.id).join(",")}`;
     if (key === eventsShown) return;
     eventsShown = key;
@@ -237,12 +244,16 @@ async function main() {
   dayChanged = showEvents;
   const loadEvents = async () => {
     if (!idx.events) { hooks.eventsReady = true; return; }     // a release built before the events: none
-    const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] }; monuments?: { objects: number[][] } }>(idx.events.file);
+    const file = await fetchJSON<{ events: EventInfo[]; works?: { objects: number[][] }; monuments?: { objects: number[][] };
+      street?: { terraces: number[][]; awnings: number[][] } }>(idx.events.file);
     events = file.events;
     // the construction sites (v2/layers/works.py): objects that are always on the map
     if (file.works?.objects.length) works = { id: "works", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.works.objects };
     // the monuments (v2/layers/monuments.py): the same
     if (file.monuments?.objects.length) monuments = { id: "monuments", name: "", rule: "", season: null, hour: null, note: "", places: [], objects: file.monuments.objects };
+    const always = (id: string, objects: number[][]): EventInfo => ({ id, name: "", rule: "", season: null, hour: null, note: "", places: [], objects });
+    if (file.street?.terraces.length) terraces = always("terraces", file.street.terraces);
+    if (file.street?.awnings.length) awnings = always("awnings", file.street.awnings);
     hooks.eventList = events;
     showEvents();
     hooks.eventsReady = true;
@@ -723,7 +734,7 @@ async function main() {
   snowShown = (on) => { snowIn.checked = on; };
   snowIn.addEventListener("change", () => { snowPicked = snowIn.checked; st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "look", "labels", "birds", "wind"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "street", "style", "look", "labels", "birds", "wind"];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");

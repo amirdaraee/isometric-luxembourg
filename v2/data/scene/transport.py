@@ -66,6 +66,18 @@ def classify(tg, skip):
     return None
 
 
+RAIL_TAGS = ("railway", "gauge", "electrified", "operator", "tracks", "bridge", "tunnel", "covered", "layer", "indoor", "man_made")
+
+
+def rails_in_street(el):
+    """The track of a way that is a street and a track in one (trams and buses on one bed: highway=* with
+    railway=tram): the same way with the track's tags only (the street's width, lanes and headroom are not its), or None."""
+    tg = el.get("tags", {})
+    if tg.get("highway") and tg.get("area") != "yes" and RAIL.get(tg.get("railway")) in ("tram", "rail", "funicular") and tg["railway"] != "disused":
+        return {**el, "tags": {k: v for k, v in tg.items() if k in RAIL_TAGS or k.startswith("railway:")}}
+    return None
+
+
 def structure(tg, p):
     if tg.get("highway") in p["indoor_tags"]["highway"] or tg.get("indoor") == "yes":
         return "indoor"
@@ -148,9 +160,10 @@ def ways_to_edges(elements, grid: Grid, select, p):
     x0, y0, x1, y1 = grid.bounds()
     inner = (x0 + 3, y0 + 3, x1 - 3, y1 - 3)
     pieces = []
-    for el in elements:
-        if el["type"] != "way" or "geometry" not in el or "nodes" not in el:
-            continue
+    ways = [el for el in elements if el["type"] == "way" and "geometry" in el and "nodes" in el]
+    twins = [t for t in map(rails_in_street, ways) if t]          # after every way: the others keep their numbers
+    doubled = {id(t) for t in twins if classify(next(w for w in ways if w["id"] == t["id"]).get("tags", {}), set(p["skip_highway"]))}
+    for el in ways + twins:
         tg = el.get("tags", {})
         c = classify(tg, set(p["skip_highway"]))
         if c is None:
@@ -171,6 +184,8 @@ def ways_to_edges(elements, grid: Grid, select, p):
                 run = []
     use = defaultdict(int)
     for el, _, run, *_ in pieces:
+        if id(el) in doubled:                          # the street of the same way has counted these nodes
+            continue
         for k in run:
             use[el["nodes"][k]] += 1
         use[el["nodes"][run[0]]] += 1

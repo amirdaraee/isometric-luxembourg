@@ -109,6 +109,7 @@
   "roof_slate_blue": {"rgb": [94, 110, 142], "src": "v2 phase 3 (v1's slate, the blue roofs of the photo; owner 26 Nov 2026)"},
   "roof_slate_warm": {"rgb": [106, 110, 128], "src": "v2 phase 3 (v1's slate, the grey roofs of the photo; owner 26 Nov 2026)"},
   "roof_tile_brown": {"rgb": [140, 86, 64], "src": "v2 phase 3 (brown tile)"},
+  "roof_metal": {"rgb": [162, 170, 180], "src": "v2 phase 3 (polished sheet metal: the shell on the roofs by the Cercle Cite, 23 Dec 2026)"},
   "roof_copper": {"rgb": [116, 168, 148], "src": "v2 phase 3 (copper sheet gone green: a spire, a lantern)"},
   "trim":        {"rgb": [246, 230, 187], "src": "v2 phase 3 (window frames, cornices, quoins: a warm white; owner 26 Nov 2026)"},
   "plinth":      {"rgb": [193, 163, 113], "src": "v2 phase 3 (sandstone base course, in v1's tone)"},
@@ -387,7 +388,15 @@
   "note": "Street furniture drawn as models (v2/layers/models.py): the street lamps of layer 10. v2's own.",
   "lamp_pole":     {"rgb": [62, 66, 74],    "src": "v2 phase 3 (street lamps: dark painted steel)"},
   "lamp_cap":      {"rgb": [44, 47, 54],    "src": "v2 phase 3 (street lamps: the lantern's roof and frame)"},
-  "lamp_glass":    {"rgb": [255, 232, 176], "src": "v2 phase 3 (street lamps: the lantern's glass, lit at dusk)"}
+  "lamp_glass":    {"rgb": [255, 232, 176], "src": "v2 phase 3 (street lamps: the lantern's glass, lit at dusk)"},
+  "street_canvas": {"rgb": [250, 240, 214], "src": "v2 art style, 24 Dec 2026 (street life: an awning's pale stripe)"},
+  "table_wood": {"rgb": [196, 140, 92], "src": "v2 art style, 24 Dec 2026 (street life: a table's top)"},
+  "chair": {"rgb": [66, 62, 70], "src": "v2 art style, 24 Dec 2026 (street life: chairs, a parasol's pole)"},
+  "canvas_red": {"rgb": [206, 72, 52], "src": "v2 art style, 24 Dec 2026 (street life: parasols and awnings)"},
+  "canvas_ochre": {"rgb": [236, 166, 72], "src": "v2 art style, 24 Dec 2026 (street life: parasols and awnings)"},
+  "canvas_cream": {"rgb": [250, 236, 204], "src": "v2 art style, 24 Dec 2026 (street life: parasols and awnings)"},
+  "canvas_green": {"rgb": [70, 128, 84], "src": "v2 art style, 24 Dec 2026 (street life: parasols and awnings)"},
+  "canvas_blue": {"rgb": [58, 112, 140], "src": "v2 art style, 24 Dec 2026 (street life: parasols and awnings)"}
  },
  "works": {
   "note": "Layer 13's construction sites (v2/layers/works.py, v2/layers/models.py): the fence, the cabin, the machines, the heap. v2's own.",

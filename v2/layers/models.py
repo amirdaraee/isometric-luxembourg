@@ -38,6 +38,7 @@ CONE_SHADOW = {"obelisk", "gelle_fra", "dicks_lentz", "renert", "kaddish"}      
 # Monument de la Solidarité is three walls and a flame 14 m before them; the big wheel's box was a slab of shadow
 # 32 m wide and 33 m high, a tower crane's 34 m; a string of bulbs cast a wall's.)
 CASTS = {
+    "terrace_table": [[0, 0, 2.6, 2.6, 0.7, 0, 2.0]],         # its canvas, over the table (the seventh number: how high it begins)
     "big_wheel": [[0, 0, 6.0, 31.6, 33.0, 3]],
     "tower_crane": [[0, 0, 2.2, 2.2, 36.0, 3]],
     "trampolines": [[0, 0, 3.4, 13.2, 6.0, 3]],
@@ -1313,6 +1314,42 @@ def furniture():
     return {"lamp_post": (lamp_post(), []), "lamp_tall": (lamp_tall(), []), "lamp_wall": (lamp_wall(), [])}
 
 
+# ---- street life (v2/layers/streetlife.py) -----------------------------------------------------------------------
+
+STREET_CANVAS, TABLE_WOOD, CHAIR = _c("furniture", "street_canvas"), _c("furniture", "table_wood"), _c("furniture", "chair")
+STREET_COLOURS = [_c("furniture", "canvas_" + n) for n in ("red", "ochre", "cream", "green", "blue")]
+
+
+def terrace_table():
+    """A café's table under its square parasol, four chairs round it."""
+    p = [box(0, 0, 0.0, 0.5, 0.5, 0.08, CHAIR), box(0, 0, 0.08, 0.07, 0.07, 2.4, CHAIR),
+         box(0, 0, 0.68, 0.95, 0.95, 0.06, TABLE_WOOD)]
+    for x, y in ((0.85, 0), (-0.85, 0), (0, 0.85), (0, -0.85)):
+        p.append(box(x, y, 0.0, 0.42, 0.42, 0.45, CHAIR))
+        p.append(box(x * 1.22, y * 1.22, 0.45, 0.42 if y else 0.06, 0.42 if x else 0.06, 0.42, CHAIR))
+    p.append(box(0, 0, 2.2, 2.6, 2.6, 0.16, (TINT, 0.86)))                     # the canvas's edge
+    p += frustum(0, 0, 2.36, 2.86, 1.3 * 2 ** 0.5, 0.0, (TINT, 1.0), n=4, turn=np.pi / 4)
+    return p
+
+
+def awning():
+    """A metre of a shop's awning, its back against the wall (x = 0), its front out over the pavement: half of it
+    in the shop's colour and half canvas, so that pieces side by side make stripes."""
+    p = []
+    for y0, c, d in ((-0.5, (TINT, 1.0), (TINT, 0.86)), (0.0, STREET_CANVAS, STREET_CANVAS)):
+        y1 = y0 + 0.5
+        p.append(faces([[(0.0, y0, 0.75), (1.25, y0, 0.25), (1.25, y1, 0.25), (0.0, y1, 0.75)]], c))
+        p.append(box(1.25, (y0 + y1) / 2, 0.0, 0.04, 0.5, 0.26, d))
+    p.append(faces([[(0.0, -0.5, 0.25), (1.25, -0.5, 0.25), (0.0, -0.5, 0.75), (0.0, -0.5, 0.75)]], (TINT, 0.8)))
+    p.append(faces([[(0.0, 0.5, 0.25), (0.0, 0.5, 0.75), (1.25, 0.5, 0.25), (1.25, 0.5, 0.25)]], STREET_CANVAS))
+    return p
+
+
+def street_objects():
+    cols = [list(c) for c in STREET_COLOURS]
+    return {"terrace_table": (terrace_table(), cols), "awning": (awning(), cols)}
+
+
 # ---- meshes ------------------------------------------------------------------------------------------------------
 
 PART_CLASS = {901: "head", 902: "tail", 903: "lit_glass", 913: "glass", 920: "glass", 915: "blue", 940: "glow", 941: "twinkle"}
@@ -1360,7 +1397,7 @@ def build_all():
     """Every model: (the mesh of all, their list). A vehicle is stretched to the simulation's length; an object's
     size is its own box."""
     out, info, first = [], [], 0
-    for kind, (parts, colours, *more) in {**vehicles(), **objects(), **furniture(), **site_objects(), **monument_objects()}.items():
+    for kind, (parts, colours, *more) in {**vehicles(), **objects(), **furniture(), **site_objects(), **monument_objects(), **street_objects()}.items():
         M = mesh(parts, SIZES[kind][0] if kind in SIZES else None)
         lo, hi = extent(M)
         size = list(SIZES[kind]) if kind in SIZES else [round(float(v), 3) for v in hi - lo]

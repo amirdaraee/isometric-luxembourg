@@ -273,13 +273,25 @@ def build(ctx):
     kept, road_list, dig_list, road_left, shut = works.roads(graph["edges"], Wc, Dc, lines, boxes, STRtree(fps) if fps else None, trunks, water,
                                                               area, terrain.sample, stands, ctx.params["works"])
     site_rows += works.release_rows(kept, index)
+    # the terraces and the awnings (v2/layers/streetlife.py): off the monuments, the events' ground and the works
+    from v2.config import raw_dir
+    from v2.layers import streetlife
+    kind_of = {i: k for k, i in index.items()}
+    used = [outline(boxes[kind_of[r[0]]], r[1], r[2], math.degrees(r[4]), r[6]) for ev in out for r in ev["objects"]]
+    used += [outline(works.foot(kind_of[r[0]], boxes), r[1], r[2], math.degrees(r[4]), r[6]) for r in site_rows]
+    walls = json.loads((ctx.dep("scene_facades") / "facades.json").read_text())
+    street = streetlife.build(json.loads((raw_dir() / "osm" / "places.json").read_text())["elements"], walls["walls"] if isinstance(walls, dict) else walls,
+                              graph["edges"], area, boxes, index, colours, STRtree(fps) if fps else None, trunks, water, terrain.sample, stands,
+                              used + list(mon_shapes), ctx.params["streetlife"])
     (ctx.out / "events.json").write_text(json.dumps({"events": out, "works": {
         "sites": site_list, "roads": road_list, "digs": dig_list, "closed": sorted(shut), "snapshot": city["snapshot"], "objects": site_rows},
-        "monuments": {"list": mon_list, "objects": mon_rows}}, ensure_ascii=False))
+        "monuments": {"list": mon_list, "objects": mon_rows}, "street": street}, ensure_ascii=False))
     return {"events": {e["id"]: len(e["objects"]) for e in out}, "left_out": left,
             "works": {"sites": len(site_list), "objects": len(site_rows), "left_out": site_left,
                       "roads": len(road_list), "roads_drawn": sum(1 for w in road_list if w["closed"]), "closed_m": sum(w["closed_m"] for w in road_list),
                       "digs": len(dig_list), "digs_drawn": sum(1 for d in dig_list if d["at"]), "roads_left_out": road_left},
+            "street": {"terraces": len(street["places"]), "tables": len(street["terraces"]), "awning_pieces": len(street["awnings"]),
+                       "without_room": [p["name"] for p in street["places"] if not p["tables"]]},
             "monuments": {"drawn": len(mon_rows), "by_model": {k: sum(1 for m in mon_list if m["stands"] and m["model"] == k) for k in sorted({m["model"] for m in mon_list})},
                           "left_out": mon_left},
             "lights": {e["id"]: {k: (len(e[k]["at"]) if k == "sparks" else len(e[k].get("route", [])) or 1) for k in ("sparks", "torches", "fireworks") if k in e}

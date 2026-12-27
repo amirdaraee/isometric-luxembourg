@@ -14,6 +14,9 @@
   "ACT_4df67993-baf9-45db-890c-acb665692493": {"name": "Saint-Michel", "facade": "facade_cream", "quoins": true},
   "ACT_f168f482-4608-419d-923a-fd8840718ef8": {"name": "Sainte-Cunégonde", "facade": "facade_white",
    "stone_parts": [{"name": "the tower, in bare stone (the nave, the choir and the stair turrets are rendered white)", "outline": [[78191.41, 75591.43], [78196.56, 75588.52], [78199.49, 75593.70], [78194.33, 75596.61]]}]},
-  "ACT_a3513263-89bb-4148-b20f-2d9758370d76": {"name": "H\u00f4tel de Ville (the town hall, Place Guillaume II). From the owner's photograph of its front of 7 Dec 2026 ('your hotel de ville is nothing like this') and the state model's photos of its four walls: white render; sandstone corner stones, window frames and storey bands; pediments over the entrance floor's openings and flat heads over the upper floor's; a cornice on dentils; on the lower street behind, a base storey in sandstone", "facade": "facade_white", "grand": true, "quoins": true, "pediments": true, "base": "stone", "roof": "roof_slate_dark"}
+  "ACT_a3513263-89bb-4148-b20f-2d9758370d76": {"name": "H\u00f4tel de Ville (the town hall, Place Guillaume II). From the owner's photograph of its front of 7 Dec 2026 ('your hotel de ville is nothing like this') and the state model's photos of its four walls: white render; sandstone corner stones, window frames and storey bands; pediments over the entrance floor's openings and flat heads over the upper floor's; a cornice on dentils; on the lower street behind, a base storey in sandstone", "facade": "facade_white", "grand": true, "quoins": true, "pediments": true, "base": "stone", "roof": "roof_slate_dark"},
+  "ACT_5eeafed9-7e87-418d-9277-41b1b0ad45d6": {"name": "The house with the metal shell on its roof, behind the Cercle Cite (the owner, 23 Dec 2026: 'this roof does not seem right')",
+   "clad": [{"name": "the rounded shell of polished sheets, from the state model's photos", "centre": [77255.9, 75225.15], "above": 321.35, "colour": "roof_metal",
+     "shell": {"half": [8.75, 6.95], "levels": [322.7, 324.9, 325.8], "tones": [0.82, 0.93, 1.02, 1.07], "shoulder": 324.9, "seam_m": 1.6}}]}
  }
 }

@@ -59,11 +59,11 @@ export function nightFactor(cfg: LightConfig, el: number): number {
 }
 
 /** Share of windows lit by the hour: homes in the evening, few after midnight; shops until 20:00. */
-export function litShare(cfg: LightConfig, hour: number) {
+export function litShare(cfg: LightConfig, hour: number, scale = 1) {
   const N = cfg.night;
   const evening = hour >= 16 || hour < 0.5;
   const late = hour >= 0.5 && hour < 6;
   const homes = late ? N.window_lit_share_late : evening ? N.window_lit_share_evening : 0.3;
   const shops = hour >= 7 && hour < 20 ? 0.9 : 0.08;
-  return { homes, shops };
+  return { homes: homes * scale, shops };
 }

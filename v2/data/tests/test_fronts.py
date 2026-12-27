@@ -186,6 +186,33 @@ def test_a_building_nobody_read_is_asked_of_the_reader():
     assert F.with_reader(rec, [], True, M, P) is rec and F.with_reader(rec, [np.array([2.0, 2.0])], True, {}, P) is rec
 
 
+def test_the_colour_of_a_building_nobody_read_is_the_readers_of_its_measure():
+    from v2.data.scene import reader
+    pal = palette()["buildings"]
+    rng = np.random.default_rng(1)
+    # read buildings: white ones measured light and bluish (in shade), ochre ones warm; one pink, too few to be a class
+    M, fronts = {}, {}
+    for i in range(60):
+        name = "facade_white" if i % 2 else "facade_ochre"
+        rgb = (np.array([150, 158, 170.0]) if i % 2 else np.array([170, 140, 90.0])) + rng.normal(0, 4, 3)
+        M[f"b{i}"] = {"rgb": rgb.tolist(), "true": F.true_colour(rgb, P).tolist(), "dark": 0.1}
+        fronts[f"b{i}"] = name
+    M["p"], fronts["p"] = {"rgb": [200, 150, 150], "true": [250, 160, 160], "dark": 0.1}, "facade_pink"
+    assert set(reader.folded(list(fronts.values()), pal, 15)) == {"facade_white", "facade_ochre"}
+    models, about = reader.train({}, {}, {}, {}, dict(P["reader"], lam_front=1.0), lambda *a: None, M, fronts, pal)
+    assert set(models) == {"front"} and about["front"]["right"] > 0.9
+    ring, _ = wall(12.0, 12.6)
+    b = {"eave_z": 104.0, "ground_z": 100.0, "walls": [{"id": "w", "ring": ring.tolist()}]}
+    shade = {"front": "facade_blue", "rgb": [150, 158, 170], "true": F.true_colour((150, 158, 170), P).tolist(), "dark": 0.1, "walls": 2}
+    # the rule calls the white wall in shade something darker; the reader, taught by the readings, white
+    assert F.decide(b, shade, None, P, pal)["front"] != "facade_white" and "front_by" not in F.decide(b, shade, None, P, pal)
+    d = F.decide(b, shade, None, P, pal, models=models)
+    assert d["front"] == "facade_white" and d["front_by"] == "reader" and d["source"] == "measured"
+    # a reading still decides
+    r = {"front": "pink", "kind": "house", "sure": True}
+    assert F.decide(b, shade, r, P, pal, models=models)["front"] == "facade_pink"
+
+
 def test_the_rule_gives_a_house_its_dressings_as_often_as_the_readings_found_them():
     from v2.layers.art_a import RULE_SHARES, Style
     n = 3000
