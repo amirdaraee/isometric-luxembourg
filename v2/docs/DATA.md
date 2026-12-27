@@ -1,6 +1,7 @@
 # v2 data: sources, licences, dates
 
-All data is open. Nothing here is in git except the small config files named below; downloads and outputs live in
+The data is open, except two of the city's lists that state no licence (the tree register and the road works, marked
+below; to be settled before launch). Nothing here is in git except the small config files named below; downloads and outputs live in
 `<data>/raw` (v1's, reused, read only) and `<data>/v2` (v2's). Every fetch is a stage of the build graph, so its
 query, URL and snapshot label are in its manifest. Credits for the published map: ACT (Administration du cadastre
 et de la topographie), data.public.lu, Administration des transports publics, © OpenStreetMap contributors.
@@ -9,17 +10,17 @@ et de la topographie), data.public.lu, Administration des transports publics, ©
 
 | Data | Where | Source, licence | Date | Size | Used for |
 |---|---|---|---|---|---|
-| 3D buildings, LoD2.2, the commune (CityGML + textures) | `raw/bati3d/act2023v2-bati3d-luxembourg.zip` | ACT "Bâtiments 3D" (bati3d) 2023 v2, data.public.lu, **CC0** | file 17 Mar 2026; buildings created 29 Apr 2024 | 6.4 GB zip (1.1 GB GML) | `scene_buildings` (23,373 buildings) |
+| 3D buildings, LoD2.2, the commune (CityGML + textures) | `raw/bati3d/act2023v2-bati3d-luxembourg.zip` | ACT "Bâtiments 3D" (bati3d) 2023 v2, data.public.lu, **CC0** | file 17 Mar 2026; buildings created 29 Apr 2024 | 6.4 GB zip (1.1 GB GML) | `scene_buildings` (23,373 buildings); its photos: `scene_wall_photos`, `scene_fronts`, `scene_openings`, `scene_photo_paint` |
 | National GTFS timetable | `raw/gtfs/20261104/` | Administration des transports publics / data.public.lu, **CC BY** (as v1 credits it) | feed of 4 Nov 2026 | 85 MB | `scene_transit` |
 | Landmark cards (129) and places (1,035) | `web/public/data/landmarks.json`, `places.json` (in git) | v1's research (`research/`, licences per file) and OSM | v1 | 0.3 MB | `scene_places` |
 | v1 terrain (LiDAR 2019 2 m, fitted) | `work/terrain.npz` | ACT LiDAR 2019 MNT, CC0 (via v1) | 2019 | 22 MB | only to turn v1 pixels back into metres exactly |
-| Orthophoto 2023 tiles (pilot box) | `raw/ortho2023` | ACT / geoportail, CC0 | 2023 | 73 MB | not used in Phase 0 (classes only, phase 1) |
+| Orthophoto 2023 tiles (pilot box) | `raw/ortho2023` | ACT / geoportail, CC0 | 2023 | 73 MB | `scene_groundcover`, `scene_roofs` (classes only). The city's missing tiles are fetched by `v2/data/fetch/ortho.py`, or `ortho_open.py` from the open-data file when the map service is down |
 
 Not reused: v1's OSM extracts (`raw/osm/*.json`: pilot box only and without node ids, which junctions need), v1's
 2 m LiDAR terrain (replaced by LiDAR 2024 at 0.5/1 m), v1's tree cut for block b00 (replaced by the commune cut),
 v1's painted art and warp outputs (reference only; PLAN_V2 section 11).
 
-## Fetched in Phase 0 (`data/v2`)
+## Fetched by the build (`data/v2`)
 
 | Data | Stage | Source, licence | Date | Download | Stored |
 |---|---|---|---|---|---|
@@ -31,6 +32,7 @@ v1's painted art and warp outputs (reference only; PLAN_V2 section 11).
 | OSM places of worship with their outlines: ways and relations tagged `building=church`, `cathedral` or `chapel`, or `amenity=place_of_worship` (for church facades) | `fetch_osm_worship` (shared) | Overpass API, **ODbL** | OSM of 13 Nov 2026 | 0.07 MB | 0.07 MB |
 | Places of worship that are not drawn as one: OSM outlines with the reason, the date and the owner's words | `v2/data/structures/worship_exceptions.json` (in git) | the owner's decisions | 13 Nov 2026 | 1 entry | - |
 | LiDAR 2024 tree survey (crown centroids, height, crown widths, type) | `fetch_trees` (shared) | ACT "LiDAR 2024 – Arbres", GeoPackage points, data.public.lu, **CC0** | resource of 1 Oct 2026 | 3.9 GB streamed (not stored): the SQLite pages are decoded on the fly and only the commune's 1,119,104 trees kept | 61 MB |
+| The city's tree register: species, cultivar, height and crown of 23,940 trees (for the trees' species) | `fetch_city_trees` (shared) | Ville de Luxembourg, Service Parcs: the public map service behind the city's tree map. Published for consultation, **no licence stated**; used by the owner's decision of 25 Nov 2026 | the register of Nov 2026 | - | - |
 | The city's road works and digs in progress: each work's outline, streets, firm and dates; each dig's address, purpose and dates (for the road works of layer 13) | `fetch_city_works` (shared) | Ville de Luxembourg, Service Topographie et géomatique: the public map service "Trafic info" behind the city's map of works (layers "Chantiers en cours", "Fouilles"). Published for consultation, **no licence stated**; used by the owner's decision of 2 Dec 2026 | the list of 2 Dec 2026 (21 works, 22 digs in the city) | 0.1 MB | 0.02 MB |
 | OSM statues, memorials, monuments, artworks and obelisks, each with its middle (for the monuments of layer 13) | `fetch_osm_monuments` (shared) | Overpass API, **ODbL** | OSM of 3 Dec 2026 | 0.04 MB | 0.04 MB |
 

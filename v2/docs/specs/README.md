@@ -1,5 +1,7 @@
 # v2 specs
 
+New here? [ARCHITECTURE.md](../ARCHITECTURE.md) explains how the parts fit together.
+
 One short spec per part, each with numbered pass/fail checks. A check is a gate: the build stage that runs it fails
 (non-zero exit) when it fails. Check ids are stable; a spec change that alters a check is a decision for the owner
 at the next gate. Thresholds live in `v2/config/params.json`, not in the specs, so they are changed in one place.
@@ -14,6 +16,8 @@ Status of each check: **built** (implemented and run in Phase 0), **phase N** (w
 | [sense.md](sense.md) | The anomaly rules: does the scene make sense, and the list for a person to look at |
 | [photo-paint.md](photo-paint.md) | Buildings painted from the state model's photos, openings drawn over them (sample area) |
 | [art-style.md](art-style.md) | The art style: a sunny comic by day, the blue hour at night; terraces and awnings |
+| [fronts.md](fronts.md) | The buildings as their photos show them: the wall photos, what is read off them, the reader on the laptop |
+| [front-reader.md](front-reader.md) | The network that reads every wall's openings, how sure it is, and its guard rails |
 | [facades.md](facades.md) | Facade layout: floors and windows per wall |
 | [transport-graph.md](transport-graph.md) | Roads, rail and tram graph with height profiles; transit matching |
 | [structures.md](structures.md) | Bridges and the modelled viaducts |

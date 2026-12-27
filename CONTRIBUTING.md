@@ -4,20 +4,43 @@ Thanks for helping draw Luxembourg. Issues and pull requests are welcome. Small 
 request. For bigger changes, such as a new layer, a new event or a pipeline change, please open an issue first so
 we can agree on the approach.
 
-## Layout
+## Two versions
+
+**Version 2** (`v2/`, branch `v2`) is where the work is: send its pull requests to `v2`. **Version 1** (`web/`,
+`pipeline/`, branch `main`) is live and gets fixes only: send those to `main`.
 
 | Folder | What | In git |
 |---|---|---|
-| `web/` | The viewer: React, Vite, OpenSeadragon, plus three.js for the 3D models | yes |
-| `web/public/data`, `events`, `landmarks` | Small data the viewer loads (places, streets, transit, landmark cards) | yes |
-| `web/public/tiles/` | The map tiles: build output, hundreds of MB | no |
+| `v2/` | Version 2: build, scene, layers, checks, viewer ([v2/README.md](v2/README.md)) | yes |
+| `web/` | Version 1's viewer: React, Vite, OpenSeadragon, three.js | yes |
+| `web/public/data`, `events`, `landmarks` | Small data version 1 loads; version 2 uses its places and landmark cards | yes |
+| `web/public/tiles/` | Version 1's map tiles: build output, hundreds of MB | no |
 | `web/public/live`, `style-test` | Local work-in-progress pages, never published | no |
-| `web/worker/` | Cloudflare Worker for serving tiles from R2 (whole-city release) | yes |
-| `pipeline/` | Python: 3D render, map guides, GPU painting, checks, tile building | code only |
-| `research/` | Notes and sources about landmarks, interiors, events and history | text only |
-| `data/` | Raw downloads and work files (about 30 GB) | no |
+| `web/worker/`, `web/feedback-worker/` | Cloudflare Workers: tiles from R2; visitors' notes | yes |
+| `pipeline/` | Version 1's Python: 3D render, guides, painting, tiles | code only |
+| `research/` | Notes and sources about the city, and version 2's decisions | text only |
+| `docs/` | Version 1's guide, screenshots, old plans | yes |
+| `data/` | Raw downloads and everything built (many GB) | no |
 
-## Working on the viewer
+## Working on version 2
+
+Set it up as [v2/README.md](v2/README.md) says, and read the [spec](v2/docs/specs/README.md) of the part you change.
+
+    .venv/bin/python -m pytest v2                      # unit tests, under a minute
+    cd v2/web && npx tsc --noEmit && npm test          # the viewer
+    .venv/bin/python -m v2.build square release        # try a change on the smallest area
+    .venv/bin/python -m v2.build test g1               # the checks on real data, for a change to the drawing or the viewer
+
+- **Mend a fault where it is made,** in the data or the layer that made it, with a rule that holds everywhere and a
+  check for it. Finished tiles are never edited.
+- **Tiles hold no light, no shadow and nothing that moves.** The viewer adds them.
+- **Checks are gates.** A limit is not loosened to make a build pass; a true exception goes into
+  `v2/data/exceptions.json` with its reason.
+- **The spec changes with the code.** Check numbers stay the same.
+- **Mind what an edit costs:** any change in `v2/layers/`, even to a comment, has the layers drawn again.
+- **New things in the viewer** get a switch for `?off=`, and a test beside the code.
+
+## Working on version 1's viewer
 
     cd web
     npm install
@@ -25,9 +48,9 @@ we can agree on the approach.
     npm run build               # the public release in web/dist (switches from .env.production)
     npx vite preview --port 3001   # check that build: no buttons or rows for switched-off features
 
-You need the tiles in `web/public/tiles/` to see the map. Build them with the pipeline (see the README).
+You need the tiles in `web/public/tiles/` to see the map. Build them with the pipeline (see [docs/V1.md](docs/V1.md)).
 
-Before a pull request, run the checks (Node 22.6 or newer runs the TypeScript tests directly):
+Before a pull request, run the checks (Node 22.18 or newer runs the TypeScript tests directly):
 
     npx tsc --noEmit -p .
     node src/scene.test.ts                      # time, season, Christmas and event controls
@@ -54,7 +77,7 @@ frame-time readout. `npm run perf` measures start-up and frame times on a deskto
   versions are layered on.
 - Keep the UI accessible: real buttons, `aria-pressed` on toggles, and labels on icon buttons.
 
-## Working on the pipeline
+## Working on version 1's pipeline
 
     cd pipeline
     uv venv && uv pip install -r pyproject.toml
@@ -87,8 +110,8 @@ sends a private note about a place on the map.
 Code is MIT. The art (the painted map, the drawings and the statues) is CC BY-NC 4.0 ([LICENSE-ART.md](LICENSE-ART.md)):
 contributions to the art are accepted under the same licence, and the art may not be used commercially.
 
-All map data must have an open licence that allows redistribution. Credit it in the README table and in the
-viewer's "About and credits" panel. Landmark photos must come with author, licence and source, which the card
+All map data must have an open licence that allows redistribution. Credit it in the README table, in
+[v2/docs/DATA.md](v2/docs/DATA.md) for version 2, and in the viewer's "About and credits" panel. Landmark photos must come with author, licence and source, which the card
 shows. Don't add photos without a clear licence.
 
 ## Commits and pull requests

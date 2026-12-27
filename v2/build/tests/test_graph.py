@@ -161,3 +161,21 @@ def test_a_colour_setting_does_not_read_the_walls_again(monkeypatch):
     assert stages._chances("test") == before
     monkeypatch.setattr(stages, "params", lambda: {**p, "photo_paint": {**p["photo_paint"], "areas": []}})
     assert stages._chances("test") != before
+
+
+def test_a_data_file_has_one_name_from_the_main_checkout_and_from_a_worktree(tmp_path, monkeypatch):
+    """The data folder lies inside the main checkout and outside a worktree: the keys of what was built are the same."""
+    from v2.build import graph as G
+    data = tmp_path / "main" / "data"
+    raw = data / "raw" / "x.json"
+    raw.parent.mkdir(parents=True)
+    raw.write_text("{}")
+    monkeypatch.setenv("ISOLUX_DATA", str(data))
+    names = []
+    for repo in (tmp_path / "main", tmp_path / "main" / "worktree"):
+        (repo / "v2").mkdir(parents=True)
+        code = repo / "v2" / "params.json"
+        code.write_text("{}")
+        monkeypatch.setattr(G, "REPO", repo)
+        names.append((G.fingerprint(raw)["path"], G.fingerprint(code)["path"]))
+    assert names == [(str(raw.resolve()), "repo:v2/params.json")] * 2

@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from v2.config import REPO, v2_data
+from v2.config import REPO, data_root, v2_data
 
 SHARED = "_shared"
 
@@ -105,7 +105,10 @@ def area_outline(area: str) -> str:
 
 def _where(p: Path) -> str:
     """A raw input's path for its fingerprint: relative to the repository when it is in it, so two checkouts (a
-    worktree, CI) of the same files share their stage keys."""
+    worktree, CI) of the same files share their stage keys. A file of the data folder goes by its full path wherever
+    that folder is: in the main checkout it lies inside the repository, and from a worktree the same files lie outside."""
+    if Path(p).resolve().is_relative_to(data_root()):
+        return str(p)
     try:
         return "repo:" + str(Path(p).resolve().relative_to(REPO.resolve()))
     except ValueError:
