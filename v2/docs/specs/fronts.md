@@ -140,3 +140,6 @@ buildings, 1,089 were put on sheets.
 "bay_m", "window", "form", "shutters", "rgb", "true", "dark", and where its windows were seen "rows_z" (sill and
 head altitudes and the head over them), "lines_z", "body", "colour_by", "seen_walls", "wall_windows": {wall id:
 {"windows", "heads"}}}}, "counts"}`.
+
+The wall detector uses V2_TORCH_PYTHON when provided, like the front reader.
+Otherwise it retains the offline uv command. Both use local model weights.

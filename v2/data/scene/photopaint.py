@@ -28,7 +28,7 @@ def build(ctx):
     from v2.config import params
     from v2.config.camera import art_camera, axes
     from v2.data.geo import area_polygon
-    from v2.data.scene.buildings import load
+    from v2.data.scene.buildings import BATI, load
     from v2.layers.common import TILE, area_tiles
     p = params()["photo_paint"]
     if ctx.area not in p["areas"]:
@@ -45,6 +45,7 @@ def build(ctx):
     spec = ctx.write_json("spec.json", {
         "params": p, "out": str(ctx.out), "pipeline": str(pipeline()), "art_px": box, "mpp": c["mpp"],
         "sx0": c["frame"]["sx0"], "sy1": c["frame"]["sy1"], "axes": [*map(float, right), *map(float, fwd)],
+        "texture_archive": str(raw_dir() / BATI),
         "buildings": str(v1_work() / "buildings.npz")})
     r = subprocess.run([str(pipeline() / ".venv/bin/python"), str(Path(__file__).with_name("photo_paint_gl.py")), str(spec)],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

@@ -275,6 +275,7 @@ def main():
     p, out = spec["params"], Path(spec["out"])
     sys.path.insert(0, spec["pipeline"])
     import render as v1
+    v1.BATI_ZIP = Path(spec["texture_archive"])
     v1.MAX_TEX = 4096
     ctx = moderngl.create_standalone_context()
     ctx.enable(moderngl.DEPTH_TEST)

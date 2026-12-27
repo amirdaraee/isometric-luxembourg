@@ -55,7 +55,7 @@ does not reconstruct entrances or shop fronts. Before scaling, split neighbourin
 overlapping neighbourhoods, validate openings and rerun the dependent layers and all gates. Never load the
 whole commune as one sample.
 
-## Private city front view
+## Earlier private city front view (superseded)
 Use a 512 m LUREF grid and a 32 m overlap on every side. Stream one material at a time for the plan,
 freeing its graphics resources after drawing. Keep a separate missing-data mask and check coverage inside
 the commune. Commit each block with an atomic rename. Start near the square. No state buildings as fallback.
@@ -130,3 +130,40 @@ The independent live.py process samples completed colour layers at a quarter of 
 them with depth and the relief rule in blocks of eight tiles per side. These are unlit, illustrative progress
 snapshots, separate from the verified release. Start the private monitor with
 `python -m v2.bakeoff.obj.progress POD_ID` and open http://127.0.0.1:5304/. Check for changes every 30 seconds.
+
+## Private V2 input pilot
+
+The owner selected OBJ-only buildings outside the approved test area. Preserve the existing test
+release and its original contents. Keep the two source experiments separate. The earlier preview
+and its rendered checkpoints cannot establish that the standard V2 graph passes.
+
+Run from the root with an existing mesh index and a fresh destination below data:
+
+    .venv/bin/python -m v2.build.obj_pilot "$MODEL" data/new-obj-pilot
+
+This copies the V2 code and shared fetch cache into an isolated workspace. Only the copy's
+square outline changes, to a 188 m block at Saint-Joseph or the supplied --centre LON LAT.
+The block must lie in the commune and clear of the test area. The script reuses the OBJ
+index, camera projection and mask polygonization helpers. It takes no buildings, roof shapes,
+facades, trees or processed terrain from the earlier experiment.
+
+1. Survey ground from the raw LiDAR stage. Align the OBJ by the mode of the ground minus
+   surface heights. Reject missing datum alignment and clipped outlines.
+2. Extract raised non-green surfaces. Apply the vegetation rule above to interior samples
+   at one metre spacing for second differences, with stems from the raw tree survey.
+   Use oriented edges to project wall textures.
+   Sample the roof interior at 1.5 m intervals. Start from the edges and refine the mesh at
+   the largest height errors until no sample differs by more than 0.65 m. Fill the
+   gaps in the constrained outline. Check that the triangles cover the roof and leave courtyards open.
+3. Deliver those surfaces and their texture coordinates in the formats V2 expects. In the
+   private copy only, the file at the legacy BATI path contains private-obj.gml and the
+   projected photos. The paint triangle archive is built from the same surfaces. Do not copy
+   either file into the primary data root or publish them.
+4. Run the existing V2 graph through g0. Check detected openings, membership in places
+   of worship, roof shapes, transport, ground cover and visual appearance before scaling.
+   A single connected outline may still combine several houses. Entries keyed to individual
+   ACT IDs need an identity match before they can apply to OBJ IDs.
+5. For the city, split attached houses, validate vegetation and bridges, test shared edges,
+   preserve the approved area in map coordinates, and verify combined depth and light at the
+   boundary. Verify every patch against the same source and code versions before resuming.
+   The pilot command does not launch a rental or produce a combined city release.

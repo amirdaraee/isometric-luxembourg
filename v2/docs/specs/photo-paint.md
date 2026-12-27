@@ -90,3 +90,6 @@ squares in the pale stone they are laid in. Each release carries its own light a
 - Where no camera saw (a narrow street's foot, behind trees), the paint is the wall's plain colour.
 - The paint is one per heading; the survey of a wall serves the headings that see it.
 - Polished sheet metal mirrors: a part listed under `clad` in `landmark_styles.json` keeps its drawn colour, not the paint's.
+
+The paint subprocess opens the texture archive named by the V2 stage in its input spec.
+It must match the stage's fingerprinted archive, including in an isolated private data root.

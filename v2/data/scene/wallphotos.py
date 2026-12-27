@@ -206,6 +206,8 @@ def build(ctx):
                                           "out": str(ctx.out / "raw.json"), "vectors": str(ctx.out / "vectors.npz")})
     cmd = ["uv", "run", "--offline", "--no-project", "--with", "torch", "--with", "transformers", "--with", "pillow",
            "--with", "numpy", "python", "-I", str(Path(__file__).with_name("wall_detect.py")), str(spec)]
+    if os.environ.get("V2_TORCH_PYTHON"):
+        cmd = [os.environ["V2_TORCH_PYTHON"], "-I", str(Path(__file__).with_name("wall_detect.py")), str(spec)]
     env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     r = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode != 0 and reuse(ctx, p, meta, least=0.75):
