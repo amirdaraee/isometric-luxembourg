@@ -10,6 +10,7 @@ Status of each check: **built** (implemented and run in Phase 0), **phase N** (w
 
 | Spec | What |
 |---|---|
+| [obj.md](obj.md) | Private OBJ building source experiment |
 | [conventions.md](conventions.md) | Words, units, tile format and the check numbering used by every spec |
 | [camera.md](camera.md) | Projection and map-pixel coordinates (kept from v1) |
 | [scene.md](scene.md) | The scene: terrain, water, buildings, trees, places |

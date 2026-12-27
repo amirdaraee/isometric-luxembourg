@@ -13,11 +13,10 @@ and its principles: [PLAN_V2.md](PLAN_V2.md). Version 1's old plans: [docs/archi
 
 ## Next: the whole city
 
-1. **Make the viewer fit a city.** Shadows, windows, traffic and the tiles' index are loaded whole today; they have to
-   follow the view. Shadows alone would take about 3.4 GB of graphics memory
-   ([details](v2/docs/ARCHITECTURE.md#what-the-whole-city-still-needs)).
-2. **Make the long run safe.** Drawing that is cut off goes on where it stopped; the rented machine finishes without
-   the laptop, keeps its results, and deletes itself.
+1. **Make the viewer fit a city.** Test the new shadow and window paging on real phones. Traffic and the tile
+   index still load whole ([details](v2/docs/ARCHITECTURE.md#what-the-whole-city-still-needs)).
+2. **Prove the long run is safe.** Rehearse tile recovery, private archive delivery and automatic deletion on a
+   priced pilot. Review the [OBJ square](v2/docs/specs/obj.md) before scaling that building source.
 3. **Redraw the test area** with the newest code (its drawing is of 25 December, before the last colour fixes) and run
    gates G1 and G3.
 4. **Draw the city's front view** on a rented machine. Projected from the test area: about 16 hours, about $9 for the

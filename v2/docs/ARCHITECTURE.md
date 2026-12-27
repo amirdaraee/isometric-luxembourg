@@ -57,8 +57,8 @@ A stage's result lies in `<data>/v2/<area>/<stage>/<key>/`. The key is made from
 (`config/params.json`), the keys of what it depends on, the raw files it reads and the area's outline. So:
 
 - **A changed input makes a new folder.** Old results stay until they are cleaned, and nothing is out of date unseen.
-- **What is finished is skipped.** Work happens in `<key>.part`, renamed when it is complete. A stage that is cut off
-  starts again from its beginning.
+- **What is finished is skipped.** Work happens in `<key>.part`, renamed when it is complete. On the remote runner,
+  interrupted colour and buffer layers can reuse verified full-resolution tiles (specs/away.md).
 - **A failed check stops everything after it,** and the command ends with 1.
 - **The code counts.** Editing a module of `v2/layers`, even a comment, gives the drawing stages new keys, and they are
   drawn again. Finish the drawing's code before a long run.
@@ -233,12 +233,15 @@ built with `V2_WORKERS=1`.
 
 The city's data is built and checked. Before the city can be drawn and opened in a browser:
 
-- **The shadow map is one picture.** For the city it would be some 20,000 x 21,000 cells, about 3.4 GB of graphics
-  memory. It has to be cut into squares, with only those round the view loaded.
-- **Everything else that is loaded whole** (windows, vehicles and timetable, the tiles' index, the traffic simulation)
-  is sized for the test area and has to follow the view too.
-- **A drawing stage that is cut off starts over.** A run of many hours has to go on where it stopped, and finish
-  without the laptop.
+- **Check paging on real hardware.** Large areas stream shadow pages and window lists (specs/layer-09-light.md,
+  layer-10-night.md). The reference height map is still built whole offline. Compare coarse shadows, parking and
+  distant windows against the reference at several scales and on phones.
+- **Reduce the data still loaded whole.** The road network, timetable, simulation and tile index still grow with
+  the city. Time first load, pan, memory and frame times over a real network.
+- **Rehearse delivery.** Run the detached worker, interrupt and resume a layer, restore its private archive and
+  verify the deletion deadline independently (specs/away.md). The local tests simulate storage and deletion.
+- **Review the building source.** The private OBJ experiment uses the existing illustration renderer (specs/obj.md).
+  Its geometry, openings and redistribution rights need separate review before a city render.
 - **The scene does not fit a laptop's memory:** loading it passed 14 GB. It needs a machine with 64 GB.
 
 The order of this work is in [ROADMAP.md](../../ROADMAP.md).

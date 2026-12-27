@@ -53,3 +53,9 @@ commune's scene outputs.
   terrain on 0.6% of the commune, never at 0.5 m; check TR3). Terrain = mean of each 2 × 2 block, surface = max.
 - **Bridges.** ACT removes bridges from the terrain model (MNT) and keeps them in the surface model (MNS): decks come
   from the MNS (transport-graph.md).
+
+## Private OBJ experiment, 27 December 2026
+
+Owner-supplied level-20 textured OBJ, with permission stated for noncommercial use. No publisher or open
+redistribution licence documented. Local inspection and preview only. Excluded from the public build, Git,
+and hosted releases. See [the experiment](specs/obj.md).
