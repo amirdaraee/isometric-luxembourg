@@ -98,3 +98,10 @@ on a lost disk must be redrawn. A pending manifest is diagnostic only. Only comp
 The first command needs the viewer dependencies installed and serves on 127.0.0.1 port 5300. It loads a
 compressed offset directory once, then requests individual byte ranges. Only the local process authenticates.
 The second command verifies every archive part before extraction. It resumes on a subsequent invocation.
+
+## Vegetation in shadow
+The green mask misses shaded blue-grey crowns. A candidate containing an existing map tree can be
+excluded as canopy when its median red byte is under 125 (under 90 with a single stem) and fewer than
+24% of its samples lie on locally planar surfaces. Measure the norm of the second differences at one
+metre along the two axes, with 0.25 m as the planar threshold. A dark flat or pitched roof stays.
+A rough roof with no corroborating tree stays. No tree supplies a building outline or a height.

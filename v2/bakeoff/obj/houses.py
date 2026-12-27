@@ -8,7 +8,7 @@ import numpy as np
 import shapely as sh
 
 from v2.bakeoff.obj.footprints import lots, polygon, terrain
-from v2.bakeoff.obj.scene import current
+from v2.bakeoff.obj.scene import canopy, current
 from v2.config import palette, params
 from v2.data.scene.facades import layout
 
@@ -65,6 +65,9 @@ def build(root, area, out):
     offset = np.array(state["origin"])
     ground, origin = terrain(root)
     z, rgb = [np.load(d / f"{key}.npy", mmap_mode="r") for key in ("height", "rgb")]
+    # The existing tree layer corroborates vegetation, never supplies a footprint or height.
+    with np.load(current(area, "scene_trees") / "trees.npz") as trees:
+        trunks = sh.STRtree(sh.points(trees["e"], trees["n"]))
     scope = polygon(area)
     sh.prepare(scope)
     buildings, walls, roofs = [], [], {}
@@ -109,6 +112,8 @@ def build(root, area, out):
             if ridge - base > 160:
                 raise ValueError(f"Unreasonable height {ridge - base} at {poly.centroid}")
             color = np.median(rgb[j[valid], i[valid]], axis=0)
+            if canopy(z, j, i, color, len(trunks.query(poly, predicate="contains"))):
+                continue
             roof = "roof_flat" if flat else roof_keys[np.linalg.norm(colors - color, axis=1).argmin()]
             bi = len(buildings)
             bid = f"obj-{bi}"

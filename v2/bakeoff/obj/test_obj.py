@@ -93,3 +93,15 @@ def test_private_delivery_random_access_and_full_restore(tmp_path):
         assert index[name] == tuple(location)
         assert read_entry(s, "bucket", "run", location) == (release / name).read_bytes()
         assert (tmp_path / "restored" / name).read_bytes() == (release / name).read_bytes()
+
+
+def test_canopy_requires_texture_relief_and_tree_evidence():
+    j, i = np.mgrid[3:17, 3:17]
+    slope = np.add.outer(np.arange(20), np.arange(20)).astype("f4")
+    foliage = np.random.default_rng(42).normal(size=(20, 20))
+    dark = [55, 66, 75]
+    assert scene.canopy(foliage, j, i, dark, 2)
+    assert not scene.canopy(slope, j, i, dark, 2)
+    assert not scene.canopy(foliage, j, i, dark, 0)
+    assert not scene.canopy(foliage, j, i, [145, 145, 145], 3)
+    assert not scene.canopy(foliage, j, i, [116, 117, 88], 1)

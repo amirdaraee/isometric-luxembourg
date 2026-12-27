@@ -18,6 +18,20 @@ def current(area, stage):
     return d / json.loads((d / "current.json").read_text())["folder"]
 
 
+def canopy(z, j, i, color, stems):
+    """Dark vegetation can appear blue in shade. Test for locally planar roof surfaces."""
+    if not stems or color[0] >= 125 or (stems == 1 and color[0] >= 90):
+        return False
+    inner = (j >= 2) & (i >= 2) & (j < z.shape[0] - 2) & (i < z.shape[1] - 2)
+    if not inner.any():
+        return False
+    j, i = j[inner], i[inner]
+    twice = 2 * z[j, i]
+    dx = z[j, i - 2] + z[j, i + 2] - twice
+    dy = z[j - 2, i] + z[j + 2, i] - twice
+    return np.mean(np.hypot(dx, dy) < 0.25) < 0.24
+
+
 def polygons(mask, origin):
     rows, starts = np.nonzero(mask & ~np.pad(mask[:, :-1], ((0, 0), (1, 0))))
     _, ends = np.nonzero(mask & ~np.pad(mask[:, 1:], ((0, 0), (0, 1))))
