@@ -1,54 +1,72 @@
 # Isometric Luxembourg v2
 
-The whole City of Luxembourg as a layered isometric map, built from the data: ACT's 3D buildings, terrain and
-LiDAR and OpenStreetMap are the truth, art is held to them, light comes from code (PLAN_V2.md). v1 keeps running
-on `main` until v2 is better everywhere. This folder is Phase 0, "Foundation": the build graph, the data, the scene
-and transport graph with their checks, the specs and the spend ledger. No GPU and no paid service is used.
+The whole City of Luxembourg as a layered isometric map, drawn by code from open data: the state's 3D buildings,
+terrain and LiDAR, and OpenStreetMap. Light, seasons and everything that moves are made in the browser.
 
-## Layout (PLAN_V2 section 12)
+**State (27 December 2026):** the test area is drawn and approved. The city's data is built and passes every check; the
+city is not drawn yet ([ROADMAP.md](../ROADMAP.md)). Version 1 stays live until v2 is better everywhere.
+
+This page is how to run it. How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Layout
 
 ```
 v2/
-  config/     areas (test, commune, the 24 quarters), camera, sun, palette, layer registry, params (every threshold)
-  data/       fetch/ (downloads), scene/ (terrain, water, buildings, facades, trees, places, transport graph,
-              transit, structures), structures/ (the hand-modelled viaducts, as data)  -> <data>/v2/ (gitignored)
-  layers/     one module per layer (phase 1)
-  checks/     the checks framework and every check; all are build gates
-  build/      the build graph (graph.py), its stages (stages.py), the command (python -m v2.build), reports
-  web/        the v2 viewer with the layer compositor (phase 1)
-  docs/       specs/ (one per layer and part), DATA.md (sources and licences), PHASE0_REPORT.md, img/, results/
-  ledger/     spend ledger: budget.json, spend.jsonl, ledger.py
+  config/     areas, camera, sun, light, palette, layer registry, params.json (every setting and check limit)
+  data/       fetch/ (downloads), scene/ (from raw data to one description of the city), structures/ (surveyed by hand)
+  layers/     the drawing: one module or more per layer
+  checks/     every check; all are build gates
+  build/      the build graph, its stages, the command, reports, jobs for rented machines
+  web/        the viewer (TypeScript, WebGL2)
+  docs/       ARCHITECTURE.md, HISTORY.md, DATA.md, specs/, the phase reports, img/, results/
+  ledger/     what was spent, and the caps
+  bakeoff/    the art methods that were tried and set aside
 ```
-Tests sit next to what they test (`*/tests/`); `pytest.ini` makes `python -m pytest v2` find them all.
+Tests sit next to what they test (`*/tests/`, `*.test.ts`).
+
+## Setting up
+
+```sh
+uv venv .venv -p 3.12 && uv pip install -p .venv/bin/python -r v2/requirements.txt
+(cd pipeline && uv venv && uv pip install -r pyproject.toml)    # version 1's environment: the buildings' paint runs in it
+```
+
+- **Node 22.18+** for the viewer; its packages are installed the first time it is started.
+- **Raw data** in `data/raw`: the 3D buildings and the timetable are version 1's downloads ([docs/DATA.md](docs/DATA.md)). The rest is
+  fetched by the build. `ISOLUX_DATA` names another data folder; the default is `data/` in the repository.
+- **PyTorch and transformers** for the stages that read the wall photos, in a Python of their own named by
+  `V2_TORCH_PYTHON` ([docs/specs/front-reader.md](docs/specs/front-reader.md)).
 
 ## Running
 
 ```sh
-uv venv .venv -p 3.12 && uv pip install -p .venv/bin/python -r v2/requirements.txt
-export ISOLUX_DATA=/path/to/repo/data       # where data/raw (v1's downloads) lives; v2 writes data/v2
-.venv/bin/python -m v2.build test           # build the test area to gate G0: fetch, scene, checks, previews
-.venv/bin/python -m v2.build test --list    # every stage, its status and its output folder
-.venv/bin/python -m v2.build commune scene_transport check_transport_profiles
-.venv/bin/python -m pytest v2               # unit tests (no downloads, about a second)
-.venv/bin/python -m v2.ledger.ledger status
-.venv/bin/python -m v2.build test g1         # phase 1: the code layers, the viewer's data and every G1 check
-.venv/bin/python -m v2.view test            # the viewer: http://localhost:5174/ (Node 22+; installs its packages once)
-# phase 2, the bake-off (PLAN_V2 section 7; docs/PHASE2_REPORT.md, docs/PHASE2_QUOTE.md)
-.venv/bin/python -m v2.build test g1         # method A (params.json art.method = "a"), with every G1 check and L5.2
-.venv/bin/python -m v2.bakeoff register a     # put the release into the bake-off viewer
-.venv/bin/python -m v2.view test --bakeoff --port 5175   # A, B and C side by side at fixed views
-.venv/bin/python -m v2.bakeoff status         # B and C's paid jobs, their quotes, and whether the owner approved them
+.venv/bin/python -m v2.view test             # look at the newest drawing: http://localhost:5174/
+.venv/bin/python -m v2.build test --list     # every stage, whether it is built, and its folder
+.venv/bin/python -m v2.build test g0         # the scene and its checks
+.venv/bin/python -m v2.build test release    # the drawing and the viewer's data
+.venv/bin/python -m v2.build test g1         # every check of the drawing and the viewer
+.venv/bin/python -m v2.build test g3         # g1, the tunnel view and the cutaways
+.venv/bin/python -m v2.ledger.ledger status  # money spent and the caps
 ```
 
-Phase 3 (gate G2 chose method A; `docs/PHASE3_REPORT.md`):
+| Variable | What |
+|---|---|
+| `V2_WORKERS` | processes per stage (default: params.json `workers`, 2); 1 for a large area on macOS |
+| `V2_HEADING` | 0 (default) to 3: which of the four views is drawn |
+| `V2_DETAIL` | 1: a quick draft; the default, 2, is what is shown |
+| `ISOLUX_DATA` | the data folder |
+| `V2_TORCH_PYTHON` | the Python with PyTorch |
+
+Before/after pictures of two releases: `python -m v2.build.sheets <before> <after>`. The parameters of the viewer's
+address (`?hour=`, `?season=`, `?xray`, ...): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#the-viewer).
+
+## Testing
 
 ```sh
-.venv/bin/python -m v2.build test g3         # the richer code art with every G1 check, the tunnel view (X1-X8), the cutaways (K0-K6)
-.venv/bin/python -m v2.view test             # add ?xray (tunnel view) or ?cutaway (landmark cutaways) to the address
-                                             # ?review: right-click a place to write a note on it (compositor.md, design 7)
-.venv/bin/python -m v2.build.sheets <before release folder> <after release folder>   # before/after sheets in docs/img
-V2_DETAIL=1 .venv/bin/python -m v2.build test g3   # a quick draft: the art at one pixel per map pixel (the default is 2)
+.venv/bin/python -m pytest v2                      # under a minute, no downloads
+cd v2/web && npx tsc --noEmit && npm test          # the viewer
 ```
+Both run on GitHub for every pull request. The checks on real data are stages of the build.
 
 **Draft and fine builds** (`docs/specs/camera.md` "Art pixels"). `config/camera.json` "detail" is the number of art
 pixels across one map pixel: 2 (fine, 0.0625 m a pixel) is the default and what is shown and published; `V2_DETAIL=1`
@@ -82,13 +100,22 @@ of workers. Both ways write the same files (`layers/tests/test_tiles.py`).
 
 ## Areas
 
-- `test`: Grund, Pfaffenthal and the Bock, 1.57 km² (PLAN_V2 section 4), drawn around every hard case:
-  `config/areas/test.geojson`.
-- `commune`: the City of Luxembourg's administrative boundary (OSM relation 407489, 51.7 km²) and its 24 quarters:
-  `config/areas/commune.geojson`, `commune_quarters.geojson` (written by `python -m v2.data.fetch.boundary`).
+| Area | What | Drawn |
+|---|---|---|
+| `square` | Place Guillaume II, 190 x 230 m: for trying things | yes |
+| `test` | the old town's edge, Grund, Pfaffenthal and the Bock: every hard case in one place | yes, approved 25 Dec 2026 |
+| `centre` | the centre | once, on 7 Dec 2026, before the buildings' paint; no longer on disk |
+| `commune` | the whole city, 51.7 km², 24 quarters | its data only |
+
+The outlines are in `config/areas/*.geojson`.
 
 ## Where things are explained
 
-- Plan and principles: `PLAN_V2.md`; owner decisions: `research/v2/DECISIONS.md`; v1's lessons: `research/v2/V1_RETRO.md`.
-- Specs and checks: `docs/specs/README.md`. Data sources and licences: `docs/DATA.md`.
-- What Phase 0 built and the gate G0 results: `docs/PHASE0_REPORT.md` and `docs/results/g0_<area>.json`.
+| | |
+|---|---|
+| How it works, and which file does what | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Rules and checks of each part | [docs/specs/README.md](docs/specs/README.md) |
+| Data sources and licences | [docs/DATA.md](docs/DATA.md) |
+| What was tried, kept and dropped | [docs/HISTORY.md](docs/HISTORY.md) |
+| Plan and principles | [PLAN_V2.md](../PLAN_V2.md) |
+| The owner's decisions; version 1's lessons | [DECISIONS.md](../research/v2/DECISIONS.md), [V1_RETRO.md](../research/v2/V1_RETRO.md) |
