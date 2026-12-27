@@ -722,3 +722,11 @@ def test_the_whole_part_taken_can_hold_a_window_and_what_shows_stays_on_the_wall
     ws[0]["outline"] = [[0, 0], [14, 0], [14, 10.5], [7, 16], [0, 10.5], [0, 0]]
     free = over_the_neighbour(ws, P, Slope(100.0))[0]
     assert Polygon(ws[0]["outline"]).buffer(1e-6).contains(free)
+
+
+def test_landmark_in_another_area_is_absent_but_missing_join_here_is_reported():
+    from v2.data.scene import landmarks
+    desc = _lm([{"name": "west"}])
+    assert landmarks.apply([{"building": "elsewhere"}], desc) == {}
+    report = landmarks.apply([{"building": "B"}], desc)
+    assert report["B"]["unmatched"][0][0] == "west"

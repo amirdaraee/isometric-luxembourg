@@ -135,7 +135,10 @@ def apply(out: list, data: dict | None = None) -> dict:
     turned round, and what did not fit (`unmatched`, `outside`, `overlapping`: each must be empty, check F28)."""
     data = load() if data is None else data
     report = {}
+    present = {w["building"] for w in out}
     for bid, b in data.get("buildings", {}).items():
+        if bid not in present:   # F28 independently checks the building inventory for missing layouts
+            continue
         recs = [w for w in out if w.get("building") == bid and w.get("merged")]
         rep = {"name": b.get("name"), "described": len(b.get("walls", [])), "walls": 0, "openings": {}, "measured": {},
                "blank": 0, "turned": [], "unmatched": [], "outside": [], "overlapping": []}

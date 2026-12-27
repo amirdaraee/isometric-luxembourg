@@ -13,14 +13,14 @@ Rules, in order:
      street tree must not turn its pavement into lawn), and not darker than min_lum (deep shadow);
   3. a readable cell is *green* where its excess green, (2g - r - b) / (r + g + b), is over exg;
   4. a cell is *vegetated* where the green share of the readable land round it (a Gaussian of sigma_m) is share or
-     more. One cell's colour does not decide: a lawn has dry patches, paths and shadows, a square has a planter. A
+     more. Count straw only in broad patches with some green. Where less than half the land is readable,
+     include a wider sample too. One cell's colour does not decide: a lawn has dry patches, paths and shadows, a square has a planter. A
      cell with too little readable land in reach (deep under crowns, inside a courtyard's shadow) takes the nearest
      decided cell's answer;
   5. vegetated patches smaller than min_area_m2 are dropped, and holes that small are closed.
 
-The thresholds were set on the land OSM does class in the test area, and the data checks GC2 and GC3 measure the
-same on every build: of OSM's gardens 83% came out vegetated, of its lawns 52% (the photo is of a dry summer: a
-straw-coloured lawn is not told from paving, and stays paved), of its squares, car parks and rail ground 9%.
+GC2 and GC3 measure paved land and gardens independently of these rules. Bare straw with no green
+evidence remains ambiguous.
 
 groundcover.npz: veg (uint8, 1 vegetated; row 0 south, as scene/grid.py), photo (uint8, 1 where the photo has a
 tile), e0, n0, step.
@@ -50,15 +50,41 @@ def luminance(rgb) -> np.ndarray:
     return np.asarray(rgb, float) @ np.array([0.299, 0.587, 0.114])
 
 
-def classify(rgb, readable, p: dict, step: float) -> np.ndarray:
-    """Rules 3 to 5 on a grid: `rgb` (H, W, 3), `readable` (H, W) bool. Returns the vegetated cells (bool)."""
+def _evidence(rgb, readable, p, sg):
+    """Local vegetation and support before filling gaps or removing small patches."""
     readable = readable & (luminance(rgb) > p["min_lum"])
     green = readable & (excess_green(rgb) > p["exg"])
-    sg = p["sigma_m"] / step
     num = ndi.gaussian_filter(green.astype(np.float32), sg)
+    # A dry grass bed still has scattered green shoots and yellow-brown straw.
+    # Require both in the same neighbourhood to exclude bare stone and sand.
+    r, g, b = rgb.astype(np.float32).transpose(2, 0, 1)
+    straw = readable & ~green & (g >= .85*r) & (g > 1.10*b)
+    dry = ndi.gaussian_filter(straw.astype(np.float32), sg)
+    num += np.where((num >= .025) & (dry >= p["share"]), dry, 0)
     den = ndi.gaussian_filter(readable.astype(np.float32), sg)
+    # When most of the view is blocked, a tiny patch of green can dominate.
+    # Broaden the sample there by one further Gaussian pass.
+    missing = np.maximum(0., 1 - 2 * den)
+    if missing.any():
+        num += missing * ndi.gaussian_filter(num, sg)
+        den += missing * ndi.gaussian_filter(den, sg)
     decided = den > 0.05
     veg = decided & (num >= p["share"] * den)
+    return veg, decided
+
+
+def classify(rgb, readable, p: dict, step: float) -> np.ndarray:
+    """Rules 3 to 5 on a grid: `rgb` (H, W, 3), `readable` (H, W) bool. Returns the vegetated cells (bool)."""
+    sg = p["sigma_m"] / step
+    # Two Gaussian passes each reach four sigma. Discard the halo at each strip edge.
+    halo = 2 * math.ceil(4 * sg)
+    veg, decided = np.empty_like(readable), np.empty_like(readable)
+    for start in range(0, len(rgb), 512):
+        end = min(start + 512, len(rgb))
+        lo, hi = max(0, start - halo), end + halo
+        v, d = _evidence(rgb[lo:hi], readable[lo:hi], p, sg)
+        veg[start:end] = v[start-lo:end-lo]
+        decided[start:end] = d[start-lo:end-lo]
     if decided.any() and not decided.all():                 # no readable land in reach: the nearest decided cell's
         idx = ndi.distance_transform_edt(~decided, return_distances=False, return_indices=True)
         veg = veg[idx[0], idx[1]]

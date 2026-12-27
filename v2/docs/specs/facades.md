@@ -218,7 +218,9 @@ hand; every other building, and every wall of a landmark that is not described, 
 35. **What does not fit is not drawn, and fails the build.** An opening is kept only where it lies inside its
     wall's outline (within 2 cm) and overlaps no other opening and no door. A description that names no wall, or
     the wall of another description, and every opening that is not kept, is listed in `facades.json`
-    (`landmarks`), and check F28 fails on any of them.
+    (`landmarks`), and check F28 fails on any of them. Only apply descriptions to buildings
+    represented in the local layout. F28 independently checks the building inventory for
+    described buildings missing from the layout, including ones with no joined walls.
 
 **The cathedral** (ACT_e92ec91a…, datum 296.0 m; 21 walls, 52 openings). Sources: v1's aerial capture, and
 eight photographs from Wikimedia Commons, named with their authors and licences in the data file (two drone
@@ -295,7 +297,7 @@ listed place has a church wall · F20 places of worship by source, church walls 
 tower walls, above the main eave · **F23** buttresses upright, one width, one top line, inside the outline, clear
 of openings, never on a tower · **F24** no church wall's normal points into the footprint · F25 per church: how
 the front was told, windows by kind, towers, buttresses, exceptions (report) · **F26**, F27 dormers (rule 13) ·
-**F28** every landmark description is on one wall, every opening inside its wall and clear of the others, and a
+**F28** every landmark description for a building in the area is on one wall, every opening inside its wall and clear of the others, and a
 described wall carries none of the rule's buttresses · F29 per described building: walls set, openings by kind,
 how they were measured, blank walls, walls turned round (report). F2, F3, F16 and F17 pass over a described
 wall: its paired lights stand closer than the rule's gap, and its rows and sizes are its sources', not the rule's.

@@ -170,15 +170,18 @@ Vegetated ground where OSM classes nothing (owner, 23 Nov 2026: v1's ground; lay
    told: not under a building's footprint, not within 1.5 m of a surveyed tree's measured crown, not in deep
    shadow.
 2. A readable cell is *green* where its excess green, (2g − r − b) / (r + g + b), is over 0.07.
-3. A cell is *vegetated* where the green share of the readable land within about 5 m (a Gaussian) is 35% or
-   more. A cell with no readable land in reach takes the nearest decided cell's answer. So a lawn keeps its dry
-   patches, a square keeps its planter, and a street tree's crown does not turn its pavement into lawn.
+3. Measure green and readable shares with a Gaussian of sigma 5 m. Count readable non-green straw
+   (green at least 85% of red, over 110% of blue) as vegetation only with at least 35% straw and
+   2.5% green in the full neighbourhood. Where the readable share D is below half, add a second
+   Gaussian pass over both evidence and support, weighted by 1 − 2D. This gives obscured cells
+   more context. With support over 5%, vegetation needs at least 35% of the support. Otherwise
+   use the nearest decided cell. Compute the local filters in strips with eight sigma of overlap
+   on each side, then fill gaps and remove small patches over the entire grid.
 4. Patches and holes under 20 m² are dropped.
 
 `groundcover.npz`: `veg`, `photo` (a tile there), `e0`, `n0`, `step`. `vegetated(grid, e, n)` reads a patch's
-border as a smooth line between the cells (layer-01-ground.md rule 2), not cell by cell. Limits: the photo is of a dry summer, so a
-straw-coloured lawn is not told from paving and stays paved; the photo on disk covers v1's extent, not yet the
-whole commune (GC1 fails where it does not).
+border as a smooth line between the cells (layer-01-ground.md rule 2), not cell by cell. Fully dry grass with no green evidence
+remains ambiguous. GC1 checks photo coverage on each build.
 
 ## Roofs (`scene_roofs`)
 

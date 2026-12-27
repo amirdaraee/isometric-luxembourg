@@ -54,3 +54,15 @@ def test_the_ground_is_asked_by_place_and_is_not_vegetated_outside_the_grid():
     e = np.array([1000.0 + 2.5 * STEP, 1000.0 + 0.5 * STEP, 900.0, 1000.0 + 2.5 * STEP])
     n = np.array([2000.0 + 1.5 * STEP, 2000.0 + 1.5 * STEP, 2000.0, 2100.0])
     assert GC.vegetated(g, e, n).tolist() == [True, False, False, False]
+
+
+def test_straw_needs_scattered_green_and_crosses_strip_boundaries():
+    rgb, readable = photo(600)
+    rgb[420:580, 40:200] = STRAW
+    rgb[420:580, 320:480] = STRAW
+    rgb[420:580:4, 320:480:4] = LAWN
+    veg = GC.classify(rgb, readable, P, STEP)
+    assert not veg[:, 40:200].any()
+    assert veg[460:540, 360:440].all()
+    # Rotating changes which strip the dry garden lies in.
+    assert np.array_equal(veg.T, GC.classify(rgb.transpose(1, 0, 2), readable.T, P, STEP))

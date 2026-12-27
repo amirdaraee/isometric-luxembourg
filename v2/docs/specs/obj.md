@@ -205,3 +205,21 @@ sites lack the landmark and surveyed-wall controls of the ordinary test area. Th
 site has no recorded mapped doors in its facade check, and Saint-Joseph has no rail edges.
 Saint-Joseph also exceeds the ground-cover vegetation limit. Keep the control checks and
 the ground-cover limit in force. Validate against representative controls before rollout.
+
+### Residential control, 27 December 2026
+
+Use the approved historic area read-only for positive controls. Measure F14, F28, O4 and G4
+on its saved inputs. Retain the failed gates for isolated pilots with no corresponding
+records. A patch with no surveyed walls says nothing about reader accuracy.
+
+Belair trials use squares of 188 and 360 m centred on 6.1046 E, 49.6118 N with OBJ sample
+radii of 190 and 290 m respectively. The measured height correction was 1.15 m in both.
+Neither trial had eligible paint replacements. Local photo colour failed the direction
+check at both scales. Preserve those results. To isolate the opening reader, link the
+checked commune scene_photo_paint folder d2aec89946a0 as city-paint inside the isolated
+pilot. Run `python -m v2.build.pilot_control` after hybrid_pilot. This compares two runs
+of the original V2 graph using identical city paint, first with the ordinary openings
+and then with the OBJ reader candidates. Check the snapshot key, inputs, files and
+direction statistics. The reviewed painter predates the explicit texture archive
+argument and used the same ACT archive. Save both layer locations and exit statuses
+in control.json. A diagnostic layer can exist with failed gates. Do not release it.
