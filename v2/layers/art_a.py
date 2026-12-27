@@ -949,7 +949,7 @@ class ArtA:
         def col(name):
             if name in (None, "wall"):
                 return wall
-            return np.array([int(name[i:i + 2], 16) for i in range(1, 6, 2)], float) * tone_ if name[0] == "#" else B(name)
+            return np.frombuffer(bytes.fromhex(name[1:7]), dtype=np.uint8) * tone_ if name[0] == "#" else B(name)
         if x["kind"] == "field":
             return np.tile(col(x["colour"]), (len(s), 1)), np.full(len(s), CLASS["building" if x["colour"] == "wall" else "trim"])
         G = params()["facades"]["glass"]
