@@ -167,3 +167,41 @@ facades, trees or processed terrain from the earlier experiment.
    preserve the approved area in map coordinates, and verify combined depth and light at the
    boundary. Verify every patch against the same source and code versions before resuming.
    The pilot command does not launch a rental or produce a combined city release.
+
+## Private hybrid comparison (27 December 2026)
+
+Only the two private pilot squares are in scope. Keep the approved test release unchanged.
+Use a fresh copy of the V2 code and shared fetch cache per square, as in obj_pilot.py.
+For this experiment the raw and work directories refer to the normal ACT inputs. Each copy
+has its own data/v2/square. The square outlines are 188 m blocks centred at 6.12102,
+49.62065 and 6.1314061, 49.6044588 in longitude and latitude. Verify the approved test
+polygon is disjoint. Use one worker and set V2_TORCH_PYTHON as in the private OBJ pilot.
+
+1. In each copy run the ordinary build for square, targets g0 and layer_buildings. Keep
+   all failures. The building-only output is for visual diagnostics. No release or city job.
+2. Run python -m v2.build.hybrid_pilot MODEL INDEX LONGITUDE LATITUDE DZ from that copy.
+   DZ is the exposed-pavement correction measured in the corresponding OBJ pilot (1.15 m
+   in both trials). Use ACT geometry for walls, roofs and towers in both variants. Project
+   the private OBJ into each open, nearly planar ACT wall frame 3 to 70 m long. Use only
+   projections covering at least 90% of the wall and below the reader's tree limit.
+   Compare the paired wall interiors, eroded by four pixels. Keep the projected photos,
+   median RGB measurements, edge diagnostics and original reader predictions private.
+3. Run python -m v2.build.hybrid_compare in the copy. Pin the state-only stage paths in
+   candidate/baseline.json first. Keep the ordinary V2 graph and its thresholds. The pilot
+   supplies alternate inputs only to scene_openings and scene_photo_paint. Require a unique
+   matching wall and an unsure state reading before accepting an OBJ reading at the existing
+   confidence limit. Surveyed openings and the worship rules retain priority.
+4. For a blue shaded surface (mean of channel medians below 125, blue over red by more
+   than 10), try the OBJ only if it is brighter by more than 50, warmer than blue and
+   under 235 in every median channel. This heuristic is experimental. Only wall triangles
+   within 2 cm of the plane and contained by the outline within 2 cm receive new UVs.
+   Use the same V2 paint program, direction check, facade rules and illustration layers.
+   Inspect both images and rerun facade, opening and sense checks. A colour change can
+   propagate to other surfaces of a building through V2's original colour rules.
+
+The pilot comparisons are building layers without ground, lighting or animation. The
+state-only and hybrid cases both failed checks. Neither is approved for the city. Both
+sites lack the landmark and surveyed-wall controls of the ordinary test area. The Gare
+site has no recorded mapped doors in its facade check, and Saint-Joseph has no rail edges.
+Saint-Joseph also exceeds the ground-cover vegetation limit. Keep the control checks and
+the ground-cover limit in force. Validate against representative controls before rollout.
