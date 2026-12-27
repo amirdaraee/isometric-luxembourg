@@ -723,6 +723,7 @@ export const LIGHT_CUT_FS = LIGHT_FS
 // ------------------------------------------------------------------------------------------------ night (layer 10)
 export const WIN_VS = `#version 300 es
 in vec2 aCorner;
+in float aRow;
 in vec4 aA;              // x, y, z, ux
 in vec4 aB;              // uy, height, building, code (v2/layers/data.py: 8 to 13 a church's window, 16 never lit)
 ${CAM_GLSL}
@@ -735,7 +736,7 @@ flat out float vKind;
 flat out vec3 vArch;     // a church's window: its width and height (m), and a seed for its panes
 float hash(float n) { return fract(sin(n * 12.9898 + uLit.z * 78.233) * 43758.5453); }
 void main() {
-  float id = float(gl_InstanceID);
+  float id = aRow;
   float code = aB.w;
   float shop = code >= 3.5 ? 1.0 : 0.0;
   float kind = mod(code, 4.0);

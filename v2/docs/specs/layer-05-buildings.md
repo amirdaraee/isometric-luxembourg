@@ -167,3 +167,6 @@ index) for hover.
   same limit, `line_score_share`).
 - L5.9 (gate, `check_lines`) No building stands in the air: 0 buildings whose base is more than 0.1 m over the
   lowest ground at their outline and whose walls do not reach that ground.
+
+For private OBJ previews (obj.md), an optional wall `paint_rgb` supplies the flat colour before the same trim,
+shutters and openings as other method A walls. The viewer uses the painted area's light and ink settings.

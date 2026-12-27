@@ -153,3 +153,12 @@ of sun positions per season, or rendered in the viewer from the depth buffer for
   - **A model of several things apart casts each thing's shadow**, not the shadow of the box round them all: a
     string of bulbs its two posts' (it cast a wall's), an arch its two posts', the Monument de la Solidarité its
     three walls' (`models.py` CASTS: each thing's middle, size and shape; in the release with the model).
+
+## Large areas
+
+Above 4096 cells on either axis, keep the full pair for the offline reference checks and write 512-cell pages for
+the viewer. Each overview takes both channels of every second cell together. The first retained centre stays
+fixed. Load up to four pages per axis around the camera, with 240 m on either side for height and rays. Replace
+the pair and coarse tops together when all pages arrive, discard stale requests and invalidate kept shadows.
+A city view uses at most 32 MiB for the two RGBA textures and 2 MiB for coarse tops. Distant views approximate
+thin casters. Test fine and overview shadows on real data before publication.

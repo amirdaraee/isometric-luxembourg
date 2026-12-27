@@ -73,3 +73,57 @@ def test_the_zoom_levels_are_the_same_from_one_process_and_from_several(tmp_path
         made.append((idx, {str(p.relative_to(f)): p.read_bytes() for p in sorted(f.rglob("*.*"))}))
     assert made[0] == made[1]
     assert [len(made[0][0][z]) for z in range(4)] == [24, 8, 3, 1]          # the missing corner was its parent's only tile
+
+
+def test_remote_resume_checks_each_channel_and_empty_tile(tmp_path, loads):
+    folder = tmp_path / "key.part/tiles/0"
+    calls = []
+
+    def job(renderer, tile):
+        calls.append(tile.name)
+        if tile.tx == 0:
+            return None
+
+        def write(folder, tile, q):
+            (folder / f"{tile.name}.g.bin").write_bytes(b"geometry")
+            return 5
+        return write
+
+    def draw():
+        return T.run_tiles("s", None, None, TILES[:3], job, folder, workers=1)
+
+    assert draw() == {"1_0": 5, "2_0": 5}
+    calls.clear()
+    (folder / "1_0.g.bin").write_bytes(b"corrupt")
+    assert draw() == {"1_0": 5, "2_0": 5}
+    assert calls == ["1_0"]
+    assert (folder / "1_0.g.bin").read_bytes() == b"geometry"
+
+
+def test_shadow_pages_preserve_channels_and_edges(tmp_path):
+    from v2.layers.stages import shadow_pages
+    from v2.layers.common import unpack_bin
+    a = np.arange(11 * 7 * 4, dtype=np.uint8).reshape(11, 7, 4)
+    b = 255 - a
+    shadow_pages(tmp_path, a, b, side=2)
+    for stride in (1, 2):
+        for name, grid in (("a", a), ("b", b)):
+            for y in range(0, 11, 2 * stride):
+                for x in range(0, 7, 2 * stride):
+                    want = grid[y:y + 2 * stride:stride, x:x + 2 * stride:stride]
+                    data = (tmp_path / f"{stride}_{x // stride}_{y // stride}_{name}.bin").read_bytes()
+                    np.testing.assert_array_equal(unpack_bin(data, want.shape, np.uint8), want)
+
+
+def test_window_pages_use_map_pixels_and_preserve_light_seed(tmp_path):
+    import zlib
+    from v2.layers.stages import window_pages
+    from v2.layers.common import project_local, LINE
+    win = np.array([[7210, 10110, 300, 1, 0, 2, 1, 0], [7220, 10120, 302, 1, 0, 2, 2, 0]], "f4")
+    grid = window_pages(tmp_path, win)
+    x, y, _ = project_local(7210.5, 10110, 301)
+    name = f"{int(x // LINE // grid['side'])}_{int(y // LINE // grid['side'])}"
+    assert grid["pages"] == [name]
+    rows = np.frombuffer(zlib.decompress((tmp_path / f"{name}.bin").read_bytes()), "<f4").reshape(-1, 9)
+    np.testing.assert_array_equal(rows[:, :8], win)
+    np.testing.assert_array_equal(rows[:, 8], [0, 1])

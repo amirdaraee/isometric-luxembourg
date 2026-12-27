@@ -292,6 +292,9 @@ class ArtA:
             self.church[bi] = Style(b["id"], b.get("roof_shape", ""), mat, church=True, roof=photo.get(b["id"]))
             if rec.get("share", 1.0) >= 0.5:
                 self.styles[bi] = self.church[bi]
+        self.wall_paint = None
+        if any("paint_rgb" in w for w in walls):
+            self.wall_paint = np.asarray([w.get("paint_rgb", [-1, -1, -1]) for w in walls], float)
         self.w_church = np.array([bool(w.get("worship")) for w in walls], bool)
         self.w_joined = np.array([bool(w.get("merged")) for w in walls], bool)      # a church's walls joined in one plane
         self.w_base = np.array([w["base"][0] for w in walls], float).reshape(-1, 3)
@@ -522,6 +525,9 @@ class ArtA:
             H = np.maximum(self.w_h[w], 0.1)
             L = self.w_len[w]
             c = rgb[has]
+            if self.wall_paint is not None:
+                paint = self.wall_paint[w]
+                c = np.where(paint[:, :1] >= 0, paint, c)
             ch = self.w_church[w]                                              # a church's walls: their own style
             if ch.any():
                 c[ch] = np.array([self.church[b].wall for b in bi[has][ch]])

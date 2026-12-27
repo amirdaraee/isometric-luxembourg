@@ -66,3 +66,26 @@ test("a block with a building's cell that is not wholly covered is marked: its c
   const old = coarseTops(A, B, w, h, 10, [0.3, 0.25, 0.25]);     // a map without cover: every cell is whole
   assert.equal(old.data[(3 * old.width + 3) * 2 + 1], 0);
 });
+
+import { shadowRegion, readRegion } from "./heightmap.ts";
+
+test("city shadow textures stay bounded at the edges and at every zoom", () => {
+  for (const centre of [-4000, 0, 5000, 20000, 30000]) for (const span of [100, 1500, 2000, 100000]) {
+    const r = shadowRegion(20000, 21000, 512, centre, centre, span);
+    assert.ok(r.w > 0 && r.w <= 2048 && r.h > 0 && r.h <= 2048);
+    assert.ok(r.x >= 0 && r.x + r.w <= r.cols && r.y >= 0 && r.y + r.h <= r.rows);
+  }
+});
+
+test("short shadow pages assemble in row order and missing pages fail", async () => {
+  const r = shadowRegion(5, 3, 2, 0, 0, 1);
+  const { A, B } = await readRegion(r, async (path, rows) => {
+    const [, x, y, channel] = path.split("_");
+    return new Uint8Array(rows * Math.min(2, 5 - Number(x)) * 4)
+      .fill(Number(x) + 10 * Number(y) + (channel === "a.bin" ? 0 : 100));
+  });
+  assert.equal(A.length, 60);
+  assert.equal(A[4 * 14], 24);
+  assert.equal(B[4 * 7], 102);
+  await assert.rejects(readRegion(r, async () => null), /Incomplete shadow page/);
+});

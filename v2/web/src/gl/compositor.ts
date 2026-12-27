@@ -544,8 +544,14 @@ export class Compositor {
   }
   private flow: WebGLTexture | null = null;
 
-  setHeightMap(A: Uint8Array, B: Uint8Array) {
-    const gl = this.gl, L = this.idx.light;
+  private shadowGrid?: ReleaseIndex["light"];
+  private shadowVersion = 0;
+
+  setHeightMap(A: Uint8Array, B: Uint8Array, L = this.idx.light) {
+    const gl = this.gl;
+    for (const texture of [this.hmA, this.hmB, this.hmTop]) gl.deleteTexture(texture);
+    this.shadowGrid = L;
+    this.shadowVersion++;
     const up = (d: Uint8Array) => {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -566,13 +572,21 @@ export class Compositor {
     this.zTop = C.zTop;
   }
 
-  setWindows(data: Float32Array) {
+  setWindows(data: Float32Array, seeded = false) {
+    if (!seeded) {
+      const rows = new Float32Array(data.length / 8 * 9);
+      for (let i = 0; i < data.length / 8; i++) {
+        rows.set(data.subarray(i * 8, i * 8 + 8), i * 9);
+        rows[i * 9 + 8] = i;
+      }
+      data = rows;
+    }
     const gl = this.gl;
     if (this.winBuf) gl.deleteBuffer(this.winBuf);                // a turn gives the other heading's
     this.winBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.winBuf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    this.winCount = data.length / 8;
+    this.winCount = data.length / 9;
   }
 
   /** The street lamps (lights.ts streetLamps): `floats` numbers a lamp, in the kinds of the release's
@@ -932,7 +946,7 @@ export class Compositor {
     [this.hmA, this.hmB, this.hmTop].forEach((x, i) => {
       gl.activeTexture(gl.TEXTURE0 + unit + i); gl.bindTexture(gl.TEXTURE_2D, x); p.i(["uHmA", "uHmB", "uHmTop"][i], unit + i);
     });
-    const L = this.idx.light, o = this.idx.camera.origin_en;
+    const L = this.shadowGrid ?? this.idx.light, o = this.idx.camera.origin_en;
     p.f("uHm", L.e0 - o[0], L.n0 - o[1], L.step, L.zbase);
     p.i("uHmSize", L.width, L.height);
     p.f("uHmUnits", L.encoding.building_unit_m, L.encoding.tree_unit_m, L.encoding.structure_unit_m);
@@ -951,6 +965,18 @@ export class Compositor {
   }
 
   /** The windows of the frame, as the style's light pass needs them (style.ts WINMASK_FS), into this.stybuf. */
+  private bindWindows(p: Prog) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.winBuf);
+    const attrs = ["aA", "aB", "aRow"].map(n => gl.getAttribLocation(p.p, n));
+    attrs.forEach((a, i) => {
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribPointer(a, i === 2 ? 1 : 4, gl.FLOAT, false, 36, i * 16);
+      gl.vertexAttribDivisor(a, 1);
+    });
+    return attrs;
+  }
+
   private windowMask(view: View, st: LightState) {
     const gl = this.gl, cfg = this.cfg;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.stybuf!.maskFb);
@@ -970,9 +996,7 @@ export class Compositor {
     p.f("uLit", night ? share.homes : -1, night ? share.shops : -1, 7.0, st.hour);
     p.f("uGrow", 0.04);
     this.bindQuad(p);
-    const at = ["aA", "aB"].map((n) => gl.getAttribLocation(p.p, n));
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.winBuf);
-    at.forEach((a, i) => { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(a, 1); });
+    const at = this.bindWindows(p);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.winCount);
     for (const a of at) { gl.vertexAttribDivisor(a, 0); gl.disableVertexAttribArray(a); }
     gl.disable(gl.DEPTH_TEST);
@@ -1144,7 +1168,7 @@ export class Compositor {
     const of = st.el > 0 ? 1 : g.moon > 0 ? 2 : 0;
     const dir = castDir(of === 1 ? st.sun : g.moonDir, this.cfg.march.min_cast_el_deg ?? 0);
     // what a kept value depends on besides the surface it is on
-    const key = JSON.stringify([of, dir, this.sources(st), this.zTop, this.cfg.march,
+    const key = JSON.stringify([this.shadowVersion, of, dir, this.sources(st), this.zTop, this.cfg.march,
       this.objects ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : ""]);
     const now = performance.now();
     let keep = 0, sx = 0, sy = 0;
@@ -1537,15 +1561,12 @@ export class Compositor {
           .flatMap((n) => (pal.buildings[n]?.rgb ?? [0, 0, 0]).map((v) => v / 255))));
         const a = this.bindQuad(p);
         void a;
-        const aA = gl.getAttribLocation(p.p, "aA"), aB = gl.getAttribLocation(p.p, "aB");
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.winBuf);
-        gl.enableVertexAttribArray(aA); gl.vertexAttribPointer(aA, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(aA, 1);
-        gl.enableVertexAttribArray(aB); gl.vertexAttribPointer(aB, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(aB, 1);
+        const attrs = this.bindWindows(p);
         p.f("uGrow", cfg.night.window_halo_grow);          // the halo round each lit window, then the window
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.winCount);
         p.f("uGrow", 0);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.winCount);
-        for (const x of [aA, aB]) { gl.vertexAttribDivisor(x, 0); gl.disableVertexAttribArray(x); }
+        for (const x of attrs) { gl.vertexAttribDivisor(x, 0); gl.disableVertexAttribArray(x); }
       }
       if (this.lampBuf) {
         const p = this.progLamp;

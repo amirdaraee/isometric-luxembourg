@@ -2,7 +2,9 @@
 // Test hooks for the headless checks live on window.__v2 (scripts/viewer_checks.mjs).
 
 import { BASE, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
-import { HEADINGS, nextHeading, project, unproject } from "./heading.ts";
+import { visiblePages } from "./windows.ts";
+import { readRegion, shadowRegion } from "./heightmap.ts";
+import { fromUF, HEADINGS, nextHeading, project, unproject } from "./heading.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { dayShare } from "./gl/style.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
@@ -152,11 +154,11 @@ async function main() {
   hooks.setCutaway = (names: string[] | boolean) => { setCutaway(names === true ? cutNames : names === false ? [] : names); showCutaway(); };
   // ------------------------------------------------------------------ parked cars (vehicles.ts setParking)
   // a place is taken where the shadows' height map has a building, a structure (a wall, a bridge) or a tree's trunk
-  let hm: { A: Uint8Array; B: Uint8Array } | null = null, parkedFor: unknown = null;
+  let hm: { grid: ReleaseIndex["light"]; A: Uint8Array; B: Uint8Array } | null = null, parkedFor: unknown = null;
   const park = () => {
     if (!hm || !veh || parkedFor === veh || off.has("parked")) return;
     parkedFor = veh;
-    const L = idx.light, o = idx.camera.origin_en, { A, B } = hm;
+    const { grid: L, A, B } = hm, o = idx.camera.origin_en;
     veh.setParking((le, ln, z) => {
       const i = Math.floor((le + o[0] - L.e0) / L.step), j = Math.floor((ln + o[1] - L.n0) / L.step);
       if (i < 0 || j < 0 || i >= L.width || j >= L.height) return true;
@@ -167,22 +169,90 @@ async function main() {
     dirty = true;
   };
   // ------------------------------------------------------------------ shadows (loaded after the first view)
+  let requested = "", installed = "", loading = false, retryAt = 0;
   const loadShadows = async () => {
     const L = idx.light;
-    const [A, B] = await Promise.all([fetchBin("shadow_a.bin", L.height, 4), fetchBin("shadow_b.bin", L.height, 4)]);
-    if (A && B) {
-      comp.setHeightMap(A, B);                 // also sets the height above which no ray is followed
-      hm = { A, B };
+    let grid = L;
+    const c = idx.camera, m = c.mpp;
+    const [e, n] = fromUF(c.frame.sx0 + view.cx * m, 2 * (c.frame.sy1 - view.cy * m - 300 * Math.sqrt(3) / 2), heading);
+    const region = L.page && shadowRegion(L.width, L.height, L.page,
+      (e + c.origin_en[0] - L.e0) / L.step, (n + c.origin_en[1] - L.n0) / L.step,
+      ((comp.W + 2 * comp.H) * m * Math.SQRT1_2 / view.scale + 480) / L.step);
+    const key = region ? [region.stride, region.x, region.y].join("/") : "whole";
+    requested = key;
+    if (installed === key || loading || performance.now() < retryAt) return;
+    loading = true;
+    hooks.shadowsReady = false;
+    try {
+      let A, B;
+      if (region) {
+        const { stride, x, y, w, h } = region;
+        const shift = (1 - stride) / 2;
+        grid = { ...L, width: w, height: h, step: stride * L.step,
+          e0: L.e0 + (x * stride + shift) * L.step, n0: L.n0 + (y * stride + shift) * L.step };
+        ({ A, B } = await readRegion(region, (file, rows) => fetchBin(file, rows, 4, () => requested === key)));
+      } else {
+        [A, B] = await Promise.all([fetchBin("shadow_a.bin", L.height, 4), fetchBin("shadow_b.bin", L.height, 4)]);
+      }
+      if (!A || !B || requested !== key) return;
+      comp.setHeightMap(A, B, grid);
+      hm = { A, B, grid };
+      parkedFor = null;
       park();
-      hooks.shadowsReady = true;
+      installed = key;
+      hooks.shadowsMs = performance.now() - t0;
       dirty = true;
+    } catch (error) {
+      if (requested === key) {
+        console.warn("Shadow load failed", error);
+        retryAt = performance.now() + 5000;
+      }
+    } finally {
+      loading = false;
+      hooks.shadowsReady = requested === installed;
     }
   };
   let flowing = false;
   // ------------------------------------------------------------------ night data
+  let windowKey = "", windowView = "", retryWindows = 0;
+  let windowCache = new Map<string, Float32Array>();
+  const loadWindows = async () => {
+    const release = idx, grid = release.night.grid;
+    if (!grid) {
+      const w = await fetchBytes("windows.bin");
+      if (idx === release) { comp.setWindows(new Float32Array(w)); dirty = true; }
+      return;
+    }
+    const names = visiblePages(grid, view.cx, view.cy, comp.W / view.scale, comp.H / view.scale);
+    const key = [heading, ...names].join("/");
+    if (key === windowKey) return;
+    windowKey = key;
+    try {
+      const pages = await Promise.all(names.map(async name => {
+        const cached = windowCache.get(name);
+        if (cached) return cached;
+        const bytes = await inflate(await fetchBytes("windows/" + name + ".bin"));
+        if (bytes.byteLength % 36) throw new Error("Damaged window page");
+        return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+      }));
+      if (windowKey !== key || idx !== release) return;
+      const rows = new Float32Array(pages.reduce((n, page) => n + page.length, 0));
+      let offset = 0;
+      windowCache = new Map();
+      pages.forEach((page, i) => { rows.set(page, offset); offset += page.length; windowCache.set(names[i], page); });
+      comp.setWindows(rows, true);
+      dirty = true;
+    } catch (error) {
+      if (windowKey === key && idx === release) {
+        windowKey = windowView = "";
+        retryWindows = performance.now() + 5000;
+        console.warn("Window load failed", error);
+      }
+    }
+  };
   const loadNight = async () => {
-    const [w, l] = await Promise.all([fetchBytes("windows.bin"), fetchBytes("lamps.bin")]);
-    comp.setWindows(new Float32Array(w));
+    void loadWindows();
+    const l = await fetchBytes("lamps.bin");
     comp.setLamps(new Float32Array(l), idx.night.lamp_floats ?? 3, idx.night.lamp_kinds ?? []);
     // the water's flow, in a release that has it: the water moves while the simulation runs
     if (idx.flow) {
@@ -448,6 +518,11 @@ async function main() {
     if (st.weather && (st.weather.rain > 0 || st.weather.snowfall > 0) && !off.has("weather") && !params.nosim) {
       st.weatherClock = (t - t0) / 1000; simDirty = true;
     } else st.weatherClock = undefined;
+    if (first && idx.light.page) void loadShadows();
+    if (first && idx.night.grid && t >= retryWindows) {
+      const stamp = [view.cx, view.cy, view.scale, comp.W, comp.H, heading].join("/");
+      if (stamp !== windowView) { windowView = stamp; void loadWindows(); }
+    }
     drawBirds(t);
     // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
     if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
@@ -458,7 +533,7 @@ async function main() {
       if (!first && comp.missing(view, off, cutOn) === 0 && comp.pending === 0) {
         first = performance.now() - t0;
         hooks.firstViewMs = first;
-        loadShadows().then(() => { hooks.shadowsMs = performance.now() - t0; });
+        void loadShadows();
         loadNight();
         loadLabels();
         loadModels();
@@ -856,7 +931,9 @@ async function main() {
       setCutaway(cutOn);
       if (first) {                                                // what the first view's loads had given for the other heading
         loadLabels();
-        fetchBytes("windows.bin").then((w) => { comp.setWindows(new Float32Array(w)); dirty = true; });
+        windowCache.clear();
+        windowView = windowKey = "";
+        void loadWindows();
         if (tunnels && idx.tunnels) fetchJSON<TunnelsData>(idx.tunnels.file).then((td) => {
           comp.setTunnels(td); tunnels = new TunnelIndex(td);
           if (veh) veh.tunnels = tunnels;

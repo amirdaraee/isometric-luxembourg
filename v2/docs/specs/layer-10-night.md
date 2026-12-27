@@ -60,3 +60,8 @@ height and colour; the viewer draws them with glow.
 - L10.4 (owner) Code night vs AI-painted night of the same views (G3).
 - L10.5 (unit test, `v2/web/src/grade.test.ts`) The night's sky light is blue (blue over 1.8 times red) and between
   0.2 and 0.45 of day's in luminance; the moon is up.
+
+For more than 100,000 rows, group the window list by projected centre on a 4096 map-pixel grid. The ninth
+float is the original row number, so moving between pages leaves a window's seed unchanged. The viewer keeps
+pages meeting the view and a 512 map-pixel margin. Beyond four pages across either dimension the overview
+uses the colour tiles alone for windows. The full list remains available to offline checks.

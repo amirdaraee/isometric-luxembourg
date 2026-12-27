@@ -41,3 +41,35 @@ export function coarseTops(A: Uint8Array, B: Uint8Array, width: number, height: 
   for (let o = 0; o < cw * ch; o++) { data[o * 2] = zbase + maxT[o] / 100 + maxTop[o] + 0.01; data[o * 2 + 1] = more[o]; }
   return { data, width: cw, height: ch, zTop: zbase + tmax / 100 + 80 };
 }
+
+/** Layer 9. Fit the view and a margin for relief and incoming rays into four pages per axis.
+ * A coarser level samples cell 0, stride, ... so its origin moves to keep the centres aligned. */
+export function shadowRegion(width: number, height: number, side: number, cx: number, cy: number, span: number) {
+  let stride = 1;
+  while (span > 3 * side * stride && Math.max(width, height) > 4 * side * stride) stride *= 2;
+  const axis = (length: number, centre: number) => {
+    const size = Math.ceil(length / stride);
+    const start = Math.max(0, Math.min(Math.round(centre / stride / side) - 2, Math.ceil(size / side) - 4)) * side;
+    return [start, Math.min(size - start, 4 * side), size];
+  };
+  const [x, w, cols] = axis(width, cx), [y, h, rows] = axis(height, cy);
+  return { stride, x, y, w, h, cols, rows, side };
+}
+
+export async function readRegion(r: ReturnType<typeof shadowRegion>, read: (path: string, rows: number) => Promise<Uint8Array | null>) {
+  const { x, y, w, h, side, stride } = r;
+  const A = new Uint8Array(w * h * 4), B = new Uint8Array(A.length);
+  const jobs = [];
+  for (let j = 0; j < h; j += side) for (let i = 0; i < w; i += side) {
+    const rows = Math.min(side, h - j), bytes = 4 * Math.min(side, w - i);
+    for (const dst of [A, B]) {
+      const file = `shadows/${stride}_${x + i}_${y + j}_${dst === A ? "a" : "b"}.bin`;
+      jobs.push(read(file, rows).then(page => {
+        if (page?.length !== rows * bytes) throw new Error(`Incomplete shadow page ${file}`);
+        for (let k = 0; k < rows; k++) dst.set(page.subarray(k * bytes, (k + 1) * bytes), ((j + k) * w + i) * 4);
+      }));
+    }
+  }
+  await Promise.all(jobs);
+  return { A, B };
+}

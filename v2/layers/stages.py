@@ -119,6 +119,22 @@ def layer_buffers(ctx):
 
 
 # ------------------------------------------------------------------------------------------------ layer 9
+def shadow_pages(folder, A, B, side=512):
+    """Layer 9. Keep both textures on the same grid, including short pages at the edges."""
+    folder.mkdir(exist_ok=True)
+    h, w = A.shape[:2]
+    stride = 1
+    while True:
+        for y in range(0, h, side * stride):
+            for x in range(0, w, side * stride):
+                for name, grid in (("a", A), ("b", B)):
+                    part = grid[y:y + side * stride:stride, x:x + side * stride:stride]
+                    (folder / f"{stride}_{x // stride}_{y // stride}_{name}.bin").write_bytes(pack_bin(part))
+        if max(h, w) <= side * stride * 4:
+            return side
+        stride *= 2
+
+
 def layer_light(ctx):
     from v2.layers.light import build_heightmap
     from v2.layers.render import Renderer
@@ -132,6 +148,8 @@ def layer_light(ctx):
     np.save(ctx.out / "building_id.npy", hm.b_id.astype(np.int32))
     meta = {"e0": hm.e0, "n0": hm.n0, "step": hm.step, "width": hm.shape[1], "height": hm.shape[0], "zbase": hm.zbase,
             "files": ["shadow_a.bin", "shadow_b.bin"], "encoding": hm.encoding()}
+    if max(hm.shape) > 4096:
+        meta["page"] = shadow_pages(ctx.out / "shadows", A, B)
     ctx.write_json("light.json", meta, indent=1)
     return {"shape": list(hm.shape), "bytes": (ctx.out / "shadow_a.bin").stat().st_size + (ctx.out / "shadow_b.bin").stat().st_size}
 
@@ -149,6 +167,27 @@ def layer_flow(ctx):
 
 
 # ------------------------------------------------------------------------------------------------ layers 10, 12, 15
+def window_pages(folder, win, side=4096):
+    """Layer 10: one copy per opening, with its original lighting seed."""
+    import zlib
+    from v2.layers.common import project_local
+    folder.mkdir(exist_ok=True)
+    x, y, _ = project_local(win[:, 0] + win[:, 3] / 2, win[:, 1] + win[:, 4] / 2, win[:, 2] + win[:, 5] / 2)
+    a, b = np.floor(x / (side * LINE)).astype(int), np.floor(y / (side * LINE)).astype(int)
+    order = np.lexsort((a, b))
+    edges = np.flatnonzero((np.diff(a[order]) != 0) | (np.diff(b[order]) != 0)) + 1
+    pages = []
+    for group in np.split(order, edges):
+        if not len(group):
+            continue
+        i = group[0]
+        name = f"{a[i]}_{b[i]}"
+        rows = np.column_stack((win[group], group)).astype("<f4")
+        (folder / f"{name}.bin").write_bytes(zlib.compress(rows.tobytes()))
+        pages.append(name)
+    return {"side": side, "pages": pages}
+
+
 def layer_night(ctx):
     from v2.layers.data import lamp_data, night_data
     from v2.layers.render import Renderer
@@ -160,7 +199,8 @@ def layer_night(ctx):
     (ctx.out / "windows.bin").write_bytes(win.tobytes())
     (ctx.out / "lamps.bin").write_bytes(lamps.tobytes())
     # a lamp: local E, N, z of the ground at its foot, the way its arm points, its kind (lamps.py POST, TALL, WALL)
-    ctx.write_json("night.json", {"windows": len(win), "lamps": len(lamps), "window_floats": 8, "lamp_floats": 5,
+    pages = {"grid": window_pages(ctx.out / "windows", win)} if len(win) > 100_000 else {}
+    ctx.write_json("night.json", {**pages, "windows": len(win), "lamps": len(lamps), "window_floats": 8, "lamp_floats": 5,
                                   "lamp_kinds": ["lamp_post", "lamp_tall", "lamp_wall"], "lamps_by": count})
     return {"windows": int(len(win)), "lamps": int(len(lamps)), "lamps_by": count}
 
@@ -376,14 +416,18 @@ def release(ctx):
     os.symlink(ctx.dep("layer_cutaways") / "tiles", ctx.out / "cutaways")
     idx["cutaways"] = json.loads((ctx.dep("layer_cutaways") / "tiles" / "index.json").read_text())
     idx["light"] = json.loads((ctx.dep("layer_light") / "light.json").read_text())
+    if "page" in idx["light"]:
+        os.symlink(ctx.dep("layer_light") / "shadows", ctx.out / "shadows")
     idx["night"] = json.loads((ctx.dep("layer_night") / "night.json").read_text())
+    if "grid" in idx["night"]:
+        os.symlink(ctx.dep("layer_night") / "windows", ctx.out / "windows")
     idx["flow"] = json.loads((ctx.dep("layer_flow") / "flow.json").read_text())
     from v2.config import CONFIG
     idx["config"] = json.loads((CONFIG / "light.json").read_text())
     idx["palette"] = json.loads((CONFIG / "palette.json").read_text())
     # an area painted from its photos has its own light and ink (light.json "painted"; specs/photo-paint.md)
     painted = idx["config"].pop("painted", {})
-    if sc.paint is not None:
+    if sc.paint is not None or sc.index.get("obj_preview"):
         for part in ("look", "sun"):
             idx["config"][part].update(painted[part])
         idx["palette"]["ink"]["outline"]["rgb"] = painted["outline"]
