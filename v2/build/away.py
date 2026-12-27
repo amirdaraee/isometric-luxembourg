@@ -123,9 +123,6 @@ def run(g, job, workers=2, seen=None):
         swap(v2_data() / f, HERE, str(data_root()))
     for j in job["stages"]:
         s, out = g.stages[j["stage"]], v2_data() / j["folder"]
-        if (out / "away.json").exists():
-            print(f"  = {j['stage']} done before", flush=True)
-            continue
         if module_source_hash(modules(s)) != j["code"]:
             raise SystemExit(f"{j['stage']}: the code here is not the job's")
         for r in j["raw"]:
@@ -135,16 +132,33 @@ def run(g, job, workers=2, seen=None):
         for d, f in j["deps"].items():
             if not (v2_data() / f).is_dir():
                 raise SystemExit(f"{j['stage']}: the output of {d} is not here")
+        if (out / "away.json").exists():
+            done = json.loads((out / "away.json").read_text())
+            if (done["key"] != j["key"] or done["stage"] != j["stage"] or
+                    done["files"] != {k: v for k, v in files_of(out).items() if k != "away.json"}):
+                raise SystemExit(f"{j['stage']}: saved result failed verification")
+            print(f"  = {j['stage']} done before", flush=True)
+            continue
         tmp = out.with_name(out.name + ".part")
-        shutil.rmtree(tmp, ignore_errors=True)
-        tmp.mkdir(parents=True)
+        # Only the tile writers know how to validate partial results. A stage key covers all inputs.
+        resume = j["stage"] in {"layer_" + k for k in (
+            "ground", "relief", "water", "transport", "buildings", "structures", "trees", "trees_bare", "buffers")}
+        if not resume:
+            shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True, exist_ok=resume)
         print(f"  > {j['stage']}", flush=True)
         t0 = time.time()
         summary = s.fn(Ctx(area=job["area"], out=tmp, params=j["params"], workers=workers,
                            deps={d: v2_data() / f for d, f in j["deps"].items()})) or {}
-        if s.kind == "check" and not summary.get("passed", False):
+        if (s.kind == "check" or j["stage"] in ("g1", "g3")) and not summary.get("passed", False):
             raise SystemExit(f"{j['stage']}: the check failed: " + "; ".join(summary.get("lines", [])))
         done = {"stage": j["stage"], "key": j["key"], "seconds": round(time.time() - t0, 1), "summary": summary, "files": files_of(tmp), "root": str(data_root())}
+        # Downstream gates read the same fields as they do after a local build.
+        manifest = {"stage": j["stage"], "area": job["area"], "key": j["key"], "status": "ok",
+                    "kind": s.kind, "summary": summary, "files": sorted(done["files"]), "seconds": done["seconds"],
+                    "bytes": sum((tmp / f).stat().st_size for f in done["files"])}
+        (tmp / "manifest.json").write_text(json.dumps(manifest, default=str))
+        done["files"]["manifest.json"] = digest(tmp / "manifest.json")
         (tmp / "away.json").write_text(json.dumps(done, default=str))
         shutil.rmtree(out, ignore_errors=True)
         tmp.rename(out)
@@ -167,6 +181,7 @@ def take(g, job, folder: Path):
         dest = g.folder(n, job["area"])
         tmp = dest.with_name(dest.name + ".tmp-away")
         shutil.rmtree(tmp, ignore_errors=True)
+        had.pop("manifest.json", None)
         shutil.copytree(src, tmp, ignore=shutil.ignore_patterns("away.json"))
         swap(tmp, done["root"], str(data_root()))
         (tmp / "manifest.json").write_text(json.dumps({

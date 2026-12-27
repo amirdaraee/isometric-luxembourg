@@ -6,6 +6,7 @@ the geometry (depth, normal, class, ids) from the nearest of the four pixels, ne
 from __future__ import annotations
 
 import gc
+import hashlib
 import json
 import math
 import multiprocessing
@@ -30,12 +31,38 @@ def _init(scene_folder, ground_osm, transport_osm, omit):
                   Path(transport_osm) if transport_osm else None, frozenset(omit))
 
 
+CHANNELS = ("c.webp", "g.bin", "k.bin", "i.bin", "h.bin")
+
+
+def _sums(folder, name):
+    return {ext: hashlib.sha256(path.read_bytes()).hexdigest() for ext in CHANNELS
+            if (path := folder / f"{name}.{ext}").is_file()}
+
+
 def _render_one(args):
     fn, tile, folder, q = args
+    stage = folder.parent.parent
+    receipt = None
+    if stage.name.endswith(".part"):
+        receipts = stage.with_suffix(".receipts")
+        receipts.mkdir(exist_ok=True)
+        receipt = receipts / tile.name
+        if receipt.is_file():
+            try:
+                saved = json.loads(receipt.read_text())
+                if saved["files"] == _sums(folder, tile.name):
+                    return tile.name, saved["depth"]
+            except (ValueError, KeyError, TypeError):
+                pass
+        for ext in CHANNELS:
+            (folder / f"{tile.name}.{ext}").unlink(missing_ok=True)
     out = fn(_R, tile)
-    if out is None:
-        return tile.name, None
-    return tile.name, out(folder, tile, q)
+    depth = None if out is None else out(folder, tile, q)
+    if receipt:
+        temp = receipt.with_suffix(".tmp")
+        temp.write_text(json.dumps({"depth": depth, "files": _sums(folder, tile.name)}, allow_nan=False))
+        temp.replace(receipt)
+    return tile.name, depth
 
 
 def shares_memory() -> bool:

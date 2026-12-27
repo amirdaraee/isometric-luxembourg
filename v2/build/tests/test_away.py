@@ -158,3 +158,14 @@ def test_the_card_gives_what_one_process_gives(tmp_path):
 def test_the_detector_still_has_the_words_that_are_changed_there():
     from v2.config import V2
     assert '"mps" if torch.backends.mps.is_available() else "cpu"' in (V2 / "data/scene/wall_detect.py").read_text()
+
+
+def test_remote_resume_rejects_damaged_stage(here, monkeypatch):
+    tmp_path, g = here
+    job = away.pack(g, "test", ["use"])
+    there(tmp_path, monkeypatch, job)
+    monkeypatch.setenv("ISOLUX_DATA", str(tmp_path / "there"))
+    away.run(g, job)
+    (tmp_path / "there/v2" / job["stages"][0]["folder"] / "y.txt").write_text("bad")
+    with pytest.raises(SystemExit, match="failed verification"):
+        away.run(g, job)

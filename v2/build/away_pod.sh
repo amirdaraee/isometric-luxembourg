@@ -14,12 +14,11 @@ BATI=/work/data/raw/bati3d/act2023v2-bati3d-luxembourg.zip
 LIBS="numpy==2.5.4 scipy==1.18.1 shapely==2.2.0 pillow==13.0.0 lxml==6.1.3 pyproj==3.8.0 mapbox_earcut==2.1.0 matplotlib==3.11.2 tifffile imagecodecs"
 case "$1" in
 guard)
-  export $(tr "\0" "\n" < /proc/1/environ | grep -E "^RUNPOD_(API_KEY|POD_ID)=" | xargs)
-  while [ "$(date +%s)" -lt "$(cat /work/deadline)" ]; do sleep 20; done
-  for q in "podTerminate(input:{podId:\\\"$RUNPOD_POD_ID\\\"})" "podStop(input:{podId:\\\"$RUNPOD_POD_ID\\\"}) { id }"; do
-    curl -s -m 30 -H "Content-Type: application/json" -H "Authorization: Bearer $RUNPOD_API_KEY" -d "{\"query\":\"mutation { $q }\"}" https://api.runpod.io/graphql
-    sleep 20
-  done ;;
+  cd /work/repo
+  exec python3 -m v2.build.unattended guard ;;
+unattended)
+  cd /work/repo
+  exec python3 -m v2.build.unattended run ;;
 setup)
   mkdir -p /work/bin "$(dirname $BATI)"
   curl -sf -C - --retry 5 -A map-tile-fetch/1.0 -o $BATI "$2" &
@@ -38,10 +37,10 @@ run)
   done
   wait ;;
 setup-draw)
-  python3 -m pip install -q --break-system-packages --root-user-action=ignore $LIBS
+  python3 -m pip install -q --break-system-packages --root-user-action=ignore $LIBS boto3
   nproc; free -g | sed -n 2p; df -h /work | tail -1 ;;
 draw)
   cd /work/repo
   export V2_WORKERS="${V2_WORKERS:-$(nproc)}" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-  python3 -m v2.build.away run /work/job_draw.json > /work/draw.log 2>&1 && echo "FINISHED draw" >> /work/draw.log || echo "FAILED draw" >> /work/draw.log ;;
+  python3 -m v2.build.away run /work/job_draw.json > /work/draw.log 2>&1 && echo "FINISHED draw" >> /work/draw.log || { echo "FAILED draw" >> /work/draw.log; exit 1; } ;;
 esac
