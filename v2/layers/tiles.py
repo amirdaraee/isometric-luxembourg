@@ -90,6 +90,16 @@ def run_tiles(scene_folder, ground_osm, transport_osm, tiles, job, folder, q=90,
             done.update(map(_render_one, args))
         elif shares_memory() if share is None else share:
             _init(*init)
+            if getattr(getattr(_R, "scene", None), "area", None) == "commune":
+                # A warm tile can miss every cliff. Building the entire city's cliff field
+                # independently in each child exhausts memory when they reach the valley.
+                layer = getattr(job, "name", "buffers")
+                if layer in ("ground", "buffers"):
+                    _ = _R.town_soft
+                if layer in ("transport", "buffers"):
+                    _ = _R._foot_ways, _R._centre_lines
+                if layer in ("trees", "trees_bare"):
+                    _ = _R.hf
             mx, my = (np.median([getattr(t, k) for t in tiles]) if tiles else 0 for k in ("tx", "ty"))
             for a in sorted(args, key=lambda a: abs(a[1].tx - mx) + abs(a[1].ty - my))[:WARM_TILES]:
                 n, d = _render_one(a)
@@ -99,8 +109,17 @@ def run_tiles(scene_folder, ground_osm, transport_osm, tiles, job, folder, q=90,
             gc.collect()
             gc.freeze()                       # the collector then leaves the shared pages alone in the workers
             try:
-                with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as ex:
-                    done.update(ex.map(_render_one, [a for a in args if a[1].name not in done], chunksize=4))
+                from concurrent.futures.process import BrokenProcessPool
+                while True:
+                    try:
+                        with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as ex:
+                            done.update(ex.map(_render_one, [a for a in args if a[1].name not in done], chunksize=4))
+                        break
+                    except BrokenProcessPool:
+                        if workers <= 4 or not folder.parent.parent.name.endswith(".part"):
+                            raise
+                        workers = max(4, workers // 2)
+                        print(f"Tile worker exited. Resuming verified tiles with {workers} workers", flush=True)
             finally:
                 gc.unfreeze()
         else:

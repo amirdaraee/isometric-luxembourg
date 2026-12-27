@@ -112,3 +112,8 @@ with their interior sample in mapped woodland. Reject wide sloped surfaces over 
 with more than 6 m between the low and high roof percentiles if at least ten trunks or a dark
 texture (red below 95) corroborate them. These suppress broad interpolated forest surfaces at the
 source margins. Existing non-building layers supply negative evidence only.
+
+Run ground first to exercise shared terrain allocations early. Back up the auxiliary data stages
+individually under aux/STAGE using the same read-back verification. RESTORE_AUX lists verified stage
+names separated by commas when restoring from an identical job. The completion marker for the full
+map remains separate from the auxiliary manifests.

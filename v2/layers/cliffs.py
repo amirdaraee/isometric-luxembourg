@@ -266,9 +266,10 @@ def tall_faces(zone, low, step, p=ZONE):
     lab, k = ndi.label(low)
     if not k:
         return low
-    idx = np.arange(1, k + 1)
-    area = ndi.sum(low, lab, idx) * step * step
-    touch = ndi.maximum(ndi.binary_dilation(zone & ~low, iterations=2), lab, idx) > 0
+    labels = lab[low]
+    area = np.bincount(labels, minlength=k + 1)[1:] * step * step
+    touch = np.zeros(k, bool)
+    touch[labels[ndi.binary_dilation(zone & ~low, iterations=2)[low]] - 1] = True
     return low & ~np.r_[False, (area < p["low_patch_m2"]) & touch][lab]
 
 
@@ -278,10 +279,14 @@ def town_faces(zone, height, town, step, p=ZONE):
     lab, k = ndi.label(zone, structure=np.ones((3, 3)))
     if not k:
         return np.zeros(zone.shape, bool)
-    idx = np.arange(1, k + 1)
-    small = np.bincount(lab.ravel(), minlength=k + 1)[1:] * step * step < p["town_face_m2"]
-    low = ndi.maximum(height, lab, idx) < p["town_face_h_m"]
-    return np.r_[False, small & low & (ndi.mean(town, lab, idx) > 0.5)][lab]
+    labels = lab[zone]
+    counts = np.bincount(labels, minlength=k + 1)[1:]
+    small = counts * step * step < p["town_face_m2"]
+    peak = np.full(k, -np.inf)
+    np.maximum.at(peak, labels - 1, height[zone])
+    low = peak < p["town_face_h_m"]
+    built = np.bincount(labels[town[zone]], minlength=k + 1)[1:] > counts * 0.5
+    return np.r_[False, small & low & built][lab]
 
 
 def face_height(z, step, p=ZONE):

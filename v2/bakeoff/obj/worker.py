@@ -9,7 +9,7 @@ from pathlib import Path
 import time
 import traceback
 
-from v2.build.archive import client_for
+from v2.build.archive import client_for, upload, download
 from v2.bakeoff.obj.delivery import Delivery, restore_layers
 from v2.build.graph import Ctx
 from v2.build.stages import graph
@@ -29,6 +29,7 @@ def run(root, report, workers, selected=(), delivery=None, restored=()):
     deps["layer_cutaways"] = empty.parent
     g = graph()
     order = [
+        "layer_ground",
         "layer_light",
         "layer_night",
         "layer_models",
@@ -53,6 +54,20 @@ def run(root, report, workers, selected=(), delivery=None, restored=()):
         if selected and name not in selected:
             continue
         stage = g.stages[name]
+        auxiliary = name in {
+            "layer_light",
+            "layer_night",
+            "layer_models",
+            "layer_events",
+            "layer_flow",
+            "layer_labels",
+            "layer_vehicles",
+            "layer_tunnels",
+        }
+        if delivery and auxiliary and name in os.environ.get("RESTORE_AUX", "").split(","):
+            source = "renders/" + os.environ["RESUME_POD"] + "/aux/" + name
+            report("restoring " + name, times)
+            download(delivery.client, delivery.bucket, source, path)
         path.mkdir(exist_ok=True)
         marker = path / "ready"
         if name in restored:
@@ -65,9 +80,16 @@ def run(root, report, workers, selected=(), delivery=None, restored=()):
             continue
         report(name, times)
         start = time.monotonic()
-        result = stage.fn(Ctx(area, path, stage.params_for(area), deps, workers))
+        if delivery and auxiliary and (path / "index.json").exists():
+            result = json.loads((path / "index.json").read_text())["summary"]
+        else:
+            result = stage.fn(Ctx(area, path, stage.params_for(area), deps, workers))
         times[name] = round(time.monotonic() - start, 2)
         print(name, times[name], flush=True)
+        if delivery and auxiliary:
+            report("saving " + name, times)
+            (path / "index.json").write_text(json.dumps({"summary": result}, default=str))
+            upload(delivery.client, delivery.bucket, delivery.prefix + "/aux/" + name, path)
         if delivery and name == "release":
             report("saving release", times)
             delivery.prepare(path)

@@ -240,3 +240,24 @@ def test_a_ramp_into_a_car_park_gets_walls_and_an_underpass_or_a_level_mouth_non
     assert len(walls) == 3 and all((top - foot).max() > 2.5 for _, foot, top, _ in walls)
     assert all(np.ptp(line[:, 0]) > 10 for line, *_ in walls[1:])          # the two sides run along the ramp
     assert not ramp_walls(graph(0.2), flat) and not ramp_walls(graph(2.0, long=12), flat)
+
+
+def test_sparse_cliff_reductions_match_full_label_statistics():
+    from scipy import ndimage as ndi
+    rng = np.random.default_rng(42)
+    zone = rng.random((300, 240)) < .32
+    low = zone & (rng.random(zone.shape) < .7)
+    town = rng.random(zone.shape) > .3
+    heights = rng.random(zone.shape) * cliffs.ZONE["town_face_h_m"] * 1.1
+    lab, k = ndi.label(low)
+    idx = np.arange(1, k + 1)
+    area = ndi.sum(low, lab, idx) * .25
+    touch = ndi.maximum(ndi.binary_dilation(zone & ~low, iterations=2), lab, idx) > 0
+    expected = low & ~np.r_[False, (area < cliffs.ZONE["low_patch_m2"]) & touch][lab]
+    np.testing.assert_array_equal(cliffs.tall_faces(zone, low, .5), expected)
+    lab, k = ndi.label(zone, structure=np.ones((3, 3)))
+    idx = np.arange(1, k + 1)
+    small = np.bincount(lab.ravel())[1:] * .25 < cliffs.ZONE["town_face_m2"]
+    short = ndi.maximum(heights, lab, idx) < cliffs.ZONE["town_face_h_m"]
+    expected = np.r_[False, small & short & (ndi.mean(town, lab, idx) > .5)][lab]
+    np.testing.assert_array_equal(cliffs.town_faces(zone, heights, town, .5), expected)

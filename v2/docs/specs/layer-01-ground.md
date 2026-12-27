@@ -86,3 +86,7 @@ needed (layer 5 covers them), but the ground is complete under them so a buildin
 
 Compute the terrain gradient in strips of 512 rows, including a neighbouring row on both sides where
 available. Interior derivatives must be identical to those on the full grid.
+
+Before forking commune workers, create the built-wall field even when the first warm tile contains no
+rock. Count and reduce occupied component labels only. Compare against full-grid component statistics.
+A broken tile pool on disposable storage retries with fewer processes, retaining checksummed receipts.
