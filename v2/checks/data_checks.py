@@ -55,6 +55,9 @@ def check_scope(ctx):
     r.at_most("S1", "buildings whose footprint lies outside the area", len(out), 0, out)
     t = np.load(part(sc, "trees") / "trees.npz")
     ins = shapely.contains_xy(poly.buffer(c["scene_outside_tol_m"]), t["e"], t["n"])
+    # a tree of the area moved off a road, a wall or a rock face at the border may end up beyond it, as far as one is moved
+    moved = t["moved_off_a_face"] | t["moved_off_a_way"]
+    ins |= moved & shapely.contains_xy(poly.buffer(params()["trees"]["off_faces"]["max_reach_m"]), t["e"], t["n"])
     r.at_most("S2", "trees outside the area", int((~ins).sum()), 0)
     pl = json.loads((part(sc, "places") / "places.json").read_text())["places"]
     bad = [p["name"] for p in pl if not poly.buffer(c["scene_outside_tol_m"]).contains(Point(p["e"], p["n"]))]
