@@ -6,6 +6,7 @@
 #   away_pod.sh sample            time the two networks on the sample
 #   away_pod.sh run               the job
 #   away_pod.sh setup-draw        the libraries for drawing: no graphics card, no networks
+#   away_pod.sh pilot            time only the checked square in a cold worker, then shut down
 #   away_pod.sh draw              the drawing job (/work/job_draw.json) on V2_WORKERS processors, all of them by default
 set -eu
 export ISOLUX_DATA=/work/data HF_HOME=/work/hf HF_HUB_CACHE="${HUB:-/work/hub}" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1
@@ -16,7 +17,16 @@ case "$1" in
 guard)
   cd /work/repo
   exec python3 -m v2.build.unattended guard ;;
+pilot)
+  cd /work/repo
+  python3 -m v2.build.unattended guard </dev/null >>/work/guard.log 2>&1 &
+  guard_pid=$!
+  trap 'touch /work/stop-requested' EXIT
+  bash v2/build/away_pod.sh setup-draw
+  kill -0 "$guard_pid"
+  python3 -c 'from pathlib import Path; from v2.build.server_pilot import measure; measure(Path("/work"))' ;;
 unattended)
+  export V2_R2_CHECKPOINTS=1
   cd /work/repo
   exec python3 -m v2.build.unattended run ;;
 setup)

@@ -28,7 +28,7 @@ def contract(work):
 
 def guard(work):
     pod, deadline = contract(work)
-    while time.time() < deadline and not (work / "verified").exists():
+    while time.time() < deadline and not any((work / f).exists() for f in ("verified", "stop-requested")):
         time.sleep(5)
     request = urllib.request.Request(
         f"https://api.runpod.io/v2/pods/{pod}",

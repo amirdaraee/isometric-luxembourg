@@ -11,6 +11,7 @@ comes back is what this machine would have made, and the build then finds the st
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 import datetime
 import hashlib
 import io
@@ -21,6 +22,7 @@ import tarfile
 import time
 from pathlib import Path
 
+from v2.build.checkpoints import checkpoint
 from v2.build.graph import Ctx, module_source_hash
 from v2.config import REPO, data_root, v2_data
 
@@ -148,8 +150,9 @@ def run(g, job, workers=2, seen=None):
         tmp.mkdir(parents=True, exist_ok=resume)
         print(f"  > {j['stage']}", flush=True)
         t0 = time.time()
-        summary = s.fn(Ctx(area=job["area"], out=tmp, params=j["params"], workers=workers,
-                           deps={d: v2_data() / f for d, f in j["deps"].items()})) or {}
+        with checkpoint(tmp, j) if resume else nullcontext():
+            summary = s.fn(Ctx(area=job["area"], out=tmp, params=j["params"], workers=workers,
+                               deps={d: v2_data() / f for d, f in j["deps"].items()})) or {}
         if (s.kind == "check" or j["stage"] in ("g1", "g3")) and not summary.get("passed", False):
             raise SystemExit(f"{j['stage']}: the check failed: " + "; ".join(summary.get("lines", [])))
         done = {"stage": j["stage"], "key": j["key"], "seconds": round(time.time() - t0, 1), "summary": summary, "files": files_of(tmp), "root": str(data_root())}

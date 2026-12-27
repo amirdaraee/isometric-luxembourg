@@ -65,3 +65,57 @@ and checked by SHA-256. A retry verifies existing objects and refuses changes. O
 complete.json. A partial set is not a map. To restore with boto3 and a read-only credential use
 `python -m v2.build.archive get NEW_DIRECTORY BUCKET POD_ID`. Rerunning resumes verified parts on the same disk.
 Allow space for the extracted release plus one part. The archive follows layer links and omits job metadata.
+
+## Private V2 CPU pilot and off-machine recovery
+
+1. Use a separate data root and checkout for the square rehearsal. The ordinary Place Guillaume II
+   square has no rails and fails G4. For this rehearsal only, union its outline in EPSG:2169 with
+   the box (76935, 75100, 77180, 75195), reaching the tram. Keep the approved area unchanged.
+   Build square g0 with one worker. Require a current, passing G0 before packing. No gate limits change.
+2. Run `python -m v2.build.server_pilot NEW_FOLDER` from the rehearsal checkout. The job includes
+   the ground, building and buffer layers of the ordinary V2 graph. The source tar contains the
+   actual rehearsal configuration and tracked build sources. The input tar contains the scene,
+   its dependencies and the two OSM inputs. Keep the printed SHA-256 of sha256.json independently.
+   Use server_pilot.transfer with the private client, bucket, folder and that digest to publish
+   under private-v2/pilots/DIGEST, reading back each object and sending the manifest last.
+3. On a separately approved, time-limited CPU pod, start with the provider's absolute termination
+   deadline set independently of the worker. Use Python 3.12, boto3 and the checked-out helper
+   code to call transfer with download=True into a new staging folder. Call server_pilot.unpack
+   with that folder, an empty /work and the trusted digest. It rejects a different download or job.
+   Supply /work/approved-pod and /work/deadline, the termination credential and bucket-scoped
+   environment. Never put credentials into the job or tar files.
+4. From /work/repo launch `nohup bash v2/build/away_pod.sh pilot </dev/null >/work/pilot.log 2>&1 &`.
+   Confirm the guard started and the deadline is within one hour. The benchmark uses its own
+   checkpoint namespace and a cold disk. A successful run writes verified timings under
+   private-v2/benchmarks/POD_ID.json. The wrapper requests termination on either outcome.
+   Verify deletion independently. A pilot is not a full release and does not launch another pod.
+   It omits the private OBJ experiments, remaining layers, assembly, G1 and G3. Do not extrapolate
+   the three layers alone into a full-city quote.
+
+With V2_R2_CHECKPOINTS=1 the remote runner starts a separate process before each resumable
+layer. It restores verified zoom-zero receipts and channels, then every 30 seconds and at
+stage exit sends new receipts in batches of at most 64. Empty tiles carry an explicit receipt.
+Use a single writer per run and stage. Checkpoints live under private-v2/checkpoints/RUN/STAGE/KEY.
+V2_CHECKPOINT_RUN defaults to shared. A replacement needs the same run name, inputs, stage
+keys and code. Each ZIP is identified by its SHA-256 and read back. Restore rejects a bad
+digest, malformed paths, unknown channels and conflicting records. The tile writer checks
+individual file hashes again before reuse. Recompute the pyramid. Upload failure fails the
+stage. Only acknowledged batches survive disk loss. Other stages need their own disk or a rerun.
+The final release archive is independent and still requires the drawing gates.
+
+Preserve the approved test-area release separately under private-v2/approved/RELEASE_KEY.
+Use archive.download with this prefix and a new target for restoration. The archive excludes
+the local build manifest. Verify the served files against the frozen inventory. This backup
+alone does not implement boundary integration, which still needs depth and lighting tests.
+
+For a worker without a checkout use the standalone bootstrap instead of steps 3–4 after
+provisioning the independent deadline and environment. Copy only v2/build/pilot_boot.py
+to /tmp/pilot_boot.py. From outside an empty /work, with the approved ID and epoch
+seconds supplied by the control plane, run
+
+    nohup python3 /tmp/pilot_boot.py "$PACKAGE_DIGEST" "$APPROVED_POD" "$STOP_EPOCH" </dev/null >/tmp/pilot.log 2>&1 &
+
+The loader checks the ID, deadline and downloaded hashes before unpacking and starting
+the pilot wrapper. The provider deadline must cover bootstrap failures. A new measurement
+requires a new pilot ID. A separate recovery test uses the same V2_CHECKPOINT_RUN across
+two fresh workspaces and compares all output digests except run-specific manifests.
