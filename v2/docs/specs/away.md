@@ -132,3 +132,17 @@ a fresh checkpoint namespace and one process per vCPU on the 16-vCPU pilot.
 Read private-v2/benchmarks/POD_ID/progress.json for the phase and the sibling POD_ID.json
 for verified results. Confirm both the result and pod deletion from outside the worker.
 A deadline stop alone does not establish deletion. No automatic city launch.
+
+### Private commune snapshot
+
+city_inputs.py pins the checked scene and its dependencies in SHA-256 addressed 64 MiB
+chunks. city_worker.py verifies all chunks on a fresh worker, relocates the scene, rebuilds
+ground cover and runs its check before starting the front layers. Use a fresh checkpoint
+namespace if the snapshot or approved tile import rules change. Interior approved building
+tiles must fit inside the test polygon at both 200 and 400 m after art-to-map conversion.
+Keep their original colours, normals, depths and materials. Translate local building indices
+by ACT ID. Missing IDs and boundary tiles require normal rendering. Preserve the full original
+release separately. The candidate archive undergoes read-back verification before the drawing
+checks. An archive alone never signals a passing build. Inspect progress.json and draw.log
+under private-v2/city/runs/POD. Terminate on process exit with both a local timeout and
+an absolute provider deadline. Keep failed candidates private.

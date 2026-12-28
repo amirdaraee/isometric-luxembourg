@@ -166,7 +166,7 @@ reports how many trees each rule set.
 Vegetated ground where OSM classes nothing (owner, 23 Nov 2026: v1's ground; layer-01 rule 1). The orthophoto
 (2023, the tiles v1 downloaded, about 0.39 m a pixel) classes the land; it is never a colour.
 
-1. A grid of 0.5 m over the area. A cell is *readable* where the photo has a tile and shows ground that can be
+1. A grid of 0.5 m over the area. Sample the same grid centres in strips of up to 128 rows to bound memory. A cell is *readable* where the photo has a tile and shows ground that can be
    told: not under a building's footprint, not within 1.5 m of a surveyed tree's measured crown, not in deep
    shadow.
 2. A readable cell is *green* where its excess green, (2g − r − b) / (r + g + b), is over 0.07.

@@ -142,8 +142,13 @@ def build(ctx):
     x0, y0, x1, y1 = area_polygon(ctx.area).buffer(p["margin_m"]).bounds
     e0, n0 = math.floor(x0 / step) * step, math.floor(y0 / step) * step
     W, H = int(math.ceil((x1 - e0) / step)), int(math.ceil((y1 - n0) / step))
-    E, N = np.meshgrid(e0 + (np.arange(W) + 0.5) * step, n0 + (np.arange(H) + 0.5) * step)
-    rgb, have = photo(E, N, raw_dir() / p["ortho_dir"] / str(p["zoom"]), int(p["zoom"]))
+    rgb = np.empty((H, W, 3), np.uint8)
+    have = np.empty((H, W), bool)
+    for row in range(0, H, 128):
+        rows = np.arange(row, min(row + 128, H))
+        E, N = np.meshgrid(e0 + (np.arange(W) + 0.5) * step, n0 + (rows + 0.5) * step)
+        rgb[row:row+128], have[row:row+128] = photo(
+            E, N, raw_dir() / p["ortho_dir"] / str(p["zoom"]), int(p["zoom"]))
     t = np.load(ctx.dep("scene_trees") / "trees.npz")
     crowns = _raster((H, W), e0, n0, step,
                      discs=zip(t["e"].tolist(), t["n"].tolist(), (t["crown_r_measured"] + p["crown_grow_m"]).tolist()))
