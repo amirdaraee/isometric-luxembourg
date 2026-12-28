@@ -188,3 +188,6 @@ specifies 323 mm diameter and the [hall brochure](https://www.philharmonie.lu/me
 describes three or four rows. Three staggered rows are an approximation. The trial uses
 measured glazing periods from the private OBJ, with no photo pixels in the renderer.
 It remains private pending source and visual review.
+
+The study fits a continuous ring canopy to the post tops and the skylight to the
+measured long axis. It is an approximation for comparison with the private model.

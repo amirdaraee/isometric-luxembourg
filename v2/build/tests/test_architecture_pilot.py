@@ -39,3 +39,16 @@ def test_colonnade_has_individual_pillars():
     assert len(v) == 823*20 and len(t) == 823*28
     assert (t//20 == (t[:, :1]//20)).all()
     assert np.allclose(np.linalg.norm(v[::20]-v[5::20], axis=1), .323)
+
+
+def test_roof_light_is_closed_and_finite():
+    from v2.build.architecture_pilot import columns, canopy
+    ring = [(-40,-60), (40,-60), (40,60), (-40,60), (-40,-60)]
+    walls = [{"ring": [[*a,0], [*b,0], [*b,22], [*a,22]]} for a,b in zip(ring, ring[1:])]
+    b = dict(walls=walls, ground_z=0, ridge_z=26, centre=[0,0])
+    posts, _ = columns(b, {"diameter":.323,"rows":[65,65,66]})
+    v, t = canopy(b, posts)
+    assert np.isfinite(v).all() and t.min() == 0 and t.max() == len(v)-1
+    assert (t == len(v)-1).sum() == 360
+    a, b, c = v[t].transpose(1,0,2)
+    assert np.all(np.linalg.norm(np.cross(b-a,c-a),axis=1)>1e-8)
