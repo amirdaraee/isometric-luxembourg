@@ -143,3 +143,14 @@ head altitudes and the head over them), "lines_z", "body", "colour_by", "seen_wa
 
 The wall detector uses V2_TORCH_PYTHON when provided, like the front reader.
 Otherwise it retains the offline uv command. Both use local model weights.
+
+## Curtain wall audit (private, read only)
+
+Run `python -m v2.build.glass_pilot` on the checked commune. Test modern walls at least
+40 m high and 10 m wide with more than 70% open exposure. In the interior sample require
+90% usable pixels, 60% cool pixels and repeated vertical edges at 0.9–1.9 m intervals.
+The average normalised correlation at the first three multiples must reach 0.6. A second
+wall on the building must support the spacing within 12 cm. Compare current window area
+with the existing glazed layout, excluding surveyed, worship, party and blocked walls.
+This flags candidates for review only. Never infer glass from height alone. The comparison
+does not account for doors or ground clearance and cannot replace the final opening checks.
