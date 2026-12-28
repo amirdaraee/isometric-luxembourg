@@ -194,3 +194,13 @@ The private report and CSV require no manual decisions. Do not export OBJ data t
   without a conflict. No result here certifies an exact landmark match or waives G3.
   Recheck after rebuilding changed inputs and compare by stable ID, preserving the
   original test area and archiving each candidate separately.
+
+### Private streaming review
+
+For the completed worker release, archive_index.write_index walks the same batches
+and TarInfo headers as archive.upload. Store its compressed output under the run as
+index.jsonl.gz and retain the digest independently. After candidate verification, build
+the V2 viewer and run `python -m v2.build.private_view POD INDEX_SHA256` for local
+inspection at 127.0.0.1:5196. It reads private byte ranges by indexed filename,
+verifies each file against the index, and bounds its memory cache at 256 MiB.
+This service is for private review only. It never grants publication approval.

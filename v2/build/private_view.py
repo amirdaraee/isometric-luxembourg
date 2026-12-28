@@ -1,0 +1,119 @@
+"""Read-only local viewer for a verified private archive, specs/away.md."""
+
+from collections import OrderedDict
+import gzip
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
+import json
+import mimetypes
+from pathlib import Path
+import re
+import sys
+import threading
+from urllib.parse import unquote, urlsplit
+
+from v2.config import REPO
+
+
+class Archive:
+    def __init__(self, client, bucket, prefix, index, limit=256 << 20):
+        self.s, self.bucket, self.prefix = client, bucket, prefix
+        with gzip.GzipFile(fileobj=index) as rows:
+            self.files = {name: (i, start, size, digest) for name, i, start, size, digest in map(json.loads, rows)}
+        self.lock = threading.Lock()
+        self.slots = threading.BoundedSemaphore(12)
+        self.cache = OrderedDict()
+        self.limit = limit
+        self.size = 0
+
+    def get(self, name):
+        i, start, size, digest = self.files[name]
+        with self.lock:
+            if name in self.cache:
+                self.cache.move_to_end(name)
+                return self.cache[name]
+        with self.slots:
+            data = b""
+            if size:
+                obj = self.s.get_object(
+                    Bucket=self.bucket, Key=f"{self.prefix}/{i:06d}.tar", Range=f"bytes={start}-{start + size - 1}"
+                )
+                with obj["Body"] as f:
+                    data = f.read()
+            if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError("Invalid archive byte range")
+        with self.lock:
+            if size <= self.limit and name not in self.cache:
+                self.cache[name] = data
+                self.size += size
+                while self.size > self.limit:
+                    self.size -= len(self.cache.popitem(last=False)[1])
+        return data
+
+
+def serve(archive, dist, port=5196):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+                return self.send_error(403)
+            path = unquote(urlsplit(self.path).path)
+            try:
+                if path.startswith("/data/"):
+                    payload = archive.get(path[6:])
+                else:
+                    file = (dist / (path[1:] or "index.html")).resolve()
+                    if not file.is_relative_to(dist) or not file.is_file():
+                        return self.send_error(404)
+                    payload = file.read_bytes()
+                    path = file.name
+            except KeyError:
+                return self.send_error(404)
+            except Exception:
+                return self.send_error(502)
+            self.send_response(200)
+            self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "private, max-age=120" if path.startswith("/data/") else "no-cache")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.end_headers()
+            self.wfile.write(payload)
+
+    class Server(ThreadingHTTPServer):
+        request_queue_size = 64
+
+    Server(("127.0.0.1", port), Handler).serve_forever()
+
+
+def main(pod, index_sha, port):
+    from v2.bakeoff.obj.pack import client
+
+    if not re.fullmatch("[a-z0-9]+", pod):
+        raise ValueError("Invalid pod ID")
+    s, b = client()
+    prefix = "private-v2/city/runs/" + pod
+
+    def load(name):
+        with s.get_object(Bucket=b, Key=prefix + "/" + name)["Body"] as stream:
+            return stream.read()
+
+    status = json.loads(load("progress.json"))
+    if status["pod"] != pod or not status.get("archive"):
+        raise ValueError("No complete candidate")
+    if hashlib.sha256(load("candidate/complete.json")).hexdigest() != status["archive"]:
+        raise ValueError("Archive digest mismatch")
+    index = load("index.jsonl.gz")
+    if hashlib.sha256(index).hexdigest() != index_sha:
+        raise ValueError("Index digest mismatch")
+    a = Archive(s, b, prefix + "/candidate", io.BytesIO(index))
+    if json.loads(a.get("index.json"))["area"] != "commune":
+        raise ValueError("Unexpected release")
+    dist = REPO / "v2/web/dist"
+    if not (dist / "index.html").exists():
+        raise ValueError("Run npm run build in v2/web first")
+    print(f"Private candidate on http://127.0.0.1:{port}/", flush=True)
+    serve(a, dist, port)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 5196)
