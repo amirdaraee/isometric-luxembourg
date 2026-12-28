@@ -172,3 +172,19 @@ For private OBJ previews (obj.md), an optional wall `paint_rgb` supplies the fla
 shutters and openings as other method A walls. The viewer uses the painted area's light and ink settings.
 A preview wall may have ordered `paint_bands` pairs giving the start in metres along its base and the
 palette colour from there up to the next start. The first strip begins at zero.
+
+### Private architecture comparison
+
+The isolated architecture_pilot renderer tests material profiles in model space before
+the V2 outline pass. Resolve the profile by stable building ID in architecture_pilot.json.
+Use the building's base and wall tangent to align the glazing grid. Distinguish a podium
+from the tower above by height, and fit individual columns around the high walls of a curved colonnade.
+Each profile replaces generic window decals on a fresh in-memory scene. Only use this
+trial for still comparisons. It does not yet describe entrances, night windows or exact column positions. Do not mix the trial with production checkpoints.
+
+The [concert hall](https://www.philharmonie.lu/en/architecture) has 823 columns.
+The [engineering reference](https://www.spannverbund.com/en/philharmonie-luxembourg-luxembourg/)
+specifies 323 mm diameter and the [hall brochure](https://www.philharmonie.lu/media/j4uhngkb/brochure_bleue_web.pdf#page=19)
+describes three or four rows. Three staggered rows are an approximation. The trial uses
+measured glazing periods from the private OBJ, with no photo pixels in the renderer.
+It remains private pending source and visual review.

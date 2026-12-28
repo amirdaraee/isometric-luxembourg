@@ -1,0 +1,87 @@
+{
+  "about": "Isolated trial. ACT geometry, owner reference, level-20 OBJ wall spacing and roof layout. Materials, dimensions and row placement remain estimates.",
+  "profiles": {
+    "conference": {
+      "style": "conference",
+      "podium": 23.55,
+      "pitch": 1.305,
+      "floor": 3.22,
+      "glass": [
+        70,
+        86,
+        109
+      ],
+      "frame": [
+        142,
+        155,
+        173
+      ],
+      "offset": 86.11
+    },
+    "concert": {
+      "style": "colonnade",
+      "rows": [
+        274,
+        274,
+        275
+      ],
+      "diameter": 0.323,
+      "cap": 24.7
+    },
+    "office": {
+      "style": "curtain",
+      "pitch": 1.35,
+      "floor": 3.41,
+      "glass": [
+        103,
+        132,
+        161
+      ],
+      "frame": [
+        70,
+        90,
+        111
+      ],
+      "offset": 70.99
+    },
+    "striped": {
+      "style": "strip",
+      "pitch": 1.015,
+      "floor": 3.59,
+      "glass": [
+        68,
+        84,
+        108
+      ],
+      "frame": [
+        143,
+        155,
+        167
+      ],
+      "offset": 90.99
+    },
+    "second": {
+      "style": "curtain",
+      "pitch": 1.35,
+      "floor": 3.41,
+      "glass": [
+        110,
+        136,
+        157
+      ],
+      "frame": [
+        70,
+        90,
+        111
+      ],
+      "offset": 74.92
+    }
+  },
+  "buildings": {
+    "ACT_0ddb7501-da41-4097-9e0e-674cacc1d264": "conference",
+    "ACT_371c43fe-8e08-4aaa-9467-8972a69da63c": "concert",
+    "ACT_29b9d44d-49b4-4a2b-8554-be1f470add0c": "office",
+    "ACT_bd48df8f-4dd5-4355-8814-b72273692f6e": "second",
+    "ACT_f1304476-0fa7-48b0-b55a-2dd966d4f52b": "striped"
+  }
+}
