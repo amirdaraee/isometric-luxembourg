@@ -54,6 +54,9 @@ class Archive:
 
 def serve(archive, dist, port=5196):
     class Handler(BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            self.do_GET()
+
         def do_GET(self):
             if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
                 return self.send_error(403)
@@ -77,7 +80,8 @@ def serve(archive, dist, port=5196):
             self.send_header("Cache-Control", "private, max-age=120" if path.startswith("/data/") else "no-cache")
             self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             self.end_headers()
-            self.wfile.write(payload)
+            if self.command != "HEAD":
+                self.wfile.write(payload)
 
     class Server(ThreadingHTTPServer):
         request_queue_size = 64

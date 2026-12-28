@@ -203,4 +203,6 @@ index.jsonl.gz and retain the digest independently. After candidate verification
 the V2 viewer and run `python -m v2.build.private_view POD INDEX_SHA256` for local
 inspection at 127.0.0.1:5196. It reads private byte ranges by indexed filename,
 verifies each file against the index, and bounds its memory cache at 256 MiB.
-This service is for private review only. It never grants publication approval.
+HEAD probes return the same status as GET without a response body, so the viewer
+can detect missing rotated views. This service is for private review only. It never
+grants publication approval.
