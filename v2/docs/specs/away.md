@@ -146,3 +146,9 @@ release separately. The candidate archive undergoes read-back verification befor
 checks. An archive alone never signals a passing build. Inspect progress.json and draw.log
 under private-v2/city/runs/POD. Terminate on process exit with both a local timeout and
 an absolute provider deadline. Keep failed candidates private.
+
+Use `python -m v2.build.city_status POD` with the local private R2 configuration for progress.
+Add `--download NEW_DIRECTORY` to retrieve a complete private candidate. The downloader
+checks the recorded archive digest and available space before extracting and verifies each
+part. An interrupted download resumes at the same destination. A failed gate still blocks
+publication, even if the private candidate is available.
