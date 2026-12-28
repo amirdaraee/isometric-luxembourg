@@ -1,6 +1,6 @@
 # Roadmap
 
-What comes next, as of 27 December 2026. Why things are as they are: [v2/docs/HISTORY.md](v2/docs/HISTORY.md). The plan
+What comes next, as of 28 December 2026. Why things are as they are: [v2/docs/HISTORY.md](v2/docs/HISTORY.md). The plan
 and its principles: [PLAN_V2.md](PLAN_V2.md). Version 1's old plans: [docs/archive/v1](docs/archive/v1/README.md).
 
 ## Where we are
@@ -9,24 +9,39 @@ and its principles: [PLAN_V2.md](PLAN_V2.md). Version 1's old plans: [docs/archi
 |---|---|
 | **Version 1** | Live on [isometric.lu](https://isometric.lu): summer, by day. Kept as it is until version 2 replaces it |
 | **Version 2, test area** (Grund, Pfaffenthal, the Bock, the old town's edge) | Drawn, and approved by the owner on 25 December 2026 |
-| **Version 2, whole city** | Its data is built and passes every check. Not drawn yet |
+| **Version 2, whole city** | Front view drawn, archived and read back from private R2. Layer checks failed. Further validation and architecture corrections remain open. |
 
-## Next: the whole city
+## Next steps for the city
 
-1. **Make the viewer fit a city.** Test the new shadow and window paging on real phones. Traffic and the tile
-   index still load whole ([details](v2/docs/ARCHITECTURE.md#what-the-whole-city-still-needs)).
-2. **Prove the long run is safe.** Rehearse tile recovery, private archive delivery and automatic deletion on a
-   priced pilot. Review the [OBJ square](v2/docs/specs/obj.md) before scaling that building source.
-3. **Redraw the test area** with the newest code (its drawing is of 25 December, before the last colour fixes) and run
-   gates G1 and G3.
-4. **Draw the city's front view** on a rented machine. Projected from the test area: about 16 hours, about $9 for the
-   drawing and up to $20 with joining and checking, about 91 GB.
-5. **Choose the hosting** (Cloudflare R2 is planned) and upload the release.
-6. **Look for faults over the whole city,** and mend them by general rules.
-7. **The three turned views,** priced on their own.
-8. **Launch:** version 2 on isometric.lu, version 1 kept at `/v1`.
+1. **Finish validation and save the results.** Preserve the private front view and approved test release.
+   Save each report to R2. At worker shutdown, record completed, failed and unfinished checks separately.
+   Confirm deletion and reconcile spending. Resume unfinished checks from verified inputs.
+2. **Test parallel processing.** The current renderer splits tiles across local CPU processes. The city worker
+   runs stages sequentially. Implement separate resumable jobs before scaling out. Start on the square, then
+   test a dense city sample. Compare one worker with parallel jobs using identical inputs and check limits.
+   Measure elapsed time including transfers, peak memory and total cost. Verify that retrying an interrupted
+   job produces the same tiles and check results. Use extra servers only when faster within the approved
+   rate, combined budget and deletion deadlines. Include all concurrent rentals in the cost estimate.
+3. **Run independent work in parallel.** These are workstreams, not a requirement to rent five machines.
+   Each reads the same frozen candidate and writes its own versioned results to private R2. Record the input
+   and code hashes, job scope and verified output checksums. Retry only missing or invalid work.
 
-Steps 4, 5, 7 and 8 need the owner's yes, those that cost money to a stated price.
+   | Workstream | First task |
+   |---|---|
+   | Geometry | Trace 83,053 depth mismatches to their source. Compare imported building tiles with the city buffers. |
+   | Transport | Investigate five crossings and 25 bridge approach samples together. Some share a road segment. |
+   | Architecture | Automatically investigate 416 flagged buildings and validate the five Kirchberg trials. Compare landmark silhouettes, roofs, façades, entrances and night windows with available evidence. Track uncertain cases separately. |
+   | Visual checks | Test GPU support and compare detections with the CPU baseline before assigning batches to a GPU. |
+   | Viewer | Measure startup, network transfer, memory and frame times on desktop and real phones. Test traffic and tile index loading. |
+
+4. **Combine and verify the corrections.** Fix general rules in source data or drawing code. Preserve the
+   approved test area. Rebuild affected tiles, neighbours and dependent stages including zoom levels,
+   lighting and buffers. Reuse unchanged output only where equivalence is verified. Run full G1 and G3
+   against the combined candidate with unchanged thresholds. Repeat the architecture audit and device tests.
+5. **Deliver privately.** Verify the new archive, resumable download and viewer before switching the preview.
+   Keep the previous archive available for rollback. Resolve licensing before any public release.
+6. **Optional turned views and launch.** Quote the three other headings separately. Merge and publish only
+   on the owner's instruction. Keep version 1 available at `/v1` when version 2 launches.
 
 ## Known faults of version 2
 
