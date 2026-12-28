@@ -152,3 +152,21 @@ Add `--download NEW_DIRECTORY` to retrieve a complete private candidate. The dow
 checks the recorded archive digest and available space before extracting and verifies each
 part. An interrupted download resumes at the same destination. A failed gate still blocks
 publication, even if the private candidate is available.
+
+### Post-render building review
+
+Run `python -m v2.build.building_review` for the private ACT inventory in
+`data/server-prep-v2/review`. Stream the scene in stable ACT ID order, then sort by
+priority and height. Include every ID once. Mark every approved test ID and every
+intersecting footprint protected independently of priority. Never apply changes from
+a review flag automatically. Place matches within 25 m and projected review notes within
+900 art pixels are candidate associations only. Keep unmatched place points separately.
+
+P0 contains the private architecture study and nearby owner notes. P1 covers landmarks,
+places, worship buildings, towers from 40 m, footprints from 3,000 m² and roofs with at
+least 60 pieces. P2 flags buildings at least 75 m² and 6 m high with insufficient photo
+evidence, mostly inferred openings, large blank walls or repeated uncertain readings.
+P3 is the baseline for sampling. Tile bounds enclose the projected footprint between
+ground and ridge. The optional private map directory holds V2 merged z2 colour tiles.
+The browser saves review notes locally by ID and exports JSON. Render fixes belong in
+the original scene or renderer, with tests, before rebuilding dependent outputs.
