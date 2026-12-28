@@ -170,3 +170,27 @@ P3 is the baseline for sampling. Tile bounds enclose the projected footprint bet
 ground and ridge. The optional private map directory holds V2 merged z2 colour tiles.
 The browser saves review notes locally by ID and exports JSON. Render fixes belong in
 the original scene or renderer, with tests, before rebuilding dependent outputs.
+
+### Automated evidence checks
+
+Run the inventory first. Use `python -m v2.build.render_audit BUILDING_TILES OUTPUT_JSON`
+on the worker and verify its transfer as review/building-audit.json. Use the same input
+snapshot for all stages. Run `python -m v2.build.architecture_audit` and
+`python -m v2.build.wall_audit` locally, then `python -m v2.build.architecture_audit report`.
+The private report and CSV require no manual decisions. Do not export OBJ data to Git.
+
+* Compare every z0 building ID against rendered depth, count pixel classes and flag missing
+  window pixels and unclassified coverage. An invisible object can be occluded.
+* Sample ACT roof triangles proportionally to projected area against the private OBJ
+  height grid. Estimate each 512 m block's ground offset on non-green samples against
+  the terrain grid. Reject insufficient support, exclude vegetation and require at least
+  half the samples. Flag a majority over 3 m apart. This checks disagreement between
+  sources, not which source is correct.
+* Check high-confidence detections against placed openings. Also measure repetitive
+  horizontal and vertical patterns in clear, exposed rectified wall photos. A strong
+  periodic signal can come from cladding, so use conflicts to select a test, never
+  to erase entrances, surveyed features or known materials.
+* Separate isolated trials, potential conflicts, insufficient evidence and checks
+  without a conflict. No result here certifies an exact landmark match or waives G3.
+  Recheck after rebuilding changed inputs and compare by stable ID, preserving the
+  original test area and archiving each candidate separately.

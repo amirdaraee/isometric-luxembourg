@@ -1,4 +1,5 @@
 """Private material pilot on the original building geometry (specs/layer-05-buildings.md)."""
+
 import numpy as np
 
 from v2.layers.common import CLASS
@@ -7,6 +8,7 @@ from v2.layers.render import Renderer
 
 class ArchitecturePilot(Renderer):
     """Classify surfaces in model space before V2 draws outlines and resolves depth."""
+
     profiles = {}
 
     def _shade_buildings_a(self, mi, ti, P, nrm, base, px, py, cls, obj):
@@ -20,8 +22,8 @@ class ArchitecturePilot(Renderer):
             xy = points[:, :2] - building["centre"]
             z = points[:, 2] - building["ground_z"]
             normals = nrm[mask]
-            vertical = np.abs(normals[:, 2]) < .45
-            u = xy[:, 0]*normals[:, 1] - xy[:, 1]*normals[:, 0]
+            vertical = np.abs(normals[:, 2]) < 0.45
+            u = xy[:, 0] * normals[:, 1] - xy[:, 1] * normals[:, 0]
             c = rgb[mask].astype(float)
             kind = material[mask].copy()
             treatment(c, kind, u, z, xy, vertical, spec)
@@ -42,54 +44,54 @@ def treatment(c, kind, u, z, xy, vertical, spec):
         kind[vertical] = CLASS["window"]
         c[roof] = [199, 205, 211]
         cap = roof & (z > spec["cap"])
-        along = (x+3.6)*.31 + (y-1)*.951
-        across = (x+3.6)*.951 - (y-1)*.31
-        radial = np.hypot(across, np.maximum(0, abs(along)-14))
-        roof_grid = (along % 1.65 < .115) | (across % 1.65 < .115)
+        along = (x + 3.6) * 0.31 + (y - 1) * 0.951
+        across = (x + 3.6) * 0.951 - (y - 1) * 0.31
+        radial = np.hypot(across, np.maximum(0, abs(along) - 14))
+        roof_grid = (along % 1.65 < 0.115) | (across % 1.65 < 0.115)
         cap &= radial < 20.25
         c[cap] = [106, 129, 143]
         c[cap & (radial < 15.5)] = [67, 82, 105]
         c[cap & roof_grid] += 23
-        c[cap & (abs(radial - 15.5) < .24)] = [191, 199, 205]
+        c[cap & (abs(radial - 15.5) < 0.24)] = [191, 199, 205]
         c[vertical & (z > 24.7)] = [210, 216, 222]
         c[roof & (z < 8)] = [231, 233, 232]
         return
     podium = z <= spec.get("podium", -100)
     col = u / spec["pitch"]
     row = (z - spec.get("offset", 0)) / spec["floor"]
-    a = np.abs((col+.5) % 1-.5)
-    b = np.abs((row+.5) % 1-.5)
-    pane = np.floor(col)*17 + np.floor(row)*31
-    tint = 6*np.sin(pane) + 4*np.cos(np.floor(col)*1.3) + 6*np.cos(np.floor(row)*.68)
+    a = np.abs((col + 0.5) % 1 - 0.5)
+    b = np.abs((row + 0.5) % 1 - 0.5)
+    pane = np.floor(col) * 17 + np.floor(row) * 31
+    tint = 6 * np.sin(pane) + 4 * np.cos(np.floor(col) * 1.3) + 6 * np.cos(np.floor(row) * 0.68)
     c[vertical] = np.asarray(spec["glass"]) + tint[vertical, None]
     kind[vertical] = CLASS["window"]
-    band = vertical & (b < .105)
-    c[band] *= .79
+    band = vertical & (b < 0.105)
+    c[band] *= 0.79
     kind[band] = CLASS["building"]
-    frame = vertical & ((a < .053) | (b < .023))
+    frame = vertical & ((a < 0.053) | (b < 0.023))
     c[frame] = spec["frame"]
     kind[frame] = CLASS["trim"]
     if style == "curtain":
         lobby = vertical & (z < 5)
-        c[lobby] *= .64
+        c[lobby] *= 0.64
     if style == "strip":
-        c[vertical & (b < .064)] = [222, 225, 228]
+        c[vertical & (b < 0.064)] = [222, 225, 228]
     if style == "conference":
         lower = vertical & podium
         c[lower] = [99, 123, 137]
-        c[lower & ((a < .07) | (b < .03))] = [182, 191, 197]
-        stone = lower & ((z < 6) | (z > spec["podium"]-1.6))
+        c[lower & ((a < 0.07) | (b < 0.03))] = [182, 191, 197]
+        stone = lower & ((z < 6) | (z > spec["podium"] - 1.6))
         c[stone] = [205, 201, 188]
         kind[stone] = CLASS["building"]
         low_roof = roof & podium
         c[low_roof] = [163, 156, 142]
-        c[low_roof & ((x % 4 < .09) | (y % 4 < .09))] = [149, 142, 131]
+        c[low_roof & ((x % 4 < 0.09) | (y % 4 < 0.09))] = [149, 142, 131]
         # Long axis of the podium from its survey. Raised glazing and roof vents.
-        along = .5*x + .8660254*y
-        across = .8660254*x - .5*y
-        skylight = low_roof & (along > 69) & (along < 150) & (abs(across+11.6) < 12)
+        along = 0.5 * x + 0.8660254 * y
+        across = 0.8660254 * x - 0.5 * y
+        skylight = low_roof & (along > 69) & (along < 150) & (abs(across + 11.6) < 12)
         c[skylight] = [112, 134, 153]
-        c[skylight & (along % 4.7 < .55)] = [211, 210, 203]
+        c[skylight & (along % 4.7 < 0.55)] = [211, 210, 203]
         c[low_roof & (z < 21)] = [202, 202, 194]
         c[low_roof & (z < 17)] = [173, 174, 177]
     c[roof & ~podium] = [155, 162, 170]
@@ -99,11 +101,13 @@ def pilot_renderer(scene):
     """Only call with a new scene for the pilot. Leave the input files unchanged."""
     import json
     from v2.config import REPO
-    config = json.loads((REPO/"v2/data/structures/architecture_pilot.json").read_text())
+
+    config = json.loads((REPO / "v2/data/structures/architecture_pilot.json").read_text())
     chosen = config["buildings"]
     renderer = ArchitecturePilot(scene, art="a")
-    renderer.profiles = {i: config["profiles"][chosen[b["id"]]]
-                         for i, b in enumerate(scene.buildings) if b["id"] in chosen}
+    renderer.profiles = {
+        i: config["profiles"][chosen[b["id"]]] for i, b in enumerate(scene.buildings) if b["id"] in chosen
+    }
     add_columns(renderer)
     for wall in renderer.art_a.walls:
         if wall["building"] in chosen:
@@ -116,6 +120,7 @@ def columns(building, spec):
     from shapely.geometry import MultiPoint
     from shapely.geometry.polygon import orient
     from scipy.spatial import cKDTree
+
     walls = [np.asarray(w["ring"]) for w in building["walls"]]
     points = np.vstack([w for w in walls if np.ptp(w[:, 2]) > 14])
     upper = points[points[:, 2] > building["ground_z"] + 19]
@@ -124,25 +129,25 @@ def columns(building, spec):
     lookup = cKDTree(upper[:, :2])
     verts, tris = [], []
     sides = 10
-    angle = np.arange(sides) * (2*np.pi / sides)
-    circle = np.column_stack([np.cos(angle), np.sin(angle)]) * spec["diameter"]/2
+    angle = np.arange(sides) * (2 * np.pi / sides)
+    circle = np.column_stack([np.cos(angle), np.sin(angle)]) * spec["diameter"] / 2
     for row, count in enumerate(spec["rows"]):
         for i in range(count):
-            dist = ((i + row*.32) % count) * boundary.length / count
+            dist = ((i + row * 0.32) % count) * boundary.length / count
             pos = np.array(boundary.interpolate(dist).coords[0])
-            tangent = np.array(boundary.interpolate((dist+.1) % boundary.length).coords[0]) - pos
+            tangent = np.array(boundary.interpolate((dist + 0.1) % boundary.length).coords[0]) - pos
             normal = np.array([tangent[1], -tangent[0]]) / np.linalg.norm(tangent)
-            xy = pos + (.2+row*.43)*normal
+            xy = pos + (0.2 + row * 0.43) * normal
             dif, indices = lookup.query(pos, k=3)
-            top = np.average(upper[indices, 2], weights=1/np.maximum(dif, .05))
+            top = np.average(upper[indices, 2], weights=1 / np.maximum(dif, 0.05))
             start = len(verts)
-            for z in [building["ground_z"]+.88, top]:
-                verts.extend(np.column_stack([xy+circle, np.full(sides, z)]))
+            for z in [building["ground_z"] + 0.88, top]:
+                verts.extend(np.column_stack([xy + circle, np.full(sides, z)]))
             for j in range(sides):
-                a, b = start+j, start+(j+1)%sides
-                tris.extend([[a,b,b+sides], [a,b+sides,a+sides]])
-            for j in range(1, sides-1):
-                tris.append([start+sides, start+sides+j, start+sides+j+1])
+                a, b = start + j, start + (j + 1) % sides
+                tris.extend([[a, b, b + sides], [a, b + sides, a + sides]])
+            for j in range(1, sides - 1):
+                tris.append([start + sides, start + sides + j, start + sides + j + 1])
     return np.array(verts), np.array(tris)
 
 
@@ -154,15 +159,19 @@ def add_columns(renderer):
         if spec["style"] != "colonnade":
             continue
         v, t = columns(renderer.scene.buildings[i], spec)
-        shell["T"] = np.vstack((shell["T"], t+len(shell["V"])))
+        shell["T"] = np.vstack((shell["T"], t + len(shell["V"])))
         shell["V"] = np.vstack((shell["V"], v))
-        for key, value in dict(obj=i, cls=CLASS["part"], kind=3, col=0, group=int(shell["group"].max())+1).items():
+        for key, value in dict(
+            obj=i, cls=CLASS["part"], kind=3, col=0, group=int(shell["group"].max()) + 1
+        ).items():
             shell[key] = np.concatenate((shell[key], np.full(len(t), value, dtype=shell[key].dtype)))
         renderer.column_end = len(shell["T"])
         v, t = canopy(renderer.scene.buildings[i], v)
-        shell["T"] = np.vstack((shell["T"], t+len(shell["V"])))
+        shell["T"] = np.vstack((shell["T"], t + len(shell["V"])))
         shell["V"] = np.vstack((shell["V"], v))
-        for key, value in dict(obj=i, cls=CLASS["roof"], kind=1, col=0, group=int(shell["group"].max())+1).items():
+        for key, value in dict(
+            obj=i, cls=CLASS["roof"], kind=1, col=0, group=int(shell["group"].max()) + 1
+        ).items():
             shell[key] = np.concatenate((shell[key], np.full(len(t), value, dtype=shell[key].dtype)))
     renderer.building_shell = shell
 
@@ -171,28 +180,29 @@ def canopy(building, posts):
     """Continuous curved canopy and inset roof light aligned to the outer column ring."""
     from shapely.geometry import MultiPoint, LineString
     from scipy.spatial import cKDTree
+
     top = posts[10::20]
     tree = cKDTree(top[:, :2])
-    outer = MultiPoint(top[:, :2]).convex_hull.buffer(.38).exterior
-    origin = np.asarray(building["centre"]) + [-3.6, 1.]
-    centre_line = np.array([.31, .951])*14
-    glass = LineString([origin-centre_line, origin+centre_line]).buffer(20.25, quad_segs=60).exterior
+    outer = MultiPoint(top[:, :2]).convex_hull.buffer(0.38).exterior
+    origin = np.asarray(building["centre"]) + [-3.6, 1.0]
+    centre_line = np.array([0.31, 0.951]) * 14
+    glass = LineString([origin - centre_line, origin + centre_line]).buffer(20.25, quad_segs=60).exterior
     n = 360
     rings = [[] for _ in range(5)]
-    for angle in np.linspace(0, 2*np.pi, n, endpoint=False):
-        ray = LineString([origin, origin + 140*np.array([np.cos(angle), np.sin(angle)])])
+    for angle in np.linspace(0, 2 * np.pi, n, endpoint=False):
+        ray = LineString([origin, origin + 140 * np.array([np.cos(angle), np.sin(angle)])])
         a = np.array(outer.intersection(ray).coords[0])
         b = np.array(glass.intersection(ray).coords[0])
         h = top[tree.query(a, 4)[1], 2].mean()
-        peak = building["ridge_z"]+.15
-        for ring, pt, z in zip(rings, (a, a, b, b, b), (h-.48, h+.11, peak+.65, peak+.22, peak)):
+        peak = building["ridge_z"] + 0.15
+        for ring, pt, z in zip(rings, (a, a, b, b, b), (h - 0.48, h + 0.11, peak + 0.65, peak + 0.22, peak)):
             ring.append([*pt, z])
     verts = np.array(sum(rings, []) + [[*origin, peak]])
     tris = []
     for i in range(n):
-        j = (i+1)%n
+        j = (i + 1) % n
         for k in range(4):
-            a, b = k*n+i, k*n+j
-            tris.extend([[a,b,a+n],[b,b+n,a+n]])
-        tris.append([4*n+i,4*n+j,5*n])
+            a, b = k * n + i, k * n + j
+            tris.extend([[a, b, a + n], [b, b + n, a + n]])
+        tris.append([4 * n + i, 4 * n + j, 5 * n])
     return verts, np.array(tris)

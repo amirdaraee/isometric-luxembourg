@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luxembourg · Architecture review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#213432;font:15px/1.45 system-ui}header{background:#183a36;color:white;padding:18px 3%;display:flex;gap:14px;align-items:center;flex-wrap:wrap}strong{font-size:19px;margin-right:auto}header a{color:#d5ede2}main{display:grid;grid-template-columns: minmax(330px,32%) 1fr;height:calc(100vh - 65px)}aside{display:flex;flex-direction:column;border-right:1px solid #ced5cd;background:white;min-height:0}section{overflow:auto;padding:22px 4%}.controls{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:7px}input,select,button,textarea{font:inherit;color:inherit;border:1px solid #cad3cf;border-radius:6px;padding:8px;min-width:0;background:white;cursor:pointer}input,textarea{cursor:text}input,textarea,#count{grid-column:1/-1;width:100%}#list{overflow:auto}#list button{display:block;width:100%;text-align:left;border:none;border-top:1px solid #e4e6e2;border-radius:0;padding:13px 18px;font-weight:600}small{display:block;color:#546969;font-weight:400;margin-top:3px}#list button:hover,#list .selected{background:#e5f1ea}#list .selected{box-shadow:inset 4px 0 #08765a}h1{font-size:26px;margin:6px 0 0;line-height:1.2}a{color:#0b6751}#map{display:block;width:100%;height:auto;background:#ebece6;border-radius:8px}#reason{margin:16px 0;padding-left:13px;border-left:3px solid #c88642}#source{max-height:225px;max-width:100%;display:block;margin:10px auto}#tags{font-weight:600;color:#16735e}#facts{margin:10px 0;overflow-wrap:anywhere}#unknown{padding:10px 0;color:#8b4e17}.entry{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#save{background:#17604f;color:white}textarea{margin-top:8px}footer{margin-top:18px;font-size:13px;color:#51645f}#count{font-size:13px;color:#52675f}#ref{margin-left:auto}#export{background:transparent;color:white}#hint{font-size:13px}#asset{display:none}
+@media(max-width:760px){main{display:block;height:auto}aside{height:320px}header{padding:12px}section{overflow:visible}}
+</style>
+<header><strong>Luxembourg · Automated checks</strong><a href="conflicts.csv">Flagged buildings</a><a href="audit.csv">Full results</a><a href="unmatched.csv">Unmatched places</a></header>
+<main><aside><div class="controls"><input id="query" placeholder="Search name, ACT ID, issue or tile" aria-label="Search">
+<select id="level" aria-label="Priority"><option value="">All priorities</option><option value="P0">P0 · Direct review</option><option value="P1">P1 · Prominent</option><option value="P2">P2 · Data flags</option><option value="P3">P3 · Routine</option></select>
+<select id="scope" aria-label="Finding"><option value="">All findings</option><option>Trial</option><option>Conflict</option><option>Limited evidence</option><option>No conflict found</option><option>Protected</option></select>
+<div id="count"></div></div><div id="summary" style="padding:0 16px 14px;font-size:13px"></div><div id="list"></div></aside>
+<section><div id="tags"></div><h1 id="name"></h1><small id="id"></small><div id="reason"></div>
+<canvas id="map" width="1024" height="552"></canvas><div id="hint"></div><div id="facts"></div>
+<div id="evidence"></div><p><a href="../city-preview/architecture.html" target="_blank">Kirchberg comparison ↗</a></p>
+<div id="unknown"></div><a id="asset" target="_blank">Source wall photo ↗<img id="source" alt="Source wall"></a>
+<footer>Markers show approximate building centres. Place names are nearby candidates. Flags are review suggestions. A protected building requires separate review before any change. No action needed. The automatic checks identify conflicts and gaps in the available evidence. The images show the seven daytime layers before lighting.</footer></section></main>
+<script src="audit.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+let selected,filtered,shown=0,frame=0
+const title=r=>r.name||'Building '+r.id.slice(4,12)
+const state=r=>r.finding
+const label=r=>[r.priority,state(r),r.protected?'Test area':'',r.height_m+' m',r.kind].filter(Boolean).join(' · ')
+function more(){
+ for(const r of filtered.slice(shown,shown+100)){
+  const b=document.createElement('button'),small=document.createElement('small')
+  b.textContent=title(r);small.textContent=label(r);b.append(small);b.dataset.id=r.id
+  b.onclick=()=>choose(r);if(r===selected)b.className='selected';$('list').append(b)
+ }
+ shown+=100
+}
+function search(){
+ const term=$('query').value.toLowerCase(),level=$('level').value,scope=$('scope').value
+ filtered=rows.filter(r=>(!level||level===r.priority)&&(!scope||state(r)===scope||scope==='Protected'&&r.protected)&&(!term||[r.name,r.id,r.reason,r.place,r.tile,r.profile,r.note,r.conflicts,r.limitations].join(' ').toLowerCase().includes(term)))
+ $('count').textContent=filtered.length.toLocaleString()+' of '+rows.length.toLocaleString()+' buildings'
+ $('list').replaceChildren();$('list').scrollTop=0;shown=0;more()
+ document.querySelector('section').hidden=!filtered.length
+ if(filtered.length)choose(filtered.includes(selected)?selected:filtered[0])
+}
+function draw(r){
+ const canvas=$('map'),c=canvas.getContext('2d'),seq=++frame
+ c.clearRect(0,0,1024,552)
+ const left=Math.round(r.x/4)-512,top=Math.round(r.y/4)-276
+ let loaded=0,finished=0
+ $('hint').textContent='Loading review tiles…'
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+  const x=Math.floor(left/512)+i,y=Math.floor(top/512)+j,im=new Image()
+  im.onload=()=>done(true);im.onerror=()=>done(false);im.src='map/'+x+'_'+y+'.c.webp'
+  function done(ok){
+   if(seq!==frame)return
+   if(ok){c.drawImage(im,x*512-left,y*512-top);loaded++}
+   if(++finished===9){
+    $('hint').textContent=loaded?'Approximate centre · Front view · 4 pixels per metre':'Map tiles pending · Open the wall photo or comparison below'
+    if(!loaded)return
+    c.beginPath();c.arc(512,276,24,0,2*Math.PI);c.strokeStyle='white';c.lineWidth=7;c.stroke();c.strokeStyle='#cc502c';c.lineWidth=4;c.stroke()
+   }
+  }
+ }
+}
+function choose(r){
+ selected=r
+ for(const b of $('list').children)b.classList.toggle('selected',r.id===b.dataset.id)
+ $('name').textContent=title(r);$('tags').textContent=label(r);$('id').textContent=r.id+' · Centre tile '+r.tile
+ $('reason').textContent=r.reason+(r.note?' — '+r.note:'')
+ $('facts').textContent=[r.area_m2+' m² footprint',r.roof_parts+' roof surfaces',r.photos+' wall photos',r.guesses+' of '+r.openings+' openings inferred',r.uncertain+' uncertain walls',r.hidden+' hidden walls'].join(' · ')
+ const roof=r.roof_samples ? r.roof_samples+' roof points, median difference '+r.median_m+' m, '+Math.round(r.over_3m*100)+'% differ by over 3 m.' : 'Insufficient independent roof data.'
+ const openings=r.strong_boxes ? r.aligned_boxes+' of '+r.strong_boxes+' high-confidence detections align with openings.' : 'Insufficient independent opening evidence.'
+ $('evidence').textContent=[roof,openings,r.visible_pixels.toLocaleString()+' visible building-layer pixels on '+r.visible_tiles+' tiles.',r.limitations].filter(Boolean).join(' ')
+ if(r.conflicts)$('reason').textContent=r.conflicts
+ $('unknown').textContent=[r.protected?'Protected original test area.':'',r.place?'Nearby places — '+r.place:'',!r.photo?'No wall photo registered.':''].filter(Boolean).join(' ')
+ $('asset').style.display=r.photo?'block':'none'
+ if(r.photo)$('asset').href=$('source').src='../../'+r.photo
+ draw(r)
+}
+$('list').onscroll=()=>{let l=$('list');if(shown<filtered.length&&l.scrollTop+l.clientHeight>l.scrollHeight-200)more()}
+$('summary').textContent=summary.tiles.toLocaleString()+' tiles scanned · '+summary.roof_compared.toLocaleString()+' roof comparisons · '+summary.findings.Conflict+' possible conflicts'
+for(const id of ['query','level','scope'])$(id).oninput=search
+search()
+</script></html>
