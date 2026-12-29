@@ -64,7 +64,9 @@ number of bins, so the cap is exact.
    Tunnel nodes are then held under their cover by their tunnels' clearance + 1 m (+ 0.5 m margin), ramped in over
    40 m from the portals, and projected back within the grade caps.
 3. **Pass 2, pinned.** Each edge's profile is solved again between its two node heights, so edges meeting at a node
-   share its height exactly. Tunnels have no observation: they run as straight as the cap allows, softly held below
+   share its height exactly. Where every ground observation is ignored, use the straight line between
+   those pins as a weak prior, including when a grade is relaxed. This prevents artificial dips on short
+   approaches without moving the junctions or changing the grade limits. Tunnels have no observation: they run as straight as the cap allows, softly held below
    their *cover* by the edge's clearance + 1 m (+ 0.5 m margin), ramped in
    over the first 40 m from a portal. The cover is the terrain, or the surface model where a building or a bridge
    deck stands over the tunnel. Elevators run straight between their landings. If the pins and the cap cannot be

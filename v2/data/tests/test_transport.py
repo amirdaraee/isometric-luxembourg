@@ -172,3 +172,17 @@ def test_a_street_with_tram_rails_gives_a_road_and_a_track():
     assert (edges[0]["a"], edges[0]["b"]) == (edges[2]["a"], edges[2]["b"])
     old = way(3, [6, 7], [(E0 + 50, N0 + 300), (E0 + 150, N0 + 300)], highway="residential", railway="razed")
     assert [e["mode"] for e in ways_to_edges([old], mnt, here, P)[0]] == ["road"]
+
+
+def test_unobserved_short_approach_does_not_dip_between_pins():
+    from shapely.geometry import box
+    mnt, mns = grids()
+    y = N0 + 200
+    ways = network() + [
+        way(8, [2, 8], [(E0+190, y), (E0+190, y+5.4)], highway="footway", footway="crossing", crossing="zebra")]
+    edges, boundary = ways_to_edges(ways, mnt, box(E0, N0, E0+800, N0+400), P)
+    _, solved_edges, _, _ = solve_graph(edges, boundary, mnt, mns, P, C)
+    edge = next(e for e in solved_edges if e["b"] == 8)
+    assert len(edge["z"]) > 2
+    z = np.asarray(edge["z"])
+    assert np.max(np.abs(z - np.linspace(z[0], z[-1], len(z)))) <= P["profile_bin_m"]

@@ -790,7 +790,10 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
                 z = solve(np.full(len(s), np.nan), ds, grade, prior=lin, prior_w=0.01, hi_soft=hi_soft, **kw)
                 how = "tunnel"
             else:
-                z = solve(ground, ds, grade, w=ed["w"], prior=ed["hold"], prior_w=0.01, **kw)
+                # A short approach may lie entirely inside the ignored end zones. With
+                # no observations the solver otherwise takes the lowest admissible bins.
+                prior = ed["hold"] if ed["hold"] is not None else np.linspace(z0, z1, len(s))
+                z = solve(ground, ds, grade, w=ed["w"], prior=prior, prior_w=0.01, **kw)
                 how = "mnt"
             relax = 1.0
             while z is None and relax < 16:
@@ -803,7 +806,7 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
                 elif st == "tunnel":
                     z = solve(np.full(len(s), np.nan), ds, grade * relax, prior=lin, prior_w=0.01, hi_soft=hi_soft, **kw2)
                 else:
-                    z = solve(ground, ds, grade * relax, w=ed["w"], prior=ed["hold"], prior_w=0.01, **kw2)
+                    z = solve(ground, ds, grade * relax, w=ed["w"], prior=prior, prior_w=0.01, **kw2)
             if relax > 1:
                 unsolved += 1
                 how += f"+grade_x{relax:g}"
