@@ -215,3 +215,17 @@ and load the local reader and paint context. Check OBJ identity by size and modi
 index bounds and gaps, material names and texture lengths. This does not decode every texture.
 A passing report covers local inputs only. Derived scene and drawing checks still apply,
 and a remote worker needs its own staged inputs and environment.
+
+### Parallel independence diagnostics
+
+The private validation worker may split C1 by output layer. Rank the original z0 buffer
+tiles by distinct positive layer codes, number of finite depth pixels and tile name.
+Use the same descending sort, top three times the sample count and evenly spaced
+indices as the serial check. The packed empty depth code is the sole nonfinite code.
+
+Each job renders its output with all inputs, then uses a fresh renderer and scene for
+each other layer omitted. Compare colour, depth, normals, class and IDs on the full
+tile including the apron. Compare built geometry and colour over the crop with the
+same limits as C1b and C1c. Require all output layers, identical ordered samples and
+the full comparison count. Preserve failures and examples. C1d stays a viewer check.
+These private diagnostics do not write passing build manifests or replace G1.

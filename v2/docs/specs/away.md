@@ -206,3 +206,16 @@ verifies each file against the index, and bounds its memory cache at 256 MiB.
 HEAD probes return the same status as GET without a response body, so the viewer
 can detect missing rotated views. This service is for private review only. It never
 grants publication approval.
+
+### Private validation workers
+
+Run `v2.build.validation_worker` on an isolated worker with the city bootstrap.
+Pin SOURCE_RUN, ARCHIVE_SHA and INDEX_SHA in addition to CITY_INPUTS and CODE_SHA.
+Verify the archive manifest and compressed file index, every selected part and each
+file before using the subset. Restore only the z0 layers and index needed by C1,
+L4.6 and L4.7. Rebuild and check ground cover and assemble the same scene.
+Use independent processes for road and layer checks. Keep the memory cost of
+independent renderers within the worker limit. Store each report with read-back
+verification under the validation run. RESUME_RUN may reuse results only with matching
+source, code, inputs, digests and sample. Missing or partial checks remain unfinished.
+The city release and its live viewer are read-only during diagnostics.

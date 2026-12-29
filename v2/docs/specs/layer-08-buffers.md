@@ -30,3 +30,13 @@ glass is not a slope on glass. Keep the 3 times local slope plus 5 cm test and t
 Compute file deltas in unsigned bytes, with subtraction wrapping modulo 256. For large Linux runs,
 split the checks into ordered batches. Each border belongs to the batch of its first tile. Look up
 its neighbour in the full index even when the neighbour belongs to another batch.
+
+### Private validation of imported buildings
+
+For verified approved interiors, use the remapped city building depth, normals, class
+and IDs as the building input to the standard geometry job. Supply only the interior
+that the job writes. The other layers still render from the city scene. Resolve depth,
+height above terrain, normals and IDs together before writing. Reject missing imported
+geometry. Never infer class IDs from colour files or overwrite the approved release.
+Compare each rebuilt z0 tile with the corresponding stored layers under L8.1. Rebuild
+the dependent zooms and rerun the gates before promoting a new candidate.
