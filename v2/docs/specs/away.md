@@ -289,3 +289,6 @@ once, keep the index for last, refuse edited files and a different receipt.
 This is a private comparison with the original simulation and lighting.
 The receipt argument can also be the private validation object key ending
 in .json. The same pinned SHA-256 is required with either source.
+
+An optional sixth directory and digest after merged supplies verified night panes.
+Require the same page set and lamp metadata, with only the window count changing.

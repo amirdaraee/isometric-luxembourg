@@ -214,6 +214,66 @@ class MergedPreview:
         return data
 
 
+class NightPreview:
+    """Compare corrected glass panes while preserving all unrelated window seeds."""
+
+    def __init__(self, base, folder, digest):
+        import numpy as np
+        import zlib
+        from v2.layers.data import NIGHT_DARK
+
+        self.base, self.folder = base, Path(folder)
+        manifest = (self.folder/"overlay.json").read_bytes()
+        if hashlib.sha256(manifest).hexdigest() != digest:
+            raise ValueError("Night preview manifest mismatch")
+        spec = json.loads(manifest)
+        raw = base.get("index.json")
+        if hashlib.sha256(raw).hexdigest() != spec["base"]:
+            raise ValueError("Wrong night preview base")
+        self.hashes = spec["sha256"]
+        before = json.loads(raw)
+        expected = {"index.json", "night.json", "windows.bin", "windows.bin.z"}
+        expected.update(f"windows/{n}.bin" for n in before["night"]["grid"]["pages"])
+        if self.hashes.keys() != expected:
+            raise ValueError("Incomplete night pages")
+        after = json.loads(self.get("index.json"))
+        original = np.frombuffer(base.get("windows.bin"), "<f4").reshape(-1, 8)
+        updated = self.get("windows.bin")
+        if zlib.decompress(self.get("windows.bin.z")) != updated:
+            raise ValueError("Night compression mismatch")
+        rows = np.frombuffer(updated, "<f4").reshape(-1, 8)
+        before["night"]["windows"] = len(rows)
+        if before != after or json.loads(self.get("night.json")) != after["night"]:
+            raise ValueError("Unexpected night metadata")
+        prior = rows[:len(original)]
+        if len(prior) != len(original) or not np.array_equal(prior[:, :7], original[:, :7]):
+            raise ValueError("Window order changed")
+        retired = prior[:, 7] != original[:, 7]
+        if not (np.isin(original[retired, 7], [0, 4]).all() and (prior[retired, 7] == NIGHT_DARK).all()
+                and np.isin(rows[len(original):, 7], [0, 4]).all() and np.isfinite(rows).all()):
+            raise ValueError("Unexpected night opening")
+        seen = np.zeros(len(rows), int)
+        for page in after["night"]["grid"]["pages"]:
+            part = zlib.decompress(self.get(f"windows/{page}.bin"))
+            data = np.frombuffer(part, "<f4").reshape(-1, 9)
+            ix = data[:, 8].astype(int)
+            if (ix < 0).any() or (ix >= len(rows)).any() or not np.array_equal(ix, data[:, 8]):
+                raise ValueError("Bad window seed")
+            if not np.array_equal(rows[ix], data[:, :8]):
+                raise ValueError("Incorrect window page")
+            np.add.at(seen, ix, 1)
+        if not (seen == 1).all():
+            raise ValueError("Missing or repeated window seed")
+
+    def get(self, name):
+        if name not in self.hashes:
+            return self.base.get(name)
+        data = (self.folder/name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != self.hashes[name]:
+            raise ValueError("Corrupt night preview")
+        return data
+
+
 def serve(archive, dist, port=5196):
     class Handler(BaseHTTPRequestHandler):
         def do_HEAD(self):
@@ -275,7 +335,7 @@ def open_view(pod, index_sha, *preview):
     if json.loads(a.get("index.json"))["area"] != "commune":
         raise ValueError("Unexpected release")
     if preview:
-        if len(preview) not in (2, 4, 6, 8, 10):
+        if len(preview) not in (2, 4, 6, 8, 10, 12):
             raise ValueError("Provide directory and digest per preview")
         a = GeometryPreview(a, *preview[:2])
         if len(preview) >= 4:
@@ -285,7 +345,9 @@ def open_view(pod, index_sha, *preview):
         if len(preview) >= 8:
             a = StructurePreview(a, *preview[6:8])
         if len(preview) >= 4:
-            a = MergedPreview(a, *preview[8:])
+            a = MergedPreview(a, *preview[8:10])
+        if len(preview) == 12:
+            a = NightPreview(a, *preview[10:])
     return a
 
 

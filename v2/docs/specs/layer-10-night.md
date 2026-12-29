@@ -75,3 +75,9 @@ the same wall tangent, floor spacing, vertical offset and mullion pitch as the d
 pass. Keep clear of stone, frames, entrances, shops and party walls. Preserve the shop flag on
 new panes in buildings that contain a shop. The colonnade has no regular curtain grid and gets no generated night panes. This comparison
 does not replace the night stage.
+
+For the optional private night comparison, use the existing window pages and
+their original row numbers. Disable obsolete openings under the covered span.
+Check the full and compressed lists agree and each seed occurs exactly once
+across the pages. Do not change any original row except to switch an ordinary
+window to dark. Leave lamps and the static shadow inputs unchanged.

@@ -206,3 +206,44 @@ def test_front_download_resumes_and_preserves_latest_layer(tmp_path, monkeypatch
         download(view, dest, "test")
     with pytest.raises(FileExistsError):
         download(view, dest, "other")
+
+
+def test_night_preview_checks_window_seeds_and_retains_doors(tmp_path):
+    import hashlib
+    import json
+    from types import SimpleNamespace
+    import zlib
+    import numpy as np
+    from v2.build.private_view import NightPreview
+    from v2.layers.data import NIGHT_DARK
+
+    def digest(b):
+        return hashlib.sha256(b).hexdigest()
+
+    original = np.zeros((2, 8), "<f4")
+    original[1, 7] = 1
+    night = dict(grid=dict(pages=["1_2"]), windows=2)
+    raw = json.dumps(dict(night=night)).encode()
+    base = SimpleNamespace(get=lambda n: raw if n == "index.json" else original.tobytes())
+    night["windows"] = 3
+    rows = np.vstack([original, original[0]])
+    rows[0, 7] = NIGHT_DARK
+    (tmp_path/"windows").mkdir()
+
+    def preview(seeds):
+        page = np.column_stack([rows, seeds]).astype("<f4")
+        files = {"index.json": json.dumps(dict(night=night)).encode(), "night.json": json.dumps(night).encode(),
+                 "windows.bin": rows.tobytes(), "windows.bin.z": zlib.compress(rows.tobytes()),
+                 "windows/1_2.bin": zlib.compress(page.tobytes())}
+        for name, blob in files.items():
+            (tmp_path/name).write_bytes(blob)
+        manifest = json.dumps(dict(base=digest(raw), sha256={k:digest(v) for k,v in files.items()})).encode()
+        (tmp_path/"overlay.json").write_bytes(manifest)
+        return NightPreview(base, tmp_path, digest(manifest))
+
+    assert preview([0, 1, 2]).get("windows.bin") == rows.tobytes()
+    with pytest.raises(ValueError, match="page"):
+        preview([1, 0, 2])
+    rows[1, 7] = NIGHT_DARK
+    with pytest.raises(ValueError, match="night opening"):
+        preview([0, 1, 2])
