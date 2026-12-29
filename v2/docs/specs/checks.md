@@ -232,3 +232,10 @@ tile including the apron. Compare built geometry and colour over the crop with t
 same limits as C1b and C1c. Require all output layers, identical ordered samples and
 the full comparison count. Preserve failures and examples. C1d stays a viewer check.
 These private diagnostics do not write passing build manifests or replace G1.
+
+For corrected-front diagnostics pin the original index, correction receipt and
+revised transport graph. Apply geometry, transport, architecture and structure
+buffers in order before ranking. Read only the sample's present colour-layer
+files from the same corrected view. The seasonal composite and night list do
+not enter C1. Use the revised transport inputs in every render. Compare against
+the standard renderer and retain any differences from private landmark trials.

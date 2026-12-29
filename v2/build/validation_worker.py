@@ -108,16 +108,23 @@ def main():
     rel = Path("/work/candidate")
     signature = dict(source=env["SOURCE_RUN"], code=env["CODE_SHA"], inputs=env["CITY_INPUTS"],
                        archive=env["ARCHIVE_SHA"], index=env["INDEX_SHA"])
+    if env.get("FRONT_SHA"):
+        signature.update(front=env["FRONT_SHA"], graph=env["TRIAL_SHA"])
     save("start", signature)
     try:
         with ThreadPoolExecutor(1) as pool:
             layers = ("ground", "transport") if env.get("TRIAL_SHA") else (*COLOUR_LAYERS, "buffers")
+            if env.get("FRONT_SHA"):
+                layers = ("buffers",)
             future = pool.submit(restore_release, s, bucket, prefix, rel, env["INDEX_SHA"], env["ARCHIVE_SHA"], layers)
             job = inputs()
             future.result()
         deps = {k: v2_data()/v for k, v in job["deps"].items()}
         deps["release"] = rel
         ctx = Ctx("commune", Path("/work"), job["params"], deps, 1)
+        if env.get("FRONT_SHA"):
+            from v2.build.front_checks import run
+            return run(ctx, env, s, bucket, save)
         if env.get("TRIAL_SHA"):
             from v2.build.transport_trial import run
             return run(ctx, env, s, bucket, output, save)

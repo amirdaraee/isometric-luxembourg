@@ -128,3 +128,11 @@ def test_transport_replay_only_reopens_changed_depth_ties():
                            replaced="transport", changed=changed)
     assert np.isfinite(replay.layer("transport", tile).depth[:2, :2]).tolist() == [[True, False], [True, True]]
     assert np.isfinite(replay.layer("ground", tile).depth[:2, :2]).tolist() == [[True, True], [True, False]]
+
+
+def test_corrected_front_only_fetches_present_sample_files():
+    from v2.build.front_checks import sample_files
+    layers = {l: dict(files=["g.bin", "c.webp"], tiles={"0": {"9_1": 0}}) for l in COLOUR_LAYERS}
+    layers["buildings"]["tiles"]["0"]["2_4"] = 0
+    assert list(sample_files({"layers": layers}, ["2_4", "3_4"])) == [
+        "buildings/0/2_4.g.bin", "buildings/0/2_4.c.webp"]
