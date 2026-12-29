@@ -246,3 +246,17 @@ def test_mapped_lift_splits_path_and_joins_deck_at_its_level():
     assert point_lift_faults([e for e in edges if e is not lift])
     ordinary, _ = ways_to_edges(elements[:-1], mnt, bounds, P)
     assert len(ordinary) == 2
+
+
+def test_point_lift_does_not_renumber_other_ways():
+    mnt, _ = grids()
+    pts = lambda xs: [(E0 + x, N0 + 200) for x in xs]
+    elements = [way(10, [10, 11, 12], pts([190, 300, 305]), highway="footway"),
+                way(11, [13, 14], pts([325, 360]), highway="footway")]
+    bounds = __import__("shapely").geometry.box(E0, N0, E0+800, N0+400)
+    before, _ = ways_to_edges(elements, mnt, bounds, P)
+    elements.append({"type": "node", "id": 11, "tags": {"highway": "elevator"}})
+    after, _ = ways_to_edges(elements, mnt, bounds, P)
+    assert len(after) == 3 and after[1]["k"] == before[1]["k"] == 1
+    assert after[1]["el"]["id"] == before[1]["el"]["id"] == 11
+    assert after[2]["a"] == 11 and after[2]["k"] == 2

@@ -17,6 +17,7 @@ portals (PLAN_V2 section 6). Code: `v2/data/scene/transport.py`, `profile.py`, `
   with one short link (≤12 m) to a separate bridge edge and one ground approach, retain
   the OSM node on the ground, use its negative ID for the upper landing and join them
   vertically. Carry the bridge level across the landing and keep its raw survey readings.
+  Append extra split segments after existing edges to preserve the IDs of unrelated ways.
   Draw the shaft with the layer 6 elevator mesh. Check both landings and the rise (P16).
 - **Attributes:** mode (road, path, steps, rail, tram, funicular, elevator), class, name, ref, width (OSM width,
   else lanes × 3.25 m for roads with a lanes tag, else a per-class default), lanes (OSM lanes or tracks, else a

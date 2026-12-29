@@ -191,7 +191,7 @@ def ways_to_edges(elements, grid: Grid, select, p):
             use[el["nodes"][k]] += 1
         use[el["nodes"][run[0]]] += 1
         use[el["nodes"][run[-1]]] += 1
-    edges, boundary = [], set()
+    edges, extra, boundary = [], [], set()
     for el, (mode, cls), run, cut0, cut1, e, n in pieces:
         nodes = el["nodes"]
         if cut0:
@@ -205,11 +205,17 @@ def ways_to_edges(elements, grid: Grid, select, p):
                 ks = run[start:j + 1]
                 en = np.column_stack((e[ks], n[ks]))
                 if np.hypot(*np.diff(en, axis=0).T).sum() > 0.05:
-                    edges.append({"el": el, "mode": mode, "cls": cls, "a": nodes[ks[0]], "b": nodes[ks[-1]],
-                                  "en": en, "k": len(edges)})
+                    # A split inside an existing way must not renumber later ways
+                    # (transport pixels and structure references carry their IDs).
+                    dest = extra if start and nodes[ks[0]] in lifts and use[nodes[ks[0]]] == 1 else edges
+                    dest.append({"el": el, "mode": mode, "cls": cls, "a": nodes[ks[0]], "b": nodes[ks[-1]],
+                                 "en": en, "k": len(dest)})
                     if nodes[ks[0]] in lifts or nodes[ks[-1]] in lifts:
-                        edges[-1]["lifts"] = lifts.intersection((nodes[ks[0]], nodes[ks[-1]]))
+                        dest[-1]["lifts"] = lifts.intersection((nodes[ks[0]], nodes[ks[-1]]))
                 start = j
+    for ed in extra:
+        ed["k"] = len(edges)
+        edges.append(ed)
     keep = [shapely.intersects(select, shapely.linestrings(ed["en"])) for ed in edges]
     sel = [ed for ed, k in zip(edges, keep) if k]
     dropped_ends = {x for ed, k in zip(edges, keep) if not k for x in (ed["a"], ed["b"])}
