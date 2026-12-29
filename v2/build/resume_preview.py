@@ -12,9 +12,9 @@ def recover(client, bucket, receipt, dest):
     """Reuse completed comparisons or resume verified archive batches after interruption."""
     args = []
     layers = receipt["layers"]
-    if not 1 <= len(layers) <= 3:
+    if not 1 <= len(layers) <= 5:
         raise ValueError("Unexpected preview count")
-    for layer, expected in zip(layers, ("geometry", "transport", "architecture")):
+    for layer, expected in zip(layers, ("geometry", "transport", "architecture", "structures", "merged")):
         key = layer["prefix"]
         if layer["name"] != expected or not re.fullmatch("private-v2/city/validation/[a-z0-9-]+/[a-z0-9-]+", key):
             raise ValueError("Unexpected preview source")

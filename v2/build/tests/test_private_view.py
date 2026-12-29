@@ -75,13 +75,13 @@ def test_geometry_preview_requires_complete_verified_channels(tmp_path):
         preview()
 
 
-@pytest.mark.parametrize("surface", ["transport", "buildings"])
+@pytest.mark.parametrize("surface", ["transport", "buildings", "structures"])
 def test_surface_preview_pairs_verified_zoom_files_and_hides_removed_tiles(tmp_path, surface):
     import hashlib
     import json
     from types import SimpleNamespace
-    from v2.build.private_view import ArchitecturePreview, TransportPreview
-    preview_type = ArchitecturePreview if surface == "buildings" else TransportPreview
+    from v2.build.private_view import ArchitecturePreview, StructurePreview, TransportPreview
+    preview_type = {"buildings": ArchitecturePreview, "structures": StructurePreview, "transport": TransportPreview}[surface]
 
     def digest(b):
         return hashlib.sha256(b).hexdigest()
@@ -141,3 +141,35 @@ def test_recover_preview_reuses_only_pinned_manifest(tmp_path):
     layer["manifest"] = "0"*64
     with pytest.raises(ValueError, match="local preview"):
         recover(s, "bucket", receipt, dest)
+
+
+def test_stale_merged_tiles_bypassed_until_both_seasons_supplied(tmp_path):
+    import hashlib
+    import json
+    from types import SimpleNamespace
+    from v2.build.private_view import MergedPreview
+
+    def digest(b):
+        return hashlib.sha256(b).hexdigest()
+
+    raw = json.dumps({"layers": {k: {"files":["c.webp"], "levels":0, "tiles":{"0":{"1_2":1}}}
+                                 for k in ("far", "far_bare")}}).encode()
+    base = SimpleNamespace(get=lambda n: raw)
+    fallback = json.loads(MergedPreview(base).get("index.json"))
+    assert fallback["layers"]["far"]["from_zoom"] == 1
+    (tmp_path/"index.json").write_bytes(raw)
+    hashes = {"index.json":digest(raw)}
+
+    def view():
+        manifest = json.dumps(dict(base=digest(raw), sha256=hashes)).encode()
+        (tmp_path/"overlay.json").write_bytes(manifest)
+        return MergedPreview(base, tmp_path, digest(manifest))
+
+    hashes["far/0/1_2.c.webp"] = digest(b"summer")
+    with pytest.raises(ValueError, match="seasonal"):
+        view()
+    path = "far_bare/0/1_2.c.webp"
+    hashes[path] = digest(b"winter")
+    (tmp_path/path).parent.mkdir(parents=True)
+    (tmp_path/path).write_bytes(b"winter")
+    assert view().get(path) == b"winter"

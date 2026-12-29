@@ -269,3 +269,13 @@ Pin the receipt separately. It records the candidate pod and index digest, then
 the ordered geometry, transport and optional architecture prefixes with archive
 and manifest digests. Download missing comparisons through the resumable archive
 reader. Refuse mismatched local manifests. Serve the full city from private ranges.
+
+When surface comparisons are active, bypass old merged colours. Supply a final
+merged directory and manifest digest to load new composites. Build both leafy
+and bare trees with the usual depth compositor from the individual layers at
+each affected zoom. Require matching seasonal positions and all three channels
+per season. Verify the base index, preserve coverage and check each file on read.
+
+Place the structures directory and digest after architecture and before the
+seasonal composites. The recovery order is geometry, transport, architecture,
+structures, merged. Each manifest pins the index produced by the previous one.

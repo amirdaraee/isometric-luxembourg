@@ -157,6 +157,63 @@ class ArchitecturePreview(TransportPreview):
     surface = "buildings"
 
 
+class StructurePreview(TransportPreview):
+    """Structures and matching buffers, following a verified architecture comparison."""
+
+    surface = "structures"
+
+
+class MergedPreview:
+    """Replace both seasonal composites for the same positions, or bypass stale composites."""
+
+    def __init__(self, base, folder=None, digest=None):
+        self.base = base
+        raw = base.get("index.json")
+        before = json.loads(raw)
+        self.hashes = {}
+        if folder is None:
+            for layer in ("far", "far_bare"):
+                before["layers"][layer]["from_zoom"] = before["layers"][layer]["levels"] + 1
+            self.index = json.dumps(before, separators=(",", ":")).encode()
+            return
+        self.folder = Path(folder)
+        manifest = (self.folder/"overlay.json").read_bytes()
+        if hashlib.sha256(manifest).hexdigest() != digest:
+            raise ValueError("Merged preview manifest mismatch")
+        spec = json.loads(manifest)
+        if spec["base"] != hashlib.sha256(raw).hexdigest():
+            raise ValueError("Wrong merged preview base")
+        self.hashes = spec["sha256"]
+        self.index = (self.folder/"index.json").read_bytes()
+        if hashlib.sha256(self.index).hexdigest() != self.hashes["index.json"]:
+            raise ValueError("Merged preview index mismatch")
+        after = json.loads(self.index)
+        expected = {"index.json"}
+        for layer in ("far", "far_bare"):
+            old = before["layers"][layer].pop("tiles")
+            new = after["layers"][layer].pop("tiles")
+            if old.keys() != new.keys() or any(old[z].keys() != new[z].keys() for z in old):
+                raise ValueError("Merged coverage changed")
+            for z, tiles in new.items():
+                for name, d in tiles.items():
+                    paths = {f"{season}/{z}/{name}.{ext}" for season in ("far", "far_bare")
+                             for ext in before["layers"][season]["files"]}
+                    if d != old[z][name] or any(p in self.hashes for p in paths):
+                        expected.update(paths)
+        if before != after or expected != self.hashes.keys():
+            raise ValueError("Incomplete seasonal preview")
+
+    def get(self, name):
+        if name == "index.json":
+            return self.index
+        if name not in self.hashes:
+            return self.base.get(name)
+        data = (self.folder/name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != self.hashes[name]:
+            raise ValueError("Corrupt merged tile")
+        return data
+
+
 def serve(archive, dist, port=5196):
     class Handler(BaseHTTPRequestHandler):
         def do_HEAD(self):
@@ -218,13 +275,17 @@ def main(pod, index_sha, port, *preview):
     if json.loads(a.get("index.json"))["area"] != "commune":
         raise ValueError("Unexpected release")
     if preview:
-        if len(preview) not in (2, 4, 6):
+        if len(preview) not in (2, 4, 6, 8, 10):
             raise ValueError("Provide directory and digest per preview")
         a = GeometryPreview(a, *preview[:2])
         if len(preview) >= 4:
             a = TransportPreview(a, *preview[2:4])
-        if len(preview) == 6:
-            a = ArchitecturePreview(a, *preview[4:])
+        if len(preview) >= 6:
+            a = ArchitecturePreview(a, *preview[4:6])
+        if len(preview) >= 8:
+            a = StructurePreview(a, *preview[6:8])
+        if len(preview) >= 4:
+            a = MergedPreview(a, *preview[8:])
     dist = REPO / "v2/web/dist"
     if not (dist / "index.html").exists():
         raise ValueError("Run npm run build in v2/web first")
