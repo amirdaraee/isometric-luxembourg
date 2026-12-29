@@ -297,3 +297,10 @@ For both wall rhythm and opening comparisons, join evidence to the façade by
 building, wall ID and length rounded to millimetres. Reject repeated keys on
 either side. Require height agreement within rounding tolerance plus one pixel
 for rectified images. A single photograph cannot support multiple segments.
+
+Use v2.build.landmark_grid on completed private OBJ surveys to measure frame
+spacing and the width of bright horizontal bands. Require at least 60 percent
+coverage, three repeat distances and 70 percent agreement. Exclude gaps from
+the spacing estimate. Record the wall base and photo number as well as the ID.
+The output describes a pattern on one wall. It cannot establish a material
+or authorize a building-wide change.

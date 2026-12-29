@@ -209,3 +209,10 @@ and reserved house numbers with the same rules as the full opening builder.
 Record the original indices before filtering. Keep surviving openings at their
 original numbers and fail on an unmatched opening. Before testing any design,
 compare the control against the saved city in RGB, depth, normal and ID channels.
+
+For the private framed tower trial use measured periods and offsets per wall
+segment. Match by building, source wall and length. Preserve entrances, podium,
+roofs and unmeasured surfaces. Exclude party walls, surveyed walls, worship and
+ambiguous keys. Wide recessed areas interrupt vertical bars only. Compare the
+unmodified crop to every saved tile first. Do not mix a daytime trial into the
+viewer without the corresponding night, depth and seasonal passes.
