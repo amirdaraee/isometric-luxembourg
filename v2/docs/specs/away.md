@@ -228,3 +228,10 @@ It binds the source index and each replacement file. Preserve every layer and zo
 coverage, allow only buffer minima to change in the index, and require all four
 buffer channels per replaced tile. Verify the bytes on each read. A preview is
 diagnostic only. Dependent layers and city gates still need a new build.
+
+For a private transport trial, run `python -m v2.build.transport_delta OLD_GRAPH NEW_GRAPH`.
+Compare every edge by row including added and removed rows because pixels encode the
+row number. Include both old and new projected footprints over the profile and
+terrain height ranges, with room for shafts, decks, markings and approach sampling.
+This list estimates affected transport tiles only. It cannot certify unchanged
+dependencies, structures, lighting or a release. Keep all normal build gates.
