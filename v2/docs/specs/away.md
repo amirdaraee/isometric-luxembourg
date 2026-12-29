@@ -252,3 +252,8 @@ reads. Serve unchanged tiles from the verified base. The lighting, structures,
 events and moving vehicles still belong to the original candidate.
 After reporting the bridge and crossing checks, the transport pilot runs L4.1
 and L4.3 on the same combined city and records them separately as coverage.
+
+Use `python -m v2.build.span_audit BUILDINGS_JSON GRAPH_JSON` to stream surveyed
+walls against solved pedestrian bridges. Flag long walls reaching below raised,
+nearly level paths that run alongside them. These are review candidates only.
+Require an independent view of the opening before testing a paired span.

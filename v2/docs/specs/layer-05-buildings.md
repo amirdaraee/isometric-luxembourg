@@ -192,3 +192,13 @@ It remains private pending source and visual review.
 
 The study fits a continuous ring canopy to the post tops and the skylight to the
 measured long axis. It is an approximation for comparison with the private model.
+
+### Private covered walkway trial
+
+Use the span audit and the owner's mesh to distinguish a raised walkway from a
+solid block. Test only matching sides of the same building over the same path,
+with aligned endpoints, a consistent floor level and a width of 2 to 6 m.
+Retain the surveyed roof, both ends and all unrelated triangles. Replace the
+two full-height walls and their generic openings with a raised floor, rails
+and truss members. Spacing and member dimensions are estimates. Check the
+clear space under the new geometry. This trial does not change the release.
