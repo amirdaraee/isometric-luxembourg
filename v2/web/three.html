@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" data-base="/world/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Isometric Luxembourg v2 (three.js)</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #efe8dc; font: 13px system-ui, sans-serif; color: #2e2824; }
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    #map:active { cursor: grabbing; }
+    #labels { position: absolute; inset: 0; pointer-events: none; }
+    #info { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+      width: min(340px, calc(100vw - 24px)); max-height: calc(100% - 90px); overflow: auto; background: #fffaf2; color: #2b2622;
+      border-radius: 12px; box-shadow: 0 6px 24px rgba(40, 30, 20, 0.28); font: 13px/1.45 system-ui, sans-serif; z-index: 5; }
+    #info figure { margin: 0; position: relative; background: #e8dccb; }
+    #info img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px 12px 0 0; }
+    #info figcaption { font-size: 11px; color: #6b6158; padding: 4px 12px 0; }
+    #info figcaption a { color: inherit; }
+    #info .prev, #info .next { position: absolute; top: 38%; width: 30px; height: 30px; border: 0; border-radius: 50%;
+      background: rgba(255, 250, 242, 0.85); font: 20px/1 system-ui; cursor: pointer; }
+    #info .prev { left: 8px; } #info .next { right: 8px; }
+    #info .x { position: absolute; top: 8px; right: 8px; z-index: 1; width: 28px; height: 28px; border: 0; border-radius: 50%;
+      background: rgba(255, 250, 242, 0.9); font: 18px/1 system-ui; cursor: pointer; }
+    #info h2 { font-size: 17px; margin: 10px 12px 2px; line-height: 1.25; }
+    #info p, #info ul { margin: 6px 12px; }
+    #info .sub { color: #7a6f64; margin-top: 0; }
+    #info .cut { color: #a5622a; font-weight: 600; }
+    #info .facts { padding-left: 18px; color: #4a423b; }
+    #info .visit { color: #4a423b; font-style: italic; }
+    #info .links { display: flex; gap: 14px; margin-bottom: 12px; }
+    #info .links a { color: #a5622a; font-weight: 600; }
+    @media (max-width: 520px) { #info { top: auto; bottom: 0; right: 0; width: 100%; max-height: 55%; border-radius: 12px 12px 0 0; } }
+    #birds { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .lab { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; text-shadow: 0 0 3px #efe8dc, 0 0 3px #efe8dc, 0 0 2px #efe8dc; }
+    /* once the day has given way to the blue hour, names are light on the dark (main.ts updateSun) */
+    #labels.dark .lab { color: #fdf0d2; text-shadow: 0 0 3px #14142a, 0 0 3px #14142a, 0 0 2px #14142a; }
+    .lab.p1, .lab.p2 { font-weight: 600; font-size: 13px; }
+    .lab.p3 { font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: #5a4c40; }
+    .lab.p4 { font-size: 12px; color: #3b332c; }
+    .lab.p5 { font-size: 11px; font-style: italic; color: #4c443c; }
+    .pin { display: block; width: 9px; height: 9px; margin: 0 auto 2px; border-radius: 50%; background: #b8442f; border: 2px solid #fff6e8; }
+    #tip { position: absolute; display: none; padding: 3px 7px; background: #fff8ee; border: 1px solid #c8b9a4; border-radius: 4px; pointer-events: none; }
+    #panel { position: absolute; top: 10px; left: 10px; padding: 10px 12px; background: rgba(255, 249, 240, 0.93); border: 1px solid #d4c6b2;
+      border-radius: 8px; max-width: 250px; }
+    #panel h1 { font-size: 13px; margin: 0 0 6px; }
+    #panel .row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+    #toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 8px; margin-top: 6px; }
+    #toggles label { white-space: nowrap; }
+    #xray, #cutaway { font: inherit; padding: 2px 9px; border: 1px solid #b9a88f; border-radius: 5px; background: #fff8ee; color: inherit; cursor: pointer; }
+    #xray[aria-pressed="true"], #cutaway[aria-pressed="true"] { background: #e89a48; border-color: #a5622a; }
+    #xrayRow span { color: #6b5f52; }
+    #notes { position: absolute; inset: 0; pointer-events: none; }
+    .note { position: absolute; transform: translate(-50%, -50%); min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 4px;
+      border-radius: 10px; background: #b8442f; border: 2px solid #fff6e8; color: #fff6e8; font-weight: 600; font-size: 11px;
+      line-height: 16px; text-align: center; }
+    #noteBox { position: absolute; width: 280px; padding: 6px 8px; background: #fff8ee; border: 1px solid #a5622a; border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(46, 40, 36, 0.3); }
+    #noteBox input { width: 100%; box-sizing: border-box; font: inherit; padding: 3px 5px; }
+    #noteBox small, #review small { color: #6b5f52; }
+    #review { margin-top: 8px; padding-top: 6px; border-top: 1px solid #d4c6b2; }
+    #review button { font: inherit; border: 1px solid #b9a88f; border-radius: 5px; background: #fff8ee; color: inherit; cursor: pointer; }
+    #review button:disabled { opacity: 0.5; cursor: default; }
+    #noteList { margin: 4px 0; padding-left: 20px; max-height: 30vh; overflow: auto; }
+    #noteList li { margin: 2px 0; }
+    #noteList .go { border: 0; background: none; padding: 0; text-align: left; text-decoration: underline; }
+    #noteList .del { margin-left: 4px; padding: 0 5px; }
+    #noteOut { width: 100%; box-sizing: border-box; height: 90px; font: 11px ui-monospace, monospace; }
+    /* turning the map (heading.ts): the compass and its buttons; the frame before a turn spins out over the new one */
+    #turn { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px));
+      display: flex; align-items: center; gap: 4px; padding: 4px; background: rgba(255, 249, 240, 0.93); border: 1px solid #d4c6b2;
+      border-radius: 22px; box-shadow: 0 1px 4px rgba(46, 40, 36, 0.18); user-select: none; }
+    #turn button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: inherit; font: 19px/1 system-ui, sans-serif;
+      cursor: pointer; }
+    #turn button:hover { background: #f1e3cf; }
+    #turn button:focus-visible { outline: 2px solid #a5622a; outline-offset: 1px; }
+    #turn button:disabled { opacity: 0.35; cursor: default; background: transparent; }
+    #compass { position: relative; width: 34px; height: 34px; border-radius: 50%; background: #fff8ee; border: 1px solid #d4c6b2; box-sizing: border-box; }
+    #needle { position: absolute; inset: 0; transition: transform 0.55s cubic-bezier(0.45, 0, 0.2, 1); }
+    #needle::before { content: ""; position: absolute; left: 50%; top: 4px; margin-left: -4px; border: 4px solid transparent;
+      border-bottom: 11px solid #b8442f; border-top: 0; }
+    #needle::after { content: "N"; position: absolute; left: 0; right: 0; top: 15px; text-align: center; font: 600 9px/1 system-ui, sans-serif; color: #5a4c40; }
+    #compass { cursor: pointer; }
+    #tilt { width: 84px; margin: 0 8px 0 4px; accent-color: #a5622a; }
+    #turnSnap { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { #needle { transition: none; } }
+    [hidden] { display: none !important; }
+    .err { position: absolute; bottom: 0; left: 0; right: 0; max-height: 40%; overflow: auto; background: #fee; color: #900; margin: 0; padding: 8px; }
+    @media (max-width: 520px) { #panel { max-width: 180px; font-size: 12px; } }
+  </style>
+</head>
+<body>
+  <canvas id="map"></canvas>
+  <canvas id="turnSnap" hidden></canvas>
+  <canvas id="birds"></canvas>
+  <div id="labels"></div>
+  <div id="turn" hidden>
+    <button id="turnL" type="button" title="Turn the map anticlockwise (Q)" aria-label="Turn the map anticlockwise">&#8634;</button>
+    <div id="compass" role="img" aria-label="North: click for the first view" title="Back to the first view"><div id="needle"></div></div>
+    <button id="turnR" type="button" title="Turn the map clockwise (E)" aria-label="Turn the map clockwise">&#8635;</button>
+    <input id="tilt" type="range" min="15" max="89" step="1" value="30" aria-label="Tilt (R and F)">
+  </div>
+  <div id="tip"></div>
+  <aside id="info" hidden aria-live="polite"></aside>
+  <div id="notes"></div>
+  <form id="noteBox" hidden><input id="noteText" type="text" maxlength="300" placeholder="What is wrong here?" aria-label="Note for this place">
+    <small>Enter saves, Esc cancels</small></form>
+  <div id="panel">
+    <h1>Isometric Luxembourg v2 &middot; test area</h1>
+    <div class="row">Time <input id="hour" type="range" min="0" max="23.99" step="0.05"> <span id="hourOut"></span></div>
+    <div class="row">Season <select id="season"><option value="auto">from date</option><option>spring</option><option>summer</option>
+      <option>autumn</option><option>winter</option></select> <label><input id="snow" type="checkbox"> snow</label></div>
+    <div class="row">Weather <select id="weather"><option value="live">live</option></select> <small id="weatherOut"></small></div>
+    <div class="row">Sound <button id="sound" type="button" aria-pressed="false">off</button> <input id="volume" type="range" min="0" max="1" step="0.05" value="0.5" aria-label="Volume" style="width:80px"></div>
+    <div class="row" id="weatherCredit"><small>Live weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</small></div>
+    <div class="row" id="eventRow" hidden>Event <select id="event"><option value="">by the date</option></select> <small id="eventOut"></small></div>
+    <div class="row" id="xrayRow"><button id="xray" type="button" aria-pressed="false">Tunnel view</button> <span>or hold X</span></div>
+    <div class="row" id="cutawayRow"><button id="cutaway" type="button" aria-pressed="false">Cutaways</button></div>
+    <div id="toggles"></div>
+    <div class="row" id="reviewRow"><a id="reviewLink" href="?review">Write review notes</a></div>
+    <div id="review" hidden>
+      <strong>Notes</strong> <small>right-click a place (or Alt-click)</small>
+      <ol id="noteList"></ol>
+      <div class="row"><button id="noteCopy" type="button">Copy notes</button> <button id="noteClear" type="button">Clear all</button>
+        <small id="noteSaid" role="status"></small></div>
+      <textarea id="noteOut" readonly hidden aria-label="The notes as text"></textarea>
+    </div>
+  </div>
+  <script type="module" src="/src/three/main.ts"></script>
+</body>
+</html>

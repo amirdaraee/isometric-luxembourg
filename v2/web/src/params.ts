@@ -24,6 +24,8 @@
 //                          ?off=events for none
 //   ?heading=1             the camera turned (heading.ts): 1 to 3 quarter turns counter-clockwise from the south-east
 //                          (the map turned clockwise on the screen); the ↺ ↻ buttons and Q and E turn it
+//                          In the three.js viewer (three.html) any number of quarter turns: ?heading=0.5
+//   ?tilt=60               the three.js viewer only: the camera's height above the horizon, 15 to 89 degrees (30)
 //
 // The address follows the view: once the view rests, x, y and z (and hour, when it was set, and the heading, when it
 // is not 0) are written back to it. x and y are the heading's own map pixels.
@@ -32,6 +34,7 @@ export type Season = "spring" | "summer" | "autumn" | "winter";
 export const LAYERS = ["ground", "relief", "water", "transport", "buildings", "structures", "trees"] as const;
 export type LayerName = (typeof LAYERS)[number];
 
+const WORLD = typeof document !== "undefined" && document.documentElement.dataset.base !== undefined;     // three.html
 const q = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
 
 function num(name: string): number | null {
@@ -64,7 +67,8 @@ export const params = {
   ui: !q.has("noui"),
   review: q.has("review"),
   event: q.get("event") || null,
-  heading: [1, 2, 3].includes(num("heading") ?? 0) ? (num("heading") as number) : 0,
+  heading: WORLD ? (((num("heading") ?? 0) % 4) + 4) % 4 : [1, 2, 3].includes(num("heading") ?? 0) ? (num("heading") as number) : 0,
+  tilt: WORLD ? Math.max(15, Math.min(89, num("tilt") ?? 30)) : 30,
 };
 
 /** "Now", unless ?date= is given: then that day at ?hour= (else noon), Luxembourg time. */

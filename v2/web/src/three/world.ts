@@ -1,0 +1,760 @@
+// The map as geometry, drawn by three.js (v2/docs/specs/three-viewer.md). It takes the place of today's tiles in the
+// compositor's G-pass and of nothing after it: shadows, light, night, weather, style and the tunnel view are the
+// compositor's own passes, on buffers of the same meaning. three.js holds the scene, the camera, the textures and the
+// G-pass's target; the two share one WebGL context, and each finds it as it expects it (hand, take).
+import * as THREE from "three";
+import type { ReleaseIndex } from "../data.ts";
+import { fetchBin, fetchBytes, fetchImage, inflate } from "../data.ts";
+import type { CutLandmark } from "../cutaways.ts";
+import { Compositor, type Cut, LAYER_ID, type LightState, type Prog, type View } from "../gl/compositor.ts";
+import { CAM_GLSL, FULL_VS, SHADOW_FS } from "../gl/shaders.ts";
+import { getTilt, headingCS, setTilt, tiltSC, unproject } from "../heading.ts";
+import { retryWaitMs } from "../loadq.ts";
+import type { TunnelsData } from "../tunnels.ts";
+import { axes, boxOnMap, clampTilt, depthRange, type V3 } from "./camera.ts";
+import { BLOCK_FS, BLOCK_VS, GROUND_FS, GROUND_VS, INK_FS, PICK_FS, TUFT_FS, TUFT_VS } from "./shaders.ts";
+
+/** A block of things that stand (v2/three/export.py write_pieces). */
+interface BlockInfo { f: string; o: [number, number]; lo: V3; hi: V3; n: number; runs: [number, number][]; sheets: [number, number][]; t: number }
+interface PlanInfo { tile_px: number; side_m: number; u0: number; levels: number; tiles: Record<string, Record<string, number>>; k_step: number }
+export interface WorldInfo {
+  scene: string; release: string; tones: number[][]; holes: { at: [number, number]; size: number[]; list: number[][] }; block_m: number; plan: PlanInfo; z: [number, number]; ink: number;
+  height: { file: string; e0: number; n0: number; step: number; width: number; height: number; lo: number; hi: number; unit: number };
+  blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] };
+}
+export type WorldIndex = ReleaseIndex & { world: WorldInfo };
+type CutBlocks = CutLandmark & { blocks: BlockInfo[] };
+
+const VERTEX_BYTES = 44, TUFT_BYTES = 32;
+const TUFTS_ALL = 0.55;          // under this scale (screen px a map px) a share of the leaf tufts is drawn, each larger
+const GRID = 64;                 // cells along a ground tile's mesh: half a metre at the finest zoom, as the terrain
+const STEEP = 0.8, STEEP_BOX = 16;             // over this gradient a tile's mesh is finer (or a cliff has saw teeth); looked up by boxes of cells
+/** A block's sheets, by size: a quarter of it, half, the whole; each from its scale on (screen px a map px). */
+const SIZES = [{ name: "q", k: 0.25, from: 0 }, { name: "h", k: 0.5, from: 0.45 }, { name: "", k: 1, from: 1.1 }] as const;
+const MB = { ground: 256, blocks: 512 };       // the textures kept beyond those in view
+const REST_MS = 120;             // the view has not changed for this long: what the pointer asks is read back
+const STAND_IN = 3;
+const ABOVE_M = 260, BELOW_M = 60;             // what the depths leave room for over and under the map (fireworks, a tunnel)
+
+interface Tile { tex: Record<string, THREE.Texture>; ready: boolean; used: number; bytes: number }
+interface Block { info: BlockInfo; group: THREE.Group; ready: boolean; mats: THREE.RawShaderMaterial[]; sheets: { t: (THREE.Texture | undefined)[]; asked: number }[]; want: number;
+  used: number; bytes: number }
+/** What the last reading back saw: numbers and depths at half the frame's size, and the view they are of. */
+interface Seen { id: Uint8Array; depth: Uint8Array; w: number; h: number; view: View; W: number; H: number; heading: number; tilt: number; range: [number, number] }
+
+const FREE = ["const float S30 = 0.5;\nconst float C30 = 0.8660254037844386;", "uniform vec2 uTilt;\n#define S30 uTilt.x\n#define C30 uTilt.y"];
+// a cast shadow is a place's, not the camera's: while the map turns, each place is looked up where it was in the frame before
+const TURNED = [
+  ["uniform float uTol; ", "uniform vec4 uPrevCam;        // the frame before: its heading's cos and sin, its tilt's sin and cos\nuniform vec2 uPrevRange;\nuniform float uTol; "],
+  ["    if (q.x >= 0 && q.y >= 0 &&", `    float then = d01;
+    if (uKeep == 3) {
+      vec3 w = worldAt(gl_FragCoord.xy, d01);
+      vec2 e = vec2(uPrevCam.x * w.x + uPrevCam.y * w.y, -uPrevCam.y * w.x + uPrevCam.x * w.y);
+      float f = (e.y - e.x) * R2;
+      vec2 m = vec2((e.x + e.y) * R2 - uFrame.x, uFrame.y - f * uPrevCam.z - w.z * uPrevCam.w) / uMpp;
+      vec2 s = (m - uPrevView.xy) * uPrevView.z + uSize * 0.5;
+      q = ivec2(floor(vec2(s.x, uSize.y - s.y)));
+      then = ((f * uPrevCam.w - w.z * uPrevCam.z) * 100.0 - uPrevRange.x) / (uPrevRange.y - uPrevRange.x);
+    }
+    if (q.x >= 0 && q.y >= 0 &&`],
+  ["wasD == d01 && all(lessThan(abs(was.gb - no), vec2(0.002))) : abs(wasD - d01) <= uTol;",
+    "abs(wasD - d01) <= uTol && all(lessThan(abs(was.gb - no), vec2(0.006))) : abs(wasD - then) <= uTol && (uKeep == 2 || all(lessThan(abs(was.gb - no), vec2(0.1))));"],
+  ["oDepth.r = wasD;", "if (uKeep != 3) oDepth.r = wasD;"],
+];
+if (!CAM_GLSL.includes(FREE[0])) throw new Error("the camera's GLSL has changed: three/world.ts FREE");
+
+export class WorldCompositor extends Compositor {
+  three: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera = new THREE.OrthographicCamera();
+  world: WorldInfo;
+  /** Drawn for these; every number that depends on them is asked of heading.ts. */
+  private rt!: THREE.WebGLRenderTarget;
+  private kept!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
+  private inkProg: Prog; private pickProg: Prog;
+  private shared: Record<string, THREE.IUniform>;
+  private terrain: { z: THREE.DataTexture; slope: THREE.DataTexture; data: Float32Array; steep: Uint8Array } | null = null;
+  private grids: Map<number, THREE.BufferGeometry>;
+  private planTiles = new Map<string, Tile>();
+  private patches = new Map<string, { mesh: THREE.Mesh; lo: V3; hi: V3; mat: THREE.RawShaderMaterial; used: number }>();
+  private blocks = new Map<string, Block>();
+  private failed = new Map<string, number>();
+  private quadGeo: THREE.InstancedBufferGeometry;
+  private version = 0;             // counts what has arrived: the map is drawn again then
+  private drawn = "";
+  private moved = 0;
+  private pick: { fb: WebGLFramebuffer; tex: WebGLTexture[]; w: number; h: number; buf: WebGLBuffer } | null = null;
+  private reading: { sync: WebGLSync; seen: Seen; key: string } | null = null;
+  private seen: Seen | null = null;
+  private seenFor = "";
+  private tubes: { data: TunnelsData; heading: number; tilt: number } | null = null;
+  private box: [V3, V3];
+  onSeen: () => void = () => {};
+  override stats = { tilesDrawn: 0, tilesMissing: 0, tunnelVehicles: 0, shadowKeep: 0, tilesMB: 0, uploadMax: 0 };
+  worldStats = { triangles: 0, calls: 0, blocks: 0, groundMB: 0, blocksMB: 0, mapDraws: 0 };
+
+  constructor(canvas: HTMLCanvasElement, idx: ReleaseIndex) {
+    super(canvas, idx);
+    this.world = (idx as WorldIndex).world;
+    this.gl.getExtension("EXT_color_buffer_float");
+    this.three = new THREE.WebGLRenderer({ canvas, context: this.gl });
+    this.three.setClearColor(0x000000, 0);
+    this.three.info.autoReset = false;
+    this.three.sortObjects = false;
+    this.inkProg = this.make(FULL_VS, INK_FS);
+    this.pickProg = this.make(FULL_VS, PICK_FS);
+    this.camera.matrixAutoUpdate = false;
+    this.scene.matrixWorldAutoUpdate = true;
+    const pal = idx.palette, rgb = (g: string, n: string) => new THREE.Vector3(...pal[g][n].rgb.map((v) => v / 255) as V3);
+    const tones = this.world.tones.map((c) => new THREE.Vector3(...c.map((v) => v / 255) as V3));
+    const holes = this.world.holes.list, room = (n: number, k: number, f: (h: number[]) => number[]) => { const a = new Float32Array(n * k); a.set(holes.flatMap(f)); return a; };
+    this.shared = { uHoles: { value: holes.length }, uHole: { value: room(32, 4, (h) => h.slice(0, 4)) }, uHoleZ: { value: room(32, 1, (h) => [h[4]]) },
+      uHoleAt: { value: new THREE.Vector2(...this.world.holes.at) }, uHoleSize: { value: this.world.holes.size }, uOff: { value: 0 }, uFwd: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
+      uPx: { value: 1 }, uGrow: { value: 1 }, uZPerM: { value: 1 }, uTones: { value: tones }, uPaper: { value: rgb("ink", "paper") }, uInk: { value: rgb("ink", "line_soft") }, uZ: { value: null }, uSlope: { value: null },
+      uCells: { value: new THREE.Vector2(this.world.height.width, this.world.height.height) }, uCutN: { value: 0 }, uCutIdx: { value: new Float32Array(16).fill(-1) } };
+    this.grids = new Map([GRID, GRID * 2, GRID * 4].map((n) => {
+      const g = new THREE.BufferGeometry(), at: number[] = [], ix: number[] = [];
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) at.push(i / n, j / n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; ix.push(a, a + 1, a + n + 2, a, a + n + 2, a + n + 1); }
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(at), 2));
+      g.setIndex(ix);
+      g.boundingSphere = new THREE.Sphere();              // (what is in view is told here: three.js's own is never asked for)
+      return [n, g];
+    }));
+    this.quadGeo = new THREE.InstancedBufferGeometry();
+    this.quadGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2));
+    this.quadGeo.setIndex([0, 1, 2, 0, 2, 3]);
+    const o = idx.camera.origin_en, P = idx.polygon_en, W = this.world;
+    const e = P.map((p) => p[0] - o[0]), n = P.map((p) => p[1] - o[1]);
+    this.box = [[Math.min(...e) - 60, Math.min(...n) - 60, W.z[0] - BELOW_M], [Math.max(...e) + 60, Math.max(...n) + 60, W.z[1] + ABOVE_M]];
+    this.aim(idx.camera.heading ?? 0, getTilt());
+    this.hand();
+    void this.loadTerrain();
+  }
+
+  /** three.js's own idea of the context's state is forgotten, and what the raw passes count on is put back. */
+  private hand() {
+    const gl = this.gl;
+    this.three.resetState();
+    gl.bindVertexArray(null);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true);
+  }
+  private raw(t: THREE.Texture): WebGLTexture { return (this.three.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture; }
+
+  // -------------------------------------------------------------------------------------------- the camera
+  /** Turn (quarter turns, any number) and tilt (degrees above the horizon) the camera. */
+  aim(heading: number, tilt: number) {
+    setTilt(clampTilt(tilt));
+    this.idx.camera.heading = heading;
+    const [a, b] = depthRange(this.box[0], this.box[1], heading);
+    this.idx.depth_cm = [a * 100, b * 100];
+    if (this.tun) this.tun.range = this.idx.depth_cm;
+  }
+  /** The area on the map now (idx.extent_px is the first camera's). */
+  extent(): [number, number, number, number] {
+    const [lo, hi] = this.box, c = this.idx.camera, z: [number, number] = [this.world.z[0], this.world.z[1]];
+    return boxOnMap([lo[0] + 60, lo[1] + 60, z[0]], [hi[0] - 60, hi[1] - 60, z[1]], this.heading, c.frame, c.mpp);
+  }
+
+  protected override source(text: string): string {
+    let t = text.replace(FREE[0], FREE[1]);
+    if (text === SHADOW_FS) for (const [was, is] of TURNED) {
+      if (!t.includes(was)) throw new Error("the shadows' GLSL has changed: three/world.ts TURNED");
+      t = t.replace(was, is);
+    }
+    return t;
+  }
+  private kept4 = { head: [1, 0] as [number, number], tilt: [0.5, 1] as [number, number], range: [0, 1] as [number, number], of: "" };
+  private camKey() { return `${this.heading}|${getTilt()}`; }
+  protected override turned(): boolean { return this.kept4.of !== this.camKey(); }
+  protected override setTurned(p: Prog) {
+    const k = this.kept4;
+    p.f("uPrevCam", ...k.head, ...k.tilt); p.f("uPrevRange", ...k.range);
+    Object.assign(k, { head: headingCS(this.heading), tilt: tiltSC(), range: [...this.idx.depth_cm], of: this.camKey() });
+  }
+  protected override sameDepth(): number { return 2 / (this.idx.depth_cm[1] - this.idx.depth_cm[0]); }      // 2 cm: the same place rasterised again
+  protected override setCam(p: Prog) { super.setCam(p); p.f("uTilt", ...tiltSC()); }
+  protected override hasBare(): boolean { return (this.idx as WorldIndex).world.trees.bare.length > 0; }
+  /** On ground seen flat, or a wall seen from above, a pixel holds more depth than at 30 degrees. */
+  protected override pixelStep(view: View): number {
+    const [S, C] = tiltSC();
+    return super.pixelStep(view) * Math.max(1, C / S / Math.sqrt(3));
+  }
+
+  private setCamera(view: View) {
+    const c = this.idx.camera, h = this.heading, [d0, d1] = this.idx.depth_cm.map((v) => v / 100);
+    const { right, up, fwd } = axes(h), mid = (d0 + d1) / 2;
+    const T = unproject(view.cx, view.cy, mid, h, c.frame, c.mpp), k = c.mpp / view.scale / 2, cam = this.camera;
+    cam.matrixWorld.set(right[0], up[0], -fwd[0], T[0], right[1], up[1], -fwd[1], T[1], right[2], up[2], -fwd[2], T[2], 0, 0, 0, 1);
+    cam.matrix.copy(cam.matrixWorld);
+    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    cam.matrixWorldAutoUpdate = false;
+    cam.left = -this.W * k; cam.right = this.W * k; cam.top = this.H * k; cam.bottom = -this.H * k;
+    cam.near = d0 - mid; cam.far = d1 - mid;
+    cam.updateProjectionMatrix();
+    const U = this.shared;
+    (U.uFwd.value as THREE.Vector3).set(...fwd); (U.uRight.value as THREE.Vector3).set(...right); (U.uUp.value as THREE.Vector3).set(...up);
+    U.uPx.value = c.mpp / view.scale; U.uZPerM.value = 1 / (d1 - d0);
+  }
+
+  private inView(view: View, lo: ArrayLike<number>, hi: ArrayLike<number>): boolean {
+    const c = this.idx.camera, b = boxOnMap(lo, hi, this.heading, c.frame, c.mpp), w = this.W / 2 / view.scale, h = this.H / 2 / view.scale;
+    return b[0] < view.cx + w && b[2] > view.cx - w && b[1] < view.cy + h && b[3] > view.cy - h;
+  }
+
+  // -------------------------------------------------------------------------------------------- the ground
+  private async loadTerrain() {
+    const H = this.world.height;
+    this.pending++;
+    try {
+      const b = await fetchBin(H.file, H.height, 2);
+      if (!b) throw new Error("no terrain");
+      const n = H.width * H.height, z = new Float32Array(n), s = new Uint16Array(n * 2), half = THREE.DataUtils.toHalfFloat;
+      for (let i = 0; i < n; i++) z[i] = H.lo + (b[2 * i] + 256 * b[2 * i + 1]) * H.unit;
+      for (let j = 0, i = 0; j < H.height; j++) for (let k = 0; k < H.width; k++, i++) {
+        const l = Math.max(k - 1, 0), r = Math.min(k + 1, H.width - 1), d = Math.max(j - 1, 0), u = Math.min(j + 1, H.height - 1);
+        s[2 * i] = half((z[j * H.width + r] - z[j * H.width + l]) / ((r - l) * H.step));
+        s[2 * i + 1] = half((z[u * H.width + k] - z[d * H.width + k]) / ((u - d) * H.step));
+      }
+      const bw = Math.ceil(H.width / STEEP_BOX), steep = new Uint8Array(bw * Math.ceil(H.height / STEEP_BOX));
+      for (let i = 0; i < H.height - 1; i++) for (let k = 0; k < H.width - 1; k++) {
+        const v = z[i * H.width + k], dx = z[i * H.width + k + 1] - v, dy = z[(i + 1) * H.width + k] - v;
+        if (dx * dx + dy * dy > (STEEP * H.step) ** 2) steep[Math.floor(i / STEEP_BOX) * bw + Math.floor(k / STEEP_BOX)] = 1;
+      }
+      const tz = new THREE.DataTexture(z, H.width, H.height, THREE.RedFormat, THREE.FloatType);
+      const ts = new THREE.DataTexture(s, H.width, H.height, THREE.RGFormat, THREE.HalfFloatType);
+      ts.minFilter = ts.magFilter = THREE.LinearFilter;
+      tz.needsUpdate = ts.needsUpdate = true;
+      this.terrain = { z: tz, slope: ts, data: z, steep };
+      this.shared.uZ.value = tz; this.shared.uSlope.value = ts;
+      this.version++;
+    } finally { this.pending--; this.onTile(); }
+  }
+
+  /** The terrain's lowest and highest over a square of the plan (its own box, for what is in view). */
+  private heights(x: number, y: number, side: number): [number, number] {
+    const H = this.world.height, z = this.terrain?.data;
+    if (!z) return this.world.z;
+    const o = this.idx.camera.origin_en, u = this.world.plan.u0 + (x + 0.5) * side, f = (y + 0.5) * side, r = side * Math.SQRT1_2;
+    const e = (u - f) * Math.SQRT1_2 + o[0], n = (u + f) * Math.SQRT1_2 + o[1];
+    const c = (v: number, m: number) => Math.max(0, Math.min(m - 1, Math.floor(v)));
+    const j0 = c((e - r - H.e0) / H.step, H.width), j1 = c((e + r - H.e0) / H.step + 1, H.width);
+    const i0 = c((n - r - H.n0) / H.step, H.height), i1 = c((n + r - H.n0) / H.step + 1, H.height), s = Math.max(1, Math.floor((j1 - j0) / 64));
+    let lo = Infinity, hi = -Infinity;
+    for (let i = i0; i <= i1; i += s) for (let j = j0; j <= j1; j += s) { const v = z[i * H.width + j]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    return [lo - (s > 1 ? 4 : 0), hi + (s > 1 ? 4 : 0)];
+  }
+
+  /** The mesh of a tile around e, n (m from the origin): finer where there is steep ground. */
+  private meshFor(z: number, e: number, n: number, side: number): THREE.BufferGeometry {
+    const H = this.world.height, st = this.terrain?.steep, o = this.idx.camera.origin_en, bw = Math.ceil(H.width / STEEP_BOX), bh = Math.ceil(H.height / STEEP_BOX);
+    const r = side / 2, B = STEEP_BOX * H.step, i0 = Math.floor((n + o[1] - H.n0) / B), j0 = Math.floor((e + o[0] - H.e0) / B), m = Math.ceil(side * Math.SQRT1_2 / B) + 1;
+    if (st) for (let i = Math.max(0, i0 - m); i <= Math.min(bh - 1, i0 + m); i++) for (let j = Math.max(0, j0 - m); j <= Math.min(bw - 1, j0 + m); j++) {
+      if (!st[i * bw + j]) continue;
+      const de = (j + 0.5) * B + H.e0 - o[0] - e, dn = (i + 0.5) * B + H.n0 - o[1] - n;       // (the tile lies aslant on the terrain's cells)
+      if (Math.max(Math.abs(de + dn), Math.abs(dn - de)) * Math.SQRT1_2 < r + B * Math.SQRT1_2) return this.grids.get(GRID * (z ? 4 : 2))!;
+    }
+    return this.grids.get(GRID)!;
+  }
+
+  /** The ground's height at the middle of the view (m): what is there, where no reading back says it. */
+  midHeight(view: View): number {
+    const H = this.world.height, z = this.terrain?.data, c = this.idx.camera, [S, C] = tiltSC();
+    let at = (H.lo + H.hi) / 2;
+    if (z) for (let k = 0; k < 6; k++) {
+      const P = unproject(view.cx, view.cy, ((c.frame.sy1 - view.cy * c.mpp) * C - at) / S, this.heading, c.frame, c.mpp);
+      const j = Math.floor((P[0] + c.origin_en[0] - H.e0) / H.step), i = Math.floor((P[1] + c.origin_en[1] - H.n0) / H.step);
+      if (i < 0 || j < 0 || i >= H.height || j >= H.width) break;
+      at = z[i * H.width + j];
+    }
+    return at;
+  }
+
+  override level(view: View): number {
+    const z = Math.floor(Math.log2((this.idx.detail ?? 1) / Math.max(view.scale, 1e-6)) + 0.25);
+    return Math.max(0, Math.min((this.idx as WorldIndex).world.plan.levels, z));
+  }
+
+  private patch(z: number, name: string) {
+    const key = `${z}/${name}`;
+    let p = this.patches.get(key);
+    if (!p) {
+      const [x, y] = name.split("_").map(Number), P = this.world.plan, H = this.world.height, side = P.side_m * 2 ** z, o = this.idx.camera.origin_en;
+      const u = P.u0 + (x + 0.5) * side, f = (y + 0.5) * side, e = (u - f) * Math.SQRT1_2, n = (u + f) * Math.SQRT1_2, r = side * Math.SQRT1_2;
+      const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: GROUND_VS, fragmentShader: GROUND_FS, side: THREE.DoubleSide,
+        uniforms: { ...this.shared, uGrid: { value: new THREE.Vector3((e + o[0] - H.e0) / H.step, (n + o[1] - H.n0) / H.step, 1 / H.step) }, uSide: { value: side },
+          uAbs: { value: new THREE.Vector2(e + o[0], n + o[1]) }, uSub: { value: new THREE.Vector4(0, 0, 1, 1) }, uSplit: { value: 0 },
+          uC: { value: null }, uD: { value: null }, uR: { value: null }, uW: { value: null }, uT: { value: null }, uK: { value: null } } });
+      const mesh = new THREE.Mesh(this.meshFor(z, e, n, side), mat);
+      mesh.position.set(e, n, 0);
+      mesh.frustumCulled = false;
+      const [lo, hi] = this.heights(x, y, side);
+      p = { mesh, lo: [e - r, n - r, lo], hi: [e + r, n + r, hi], mat, used: 0 };
+      // (before the terrain is there its box is the whole map's: made again once it is)
+      if (this.terrain) this.patches.set(key, p);
+    }
+    p.used = this.frameNo;
+    return p;
+  }
+
+  private texture(img: ImageBitmap | Uint8Array, w: number, h: number, smooth: boolean, channels = 4): THREE.Texture {
+    const t = img instanceof Uint8Array ? new THREE.DataTexture(img, w, h, channels === 1 ? THREE.RedFormat : THREE.RGBAFormat) : new THREE.Texture(img);
+    t.flipY = false; t.premultiplyAlpha = false; t.unpackAlignment = 1; t.colorSpace = THREE.NoColorSpace;
+    t.generateMipmaps = smooth;
+    t.magFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter;
+    t.minFilter = smooth ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
+    t.anisotropy = smooth ? 4 : 1;
+    t.needsUpdate = true;
+    return t;
+  }
+  /** To the GPU in a frame's own time (Compositor.upload), then `done`. */
+  private queue(rank: number, texs: THREE.Texture[], done: () => void) {
+    this.uploads.push({ rank, run: () => {
+      this.three.resetState();
+      for (const t of texs) { this.three.initTexture(t); const i = t.image as unknown; if (typeof ImageBitmap !== "undefined" && i instanceof ImageBitmap) i.close(); }
+      this.hand();
+      done();
+      this.version++;
+    } });
+    this.onTile();
+  }
+  private again(key: string, forget: () => void) {
+    const n = (this.failed.get(key) ?? 0) + 1;
+    this.failed.set(key, n);
+    setTimeout(() => { forget(); this.onTile(); }, retryWaitMs(n));
+  }
+
+  /** A square of the plan: its one picture, or its layers' own when one of them is off. */
+  private planTile(z: number, name: string, split: boolean, load = true): Tile | null | undefined {
+    const has = this.world.plan.tiles[String(z)]?.[name];
+    if (has === undefined) return null;
+    const key = `${z}/${name}${split ? "/s" : ""}`;
+    let t = this.planTiles.get(key);
+    if (!t) {
+      if (!load) return undefined;
+      const tt: Tile = t = { tex: {}, ready: false, used: this.frameNo, bytes: split ? 512 * 512 * 23 : 512 * 512 * 9.4 };
+      this.planTiles.set(key, tt);
+      this.pending++;
+      const at = `plan/${z}/${name}.`, wanted = () => this.frameNo - tt.used <= 8, rank = z + 1;
+      const parts: [string, Promise<ImageBitmap | Uint8Array | null>][] = [["uD", fetchBin(`${at}d.bin`, 512, 4, wanted, rank)]];
+      if (!split) parts.push(["uC", fetchImage(`${at}c.webp`, wanted, rank)]);
+      else {
+        parts.push(["uC", fetchImage(`${at}g.webp`, wanted, rank)], ["uR", fetchImage(`${at}r.webp`, wanted, rank)], ["uK", fetchBin(`${at}k.bin`, 512, 1, wanted, rank)]);
+        if (has & 1) parts.push(["uW", fetchImage(`${at}w.webp`, wanted, rank)]);
+        if (has & 2) parts.push(["uT", fetchImage(`${at}t.webp`, wanted, rank)]);
+      }
+      Promise.all(parts.map((p) => p[1])).then((got) => {
+        got.forEach((g, i) => { if (g) tt.tex[parts[i][0]] = this.texture(g, 512, 512, !(g instanceof Uint8Array), parts[i][0] === "uK" ? 1 : 4); });
+        if (!tt.tex.uC || !tt.tex.uD) throw new Error(`no ground ${key}`);
+        this.queue(rank, Object.values(tt.tex), () => { tt.ready = true; });
+        this.failed.delete(key);
+      }).catch(() => this.again(key, () => { if (this.planTiles.get(key) === tt) this.planTiles.delete(key); }))
+        .finally(() => { this.pending--; this.onTile(); });
+    }
+    t.used = this.frameNo;
+    return t.ready ? t : undefined;
+  }
+
+  private wantedGround(view: View): [number, string, ReturnType<WorldCompositor["patch"]>][] {
+    const z = this.level(view), out: [number, string, ReturnType<WorldCompositor["patch"]>][] = [];
+    for (const name of Object.keys(this.world.plan.tiles[String(z)])) {
+      const p = this.patch(z, name);
+      if (this.inView(view, p.lo, p.hi)) out.push([z, name, p]);
+    }
+    return out;
+  }
+
+  // -------------------------------------------------------------------------------------------- what stands
+  private blockMat(o: [number, number], size: [number, number] | null) {
+    const a = this.idx.camera.origin_en;
+    void a;
+    return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BLOCK_VS, fragmentShader: BLOCK_FS, side: THREE.DoubleSide,
+      uniforms: { ...this.shared, uAbs: { value: new THREE.Vector2(...o) }, uSheet: { value: null }, uSheetSize: { value: new THREE.Vector3(...(size ?? [1, 1]), 0) } } });
+  }
+
+  private block(info: BlockInfo): Block {
+    let b = this.blocks.get(info.f);
+    if (!b) {
+      const O = this.idx.camera.origin_en;
+      const bb: Block = b = { info, group: new THREE.Group(), ready: false, mats: [], sheets: info.sheets.map(() => ({ t: [], asked: 0 })), want: 0, used: this.frameNo,
+        bytes: info.n * VERTEX_BYTES + info.t * TUFT_BYTES };
+      bb.group.position.set(info.o[0] - O[0], info.o[1] - O[1], 0);
+      this.blocks.set(info.f, bb);
+      this.pending++;
+      const get = async (f: string) => { const u = await inflate(await fetchBytes(f)); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer; };
+      Promise.all([get(`blocks/${info.f}.v`), info.t ? get(`blocks/${info.f}.t`) : null]).then(([v, t]) => {
+        if (v.byteLength !== info.n * VERTEX_BYTES || (t && t.byteLength !== info.t * TUFT_BYTES)) throw new Error(`damaged block ${info.f}`);
+        if (info.n) bb.group.add(this.triangles(bb, v));
+        if (t) bb.group.add(this.tufts(t, info));
+        bb.ready = true; this.version++;
+        this.failed.delete(info.f);
+      }).catch((e) => { console.warn("Block load failed", info.f, e); this.again(info.f, () => { if (this.blocks.get(info.f) === bb) this.blocks.delete(info.f); }); })
+        .finally(() => { this.pending--; this.onTile(); });
+    }
+    b.used = this.frameNo;
+    return b;
+  }
+
+  /** VERTEX rows apart, as three.js wants its attributes. */
+  private triangles(b: Block, data: ArrayBuffer): THREE.Mesh {
+    const n = b.info.n, f = new Float32Array(data), s = new Int16Array(data), u = new Uint8Array(data), g = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 3), nrm = new Int16Array(n * 4), col = new Uint8Array(n * 4), uv = new Float32Array(n * 2), meta = new Uint8Array(n * 4), ext = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const F = i * 11, B = i * 44;
+      pos[3 * i] = f[F]; pos[3 * i + 1] = f[F + 1]; pos[3 * i + 2] = f[F + 2];
+      for (let k = 0; k < 4; k++) { nrm[4 * i + k] = s[i * 22 + 6 + k]; col[4 * i + k] = u[B + 20 + k]; meta[4 * i + k] = u[B + 32 + k]; }
+      uv[2 * i] = f[F + 6]; uv[2 * i + 1] = f[F + 7]; ext[2 * i] = f[F + 9]; ext[2 * i + 1] = f[F + 10];
+    }
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("aNrm", new THREE.BufferAttribute(nrm, 4, true));
+    g.setAttribute("aCol", new THREE.BufferAttribute(col, 4, true));
+    g.setAttribute("aUV", new THREE.BufferAttribute(uv, 2));
+    g.setAttribute("aMeta", new THREE.BufferAttribute(meta, 4));
+    g.setAttribute("aExt", new THREE.BufferAttribute(ext, 2));
+    b.info.runs.forEach(([first, count], i) => {
+      b.mats.push(this.blockMat(b.info.o, b.info.sheets[i] ?? null));
+      if (count) g.addGroup(first, count, i);
+    });
+    g.boundingSphere = new THREE.Sphere();
+    const m = new THREE.Mesh(g, b.mats);
+    m.frustumCulled = false;                       // (what is in view is told by the block's own box)
+    return m;
+  }
+
+  private tuftMat: THREE.RawShaderMaterial | null = null;
+  private tufts(data: ArrayBuffer, info: BlockInfo): THREE.Mesh {
+    const n = info.t, f = new Float32Array(data), u = new Uint8Array(data), h = new Uint16Array(data), g = new THREE.InstancedBufferGeometry();
+    g.index = this.quadGeo.index; g.setAttribute("position", this.quadGeo.getAttribute("position"));
+    const c = new Float32Array(n * 3), rb = new Float32Array(n * 2), light = new Uint8Array(n * 4), dark = new Uint8Array(n * 4), id = new Uint16Array(n * 2);
+    // the crowns' insides and the whole crowns first, then the tufts in no order: from afar a share of them stands for all
+    const order = new Uint32Array(n);
+    let first = 0, last = n;
+    for (let i = 0; i < n; i++) if (u[i * 32 + 23] === 2) order[--last] = i; else order[first++] = i;
+    for (let i = n - 1, seed = 1; i > first; i--) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const j = first + seed % (i - first + 1), t = order[i];
+      order[i] = order[j]; order[j] = t;
+    }
+    g.userData.first = first;
+    for (let k = 0; k < n; k++) {
+      const i = order[k], o = k;
+      c.set(f.subarray(i * 8, i * 8 + 3), o * 3); rb[2 * o] = f[i * 8 + 3]; rb[2 * o + 1] = f[i * 8 + 4];
+      light.set(u.subarray(i * 32 + 20, i * 32 + 24), o * 4); dark.set(u.subarray(i * 32 + 24, i * 32 + 28), o * 4);
+      id[2 * o] = h[i * 16 + 14]; id[2 * o + 1] = h[i * 16 + 15];
+    }
+    g.setAttribute("iC", new THREE.InstancedBufferAttribute(c, 3));
+    g.setAttribute("iRB", new THREE.InstancedBufferAttribute(rb, 2));
+    g.setAttribute("iLight", new THREE.InstancedBufferAttribute(light, 4, true));
+    g.setAttribute("iDark", new THREE.InstancedBufferAttribute(dark, 4, true));
+    g.setAttribute("iId", new THREE.InstancedBufferAttribute(id, 2));
+    g.instanceCount = n;
+    g.boundingSphere = new THREE.Sphere();
+    this.tuftMat ??= new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: TUFT_VS, fragmentShader: TUFT_FS, side: THREE.DoubleSide, uniforms: { ...this.shared } });
+    const m = new THREE.Mesh(g, this.tuftMat);
+    m.frustumCulled = false;
+    return m;
+  }
+
+  /** The block's sheets at the size the view asks for (a quarter of it first); whether they are there. */
+  private sheetsOf(b: Block, view: View): boolean {
+    let want = 0, ok = true;
+    SIZES.forEach((s, i) => { if (view.scale >= s.from) want = i; });
+    b.want = want;
+    b.sheets.forEach((s, i) => {
+      if (!s.t[want]) {
+        ok = false;
+        for (const n of want ? [0, want] : [0]) {
+          if (s.asked & (1 << n) || (n < want && s.t.some(Boolean))) continue;
+          s.asked |= 1 << n;
+          this.pending++;
+          const [w, h] = b.info.sheets[i], { name, k } = SIZES[n], rank = n ? 0 : 1;
+          fetchImage(`blocks/${b.info.f}_${i}${name}.webp`, undefined, rank).then((img) => {
+            if (!img) throw new Error("no sheet");
+            const t = this.texture(img, w, h, true);
+            this.queue(rank, [t], () => {
+              if (this.blocks.get(b.info.f) !== b) { t.dispose(); return; }
+              s.t[n] = t;
+              b.bytes += w * h * k * k * 5.4;
+            });
+          }).catch(() => this.again(`${b.info.f}/${i}/${n}`, () => { s.asked &= ~(1 << n); }))
+            .finally(() => { this.pending--; this.onTile(); });
+        }
+      }
+      const m = b.mats[i];
+      if (!m) return;
+      // (else the nearest size there is: the finer first)
+      const n = [want, want + 1, want + 2, want - 1, want - 2].find((j) => s.t[j]);
+      m.uniforms.uSheet.value = n === undefined ? null : s.t[n]!;
+      (m.uniforms.uSheetSize.value as THREE.Vector3).z = n === undefined ? 0 : SIZES[n].k;
+    });
+    return ok;
+  }
+
+  private wantedBlocks(view: View, off: Set<string>, cuts: Cut[]): BlockInfo[] {
+    const W = (this.idx as WorldIndex).world, out: BlockInfo[] = [];
+    const lists = [W.blocks, off.has("trees") ? [] : this.bare ? W.trees.bare : W.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
+    const O = this.idx.camera.origin_en;
+    for (const L of lists) for (const b of L) {
+      const x = b.o[0] - O[0], y = b.o[1] - O[1];
+      if (this.inView(view, [b.lo[0] + x, b.lo[1] + y, b.lo[2]], [b.hi[0] + x, b.hi[1] + y, b.hi[2]])) out.push(b);
+    }
+    return out;
+  }
+
+  /** What the view shows that has not arrived. */
+  override missing(view: View, off: Set<string>, cut?: string[]): number {
+    if (!this.terrain) return 1;
+    const split = this.split(off);
+    let n = this.uploads.length;
+    if (split !== null) for (const [z, name] of this.wantedGround(view)) if (this.planTile(z, name, split) === undefined) n++;
+    for (const b of this.wantedBlocks(view, off, this.cutsOn({ off, cut }))) { const k = this.block(b); if (!k.ready || !this.sheetsOf(k, view)) n++; }
+    return n;
+  }
+  /** Whether the ground's layers are put together here (one is off): null when all of them are. */
+  private split(off: Set<string>): boolean | null {
+    const n = ["ground", "relief", "water", "transport"].filter((L) => off.has(L)).length;
+    return n === 4 ? null : n > 0;
+  }
+
+  // -------------------------------------------------------------------------------------------- the G-pass
+  override resize(w: number, h: number) {
+    if (w === this.W && h === this.H && this.gbuf) return;
+    super.resize(w, h);
+    this.drawn = "";
+  }
+  private targets() {
+    const gl = this.gl, W = this.W, H = this.H;
+    if (this.rt && this.rt.width === W && this.rt.height === H) return;
+    this.rt?.dispose();
+    this.rt = new THREE.WebGLRenderTarget(W, H, { count: 3, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false,
+      depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
+    this.three.resetState();
+    this.three.initRenderTarget(this.rt);
+    this.hand();
+    if (this.kept) { gl.deleteFramebuffer(this.kept.fb); for (const t of [this.kept.albedo, this.kept.normal, this.kept.depth]) gl.deleteTexture(t); }
+    const tex = (internal: number, format: number, type: number, w = W, h = H) => {
+      const t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, null);
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    const target = (colors: WebGLTexture[], depth: WebGLTexture | null) => {
+      const fb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      colors.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+      if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+      return fb;
+    };
+    const albedo = tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), normal = tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    const depth = tex(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
+    this.kept = { fb: target([albedo, normal], depth), albedo, normal, depth };
+    if (this.pick) { gl.deleteFramebuffer(this.pick.fb); this.pick.tex.forEach((t) => gl.deleteTexture(t)); gl.deleteBuffer(this.pick.buf); }
+    if (this.reading) { gl.deleteSync(this.reading.sync); this.reading = null; }
+    const w = Math.max(1, W >> 1), h = Math.max(1, H >> 1), pt = [0, 1].map(() => tex(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, w, h)), buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 8, gl.STREAM_READ);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.pick = { fb: target(pt, null), tex: pt, w, h, buf };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  protected override drawMap(view: View, st: LightState, cuts: Cut[]) {
+    const gl = this.gl;
+    this.targets();
+    if (st.xray && this.tubes && (this.tubes.heading !== this.heading || this.tubes.tilt !== getTilt())) this.setTunnels(this.tubes.data);
+    const offs = Object.keys(LAYER_ID).filter((L) => st.off.has(L)), split = this.split(st.off);
+    // what is in view is asked for at every frame (it is what loads it, and what keeps it)
+    const ground = this.terrain && split !== null ? this.wantedGround(view) : [];
+    const blocks = this.wantedBlocks(view, st.off, cuts).map((i) => this.block(i));
+    let missing = this.terrain ? 0 : 1;
+    const patches: THREE.Object3D[] = [];
+    for (const [z, name, p] of ground) {
+      const [tx, ty] = name.split("_").map(Number), stand = Math.min(STAND_IN, this.world.plan.levels - z);
+      let t: Tile | null | undefined;
+      for (let d = 0; z + d <= this.world.plan.levels; d++) {
+        t = this.planTile(z + d, `${tx >> d}_${ty >> d}`, split!, d === 0 || d === stand);
+        if (!t) { if (d === 0) missing++; continue; }
+        const k = 1 / 2 ** d, U = p.mat.uniforms;
+        (U.uSub.value as THREE.Vector4).set((tx - ((tx >> d) << d)) * k, (ty - ((ty >> d) << d)) * k, k, k);
+        U.uSplit.value = split ? 1 : 0;
+        for (const n of ["uC", "uD", "uR", "uW", "uT", "uK"]) U[n].value = t.tex[n] ?? (split && (n === "uW" || n === "uT") ? this.nothing() : null);
+        patches.push(p.mesh);
+        break;
+      }
+    }
+    for (const b of blocks) if (!b.ready || !this.sheetsOf(b, view)) missing++;
+    this.stats.tilesMissing = missing; this.stats.tilesDrawn = patches.length + blocks.length;
+    const key = [view.cx, view.cy, view.scale, this.W, this.H, this.heading, getTilt(), offs.join(), cuts.map((c) => c.key).join(), this.bare, this.version].join("|");
+    if (key !== this.drawn) {
+      this.drawn = key; this.moved = performance.now();
+      this.setCamera(view);
+      this.shared.uOff.value = offs.reduce((m, L) => m | (1 << LAYER_ID[L]), 0);
+      const ids = cuts.flatMap((c) => c.lm.replaces_index).slice(0, 16), U = this.shared.uCutIdx.value as Float32Array;
+      U.fill(-1); U.set(ids); this.shared.uCutN.value = ids.length;
+      this.scene.clear();
+      for (const m of patches) this.scene.add(m);
+      const share = Math.max(0.12, Math.min(1, (view.scale / TUFTS_ALL) ** 1.5));
+      this.shared.uGrow.value = share ** -0.5;
+      for (const b of blocks) if (b.ready) {
+        this.scene.add(b.group);
+        for (const m of b.group.children) {
+          const g = (m as THREE.Mesh).geometry as THREE.InstancedBufferGeometry;
+          if (g.isInstancedBufferGeometry) g.instanceCount = Math.ceil(g.userData.first + (b.info.t - g.userData.first) * share);
+        }
+      }
+      this.three.resetState();
+      this.three.info.reset();
+      this.three.setRenderTarget(this.rt);
+      this.three.render(this.scene, this.camera);
+      this.three.setRenderTarget(null);
+      this.hand();
+      const I = this.three.info.render;
+      Object.assign(this.worldStats, { triangles: I.triangles, calls: I.calls, blocks: blocks.length, mapDraws: this.worldStats.mapDraws + 1 });
+      this.ink(view);
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.kept.fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.gbuf.fb);
+    gl.depthMask(true);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+    gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, this.W, this.H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1]);
+    gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, this.W, this.H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.viewport(0, 0, this.W, this.H);
+  }
+  private none: THREE.Texture | null = null;
+  private nothing(): THREE.Texture { return this.none ??= this.texture(new Uint8Array(4), 1, 1, false); }
+
+  /** The drawn lines (INK_FS), from three.js's target into the kept one. */
+  private ink(view: View) {
+    const gl = this.gl, p = this.inkProg, T = this.rt.textures;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.kept.fb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.viewport(0, 0, this.W, this.H);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
+    gl.useProgram(p.p);
+    this.setView(p, view); this.setCam(p); this.bindQuad(p);
+    [T[0], T[1], T[2], this.rt.depthTexture!].forEach((t, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.raw(t)); p.i(["uAlbedo", "uNormal", "uId", "uDepth"][i], i);
+    });
+    const ink = this.idx.palette.ink.line_soft?.rgb ?? [48, 40, 36];
+    p.f("uInk", ink[0] / 255, ink[1] / 255, ink[2] / 255);
+    p.f("uInkK", this.world.ink, view.scale);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.depthFunc(gl.LEQUAL); gl.disable(gl.DEPTH_TEST);
+  }
+
+  override render(...a: Parameters<Compositor["render"]>) {
+    super.render(...a);
+    this.readBack(a[0]);
+  }
+
+  protected override evict() {
+    const drop = <T extends { used: number; bytes: number }>(m: Map<string, T>, most: number, free: (t: T) => void) => {
+      let held = 0;
+      for (const t of m.values()) held += t.bytes;
+      if (held > most * 1e6) for (const [k, t] of [...m].filter(([, v]) => this.frameNo - v.used > 8).sort((x, y) => x[1].used - y[1].used)) {
+        if (held <= most * 1e6) break;
+        free(t); m.delete(k); held -= t.bytes;
+      }
+      return held / 1e6;
+    };
+    this.worldStats.groundMB = drop(this.planTiles, MB.ground, (t) => Object.values(t.tex).forEach((x) => x.dispose()));
+    // sheets finer than the view asks for go first
+    let held = 0;
+    for (const b of this.blocks.values()) held += b.bytes;
+    if (held > MB.blocks * 1e6) for (const b of this.blocks.values()) b.sheets.forEach((s, i) => {
+      for (let n = b.want + 1; n < SIZES.length; n++) if (s.t[n] && s.t[b.want]) {
+        s.t[n]!.dispose(); s.t[n] = undefined; s.asked &= ~(1 << n);
+        const [w, h] = b.info.sheets[i];
+        b.bytes -= w * h * SIZES[n].k ** 2 * 5.4;
+      }
+    });
+    this.worldStats.blocksMB = drop(this.blocks, MB.blocks, (b) => {
+      this.scene.remove(b.group);
+      for (const m of b.group.children) (m as THREE.Mesh).geometry.dispose();
+      b.mats.forEach((m) => m.dispose());
+      for (const s of b.sheets) s.t.forEach((t) => t?.dispose());
+    });
+    this.stats.tilesMB = this.worldStats.groundMB + this.worldStats.blocksMB;
+    if (this.patches.size > 1500) for (const [k, p] of this.patches) if (this.frameNo - p.used > 60) { p.mat.dispose(); this.patches.delete(k); }
+  }
+
+  // -------------------------------------------------------------------------------------------- what is where
+  /** Whether what the pointer and the labels ask is of the frame drawn last. */
+  get seenNow(): boolean { return this.seenFor === this.drawn; }
+
+  private readBack(view: View) {
+    const gl = this.gl, P = this.pick;
+    if (!P || !this.kept) return;
+    if (this.reading) { this.collect(); return; }
+    if (this.seenNow || performance.now() - this.moved < REST_MS) return;
+    const p = this.pickProg;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.fb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.viewport(0, 0, P.w, P.h);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.useProgram(p.p);
+    this.bindQuad(p);
+    [this.rt.textures[2], this.rt.depthTexture!].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.raw(t)); p.i(["uId", "uDepth"][i], i); });
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, P.buf);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.readPixels(0, 0, P.w, P.h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.readBuffer(gl.COLOR_ATTACHMENT1); gl.readPixels(0, 0, P.w, P.h, gl.RGBA, gl.UNSIGNED_BYTE, P.w * P.h * 4);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.W, this.H);
+    this.reading = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, key: this.drawn,
+      seen: { id: new Uint8Array(0), depth: new Uint8Array(0), w: P.w, h: P.h, view: { ...view }, W: this.W, H: this.H, heading: this.heading, tilt: getTilt(),
+        range: [this.idx.depth_cm[0] / 100, this.idx.depth_cm[1] / 100] } };
+    gl.flush();
+  }
+  /** Take the reading if the GPU has it. Called each frame of the page's loop too: a still map draws none. */
+  collect() {
+    const gl = this.gl, R = this.reading, P = this.pick;
+    if (!R || !P) return;
+    const s = gl.clientWaitSync(R.sync, 0, 0);
+    if (s === gl.TIMEOUT_EXPIRED) return;
+    gl.deleteSync(R.sync); this.reading = null;
+    const n = P.w * P.h * 4;
+    R.seen.id = new Uint8Array(n); R.seen.depth = new Uint8Array(n);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, P.buf);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, R.seen.id);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, n, R.seen.depth);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.seen = R.seen; this.seenFor = R.key;
+    this.onSeen();
+  }
+  /** A reading is owed: the page keeps asking for frames until it is there. */
+  get owed(): boolean { return !this.seenNow; }
+
+  /** What is at a map pixel, as today's viewer has it from its tiles: the depth (m), the number and class. */
+  at(mx: number, my: number): { depth: number; id: number } | null {
+    const S = this.seen;
+    if (!S || S.heading !== this.heading || S.tilt !== getTilt()) return null;
+    const x = Math.floor(((mx - S.view.cx) * S.view.scale + S.W / 2) / 2), y = Math.floor((S.H / 2 - (my - S.view.cy) * S.view.scale) / 2);
+    if (x < 0 || y < 0 || x >= S.w || y >= S.h) return null;
+    const o = (y * S.w + x) * 4, D = S.depth, v = D[o] + D[o + 1] * 256 + D[o + 2] * 65536;
+    if (v >= 16777215) return { depth: Infinity, id: 0 };
+    let cls = S.id[o + 2], obj = S.id[o] + S.id[o + 1] * 256;
+    if (cls === 18) obj = 0;                       // (a tree's number is its tuft's)
+    if (cls >= 40) cls = 11;                       // the inside of a building cut open
+    return { depth: S.range[0] + v / 16777215 * (S.range[1] - S.range[0]), id: ((obj << 8) | cls) >>> 0 };
+  }
+
+  // -------------------------------------------------------------------------------------------- the tunnels
+  override setTunnels(data: TunnelsData) {
+    this.tubes = { data, heading: this.heading, tilt: getTilt() };
+    super.setTunnels(data);
+    if (this.tun) this.tun.range = this.idx.depth_cm;
+  }
+}

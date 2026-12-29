@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The map in three.js: result</title><style>
+:root{--ink:#2b2622;--soft:#6b6158;--line:#dccfbb;--bg:#f7f1e6;--card:#fffaf2;--acc:#a5622a}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:40px 22px 90px}
+h1{font-size:32px;line-height:1.2;margin:0 0 8px}h2{font-size:21px;margin:42px 0 10px}p,li{max-width:72ch}.lead{font-size:18px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);font-size:14.5px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:8px 11px;border-top:1px solid var(--line)}th{background:#efe5d3;border-top:0}td:first-child{width:30%;font-weight:600}
+code{background:#efe5d3;padding:1px 5px;border-radius:4px;font-size:.88em}.wrap{overflow-x:auto}.note{border-left:4px solid var(--acc);background:var(--card);padding:10px 16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.pair img{width:100%;display:block;border:1px solid var(--line)}figure{margin:0}figcaption{font-size:13.5px;color:var(--soft);padding:4px 0}main{max-width:1080px}td:first-child{width:auto}</style></head><body><main>
+<h1>The map in three.js: result</h1>
+<p class="lead">The square and the test area now run as real geometry. You can turn them to any angle and tilt from 15° to 89°. From today's angle they look nearly the same as today, and every feature still works. The price is a heavier page.</p>
+<div class="wrap"><table><tr><th>Check</th><th>Square</th><th>Test area</th></tr>
+<tr><td>Controls and features that work</td><td>48 of 48</td><td>48 of 48</td></tr>
+<tr><td>Points showing the same kind of thing as today</td><td>99.06%</td><td>98.27%</td></tr>
+<tr><td>Of all points, depth within 0.5 m of today's</td><td>97.20%</td><td>95.90%</td></tr>
+<tr><td>Today's viewer after my changes to shared code</td><td colspan="2">0 pixels differ, in six states on the square</td></tr></table></div>
+<h2>From today's angle</h2>
+<div class="pair"><figure><img src="ta-whole-old.jpg" alt="Today"><figcaption>Today</figcaption></figure><figure><img src="ta-whole-new.jpg" alt="three.js"><figcaption>three.js</figcaption></figure></div><div class="pair"><figure><img src="ta-snow-old.jpg" alt="Today: the Bock in snow"><figcaption>Today: the Bock in snow</figcaption></figure><figure><img src="ta-snow-new.jpg" alt="three.js"><figcaption>three.js</figcaption></figure></div><div class="pair"><figure><img src="ta-night-old.jpg" alt="Today: Neumünster Abbey at night"><figcaption>Today: Neumünster Abbey at night</figcaption></figure><figure><img src="ta-night-new.jpg" alt="three.js"><figcaption>three.js</figcaption></figure></div><div class="pair"><figure><img src="ta-cliff-old.jpg" alt="Today: cliffs from a middle distance"><figcaption>Today: cliffs from a middle distance</figcaption></figure><figure><img src="ta-cliff-new.jpg" alt="three.js"><figcaption>three.js</figcaption></figure></div><div class="pair"><figure><img src="ta-palace-old.jpg" alt="Today: the palace cut open"><figcaption>Today: the palace cut open</figcaption></figure><figure><img src="ta-palace-new.jpg" alt="three.js"><figcaption>three.js</figcaption></figure></div><div class="pair"><figure><img src="ta-tunnel-old.jpg" alt="Today: tunnel view, the casemates"><figcaption>Today: tunnel view, the casemates</figcaption></figure><figure><img src="ta-tunnel-new.jpg" alt="three.js"><figcaption>three.js</figcaption></figure></div><div class="pair"><figure><img src="sq-rain-old.jpg" alt="Today: the square in autumn rain"><figcaption>Today: the square in autumn rain</figcaption></figure><figure><img src="sq-rain-new.jpg" alt="three.js"><figcaption>three.js</figcaption></figure></div>
+<h2>From angles that did not exist before</h2>
+<div class="pair"><figure><img src="ta-turn-bock.jpg" alt="The Bock from behind"><figcaption>The Bock from behind</figcaption></figure><figure><img src="ta-turn-palace.jpg" alt="The palace's rooms from another side"><figcaption>The palace's rooms from another side</figcaption></figure></div><div class="pair"><figure><img src="ta-turn-tunnel.jpg" alt="The casemates from the river side"><figcaption>The casemates from the river side</figcaption></figure><figure><img src="ta-turn-plateau.jpg" alt="The plateau above the Pétrusse cliffs"><figcaption>The plateau above the Pétrusse cliffs</figcaption></figure></div><div class="pair"><figure><img src="sq-turn-1.jpg" alt="The square, turned"><figcaption>The square, turned</figcaption></figure><figure><img src="sq-turn-2.jpg" alt="The square, turned and tilted"><figcaption>The square, turned and tilted</figcaption></figure></div><div class="pair"><figure><img src="sq-turn-3.jpg" alt="The square, another tilt"><figcaption>The square, another tilt</figcaption></figure><figure><img src="sq-turn-4.jpg" alt="The square at dusk, low camera"><figcaption>The square at dusk, low camera</figcaption></figure></div>
+<h2>What it costs</h2>
+<p>Measured on this laptop in a 1600 × 1000 window without a visible browser. Each figure is the median time to draw a frame; 16.7 ms is 60 frames a second. Not tested on a phone.</p>
+<div class="wrap"><table><tr><th>Test area</th><th>Today</th><th>three.js</th></tr>
+<tr><td>Standing still</td><td>3.3 to 4.5 ms</td><td>5.1 to 6.4 ms</td></tr>
+<tr><td>Panning</td><td>4.5 to 16.6 ms</td><td>14.3 to 20.7 ms</td></tr>
+<tr><td>Turning</td><td>not possible</td><td>15.3 to 27.9 ms</td></tr>
+<tr><td>First view, whole area: download</td><td>22.9 MB</td><td>85.0 MB</td></tr>
+<tr><td>First view, whole area: ready after</td><td>1.1 s</td><td>3.2 s (local server)</td></tr>
+<tr><td>Map memory on the graphics card</td><td>23 to 43 MB</td><td>214 to 267 MB</td></tr>
+<tr><td>Files on disk</td><td>not compared</td><td>1.1 GB, 83% of it ground tiles</td></tr></table></div>
+<p>On the square, panning takes 9.8 to 10.5 ms and turning 11.9 to 14.4 ms. Its first download is 9.9 MB against 6.4 MB.</p>
+<p class="note">This does not yet scale to the whole city. The far view loads every building and tree block; the city would need simplified far blocks first, and a leaner format for the ground.</p>
+<h2>What is not the same</h2>
+<ul><li><b>Older drawing.</b> Today's release was made from an older scene and code. A glass roof at the abbey is in it but not here.</li>
+<li><b>Abbey, cut open.</b> The back wall shows stripes in both viewers, in different places: two faces lie in one plane. This is a fault in the cutaway model itself.</li>
+<li><b>Red Bridge.</b> Its deck looks greyer from afar. Today's tiles let thin slivers of red through.</li>
+<li><b>One casemate mouth on the Bock</b> is visible here and almost hidden by the ground today.</li>
+<li><b>Rock edges</b> are slightly frilled close up where a cliff meets grass.</li>
+<li><b>Shadows</b> have slightly ragged edges while turning, and are exact once it stops.</li>
+<li><b>Labels.</b> With buildings switched off, more labels show than today.</li>
+<li><b>Backs of buildings</b> have never been seen on the map, so nobody has checked them against photos.</li></ul>
+<h2>Faults found and mended on the way</h2>
+<ul><li>Cliffs had saw teeth from a middle distance.</li><li>Casemate openings had ragged edges.</li><li>Some tunnel mouths facing the camera were missing.</li><li>Rock showed rows of dark dots.</li></ul>
+<h2>Try it</h2>
+<p>From <code>.claude/worktrees/w-three/v2/web</code>, with <code>ISOLUX_DATA</code> set to the main folder's <code>data</code>: <code>V2_AREA=test npx vite --port 5232</code>, then open <code>http://localhost:5232/three.html</code>. Today's viewer is at the same address without <code>three.html</code>.</p>
+<p>Drag with the right button, or with Shift, to turn and tilt. On a touch screen use two fingers. Q and E turn a quarter, R and F tilt, and the compass goes back.</p>
+<h2>My recommendation</h2>
+<p>Keep it as a second viewer and leave today's as the main one. Free turning is a real gain, but the city needs the far-view work above before this could replace it.</p>
+</main></body></html>

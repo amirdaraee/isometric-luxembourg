@@ -95,7 +95,10 @@ export interface LightConfig {
     axis_min_px: number; vehicle_side: number };
 }
 
-export const BASE = (typeof location !== "undefined" && new URLSearchParams(location.search).get("data")) || "/data/";
+/** The page is the three.js viewer (three.html: <html data-base="/world/">), whose release is the world's. */
+export const WORLD = typeof document !== "undefined" && document.documentElement.dataset.base !== undefined;
+export const BASE = (typeof location !== "undefined" && new URLSearchParams(location.search).get("data"))
+  || (WORLD ? document.documentElement.dataset.base! : "/data/");
 
 // Every file of the release is loaded through one queue (loadq.ts): at most LOADS at a time, a request the network
 // fails made again. `wanted` (tiles) is asked when the load's turn comes: false drops it (rejected with Stale).

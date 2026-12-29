@@ -10,12 +10,14 @@ export interface Note {
   what: string;                  // what the map says is there ("wall", "road: Rue Large"), or ""
   text: string;
   heading?: number;              // the camera's heading (heading.ts), when not 0: x and y are its map pixels
+  tilt?: number;                 // the three.js viewer: its tilt, when not 30 degrees, and the place itself (E, N from
+  at?: [number, number, number];   // the camera's origin, z), which a note stays on however the map is turned
 }
 
 const flag = (s: string) => s.replace(/=(?=&|$)/g, "");          // ?noui, not ?noui=
 
 /** `search` with the view's x, y and z set (and hour, when given): the address of the view, other parameters kept. */
-export function viewQuery(search: string, v: { x: number; y: number; z: number; hour?: number | null; heading?: number }): string {
+export function viewQuery(search: string, v: { x: number; y: number; z: number; hour?: number | null; heading?: number; tilt?: number }): string {
   const q = new URLSearchParams(search);
   q.delete("v1x"); q.delete("v1y");                               // x and y say where now
   q.set("x", String(Math.round(v.x)));
@@ -23,6 +25,7 @@ export function viewQuery(search: string, v: { x: number; y: number; z: number; 
   q.set("z", String(+v.z.toFixed(3)));
   if (v.hour !== null && v.hour !== undefined) q.set("hour", String(+v.hour.toFixed(2)));
   if (v.heading) q.set("heading", String(v.heading)); else if (v.heading === 0) q.delete("heading");
+  if (v.tilt !== undefined && v.tilt !== 30) q.set("tilt", String(+v.tilt.toFixed(1))); else if (v.tilt === 30) q.delete("tilt");
   return "?" + flag(q.toString());
 }
 
@@ -52,5 +55,7 @@ export function parseNotes(json: string | null): Note[] {
   return v.filter((n) => n && num(n.x) && num(n.y) && num(n.z) && n.z > 0 && num(n.hour) && typeof n.text === "string" && n.text.trim() !== "")
     .map((n) => ({ x: n.x, y: n.y, z: n.z, hour: n.hour, date: typeof n.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(n.date) ? n.date : null,
       what: typeof n.what === "string" ? n.what : "", text: n.text,
-      ...([1, 2, 3].includes(n.heading) ? { heading: n.heading as number } : {}) }));
+      ...(num(n.heading) && n.heading > 0 && n.heading < 4 ? { heading: n.heading as number } : {}),
+      ...(num(n.tilt) && n.tilt >= 15 && n.tilt <= 89 ? { tilt: n.tilt as number } : {}),
+      ...(Array.isArray(n.at) && n.at.length === 3 && n.at.every(num) ? { at: n.at as [number, number, number] } : {}) }));
 }

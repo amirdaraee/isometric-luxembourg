@@ -76,9 +76,9 @@ const VEH_COLOURS = new Float32Array([[0.78, 0.22, 0.2], [0.2, 0.36, 0.62], [0.9
 
 interface TileTex { c?: WebGLTexture; g?: WebGLTexture; k?: WebGLTexture; dmin: number; ready: boolean; failed?: boolean; used: number }
 const CUT_MAX = 8, CUT_IDS = 16;      // landmarks and replaced buildings at once (the shaders' array sizes)
-interface Cut { key: string; lm: CutLandmark }
+export interface Cut { key: string; lm: CutLandmark }
 
-function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
+export function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
   const mk = (type: number, src: string) => {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, src);
@@ -94,7 +94,7 @@ function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgr
   return p;
 }
 
-class Prog {
+export class Prog {
   loc = new Map<string, WebGLUniformLocation | null>();
   constructor(public gl: WebGL2RenderingContext, public p: WebGLProgram) {}
   u(name: string) {
@@ -132,75 +132,75 @@ export function castDir(d: readonly number[], minEl: number): [number, number, n
 export class Compositor {
   gl: WebGL2RenderingContext;
   W = 1; H = 1;
-  private quad: WebGLBuffer;
-  private progLayer: Prog; private progGround: Prog; private progVeh: Prog; private progLight: Prog;
-  private progPrecip: Prog;
+  protected quad: WebGLBuffer;
+  protected progLayer: Prog; protected progGround: Prog; protected progVeh: Prog; protected progLight: Prog;
+  protected progPrecip: Prog;
   /** The art style (style.ts): its light, the windows' mask, its lines, its blur and its print. */
-  private sty: { light: Prog; mask: Prog; look: Prog; blur: Prog; post: Prog };
-  private stybuf: { fb: WebGLFramebuffer; color: WebGLTexture; maskFb: WebGLFramebuffer; mask: WebGLTexture;
+  protected sty: { light: Prog; mask: Prog; look: Prog; blur: Prog; post: Prog };
+  protected stybuf: { fb: WebGLFramebuffer; color: WebGLTexture; maskFb: WebGLFramebuffer; mask: WebGLTexture;
     small: { fb: WebGLFramebuffer; tex: WebGLTexture }[]; w: number; h: number } | null = null;
-  private progWin: Prog; private progLamp: Prog; private progLook: Prog; private progLights: Prog; private progCast: Prog;
+  protected progWin: Prog; protected progLamp: Prog; protected progLook: Prog; protected progLights: Prog; protected progCast: Prog;
   /** The shadows of the vehicles and of an event's objects this frame (CAST_FS): a mask the size of the frame; the
    * boxes that cast them (eight floats each); the models' sizes and kinds (a fir casts a cone's shadow). */
-  private dyn: { fb: WebGLFramebuffer; tex: WebGLTexture } | null = null;
-  private castBuf: WebGLBuffer | null = null; private castData = new Float32Array(8 * 1024);
+  protected dyn: { fb: WebGLFramebuffer; tex: WebGLTexture } | null = null;
+  protected castBuf: WebGLBuffer | null = null; protected castData = new Float32Array(8 * 1024);
   /** The events' points of light this frame (events.ts eventSparks: eight floats each). */
-  private progSpark!: Prog; private sparkBuf: WebGLBuffer | null = null; private sparks: { data: Float32Array; n: number } | null = null;
+  protected progSpark!: Prog; protected sparkBuf: WebGLBuffer | null = null; protected sparks: { data: Float32Array; n: number } | null = null;
   setSparks(data: Float32Array | null, n = 0) { this.sparks = data && n ? { data, n } : null; }
   /** The street lamps (lights.ts), and as things: their models' instances. */
-  private lamps: (ReturnType<typeof streetLamps> & { kinds: string[] }) | null = null;
-  private lampThings: { buf: WebGLBuffer; runs: ModelRun[]; key: string } | null = null;
-  private modelSize: number[][] = []; private modelKind: string[] = [];
+  protected lamps: (ReturnType<typeof streetLamps> & { kinds: string[] }) | null = null;
+  protected lampThings: { buf: WebGLBuffer; runs: ModelRun[]; key: string } | null = null;
+  protected modelSize: number[][] = []; protected modelKind: string[] = [];
   /** The lamps that light what is round them: the street lamps (kept), then this frame's vehicles' (LIGHTS_VS). */
-  private lightBuf: WebGLBuffer | null = null; private lightData = new Float32Array(12 * 1024); private lampPts: Float32Array | null = null;
-  private progModel: Prog;
+  protected lightBuf: WebGLBuffer | null = null; protected lightData = new Float32Array(12 * 1024); protected lampPts: Float32Array | null = null;
+  protected progModel: Prog;
   // the models' mesh (v2/layers/models.py: ten floats a vertex) and where each model's vertices are in it
-  private mesh: { buf: WebGLBuffer; first: number[]; count: number[] } | null = null;
-  private modelInst: WebGLBuffer;
-  private modelScratch = new Float32Array(8 * 4096);
+  protected mesh: { buf: WebGLBuffer; first: number[]; count: number[] } | null = null;
+  protected modelInst: WebGLBuffer;
+  protected modelScratch = new Float32Array(8 * 4096);
   // the vehicles' rise along their heading, an instance's one float, in the order they are drawn in
-  private tiltBuf: WebGLBuffer; private tiltScratch = new Float32Array(4096);
+  protected tiltBuf: WebGLBuffer; protected tiltScratch = new Float32Array(4096);
   // an event's objects (layer 13): they stand still, so their instances are uploaded once
-  private objects: { buf: WebGLBuffer; runs: ModelRun[]; key: string; inst: Float32Array } | null = null;
-  private modelTurns: ({ P: Float32Array; A: Float32Array; Q: Float32Array } | null)[] = [];
-  private clock = 0;       // what turns and twinkles: its seconds (LightState.clock)
-  private modelCone: boolean[] = [];       // a model that tapers to a point casts a cone's shadow
-  private modelCast: (number[][] | null)[] = [];   // a model of several things apart: each thing's own shadow
-  private gbuf!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
-  private litbuf!: { fb: WebGLFramebuffer; fbDepth: WebGLFramebuffer; color: WebGLTexture };
+  protected objects: { buf: WebGLBuffer; runs: ModelRun[]; key: string; inst: Float32Array } | null = null;
+  protected modelTurns: ({ P: Float32Array; A: Float32Array; Q: Float32Array } | null)[] = [];
+  protected clock = 0;       // what turns and twinkles: its seconds (LightState.clock)
+  protected modelCone: boolean[] = [];       // a model that tapers to a point casts a cone's shadow
+  protected modelCast: (number[][] | null)[] = [];   // a model of several things apart: each thing's own shadow
+  protected gbuf!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
+  protected litbuf!: { fb: WebGLFramebuffer; fbDepth: WebGLFramebuffer; color: WebGLTexture };
   // the kept shadows: two targets (one is read while the other is written), which holds the last frame's, the view
   // and the light they were made for, and whether every value in it is the march's own (not one read from near by)
-  private progShadow: Prog | null = null;
-  private sh: { fb: WebGLFramebuffer[]; depth: WebGLTexture[]; cast: WebGLTexture[]; cur: number; view: View | null; key: string;
+  protected progShadow: Prog | null = null;
+  protected sh: { fb: WebGLFramebuffer[]; depth: WebGLTexture[]; cast: WebGLTexture[]; cur: number; view: View | null; key: string;
     exact: boolean; moved: number } | null = null;
   /** Off: every pixel's shadow is marched every frame (the checks compare the two). */
   keepShadows = true;
   /** The kept shadows are near but not exact (the view is changing scale): a frame is owed once the view rests. */
   settling = false;
-  private tiles = new Map<string, TileTex>();
-  private frameNo = 0;
-  private hmA: WebGLTexture | null = null; private hmB: WebGLTexture | null = null;
-  private hmTop: WebGLTexture | null = null;
-  private cube: { buf: WebGLBuffer; n: number }; private vehBuf: WebGLBuffer; private vehSize: WebGLBuffer;
-  private winBuf: WebGLBuffer | null = null; private winCount = 0;
-  private lampBuf: WebGLBuffer | null = null; private lampCount = 0;
+  protected tiles = new Map<string, TileTex>();
+  protected frameNo = 0;
+  protected hmA: WebGLTexture | null = null; protected hmB: WebGLTexture | null = null;
+  protected hmTop: WebGLTexture | null = null;
+  protected cube: { buf: WebGLBuffer; n: number }; protected vehBuf: WebGLBuffer; protected vehSize: WebGLBuffer;
+  protected winBuf: WebGLBuffer | null = null; protected winCount = 0;
+  protected lampBuf: WebGLBuffer | null = null; protected lampCount = 0;
   // tunnel view: its programs and target exist once enableXray() has run, its mesh once setTunnels() has
-  private xr: { look: Prog; tun: Prog; veh: Prog; inst: WebGLBuffer; size: WebGLBuffer } | null = null;
-  private xbuf: { fb: WebGLFramebuffer; color: WebGLTexture; depth: WebGLTexture } | null = null;
-  private tun: { buf: WebGLBuffer; vertices: number; graphVertices: number; range: [number, number] } | null = null;
-  private xInst = new Float32Array(4 * 4096); private xSize = new Float32Array(4 * 4096);
+  protected xr: { look: Prog; tun: Prog; veh: Prog; inst: WebGLBuffer; size: WebGLBuffer } | null = null;
+  protected xbuf: { fb: WebGLFramebuffer; color: WebGLTexture; depth: WebGLTexture } | null = null;
+  protected tun: { buf: WebGLBuffer; vertices: number; graphVertices: number; range: [number, number] } | null = null;
+  protected xInst = new Float32Array(4 * 4096); protected xSize = new Float32Array(4 * 4096);
   // cutaways: their programs exist once enableCutaways() has run; layer 5's id tiles are loaded only under a cutaway
-  private cutProg: { layer: Prog; win: Prog; light: Prog; style: Prog } | null = null;
-  private idTiles = new Map<string, { tex?: WebGLTexture; ready: boolean; used: number }>();
+  protected cutProg: { layer: Prog; win: Prog; light: Prog; style: Prog } | null = null;
+  protected idTiles = new Map<string, { tex?: WebGLTexture; ready: boolean; used: number }>();
   pending = 0;
-  private failures = new Map<string, number>();     // tile key -> loads the network failed in a row
+  protected failures = new Map<string, number>();     // tile key -> loads the network failed in a row
   onTile: () => void = () => {};
   /** Tiles loaded and waiting to go to the GPU: a few each frame, the coarse first (all at once, many tiles
    * arriving together stopped a frame for up to 80 ms while panning). */
-  private uploads: { rank: number; run: () => void }[] = [];
+  protected uploads: { rank: number; run: () => void }[] = [];
   /** Tiles still to go to the GPU (a frame is owed while there are). */
   get uploading() { return this.uploads.length; }
-  private upload() {
+  protected upload() {
     if (!this.uploads.length) return;
     this.uploads.sort((a, b) => b.rank - a.rank);
     const s = performance.now();
@@ -225,25 +225,25 @@ export class Compositor {
     this.quad = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-    this.progLayer = new Prog(gl, compile(gl, TILE_VS, LAYER_FS));
-    this.progGround = new Prog(gl, compile(gl, TILE_VS, GROUND_FS));
-    this.progVeh = new Prog(gl, compile(gl, VEH_VS, VEH_FS));
-    this.progModel = new Prog(gl, compile(gl, MODEL_VS, MODEL_FS));
+    this.progLayer = this.make(TILE_VS, LAYER_FS);
+    this.progGround = this.make(TILE_VS, GROUND_FS);
+    this.progVeh = this.make(VEH_VS, VEH_FS);
+    this.progModel = this.make(MODEL_VS, MODEL_FS);
     this.modelInst = gl.createBuffer()!;
     this.tiltBuf = gl.createBuffer()!;
-    this.progLight = new Prog(gl, compile(gl, FULL_VS, LIGHT_FS));
+    this.progLight = this.make(FULL_VS, LIGHT_FS);
     // the shadow pass writes floats (a distance and a depth): without the extension the light pass marches itself
-    if (gl.getExtension("EXT_color_buffer_float")) this.progShadow = new Prog(gl, compile(gl, FULL_VS, SHADOW_FS));
-    this.progWin = new Prog(gl, compile(gl, WIN_VS, WIN_FS));
-    this.progLamp = new Prog(gl, compile(gl, LAMP_VS, LAMP_FS));
-    this.progLights = new Prog(gl, compile(gl, LIGHTS_VS, LIGHTS_FS));
-    this.progCast = new Prog(gl, compile(gl, CAST_VS, CAST_FS));
-    this.progSpark = new Prog(gl, compile(gl, SPARK_VS, SPARK_FS));
-    this.progLook = new Prog(gl, compile(gl, FULL_VS, LOOK_FS));
-    this.progPrecip = new Prog(gl, compile(gl, FULL_VS, PRECIP_FS));
-    this.sty = { light: new Prog(gl, compile(gl, FULL_VS, STYLE_LIGHT_FS)), mask: new Prog(gl, compile(gl, WINMASK_VS, WINMASK_FS)),
-      look: new Prog(gl, compile(gl, FULL_VS, STYLE_LOOK_FS)), blur: new Prog(gl, compile(gl, FULL_VS, BLUR_FS)),
-      post: new Prog(gl, compile(gl, FULL_VS, STYLE_POST_FS)) };
+    if (gl.getExtension("EXT_color_buffer_float")) this.progShadow = this.make(FULL_VS, SHADOW_FS);
+    this.progWin = this.make(WIN_VS, WIN_FS);
+    this.progLamp = this.make(LAMP_VS, LAMP_FS);
+    this.progLights = this.make(LIGHTS_VS, LIGHTS_FS);
+    this.progCast = this.make(CAST_VS, CAST_FS);
+    this.progSpark = this.make(SPARK_VS, SPARK_FS);
+    this.progLook = this.make(FULL_VS, LOOK_FS);
+    this.progPrecip = this.make(FULL_VS, PRECIP_FS);
+    this.sty = { light: this.make(FULL_VS, STYLE_LIGHT_FS), mask: this.make(WINMASK_VS, WINMASK_FS),
+      look: this.make(FULL_VS, STYLE_LOOK_FS), blur: this.make(FULL_VS, BLUR_FS),
+      post: this.make(FULL_VS, STYLE_POST_FS) };
     this.cube = this.makeCube();
     this.vehBuf = gl.createBuffer()!;
     this.vehSize = gl.createBuffer()!;
@@ -251,7 +251,20 @@ export class Compositor {
 
   get cfg(): LightConfig { return this.idx.config; }
 
-  private makeCube() {
+  /** A program of two of the shaders' texts, as this compositor's camera wants them (source). */
+  protected make(vs: string, fs: string): Prog { return new Prog(this.gl, compile(this.gl, this.source(vs), this.source(fs))); }
+  protected source(text: string): string { return text; }
+  /** Whether the release has the leafless trees. */
+  protected hasBare(): boolean { return !!this.idx.layers.trees_bare && !!this.idx.layers.far_bare; }
+  /** Whether the camera has turned since the shadows kept were made, what it was then (for the shader), and how near
+   *  (a share of the depths' range) two depths of one place are: the tiles' camera never turns, and theirs are equal. */
+  protected turned(): boolean { return false; }
+  protected setTurned(_p: Prog) { /* the three.js viewer's */ }
+  protected sameDepth(): number { return 0; }
+  /** The depth step a screen pixel of steep ground can hold (m). */
+  protected pixelStep(view: View): number { return 4 * this.idx.camera.mpp / view.scale; }
+
+  protected makeCube() {
     const gl = this.gl;
     const F: [number[], number[][]][] = [
       [[0, 0, 1], [[-.5, -.5, 1], [.5, -.5, 1], [.5, .5, 1], [-.5, .5, 1]]],
@@ -363,14 +376,14 @@ export class Compositor {
   enableXray() {
     if (this.xr || !this.cfg.xray || !this.idx.palette.tunnel) return;
     const gl = this.gl;
-    this.xr = { look: new Prog(gl, compile(gl, FULL_VS, LOOK_FADE_FS)), tun: new Prog(gl, compile(gl, TUN_VS, TUN_FS)),
-      veh: new Prog(gl, compile(gl, VEH_VS, XVEH_FS)), inst: gl.createBuffer()!, size: gl.createBuffer()! };
+    this.xr = { look: this.make(FULL_VS, LOOK_FADE_FS), tun: this.make(TUN_VS, TUN_FS),
+      veh: this.make(VEH_VS, XVEH_FS), inst: gl.createBuffer()!, size: gl.createBuffer()! };
     this.makeXbuf();
   }
 
   get xrayReady(): boolean { return this.xr !== null; }
 
-  private makeXbuf() {
+  protected makeXbuf() {
     const gl = this.gl;
     if (this.xbuf) { gl.deleteTexture(this.xbuf.color); gl.deleteTexture(this.xbuf.depth); gl.deleteFramebuffer(this.xbuf.fb); }
     const tex = (internal: number, format: number, type: number) => {
@@ -405,7 +418,7 @@ export class Compositor {
 
   /** Step 5: the tubes and the vehicles in them over the faded city (or alone, for the checks' debug frames), then
    * the frame to the canvas. */
-  private tunnelPass(view: View, st: LightState, veh: VehicleInstances | null) {
+  protected tunnelPass(view: View, st: LightState, veh: VehicleInstances | null) {
     const gl = this.gl, xr = this.xr!, X = this.cfg.xray!, xbuf = this.xbuf!;
     const dbg = st.debug === DEBUG_XID || st.debug === DEBUG_XDEPTH;
     gl.bindFramebuffer(gl.FRAMEBUFFER, xbuf.fb);
@@ -495,10 +508,9 @@ export class Compositor {
   /** Make the cutaways ready (their two programs), so that turning one on costs no more than its tiles. */
   enableCutaways() {
     if (this.cutProg || !this.idx.cutaways) return;
-    const gl = this.gl;
-    this.cutProg = { layer: new Prog(gl, compile(gl, TILE_VS, CUT_LAYER_FS)), win: new Prog(gl, compile(gl, WIN_CUT_VS, WIN_FS)),
-      light: new Prog(gl, compile(gl, FULL_VS, LIGHT_CUT_FS)),
-      style: new Prog(gl, compile(gl, FULL_VS, STYLE_LIGHT_CUT_FS)) };
+    this.cutProg = { layer: this.make(TILE_VS, CUT_LAYER_FS), win: this.make(WIN_CUT_VS, WIN_FS),
+      light: this.make(FULL_VS, LIGHT_CUT_FS),
+      style: this.make(FULL_VS, STYLE_LIGHT_CUT_FS) };
   }
 
   /** The cutaways drawn in a state: those asked for that the release has, none while layer 5 is off. */
@@ -511,7 +523,7 @@ export class Compositor {
   }
 
   /** Layer 5's id tile (zoom z, name): loaded on first request; undefined until ready, null if there is none. */
-  private idTile(z: number, name: string): WebGLTexture | null | undefined {
+  protected idTile(z: number, name: string): WebGLTexture | null | undefined {
     if (this.idx.layers.buildings?.tiles[String(z)]?.[name] === undefined) return null;
     const key = `${z}/${name}`;
     let t = this.idTiles.get(key);
@@ -542,10 +554,10 @@ export class Compositor {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
-  private flow: WebGLTexture | null = null;
+  protected flow: WebGLTexture | null = null;
 
-  private shadowGrid?: ReleaseIndex["light"];
-  private shadowVersion = 0;
+  protected shadowGrid?: ReleaseIndex["light"];
+  protected shadowVersion = 0;
 
   setHeightMap(A: Uint8Array, B: Uint8Array, L = this.idx.light) {
     const gl = this.gl;
@@ -605,7 +617,7 @@ export class Compositor {
 
   /** The lamps as things: their models' instances, in runs of one model (once both the lamps and the models are
    * there). */
-  private lampModels() {
+  protected lampModels() {
     const gl = this.gl, S = this.lamps;
     if (this.lampThings) { gl.deleteBuffer(this.lampThings.buf); this.lampThings = null; }
     if (!S || !this.modelKind.length) return;
@@ -629,7 +641,7 @@ export class Compositor {
    * The mask of the shadows the vehicles and the events' objects cast this frame (CAST_FS), into this.dyn; false
    * when there is none to draw (the sun down, the light off, nothing there).
    */
-  private castPass(view: View, st: LightState, veh: VehicleInstances | null): boolean {
+  protected castPass(view: View, st: LightState, veh: VehicleInstances | null): boolean {
     const gl = this.gl, cfg = this.cfg, C = cfg.march.cast;
     if (!C || !this.dyn || st.el <= C.min_el_deg || st.off.has("light") || st.off.has("shadows") || st.off.has("cast")) return false;
     const objs = this.objects;
@@ -711,8 +723,8 @@ export class Compositor {
    * street lamps in view, each shining all round; a vehicle's headlamps as one cone ahead of its front, its tail
    * lamps as a small red glow behind it, a blue lamp flashing twice a second on a vehicle on a call.
    */
-  private offLamps = false;
-  private lights(view: View, veh: VehicleInstances | null, sec: number): number {
+  protected offLamps = false;
+  protected lights(view: View, veh: VehicleInstances | null, sec: number): number {
     const N = this.cfg.night, L = N.lights;
     if (!L) return 0;
     const need = ((this.lampPts?.length ?? 0) / 3 + (veh?.count ?? 0) * 3) * 12;
@@ -742,9 +754,9 @@ export class Compositor {
   // A tile's textures come from a pool and go back to it when the tile is evicted: making and deleting a texture
   // for every tile that arrives stalled a frame for up to 60 ms while panning. Each is made once, at its size, and
   // filled again (texSubImage2D).
-  private texPool = new Map<string, WebGLTexture[]>();
-  private texKind = new Map<WebGLTexture, string>();
-  private texFrom(data: Uint8Array | ImageBitmap, fmt: "rgba" | "r", linear: boolean) {
+  protected texPool = new Map<string, WebGLTexture[]>();
+  protected texKind = new Map<WebGLTexture, string>();
+  protected texFrom(data: Uint8Array | ImageBitmap, fmt: "rgba" | "r", linear: boolean) {
     const gl = this.gl, kind = `${fmt} ${linear ? 1 : 0}`;
     let t = this.texPool.get(kind)?.pop();
     if (!t) {
@@ -761,7 +773,7 @@ export class Compositor {
     else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
     return t;
   }
-  private texFree(t: WebGLTexture) {
+  protected texFree(t: WebGLTexture) {
     const kind = this.texKind.get(t);
     const pool = kind ? (this.texPool.get(kind) ?? this.texPool.set(kind, []).get(kind)!) : null;
     if (pool && pool.length < TEX_POOL) pool.push(t);
@@ -771,10 +783,10 @@ export class Compositor {
   /** A layer's tile: loaded on first request; undefined until ready, null if the layer has no such tile.
    *  load false: it is not asked for, only used if it is there. */
   /** The trees are leafless (LightState.bare) and the release has their tiles. */
-  private bare = false;
+  protected bare = false;
   /** The tile set a layer is drawn from now: the bare trees', and the merged set made with them, when the trees
    * are leafless (layer-07-trees.md, "Bare trees"). */
-  private setOf(layer: string): string {
+  protected setOf(layer: string): string {
     return this.bare && (layer === "trees" || layer === "far") ? `${layer}_bare` : layer;
   }
 
@@ -832,7 +844,7 @@ export class Compositor {
 
   /** The tiles no frame has used lately are let go, the longest unused first, while the textures of all the tiles
    *  held are over TILES_MB. (It was 900 tiles whatever their size: up to 2 GB of textures after some panning.) */
-  private evict() {
+  protected evict() {
     const gl = this.gl;
     const size = (t: TileTex) => ((t.c ? 4 : 0) + (t.g ? 4 : 0) + (t.k ? 1 : 0)) * 512 * 512 / 2 ** 20;
     let held = 0;
@@ -897,12 +909,12 @@ export class Compositor {
   }
 
   // -------------------------------------------------------------------------------------------- frame
-  private setView(p: Prog, view: View) {
+  protected setView(p: Prog, view: View) {
     p.f("uView", view.cx, view.cy, view.scale, 0);
     p.f("uSize", this.W, this.H);
   }
 
-  private setCam(p: Prog) {
+  protected setCam(p: Prog) {
     const c = this.idx.camera;
     p.f("uFrame", c.frame.sx0, c.frame.sy1);
     p.f("uMpp", c.mpp);
@@ -916,7 +928,7 @@ export class Compositor {
   /** Another release of the same map, seen from another heading (a turn): its tiles, its camera, its depths. What
    *  the world holds and the light needs (the height map, the flow, the lamps, the models, the vehicles) stays;
    *  the windows and the tubes, which are kept for the camera's way, are given again (setWindows, setTunnels). */
-  private gen = 0;
+  protected gen = 0;
   setRelease(idx: ReleaseIndex) {
     this.idx = idx;
     this.gen++;
@@ -930,7 +942,7 @@ export class Compositor {
     this.winCount = 0;
   }
 
-  private bindQuad(p: Prog) {
+  protected bindQuad(p: Prog) {
     const gl = this.gl;
     const a = gl.getAttribLocation(p.p, "aCorner");
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
@@ -941,7 +953,7 @@ export class Compositor {
   }
 
   /** The march's inputs (MARCH_GLSL): the height map's textures from unit `unit` on, and what casts shadows. */
-  private setMarch(p: Prog, unit: number, st: LightState) {
+  protected setMarch(p: Prog, unit: number, st: LightState) {
     const gl = this.gl, cfg = this.cfg;
     [this.hmA, this.hmB, this.hmTop].forEach((x, i) => {
       gl.activeTexture(gl.TEXTURE0 + unit + i); gl.bindTexture(gl.TEXTURE_2D, x); p.i(["uHmA", "uHmB", "uHmTop"][i], unit + i);
@@ -960,12 +972,12 @@ export class Compositor {
   }
 
   /** Whether the art style is on: not for a debug frame, nor with the look or the light switched off. */
-  private styleOn(st: LightState): boolean {
+  protected styleOn(st: LightState): boolean {
     return st.debug === 0 && !["style", "look", "light"].some((n) => st.off.has(n));
   }
 
   /** The windows of the frame, as the style's light pass needs them (style.ts WINMASK_FS), into this.stybuf. */
-  private bindWindows(p: Prog) {
+  protected bindWindows(p: Prog) {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.winBuf);
     const attrs = ["aA", "aB", "aRow"].map(n => gl.getAttribLocation(p.p, n));
@@ -977,7 +989,7 @@ export class Compositor {
     return attrs;
   }
 
-  private windowMask(view: View, st: LightState) {
+  protected windowMask(view: View, st: LightState) {
     const gl = this.gl, cfg = this.cfg;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.stybuf!.maskFb);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
@@ -1003,7 +1015,7 @@ export class Compositor {
   }
 
   /** The style's last passes (style.ts): lines and fog, a small soft copy, and the canvas. */
-  private stylePass(view: View, st: LightState, day: number) {
+  protected stylePass(view: View, st: LightState, day: number) {
     const gl = this.gl, cfg = this.cfg, B = this.stybuf!, lk = cfg.look;
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     const from = (p: Prog, names: string[], tex: WebGLTexture[]) => names.forEach((n, i) => {
@@ -1019,7 +1031,7 @@ export class Compositor {
       p.f("uDay", day);
       p.f("uGlow", st.off.has("night") ? 0 : 1 - day);
       // from far off a house is a few pixels: its lines grow fainter, so the city is colour and not all line
-      p.f("uInkK", lk.ink_depth_m, 4 * this.idx.camera.mpp / view.scale, lk.ink_normal_cos, Math.min(1, 0.35 + 0.65 * view.scale / dpr));
+      p.f("uInkK", lk.ink_depth_m, this.pixelStep(view), lk.ink_normal_cos, Math.min(1, 0.35 + 0.65 * view.scale / dpr));
       p.f("uInkW", dpr >= 1.5 && view.scale >= 0.75 * dpr ? (day > 0.5 ? 3 : 2) : 1);
       p.f("uLimbInk", this.bare ? (lk.limb_ink ?? 0) : 0);
       p.f("uFog", w?.fog ?? 0, 0, W?.fog_low_m ?? 250, W?.fog_high_m ?? 300);
@@ -1050,7 +1062,7 @@ export class Compositor {
   }
 
   /** What casts shadows now: terrain, buildings, trees, structures (1/0); nothing until the height map is loaded. */
-  private sources(st: LightState): [number, number, number, number] {
+  protected sources(st: LightState): [number, number, number, number] {
     const ready = this.hmA !== null;
     return [ready && !(st.off.has("ground") && st.off.has("relief") && st.off.has("water")) ? 1 : 0,
       // (leafless trees cast no crown's shadow; the height map does not say which crowns are a conifer's, so in
@@ -1096,7 +1108,7 @@ export class Compositor {
   }
 
   /** The rise of each box of a VEH_VS draw (an instance's one float; none: level). Returns the attribute. */
-  private tilts(p: Prog, data: Float32Array | null): number {
+  protected tilts(p: Prog, data: Float32Array | null): number {
     const gl = this.gl, a = gl.getAttribLocation(p.p, "aTilt");
     if (a < 0) return a;
     if (!data) { gl.disableVertexAttribArray(a); gl.vertexAttrib1f(a, 0); return -1; }
@@ -1108,7 +1120,7 @@ export class Compositor {
 
   /** Models into the G-buffer (MODEL_VS): `inst` holds eight floats an instance, `runs` says which are of which
    * model. layer: 8 a vehicle, 9 an event's object. */
-  private drawModels(view: View, inst: WebGLBuffer, runs: ModelRun[], layer: number, eps: number, tilt: WebGLBuffer | null = null) {
+  protected drawModels(view: View, inst: WebGLBuffer, runs: ModelRun[], layer: number, eps: number, tilt: WebGLBuffer | null = null) {
     const gl = this.gl, mesh = this.mesh;
     if (!mesh || !runs.length) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.gbuf.fb);
@@ -1159,7 +1171,7 @@ export class Compositor {
 
   /** The shadow pass (SHADOW_FS), on the G-buffer as the tiles left it. Returns the light whose shadows the target
    *  now holds (1 the sun, 2 the moon, 0 none: the light pass then marches itself). */
-  private shadowPass(view: View, st: LightState): number {
+  protected shadowPass(view: View, st: LightState): number {
     const gl = this.gl, sh = this.sh, p = this.progShadow;
     this.settling = false;
     if (!sh || !p || st.debug === 1 || st.debug === 2 || st.debug === 4 || st.debug === 5) return 0;
@@ -1177,8 +1189,10 @@ export class Compositor {
       sx = Math.round(dx); sy = Math.round(dy);
       keep = view.scale === sh.view.scale && Math.abs(dx - sx) < 0.01 && Math.abs(dy - sy) < 0.01 ? 1 : 2;
     }
-    if (!sh.view || view.cx !== sh.view.cx || view.cy !== sh.view.cy || view.scale !== sh.view.scale) sh.moved = now;
-    if (keep === 2) sh.exact = false;
+    const turned = this.turned();
+    if (keep && turned) keep = 3;
+    if (turned || !sh.view || view.cx !== sh.view.cx || view.cy !== sh.view.cy || view.scale !== sh.view.scale) sh.moved = now;
+    if (keep >= 2) sh.exact = false;
     // at rest, values read from near by are replaced by the march's own, once
     if (keep === 1 && !sh.exact && now - sh.moved >= REST_MS) keep = 0;
     if (keep === 0) sh.exact = true;
@@ -1202,7 +1216,8 @@ export class Compositor {
     // the same surface or the one beside it: within sixteen pixels' worth of depth (1 m at one map pixel to two of the
     // screen). Trees and steep roofs differ by that much from pixel to pixel; tighter, and they are marched again
     // every frame of a zoom (measured: 15 ms a frame at 4, 9 ms at 16, on 2880 x 1800)
-    p.f("uTol", keep === 2 ? (1600 * this.idx.camera.mpp / view.scale) / (this.idx.depth_cm[1] - this.idx.depth_cm[0]) : 0);
+    p.f("uTol", keep >= 2 ? (1600 * this.idx.camera.mpp / view.scale) / (this.idx.depth_cm[1] - this.idx.depth_cm[0]) : this.sameDepth());
+    this.setTurned(p);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     sh.cur = to;
     sh.view = { ...view };
@@ -1215,7 +1230,7 @@ export class Compositor {
    *  tile itself is asked for, and one stand-in STAND_IN zooms coarser (64 times fewer pixels: a few tiles cover the
    *  view, and they are loaded first); the zooms between and beyond are used if they are there, not asked for (asked
    *  for at every zoom, a first view loaded half as many tiles again as it shows). */
-  private find(layer: string, z: number, tx: number, ty: number, minD = 0): [TileTex, number, number, number] | null {
+  protected find(layer: string, z: number, tx: number, ty: number, minD = 0): [TileTex, number, number, number] | null {
     const stand = Math.min(STAND_IN, this.idx.levels - z);
     for (let d = minD; z + d <= this.idx.levels; d++) {
       const ax = tx >> d, ay = ty >> d;
@@ -1235,12 +1250,9 @@ export class Compositor {
     return [c.frame.sy1 - (ty * 512 + 0.5) * k * c.mpp, -k * c.mpp];
   }
 
-  render(view: View, st: LightState, veh: VehicleInstances | null) {
-    const gl = this.gl, cfg = this.cfg;
-    this.bare = !!st.bare && !!this.idx.layers.trees_bare && !!this.idx.layers.far_bare && !st.off.has("bare");
-    this.clock = st.clock ?? 0;
-    this.frameNo++;
-    this.upload();
+  /** 1. G-pass: the map itself, as it stands, into the G-buffer (here from the tiles). */
+  protected drawMap(view: View, st: LightState, cuts: Cut[]) {
+    const gl = this.gl;
     const z = this.level(view);
     const size = 512 * levelScale(this.idx, z);
     const tiles = this.visibleTiles(view, z);
@@ -1259,7 +1271,6 @@ export class Compositor {
     const pal = this.idx.palette;
     const paper = pal.ink.paper.rgb.map((v) => v / 255);
     // one merged set while every colour layer is on (tiles-hosting.md "The merged set")
-    const cuts = this.cutsOn(st);
     const far = this.useFar(z, st.off, cuts.length);
     // layers 1 + 2
     const gOn = !st.off.has("ground"), rOn = !st.off.has("relief");
@@ -1358,6 +1369,18 @@ export class Compositor {
         }
       }
     }
+  }
+
+  render(view: View, st: LightState, veh: VehicleInstances | null) {
+    const gl = this.gl, cfg = this.cfg;
+    this.bare = !!st.bare && this.hasBare() && !st.off.has("bare");
+    this.clock = st.clock ?? 0;
+    this.frameNo++;
+    this.upload();
+    const pal = this.idx.palette;
+    const paper = pal.ink.paper.rgb.map((v) => v / 255);
+    const cuts = this.cutsOn(st);
+    this.drawMap(view, st, cuts);
     // the events' objects (layer 13): part of the map, so drawn before its shadows are taken (and, in the tunnel
     // view, faded with the rest of the city)
     if (this.objects && this.mesh)
@@ -1656,7 +1679,7 @@ export class Compositor {
       p.f("uLook", lk.sat_max, lk.lum_min, lk.lum_max, lk.ink_depth_m);
       p.f("uInkCos", lk.ink_normal_cos);
       p.f("uLimbInk", this.bare ? (lk.limb_ink ?? 0) : 0);
-      p.f("uInkMin", 4 * this.idx.camera.mpp / view.scale);
+      p.f("uInkMin", this.pixelStep(view));
       // the ink darkens with the light (one colour per frame, so the pass stays a fixed transform)
       const inkScale = 1 - 0.6 * nightFactor(cfg, st.el);
       const ink = pal.ink.outline.rgb.map((v) => (v / 255) * inkScale);

@@ -183,13 +183,20 @@ A release is never changed after it is made; a fix is a new release.
 | `notes.ts` | review notes on a place (`?review`) |
 | `params.ts` | the parameters in the address |
 | `bakeoff.ts` | several releases side by side |
+| `three/` | the three.js viewer, a trial (below): its camera, its G-pass and its page's start |
 
 | Script in `scripts/` | What |
 |---|---|
 | `shot.mjs` | one screenshot: `node scripts/shot.mjs "?hour=13" out.png` |
 | `viewer_checks.mjs`, `xray_checks.mjs`, `cutaway_checks.mjs` | the gates' checks in headless Chromium |
 | `audit.ts`, `xray_audit.ts` | the traffic over a simulated day, without a browser |
+| `three_checks.mjs`, `three_agree.mjs`, `three_speed.mjs`, `three_compare.mjs`, `three_probe.mjs` | the three.js viewer: its controls driven, its picture against the tiles', its speed, many pictures at once, one state |
 | `firstview.mjs`, `compare_viewers.mjs`, `previews.mjs` | first-view timing; two viewers pixel for pixel; the reports' pictures |
+
+**The three.js viewer,** a trial on the square and the test area ([three-viewer.md](specs/three-viewer.md)). The same map
+as geometry, to be turned and tilted freely: `three.html`, over a world made from a finished scene by
+`python -m v2.three.export <area>` (`v2/three/`). three.js draws the map into the G-buffer; every pass after it is
+`compositor.ts`'s own. To look at it: `V2_AREA=square npx vite` in `v2/web`, then `/three.html`.
 
 **Parameters in the address:**
 
@@ -198,7 +205,7 @@ A release is never changed after it is made; a fix is a new release.
 | `?hour=13.5&date=2026-06-21` | the clock |
 | `?season=winter`, `?snow`, `?weather=rain` | season, snow, weather |
 | `?x=&y=&z=` | the view, in map pixels and scale; `?v1x=&v1y=` for a version 1 link |
-| `?heading=1` | a turned view, if it is built |
+| `?heading=1` | a turned view, if it is built; in `three.html` any number of quarter turns, with `?tilt=60` |
 | `?off=trees,vehicles,...` | anything off by its switch; also `style`, `merged` (draw the layers one by one), `cutlight`, `casemates` |
 | `?xray`, `?cutaway`, `?cutaway=cathedral,palace` | the tunnel view; landmarks cut open |
 | `?event=` | an event whatever the date |
