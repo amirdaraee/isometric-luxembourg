@@ -55,10 +55,19 @@ number of bins, so the cap is exact.
    over the ground). Ground samples within 6 m of an abutment or a portal carry no weight (ACT cuts bridges out of
    the terrain and the cut and the OSM node rarely agree; above a portal the terrain is the cliff); there the
    profile holds the approach's level.
+   For a tram bridge missing from the survey, retain the original observations and record
+   the source ways in `parallel_deck` if an adjacent surveyed track supplies the profile.
+   Require at least half the target samples visible, 90% of these within 0.5 m of ground,
+   a matching layer, gauge and operator, axis alignment above 0.99 and a track 2–5 m away
+   for the entire segment. At least half the reference samples (at least three) must be
+   observed over 1 m above ground. Never use an inferred track as the reference. Require
+   median clearance at least 2 m, no point below ground by over 0.5 m and the tram grade cap.
 2. **Node heights.** Each node takes the median of its incident edges' free ends — vehicle ways only when the node
    has any (a footpath leaving a bridge down a stair must not pull the road with it). Abutments (ground + bridge)
    take the deck's level wherever the surface model sees the deck's end (an observed sample within 6 m of it),
-   else the approach's; portal nodes the approach's. Tunnel nodes have no observation: they are interpolated along the tunnel graph
+   else the approach's. At a lone footbridge with neither estimate, use the far half of
+   a short path if its variation is under 0.2 m, the first three raw span heights agree
+   within 0.25 m and the correction raises the bank by under 1 m. Portal nodes take the approach's level. Tunnel nodes have no observation: they are interpolated along the tunnel graph
    (harmonic, by length). Finally every node is projected into the band its vehicle edges' grade caps allow
    (with 10% headroom).
    Tunnel nodes are then held under their cover by their tunnels' clearance + 1 m (+ 0.5 m margin), ramped in over

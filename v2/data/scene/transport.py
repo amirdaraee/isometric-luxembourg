@@ -251,6 +251,18 @@ def node_heights(edges, mnt: Grid, mns: Grid, p):
             d = [ed["free"][0 if ed["a"] == nid else 1] for ed in eds if ed["structure"] == "bridge"
                  and ed.get("free") is not None and ed.get("end_seen", (False, False))[0 if ed["a"] == nid else 1]]
             d = [x for x in d if np.isfinite(x)]
+            if not d and not v and st == {"bridge", "ground"} and len(eds) == 2:
+                # A short path can lie wholly inside the ignored zone. Its far half
+                # is a better anchor than the cut bank if the raw span confirms it.
+                paths = [ed for ed in eds if ed["mode"] == "path"]
+                if len(paths) == 2:
+                    br, path = sorted(paths, key=lambda ed: ed["structure"])
+                    bank = path["ground"][::1 if path["a"] == nid else -1]
+                    raw = br["deck_raw"][::1 if br["a"] == nid else -1][:3]
+                    level = float(np.median(bank[len(bank)//2:]))
+                    if (len(raw) == 3 and len(bank) >= 3 and np.max(np.abs(raw - level)) < .25
+                            and 0 < level - approach < 1 and np.ptp(bank[len(bank)//2:]) < .2):
+                        approach = level
             z[nid] = float(np.median(d)) if d else approach
         elif "bridge" in st and "tunnel" not in st:
             kind[nid] = "deck"
@@ -692,6 +704,54 @@ def bridges_on_the_ground(edges, mnt, mns, p, blockers, water=None):
     return sorted({br[i]["el"]["id"] for i in out})
 
 
+def parallel_tram_decks(edges, p):
+    """Infer a missing track from an observed parallel track. Never chain inferences."""
+    trams = [e for e in edges if e["structure"] == "bridge" and e["mode"] == "tram"]
+    sources = []
+    for e in trams:
+        ok = np.isfinite(e["deck"]) & (e["deck"] > e["ground"] + 1)
+        if ok.sum() >= 3 and ok.mean() >= .5:
+            sources.append(e)
+    for e in trams:
+        seen = np.isfinite(e["deck"])
+        if seen.mean() < .5 or np.mean(np.abs(e["deck"][seen] - e["ground"][seen]) <= .5) < .9:
+            continue
+        tags = e["el"]["tags"]
+        pts = e["pts"]
+        direction = pts[-1] - pts[0]
+        if np.linalg.norm(direction) < 5:
+            continue
+        best = np.full(len(pts), np.inf)
+        heights = np.full(len(pts), np.nan)
+        ways = set()
+        for other in sources:
+            ref = other["el"]["tags"]
+            if any(tags.get(k) != ref.get(k) for k in ("operator", "gauge", "layer")):
+                continue
+            axis = other["pts"][-1] - other["pts"][0]
+            if abs(axis @ direction) <= .99 * np.linalg.norm(axis) * np.linalg.norm(direction):
+                continue
+            line = shapely.linestrings(other["pts"])
+            pos = shapely.points(pts)
+            dist = shapely.distance(line, pos)
+            along = shapely.line_locate_point(line, pos)
+            use = (dist < best) & (dist >= 2) & (dist <= 5)
+            if not use.any():
+                continue
+            best[use] = dist[use]
+            heights[use] = np.interp(along[use], other["s"], other["deck_hold"])
+            ways.add(other["el"]["id"])
+        grade = p["deck_max_grade"][deck_key("tram")]
+        if (not np.isfinite(heights).all() or np.any(heights < e["ground"] - .5)
+                or np.median(heights - e["ground"]) < 2
+                or np.any(np.abs(np.diff(heights)) > grade * np.diff(e["s"]))):
+            continue
+        e["parallel_deck"] = sorted(ways)
+        e["deck_hold"] = heights
+        e["free"] = (float(heights[0]), float(heights[-1]))
+        e["end_seen"] = (True, True)
+
+
 def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, water=None):
     """Heights for a list of edges (from ways_to_edges): node heights, then each edge's profile, then portals.
     crowns: (e, n, radius) of the tree survey, to know where the surface model sees a crown, not a deck.
@@ -719,6 +779,9 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
     for ed in edges:
         if ed["structure"] == "bridge":
             prepare(ed, mnt, mns, p, special, blockers, abutments)
+    parallel_tram_decks(edges, p)
+    for ed in edges:
+        if ed["structure"] == "bridge":
             if ed["free"] is not None:
                 deck_ends[ed["a"]].append(ed["free"][0]); deck_ends[ed["b"]].append(ed["free"][1])
     for ed in edges:
@@ -775,13 +838,13 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
             grade = p["max_grade"][grade_key(mode)]
             kw = dict(z0=z0, z1=z1, bin_m=p["profile_bin_m"], smooth_n=max(1, int(round(p["smooth_window_m"] / max(ds, 0.1)))) | 1)
             if st == "bridge":
-                deck = ed["deck"]
+                deck = ed["deck_hold"] if "parallel_deck" in ed else ed["deck"]
                 lin = np.linspace(z0, z1, len(s))
                 prior = ed["deck_hold"] if ed.get("deck_hold") is not None else lin
                 z = solve(deck, ds, p["deck_max_grade"][deck_key(mode)], lo_soft=ground + p["deck_min_above_ground_m"],
                           prior=prior, prior_w=0.01, **kw)
-                rec_extra["deck_obs"] = deck
-                how = "mns"
+                rec_extra["deck_obs"] = ed["deck"]
+                how = "parallel_tram" if "parallel_deck" in ed else "mns"
             elif st == "tunnel":
                 need = ed["clearance"] + chk["tunnel_min_cover_m"]
                 ramp = np.clip(tun_d / chk["portal_max_from_end_m"], 0, 1)
@@ -830,6 +893,8 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
             rec["span_m"] = round(ed["span_m"], 1)
         if ed.get("tagged_bridge"):
             rec["tagged_bridge"] = True
+        if "parallel_deck" in ed:
+            rec["parallel_deck"] = ed["parallel_deck"]
         if "deck_obs" in rec_extra:
             rec["deck_obs"] = r2(rec_extra["deck_obs"])
             rec["deck_raw"] = r2(ed["deck_raw"])

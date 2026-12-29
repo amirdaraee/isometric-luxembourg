@@ -186,3 +186,38 @@ def test_unobserved_short_approach_does_not_dip_between_pins():
     assert len(edge["z"]) > 2
     z = np.asarray(edge["z"])
     assert np.max(np.abs(z - np.linspace(z[0], z[-1], len(z)))) <= P["profile_bin_m"]
+
+
+def test_unseen_path_end_needs_both_stable_bank_and_raw_span():
+    from v2.data.scene.transport import node_heights
+    mnt, mns = grids()
+    x, y = E0 + 100, N0 + 100
+    br = dict(a=1, b=2, en=np.array([[x-30, y], [x, y]]), mode="path", structure="bridge",
+              deck_raw=np.array([301., 301., 301.]), free=None)
+    path = dict(a=2, b=3, en=np.array([[x, y], [x+5, y]]), mode="path", structure="ground",
+                ground=np.array([300., 300.8, 300.85, 300.85]), free=None)
+    assert node_heights([br, path], mnt, mns, P)[0][2] == 300.85
+    br["deck_raw"][1] = 307.
+    assert node_heights([br, path], mnt, mns, P)[0][2] == 300.
+
+
+def test_parallel_tram_requires_matching_geometry_and_independent_deck():
+    from v2.data.scene.transport import parallel_tram_decks
+    def track(y, z, wid, layer="1"):
+        s = np.arange(0., 22., 2.)
+        pts = np.column_stack((s, np.full_like(s, y)))
+        return dict(structure="bridge", mode="tram", pts=pts, s=s, deck=np.full_like(s, z),
+                    deck_hold=np.full_like(s, z), ground=np.full_like(s, 290.),
+                    el={"id": wid, "tags": {"layer": layer, "operator": "Luxtram", "gauge": "1435"}})
+    ref = track(0, 298, 1)
+    target = track(4, 290, 2)
+    wrong = track(4, 290, 3, "2")
+    far = track(8, 290, 4)
+    seen = track(4, 296, 5)
+    parallel_tram_decks([ref, target, wrong, far], P)
+    assert target["parallel_deck"] == [1]
+    assert target["free"] == (298., 298.)
+    assert (target["deck"] == 290.).all()
+    assert "parallel_deck" not in far and "parallel_deck" not in wrong
+    parallel_tram_decks([ref, seen], P)
+    assert "parallel_deck" not in seen
