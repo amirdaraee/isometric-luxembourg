@@ -68,3 +68,7 @@ lossless "drivable" id tile set (edge id per pixel) for the vehicle check.
 
 L4.1 looks up neighbours only when a centre sample lacks a finite depth. Compute terrain visibility
 for unresolved samples only. Keep the same centre spacing, neighbours and depth thresholds.
+
+For L4.6, group the lookups for both heights and all nine pixel offsets by tile.
+Decode each touched tile once, then evaluate the original samples in order with the
+same missing-tile defaults and tolerances.

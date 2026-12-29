@@ -420,6 +420,30 @@ def abutment_samples(sc, span, step):
     return np.array(out, float).reshape(-1, 8)
 
 
+def _approach_pixels(positions, offsets, get, ground_depth):
+    """Decode each tile once for both candidate heights and the nine pixel offsets."""
+    views = [(px + dx, py + dy) for _, px, py, _ in positions for dx, dy in offsets]
+    tx, ty, r, cc = pixel_of(np.concatenate([x for x, _ in views]), np.concatenate([y for _, y in views]))
+    dd = np.full(len(tx), np.inf)
+    iv = np.zeros(len(tx), np.int64)
+    front = np.full(len(tx), np.inf)
+    order = np.lexsort((ty, tx))
+    boundaries = np.flatnonzero((np.diff(tx[order]) != 0) | (np.diff(ty[order]) != 0)) + 1
+    for m in np.split(order, boundaries):
+        if not len(m):
+            continue
+        key = (tx[m[0]], ty[m[0]])
+        t = get(*key)
+        if t is not None:
+            dd[m] = t["depth"][r[m], cc[m]]
+            iv[m] = t["ids"][r[m], cc[m]]
+        g = ground_depth(*key) if ground_depth is not None else None
+        if g is not None:
+            front[m] = g[r[m], cc[m]]
+    shape = (len(views), len(views[0][0]))
+    yield from zip(dd.reshape(shape), iv.reshape(shape), front.reshape(shape))
+
+
 def abutment_continuity(sc, get, terrain, span, step, max_px, graze_min=0.15, detail=False, ground_depth=None,
                         skip_ways=(), not_drawn=None):
     """L4.6 on transport tiles (`get(tx, ty)` -> dict with depth and ids, or None; `terrain(e, n)` the drawn terrain).
@@ -455,27 +479,18 @@ def abutment_continuity(sc, get, terrain, span, step, max_px, graze_min=0.15, de
     state = np.zeros(nrow, np.int8)                      # 0 gap, 1 drawn, 2 hidden, 3 edge-on
     best = np.full(nrow, np.inf)
     covered = np.ones(nrow, bool)
-    def look(px, py):
-        tx, ty, r, cc = pixel_of(px, py)
-        dd = np.full(len(px), np.inf); iv = np.zeros(len(px), np.int64); front = np.full(len(px), np.inf)
-        for key in set(zip(tx.tolist(), ty.tolist())):
-            m = np.flatnonzero((tx == key[0]) & (ty == key[1]))
-            t = get(*key)
-            if t is not None:
-                dd[m] = t["depth"][r[m], cc[m]]
-                iv[m] = t["ids"][r[m], cc[m]]
-            g = ground_depth(*key) if ground_depth is not None else None
-            if g is not None:
-                front[m] = g[r[m], cc[m]]
-        return dd, iv, front
 
     edge_px = np.zeros(nrow, bool)
+    offsets = [(0, 0)] + [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
+    positions = []
     for c in range(2):
         z = np.where(np.isfinite(zc[:, c]), zc[:, c], rows[:, 4])
         px, py, d = project(rows[:, 2], rows[:, 3], z)
-        # the pixel itself, then its neighbours (rounding at a surface's edge, as L4.1 accepts)
-        for dx, dy in [(0, 0)] + [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]:
-            dd, iv, front = look(px + dx, py + dy)
+        positions.append((z, px, py, d))
+    samples = _approach_pixels(positions, offsets, get, ground_depth)
+    for z, px, py, d in positions:
+        for dx, dy in offsets:
+            dd, iv, front = next(samples)
             ok = np.isfinite(dd) & (iv != 0)
             # the way itself, or a way meeting it at the node (they share the node's surface)
             pe = (iv >> 8) - 1
