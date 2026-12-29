@@ -115,7 +115,7 @@ class SavedSurfaces:
     """
 
     def __init__(self, renderer, layers, old, *, replaced="buildings", changed=None):
-        if replaced not in ("buildings", "transport"):
+        if replaced not in ("buildings", "transport", "structures"):
             raise ValueError("Unsupported replay layer")
         self.replaced = replaced
         self.changed = True if changed is None else changed

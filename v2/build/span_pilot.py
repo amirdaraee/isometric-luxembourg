@@ -89,3 +89,19 @@ def pilot(scene, pair, pitch):
         if wall["building"] == left["building"] and wall["wall"] in (left["wall"], right["wall"]):
             wall["drawn"] = []
     return r
+
+
+def covered_edges(pair):
+    """Only edges shared by the two walls of an independently verified covered span."""
+    left, right, _ = pair
+    return set(left["paths"]) & set(right["paths"])
+
+
+def span_structures(renderer, pair, eligible):
+    """Retain the road surface and leave the truss, floor and rails to the span model."""
+    from v2.layers.geometry import structures_mesh
+
+    excluded = covered_edges(pair)
+    return structures_mesh(renderer.scene, masks=renderer.deck_masks, terrain=renderer.hf.sample,
+                           dense=renderer.dense_edges, on_face=renderer.near_rock,
+                           edge_ok=lambda edge: edge["id"] not in excluded and eligible(edge))

@@ -53,3 +53,7 @@ overlap. Reopen centimetre ties for transport only where its depth changed. If
 transport was the old winner there, compare all layers again and recover exposed
 wall IDs from relief. Preserve the old order among unchanged surfaces. Check
 L8.1 and report any changed IDs between unrelated surfaces before previewing.
+
+Apply the same saved-surface procedure to structure changes in the private
+walkway trial. Start from the verified architecture comparison, including the
+paired building buffers. Include positions where a structure tile becomes empty.

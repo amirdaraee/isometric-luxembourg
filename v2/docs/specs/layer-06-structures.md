@@ -37,3 +37,10 @@ walls from `walls.json`.
 - L6.4 (gate, `check_lines`) Every arch and pier of the scene's supports, and every leg of a frame, is in this
   layer's mesh.
 - Data checks V1–V11 (checks.md) gate the structures data itself.
+
+For the private covered walkway comparison, a verified truss model supplies
+its own floor, sides and rails. Exclude the overlapping generic bridge model
+only for the path edges common to both surveyed walls. Retain the transport
+surface, lift branches and adjoining paths. Compare the unmodified control
+with the saved structure tiles first. Changes to production supports still
+require updated scene data and the ordinary layer checks.

@@ -26,3 +26,9 @@ def test_span_requires_raised_path_and_two_matched_side_walls():
     assert len(shell["T"]) == 3
     with pytest.raises(ValueError, match="Unmatched"):
         span_shell(shell, 1, corners, 8, 3.8)
+
+
+def test_covered_span_preserves_approaches_and_lift_branch():
+    from v2.build.span_pilot import covered_edges
+    pair = ({"paths":["left", "span", "lift"]}, {"paths":["span", "right"]}, None)
+    assert covered_edges(pair) == {"span"}
