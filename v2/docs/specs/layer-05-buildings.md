@@ -179,8 +179,9 @@ The isolated architecture_pilot renderer tests material profiles in model space 
 the V2 outline pass. Resolve the profile by stable building ID in architecture_pilot.json.
 Use the building's base and wall tangent to align the glazing grid. Distinguish a podium
 from the tower above by height, and fit individual columns around the high walls of a curved colonnade.
-Each profile replaces generic window decals on a fresh in-memory scene. Only use this
-trial for still comparisons. It does not yet describe entrances, night windows or exact column positions. Do not mix the trial with production checkpoints.
+Each profile replaces generic window decals on a fresh in-memory scene. Retain the source
+doors, gates and shopfronts, including estimates. Their positions and exact column
+locations still need verification. Use only in private comparisons. Do not mix the trial with production checkpoints.
 
 The [concert hall](https://www.philharmonie.lu/en/architecture) has 823 columns.
 The [engineering reference](https://www.spannverbund.com/en/philharmonie-luxembourg-luxembourg/)

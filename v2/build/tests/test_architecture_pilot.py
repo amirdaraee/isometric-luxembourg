@@ -52,3 +52,48 @@ def test_roof_light_is_closed_and_finite():
     assert (t == len(v)-1).sum() == 360
     a, b, c = v[t].transpose(1,0,2)
     assert np.all(np.linalg.norm(np.cross(b-a,c-a),axis=1)>1e-8)
+
+
+def test_panes_clear_frames_entrances_and_party_walls():
+    from v2.build.architecture_pilot import glazing_rectangles, retain_entrances
+    from shapely.geometry import box
+    wall = dict(base=[[0, 0, 100], [8, 0, 100]], normal=[0, -1], length=8,
+                outline=[[0, 0], [8, 0], [8, 10], [0, 10]], doors=[[2, 0, 4, 3]], shopfronts=[],
+                drawn=[{"kind": k} for k in ("window", "door", "band", "shop", "gate")])
+    retain_entrances(wall)
+    assert [r["kind"] for r in wall["drawn"]] == ["door", "shop", "gate"]
+    building = dict(centre=[4, 0], ground_z=100)
+    spec = dict(style="curtain", pitch=2, floor=5, frame=[80, 90, 100], glass=[130, 140, 180])
+    panes = glazing_rectangles(wall, building, spec)
+    assert panes and not any(box(*r).intersects(box(2, 0, 4, 3)) for r in panes)
+    for x, y, X, Y in panes:
+        u = 4 - np.array([x, X, x, X])
+        z = np.array([y, y, Y, Y])
+        kind = np.zeros(4)
+        treatment(np.zeros((4, 3)), kind, u, z, np.zeros((4, 2)), np.ones(4, bool), spec)
+        assert np.all(kind == CLASS["window"])
+    assert glazing_rectangles(dict(wall, party=True), building, spec) == []
+
+
+def test_night_preview_keeps_unrelated_seeds_and_doors():
+    from types import SimpleNamespace
+    from v2.build.architecture_pilot import pilot_night
+    from v2.layers.data import NIGHT_DARK, night_data, axes
+    n = -axes()[1]
+    u = np.array([n[1], -n[0]])
+    walls = [dict(base=[[0, 0, 100], [*list(u*8), 100]], normal=n, length=8,
+                  outline=[[0, 0], [8, 0], [8, 10], [0, 10]], doors=[[2, 0, 4, 3]], shopfronts=[],
+                  building=k, windows=[[0, 4, 2, 6]]) for k in ("target", "ordinary")]
+    scene = SimpleNamespace(buildings=[dict(id=k, centre=[0, 0], ground_z=100) for k in ("target", "ordinary")],
+                            facades={"walls": walls})
+    r = SimpleNamespace(scene=scene, profiles={0: dict(style="curtain", pitch=2, floor=5)})
+    original, _ = night_data(r)
+    result = pilot_night(r)
+    assert len(result) > len(original) == 4
+    assert result[0, 7] == NIGHT_DARK
+    assert np.array_equal(result[1:4], original[1:])
+    assert np.all(result[4:, 6:] == 0)
+    walls[0]["shopfronts"] = [[4, 0, 6, 3]]
+    commercial = pilot_night(r)
+    assert commercial[2, 7] == 6
+    assert len(commercial) > 5 and np.all(commercial[5:, 7] == 4)

@@ -65,3 +65,13 @@ For more than 100,000 rows, group the window list by projected centre on a 4096 
 float is the original row number, so moving between pages leaves a window's seed unchanged. The viewer keeps
 pages meeting the view and a 512 map-pixel margin. Beyond four pages across either dimension the overview
 uses the colour tiles alone for windows. The full list remains available to offline checks.
+
+### Private architecture comparison
+
+For the isolated architecture pilot, reserve the original night row numbers and
+darken replaced generic windows. Preserve ordinary buildings and entrances. Append
+complete panes only inside the profile's glazed bands, in world coordinates using
+the same wall tangent, floor spacing, vertical offset and mullion pitch as the day
+pass. Keep clear of stone, frames, entrances, shops and party walls. Preserve the shop flag on
+new panes in buildings that contain a shop. The colonnade has no regular curtain grid and gets no generated night panes. This comparison
+does not replace the night stage.

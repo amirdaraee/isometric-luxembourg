@@ -111,7 +111,7 @@ def pilot_renderer(scene):
     add_columns(renderer)
     for wall in renderer.art_a.walls:
         if wall["building"] in chosen:
-            wall["drawn"] = []
+            retain_entrances(wall)
     return renderer
 
 
@@ -206,3 +206,69 @@ def canopy(building, posts):
             tris.extend([[a, b, a + n], [b, b + n, a + n]])
         tris.append([4 * n + i, 4 * n + j, 5 * n])
     return verts, np.array(tris)
+
+
+def retain_entrances(wall):
+    """Keep the original door, gate and shop locations, including their provenance."""
+    if "drawn" in wall:
+        wall["drawn"] = [d for d in wall["drawn"] if d["kind"] in ("door", "gate", "shop")]
+    else:
+        wall["windows"] = []
+
+
+def glazing_rectangles(wall, building, spec):
+    """Interior of complete glass panes in the wall frame, clear of trim and entrances."""
+    from shapely.geometry import Polygon, box
+
+    if wall.get("party") or wall.get("no_windows") or spec["style"] == "colonnade":
+        return []
+    poly = Polygon(wall["outline"])
+    if not poly.is_valid or poly.is_empty:
+        return []
+    for r in wall["doors"] + wall["shopfronts"]:
+        poly = poly.difference(box(*r[:4]).buffer(.18))
+    a, b = np.array(wall["base"], float)
+    tangent = np.array([wall["normal"][1], -wall["normal"][0]])
+    scale = ((b - a)[:2] @ tangent) / wall["length"]
+    if abs(scale) < .99:
+        return []
+    u = (a[:2] - building["centre"]) @ tangent
+    pitch, floor = spec["pitch"], spec["floor"]
+    h = a[2] - building["ground_z"]
+    offset = spec.get("offset", 0)
+    left, right = sorted((u, u + scale * wall["length"]))
+    panes = []
+    for j in range(int(np.floor((h - offset)/floor)), int(np.ceil((h + poly.bounds[3] - offset)/floor))):
+        low, high = (j + .13)*floor + offset, (j + .87)*floor + offset
+        if spec["style"] == "conference" and (low < 6 or
+                (low < spec["podium"] and high > spec["podium"] - 1.6)):
+            continue
+        for i in range(int(np.floor(left/pitch)), int(np.ceil(right/pitch))):
+            x0, x1 = sorted(((i + q)*pitch - u)/scale for q in (.09, .91))
+            rect = [x0, low - h, x1, high - h]
+            if poly.covers(box(*rect)):
+                panes.append(rect)
+    return panes
+
+
+def pilot_night(renderer):
+    """Keep unrelated night seeds in place. Append only panes in the measured glazing grid."""
+    from types import SimpleNamespace
+    from v2.layers.data import NIGHT_DARK, night_data
+
+    scene = renderer.scene
+    original, _ = night_data(renderer)
+    old_windows = np.isin(original[:, 6], list(renderer.profiles)) & np.isin(original[:, 7], [0, 4])
+    original[old_windows, 7] = NIGHT_DARK
+    selected = {scene.buildings[i]["id"]: (scene.buildings[i], spec) for i, spec in renderer.profiles.items()}
+    revised = []
+    for w in scene.facades["walls"]:
+        if w["building"] in selected:
+            panes = glazing_rectangles(w, *selected[w["building"]])
+            revised.append(dict(w, windows=panes, doors=[], shopfronts=[]))
+    view = SimpleNamespace(buildings=scene.buildings, facades={"walls": revised})
+    extra, _ = night_data(SimpleNamespace(scene=view))
+    shops = {w["building"] for w in scene.facades["walls"] if w["shopfronts"]}
+    commercial = [i for i in renderer.profiles if scene.buildings[i]["id"] in shops]
+    extra[np.isin(extra[:, 6], commercial), 7] = 4
+    return np.concatenate([original, extra])
