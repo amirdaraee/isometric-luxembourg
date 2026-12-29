@@ -235,3 +235,10 @@ row number. Include both old and new projected footprints over the profile and
 terrain height ranges, with room for shafts, decks, markings and approach sampling.
 This list estimates affected transport tiles only. It cannot certify unchanged
 dependencies, structures, lighting or a release. Keep all normal build gates.
+
+For the transport-only pilot, set TRIAL_PREFIX and TRIAL_SHA to the private graph
+archive and its pinned completion digest. Verify the base, graph gates, files and
+recomputed tile scope. Restore ground and transport, draw the selected z0 transport
+tiles with the regular renderer and archive them before checking. In a separate
+directory combine original and recomputed inputs, including removals. Check L4.6
+and L4.7 over the whole city. Neither report certifies dependent layers or a release.

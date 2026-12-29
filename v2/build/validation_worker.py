@@ -29,7 +29,7 @@ def fetch(s, bucket, key, digest):
     return data
 
 
-def restore_release(s, bucket, prefix, dest, index_sha, archive_sha):
+def restore_release(s, bucket, prefix, dest, index_sha, archive_sha, layers=(*COLOUR_LAYERS, "buffers")):
     """Read only necessary verified archive parts, and validate each indexed file."""
     index = fetch(s, bucket, prefix+"/index.jsonl.gz", index_sha)
     sums = json.loads(fetch(s, bucket, prefix+"/candidate/complete.json", archive_sha))
@@ -37,7 +37,7 @@ def restore_release(s, bucket, prefix, dest, index_sha, archive_sha):
     with gzip.GzipFile(fileobj=io.BytesIO(index)) as f:
         for line in f:
             name, part, start, size, digest = json.loads(line)
-            if name == "index.json" or name.startswith(tuple(l+"/0/" for l in (*COLOUR_LAYERS, "buffers"))):
+            if name == "index.json" or name.startswith(tuple(l+"/0/" for l in layers)):
                 if ".." in Path(name).parts or Path(name).is_absolute():
                     raise ValueError("Invalid path")
                 groups.setdefault(part, []).append((name, start, size, digest))
@@ -111,12 +111,16 @@ def main():
     save("start", signature)
     try:
         with ThreadPoolExecutor(1) as pool:
-            future = pool.submit(restore_release, s, bucket, prefix, rel, env["INDEX_SHA"], env["ARCHIVE_SHA"])
+            layers = ("ground", "transport") if env.get("TRIAL_SHA") else (*COLOUR_LAYERS, "buffers")
+            future = pool.submit(restore_release, s, bucket, prefix, rel, env["INDEX_SHA"], env["ARCHIVE_SHA"], layers)
             job = inputs()
             future.result()
         deps = {k: v2_data()/v for k, v in job["deps"].items()}
         deps["release"] = rel
         ctx = Ctx("commune", Path("/work"), job["params"], deps, 1)
+        if env.get("TRIAL_SHA"):
+            from v2.build.transport_trial import run
+            return run(ctx, env, s, bucket, output, save)
         with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
             road = pool.submit(roads, ctx)
             def persist(f):
