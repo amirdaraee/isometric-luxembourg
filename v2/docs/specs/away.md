@@ -219,3 +219,12 @@ independent renderers within the worker limit. Store each report with read-back
 verification under the validation run. RESUME_RUN may reuse results only with matching
 source, code, inputs, digests and sample. Missing or partial checks remain unfinished.
 The city release and its live viewer are read-only during diagnostics.
+
+### Private geometry preview
+
+Append PORT DIRECTORY MANIFEST_SHA256 to the private viewer command for a separate
+preview of recomputed buffer tiles. Pin the digest of overlay.json independently.
+It binds the source index and each replacement file. Preserve every layer and zoom's
+coverage, allow only buffer minima to change in the index, and require all four
+buffer channels per replaced tile. Verify the bytes on each read. A preview is
+diagnostic only. Dependent layers and city gates still need a new build.

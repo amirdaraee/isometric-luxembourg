@@ -39,3 +39,37 @@ def test_range_across_batches_pax_and_corruption(tmp_path):
         a.get(key)
     with pytest.raises(KeyError):
         a.get("../private")
+
+
+def test_geometry_preview_requires_complete_verified_channels(tmp_path):
+    import hashlib
+    import json
+    from v2.build.private_view import GeometryPreview
+    def digest(raw):
+        return hashlib.sha256(raw).hexdigest()
+    def index(depth):
+        return json.dumps({"layers": {"buffers": {"tiles": {"0": {"1_2": depth}}}}}).encode()
+    base = {"index.json": index(1), "trees": b"unchanged"}
+    hashes = {"index.json": digest(index(2))}
+    (tmp_path/"index.json").write_bytes(index(2))
+    def preview():
+        manifest = json.dumps(dict(base=digest(base["index.json"]), sha256=hashes)).encode()
+        (tmp_path/"overlay.json").write_bytes(manifest)
+        return GeometryPreview(base, tmp_path, digest(manifest))
+    with pytest.raises(ValueError, match="Partial"):
+        preview()
+    for channel in "gikh":
+        name = f"buffers/0/1_2.{channel}.bin"
+        path = tmp_path/name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(channel.encode())
+        hashes[name] = digest(channel.encode())
+    viewer = preview()
+    assert viewer.get("trees") == b"unchanged"
+    assert viewer.get(name) == b"h"
+    path.write_bytes(b"bad")
+    with pytest.raises(ValueError, match="Corrupt"):
+        viewer.get(name)
+    hashes["../other"] = digest(b"other")
+    with pytest.raises(ValueError, match="Unexpected"):
+        preview()

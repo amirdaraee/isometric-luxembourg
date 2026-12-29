@@ -52,6 +52,45 @@ class Archive:
         return data
 
 
+class GeometryPreview:
+    """Verified private geometry replacement, never a published release."""
+
+    def __init__(self, base, folder, digest):
+        self.base, self.folder = base, Path(folder)
+        raw = (self.folder/"overlay.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError("Overlay manifest mismatch")
+        spec = json.loads(raw)
+        original = base.get("index.json")
+        if hashlib.sha256(original).hexdigest() != spec["base"]:
+            raise ValueError("Wrong source release")
+        self.hashes = spec["sha256"]
+        if "index.json" not in self.hashes or any(
+                n != "index.json" and not re.fullmatch(r"buffers/\d+/-?\d+_-?\d+\.[gikh]\.bin", n)
+                for n in self.hashes):
+            raise ValueError("Unexpected overlay file")
+        before, after = json.loads(original), json.loads(self.get("index.json"))
+        old = before["layers"]["buffers"].pop("tiles")
+        new = after["layers"]["buffers"].pop("tiles")
+        if before != after or old.keys() != new.keys():
+            raise ValueError("Only buffer depths may change in index")
+        for z, tiles in new.items():
+            if tiles.keys() != old[z].keys():
+                raise ValueError("Buffer coverage changed")
+            for n, d in tiles.items():
+                supplied = [f"buffers/{z}/{n}.{k}.bin" in self.hashes for k in "gikh"]
+                if (d != old[z][n] or any(supplied)) and not all(supplied):
+                    raise ValueError("Partial buffer replacement")
+
+    def get(self, name):
+        if name not in self.hashes:
+            return self.base.get(name)
+        data = (self.folder/name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != self.hashes[name]:
+            raise ValueError("Corrupt geometry preview")
+        return data
+
+
 def serve(archive, dist, port=5196):
     class Handler(BaseHTTPRequestHandler):
         def do_HEAD(self):
@@ -89,7 +128,7 @@ def serve(archive, dist, port=5196):
     Server(("127.0.0.1", port), Handler).serve_forever()
 
 
-def main(pod, index_sha, port):
+def main(pod, index_sha, port, *preview):
     from v2.bakeoff.obj.pack import client
 
     if not re.fullmatch("[a-z0-9]+", pod):
@@ -112,6 +151,8 @@ def main(pod, index_sha, port):
     a = Archive(s, b, prefix + "/candidate", io.BytesIO(index))
     if json.loads(a.get("index.json"))["area"] != "commune":
         raise ValueError("Unexpected release")
+    if preview:
+        a = GeometryPreview(a, *preview)
     dist = REPO / "v2/web/dist"
     if not (dist / "index.html").exists():
         raise ValueError("Run npm run build in v2/web first")
@@ -120,4 +161,4 @@ def main(pod, index_sha, port):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 5196)
+    main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 5196, *sys.argv[4:])
