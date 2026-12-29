@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from v2.build.building_review import DEST, items
+from v2.build.wall_match import matches
 from v2.build.city_inputs import current, read
 from v2.config import v2_data
 
@@ -97,17 +98,17 @@ def roof_samples(buildings, model):
 
 def facade_samples():
     """Compare confident photo detections with final geometry, including doorway substitutions."""
-    sources = {}
+    sources = []
     for w in items(current("scene_openings") / "openings.json", "item"):
         if w["state"] != "read" or w["sure"] < 0.8 or w["open"] < 0.7:
             continue
         boxes = [x[:4] for x in w["boxes"] if x[4] >= 0.75]
         if len(boxes) >= 3:
-            sources[w["building"], w["wall"]] = boxes
+            sources.append((w, boxes))
     counts = defaultdict(lambda: [0, 0, 0])
-    for w in items(current("scene_facades") / "facades.json", "walls.item"):
-        boxes = sources.get((w["building"], w["wall"]))
-        if not boxes or w.get("party") or w.get("worship") or w.get("surveyed"):
+    facades = items(current("scene_facades") / "facades.json", "walls.item")
+    for w, boxes in matches(sources, facades):
+        if w.get("party") or w.get("worship") or w.get("surveyed"):
             continue
         actual = [x["r"] for x in w.get("drawn", []) if x["kind"] != "field"]
         rec = counts[w["building"]]

@@ -31,3 +31,14 @@ def test_audit_cannot_promote_missing_data_or_conflicts():
     pix = [1,6000,3000,3000]+[0]*18
     assert assess(row, m, {"measured":1}, pix, BUILDING_CLASSES)[0] == "No conflict found"
     assert assess(dict(row, priority="P1"), m, {"measured":1}, pix, BUILDING_CLASSES)[0] == "Limited evidence"
+
+
+def test_repeated_wall_ids_require_one_matching_segment():
+    from v2.build.wall_match import matches
+    source = dict(building="a", wall="same", L=30.032, H=73.333, ppm=12)
+    wall = dict(building="a", wall="same", length=30.032, height=73.328)
+    readings = [(source, "photo")]
+    assert list(matches(readings, [dict(wall, length=44.281), wall])) == [(wall, "photo")]
+    assert not list(matches(readings, [wall, dict(wall, party=True)]))
+    assert not list(matches(readings * 2, [wall]))
+    assert not list(matches(readings, [dict(wall, height=30)]))

@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 
 from v2.build.building_review import DEST, items
+from v2.build.wall_match import matches
 from v2.build.city_inputs import current, read
 
 
@@ -30,7 +31,7 @@ def rhythm(grey, axis, low, high, ppm):
 
 def scan():
     folder = current("scene_wall_photos")
-    readings = {}
+    readings = []
     count = defaultdict(int)
     for name, w in read(folder / "walls.json").items():
         if w["open"] < 0.7 or w["L"] < 6 or w["H"] < 6:
@@ -50,13 +51,13 @@ def scan():
         horizontal = rhythm(grey, 0, 2.7, 4.6, w["ppm"])
         if vertical or horizontal:
             cool = float(((blue > r + 3) & (g > r + 1)).mean())
-            readings[w["building"], w["wall"]] = (name, vertical, horizontal, cool)
+            readings.append((w, (name, vertical, horizontal, cool)))
     hits = defaultdict(list)
-    for w in items(current("scene_facades") / "facades.json", "walls.item"):
-        key = w["building"], w["wall"]
-        if key not in readings or w.get("party") or w.get("worship") or w.get("surveyed"):
+    facades = items(current("scene_facades") / "facades.json", "walls.item")
+    for w, reading in matches(readings, facades):
+        if w.get("party") or w.get("worship") or w.get("surveyed"):
             continue
-        name, pitch, floor, cool = readings[key]
+        name, pitch, floor, cool = reading
         area = sum((x[2] - x[0]) * (x[3] - x[1]) for x in w["windows"])
         share = area / max(1, w["length"] * w["height"])
         issue = None
@@ -66,7 +67,7 @@ def scan():
             issue = "Pattern on blank wall"
         elif pitch and floor and w.get("floor_m") and abs(floor - w["floor_m"]) > 0.55:
             issue = "Floor spacing conflict"
-        hits[key[0]].append(dict(photo=name, pitch=pitch, floor=floor, share=round(share, 3), issue=issue))
+        hits[w["building"]].append(dict(photo=name, pitch=pitch, floor=floor, share=round(share, 3), issue=issue))
     result = {k: dict(measured=v, walls=hits[k]) for k, v in count.items()}
     (DEST / "wall-evidence.json").write_text(json.dumps(result))
     print(sum(count.values()), len(result), len(readings), sum(bool(w["issue"]) for h in hits.values() for w in h))

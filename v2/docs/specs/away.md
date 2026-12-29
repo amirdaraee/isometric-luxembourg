@@ -292,3 +292,8 @@ in .json. The same pinned SHA-256 is required with either source.
 
 An optional sixth directory and digest after merged supplies verified night panes.
 Require the same page set and lamp metadata, with only the window count changing.
+
+For both wall rhythm and opening comparisons, join evidence to the façade by
+building, wall ID and length rounded to millimetres. Reject repeated keys on
+either side. Require height agreement within rounding tolerance plus one pixel
+for rectified images. A single photograph cannot support multiple segments.
