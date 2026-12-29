@@ -202,3 +202,10 @@ Retain the surveyed roof, both ends and all unrelated triangles. Replace the
 two full-height walls and their generic openings with a raised floor, rails
 and truss members. Spacing and member dimensions are estimates. Check the
 clear space under the new geometry. This trial does not change the release.
+
+When drawing a private subset, retain the original citywide tone numbers.
+Stream the walls in source order. Count drawn records, shutters, church openings
+and reserved house numbers with the same rules as the full opening builder.
+Record the original indices before filtering. Keep surviving openings at their
+original numbers and fail on an unmatched opening. Before testing any design,
+compare the control against the saved city in RGB, depth, normal and ID channels.

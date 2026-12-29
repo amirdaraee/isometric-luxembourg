@@ -97,3 +97,23 @@ def test_night_preview_keeps_unrelated_seeds_and_doors():
     commercial = pilot_night(r)
     assert commercial[2, 7] == 6
     assert len(commercial) > 5 and np.all(commercial[5:, 7] == 4)
+
+
+def test_cropped_openings_keep_the_city_tint_when_an_earlier_window_goes():
+    from types import SimpleNamespace
+    import pytest
+    from v2.build.opening_order import city_order, opening_indices, restore
+    source = [dict(wall=str(i), building=str(i), drawn=[{}, {}, {}]) for i in range(3)]
+    order = list(city_order(None, source, {"1", "2"}))
+    assert order == [("1", 3, 0), ("2", 6, 0)]
+    saved = opening_indices(source[1:])
+    source[1]["drawn"].pop(0)
+    tones = np.array([0, 0, 1, 2, 3, 4])
+    r = SimpleNamespace(art_a=SimpleNamespace(walls=source[1:]), building_meshes=[None, dict(tone=tones)])
+    restore(r, order, saved)
+    assert tones.tolist() == [4, 4, 5, 6, 7, 8]
+    with pytest.raises(ValueError, match="order"):
+        restore(r, order[::-1], saved)
+    source[1]["drawn"].append({})
+    with pytest.raises(ValueError, match="new opening"):
+        restore(r, order, saved)
