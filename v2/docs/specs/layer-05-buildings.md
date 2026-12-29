@@ -227,3 +227,13 @@ grid and occupancy for both geometry shading and night panes. Preserve doors,
 shops, surveyed and party walls. Treat dimensions, colours and coverage beyond
 the visible reference as estimates. The private comparison remains separate
 from the public release.
+
+For measured revisions with stacked or stepped fronts, resolve wall triangles
+within their building in both distance along the wall and height. Require all
+vertices within 6 cm of the facade plane and the triangle centre inside the
+actual outline. Reject overlapping measured assignments. Keep the original
+mode available for replaying earlier receipts. Use the surveyed extent for
+the grid on stepped elevations. Coloured cladding occupies whole bays and
+excludes those bays from the night list. A surveyed glass canopy may have
+ribs and folded panels within its measured span and above its spring line.
+Its surface remains a roof and casts no baked shadows.

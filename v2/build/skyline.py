@@ -62,10 +62,10 @@ def layout(spec, length, height):
     style = spec["style"]
     w = length / spec["columns"]
     h = spec["floor"]
-    top = height - spec["cap"]
+    top = spec.get("extent", height) - spec["cap"]
     edge, slab = {"fins": (.31, .07), "glass": (.039, .15), "lattice": (.08, .08),
                   "screen": (.18, .046), "arcade": (.065, .065)}[style]
-    return w, h, top, edge, slab
+    return w, h, top, spec.get("edge", edge), spec.get("slab", slab)
 
 
 def panes(wall, spec):
@@ -78,6 +78,8 @@ def panes(wall, spec):
     w, h, top, edge, slab = layout(spec, wall["length"], wall["height"])
     for j in range(spec["rows"]):
         for i in range(spec["columns"]):
+            if any(lo <= (i+.5)/spec["columns"] < hi for lo, hi, _ in spec.get("panels", [])):
+                continue
             if "slots" in spec and not spec["slots"][j][i]:
                 continue
             rect = [(i+edge+.02)*w, top-(j+1-slab-.02)*h, (i+1-edge-.02)*w, top-(j+slab+.02)*h]
@@ -116,6 +118,15 @@ def shade(u, z, length, height, spec):
             rgb[clear & (b < .16)] -= 22
         if style == "screen":
             rgb[inside & (a < .055)] += 31
+    if "spandrel" in spec:
+        rgb[inside & (b <= slab)] = spec["spandrel"]
+        rgb[inside & (b < .035)] -= 24
+    for lo, hi, colour in spec.get("panels", []):
+        panel = inside & ((i+.5)/spec["columns"] >= lo) & ((i+.5)/spec["columns"] < hi)
+        rgb[panel] = colour
+        rgb[panel & (b < .04)] -= 28
+        rgb[panel & (a < .05)] -= 9
+        clear[panel] = False
     rgb[clear] += (8*np.cos(17*i[clear]+j[clear]*23) + 10*(a[clear]+b[clear]>.56))[:, None]
     return np.clip(rgb, 0, 255), np.where(clear, CLASS["window"], CLASS["trim"])
 
@@ -136,10 +147,15 @@ class Skyline(ArchitecturePilot):
                 delta = P[sel] - a
                 u = delta[:, :2] @ ((b-a)[:2] / w["length"])
                 rgb[sel], material[sel] = shade(u, delta[:, 2], w["length"], w["height"], spec)
+        for bid, wall, spec in getattr(self, "canopies", ()):
+            roof = np.flatnonzero((mi == 0) & (obj == bid) & (nrm[:, 2] > .1))
+            if len(roof):
+                use, colours = canopy(P[roof], wall, spec)
+                rgb[roof[use]] = colours
         return rgb, material
 
 
-def configure(renderer, profiles):
+def configure(renderer, profiles, *, resolve=()):
     ids = {b["id"]: i for i, b in enumerate(renderer.scene.buildings)}
     renderer.targets = sorted({ids[key[0]] for key in profiles})
     renderer.segments = {}
@@ -155,4 +171,57 @@ def configure(renderer, profiles):
         w["drawn"] = [d for d in w["drawn"] if d["kind"] not in ("window", "band")]
     if seen != profiles.keys():
         raise ValueError("Missing selected segment")
+    chosen = {i: pair for i, pair in renderer.segments.items() if pair[0]["building"] in resolve}
+    renderer.canopies = [(ids[w["building"]], w, spec["canopy"]) for w, spec in chosen.values()
+                         if "canopy" in spec]
+    if chosen:
+        bind_segments(renderer.building_meshes[0], renderer.art_a, chosen, ids)
     return renderer
+
+
+def bind_segments(mesh, art, segments, ids):
+    """Match complete faces in local (along, elevation) space, including stacked walls."""
+    from shapely import contains_xy
+    from shapely.geometry import Polygon
+
+    assigned = {}
+    for wid, (wall, _) in segments.items():
+        bid = ids[wall["building"]]
+        index = np.flatnonzero((mesh["kind"] == 2) & (mesh["obj"] == bid))
+        a, b = np.asarray(wall["base"])
+        rel = mesh["V"][mesh["T"][index]] - a
+        plane = np.abs(rel[:, :, :2] @ wall["normal"]).max(axis=1)
+        centre = rel.mean(axis=1)
+        u = centre[:, :2] @ ((b-a)[:2] / wall["length"])
+        shape = Polygon(wall["outline"])
+        if not shape.is_valid:
+            raise ValueError("Invalid measured outline")
+        hit = (plane < .06) & contains_xy(shape, u, centre[:, 2])
+        for t in index[hit]:
+            if t in assigned:
+                raise ValueError("Overlapping measured segments")
+            assigned[t] = wid
+    # Undo stale centroid-only matches outside a measured polygon.
+    art.tri_wall[np.isin(art.tri_wall, list(segments))] = -1
+    for t, wid in assigned.items():
+        art.tri_wall[t] = wid
+
+
+def canopy(points, wall, spec):
+    """Glass barrel with transverse ribs and underlying folded light panels."""
+    a, b = np.asarray(wall["base"])
+    d = points - a
+    u = d[:, :2] @ ((b-a)[:2] / wall["length"])
+    v = -d[:, :2] @ wall["normal"]
+    width = spec["span"]
+    mask = (u >= -.1) & (u <= wall["length"]+.1) & (v >= -.1) & (v <= width+.1)
+    mask &= d[:, 2] >= spec["spring"]
+    u, v = u[mask], v[mask]
+    phase = u / wall["length"] * spec["folds"]
+    light = np.abs(v/width - (.2 + .6*np.abs(phase % 1 * 2 - 1))) < .115
+    rgb = np.broadcast_to([91., 120., 148.], (len(u), 3)).copy()
+    rgb[light] = [190, 207, 213]
+    rgb += (14*np.cos(v/width*np.pi*2) + 5*np.sin(np.floor(u/2)*15))[:, None]
+    rgb[(u % 2 < .115) | (v % 2 < .105)] -= 30
+    rgb[(u % 8 < .18)] = [176, 190, 199]
+    return mask, rgb

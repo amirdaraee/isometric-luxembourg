@@ -248,3 +248,10 @@ from street buildings). Queue conflicts for comparison, missing or minority
 coverage for further evidence, and all remaining buildings for verification.
 Keep source patch references for locating individual wall records. A queue
 entry never implies a confirmed defect or approval.
+
+Use v2.build.upper_walls on the private inventory directory to screen the
+baseline for partial opening layouts. For walls at least 10 m long with some
+windows, flag at least two floors and 7 m above the highest opening when the
+actual outline above it covers at least 100 m² and 20% of the wall. Exclude
+party walls and dormers. Keep protected records for diagnosis only. Blank
+areas can be intentional and require comparison to the owner's source.

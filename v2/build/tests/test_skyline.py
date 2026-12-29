@@ -69,3 +69,49 @@ def test_batches_cover_ordinary_and_missing_buildings_without_protected_changes(
     assert {(b["task"], b["family"], tuple(b["ids"])) for b in batches(rows)} == {
         ("compare", "street", ("0",)), ("verify", "tower", ("1",)),
         ("coverage", "street", ("4",)), ("verify", "street", ("5",))}
+
+
+def test_stacked_glazing_excludes_podium_and_neighbour():
+    from types import SimpleNamespace
+    from v2.build.skyline import bind_segments
+
+    wall = dict(building="A", base=[[0,0,3],[8,0,3]], length=8, normal=[0,1],
+                outline=[[0,0],[8,0],[8,4],[0,4]])
+    mesh = dict(kind=np.array([2,2,2,2]), obj=np.array([0,0,1,0]),
+                V=np.array([[0,0,7],[0,0,3],[8,0,3],[8,0,0],[0,0,0],[0,.2,7]]),
+                T=np.array([[0,1,2],[1,3,4],[0,1,2],[5,1,2]]))
+    art = SimpleNamespace(tri_wall=np.array([1,2,3,1]))
+    bind_segments(mesh, art, {2:(wall,{})}, {"A":0})
+    assert art.tri_wall.tolist() == [2,-1,3,1]
+    with pytest.raises(ValueError, match="Overlapping"):
+        bind_segments(mesh, art, {2:(wall,{}),4:(wall,{})}, {"A":0})
+
+
+def test_panels_hide_glass_and_panes_on_stepped_front():
+    wall = dict(length=6, height=3, doors=[], shopfronts=[],
+                outline=[[0,0],[6,0],[6,6],[0,6]])
+    spec = dict(style="glass", rows=2, columns=3, cap=0, floor=3, extent=6,
+                panels=[(.35,.65,[90,130,80])])
+    rgb, material = shade(np.array([1.,3.,5.]), np.full(3,4.5), 6, 3, spec)
+    assert (material == CLASS["window"]).tolist() == [True,False,True]
+    assert rgb[1].tolist() == [90,130,80]
+    assert len(list(panes(wall,spec))) == 4
+
+
+def test_glass_roof_respects_span_and_height():
+    from v2.build.skyline import canopy
+    wall = dict(base=[[0,0,0],[12,0,0]], length=12, normal=[0,-1])
+    points = np.array([[1,2,8],[1,7,8],[1,3,1],[15,3,9]])
+    mask, rgb = canopy(points, wall, dict(span=6, spring=7, folds=3))
+    assert mask.tolist() == [True, False, False, False]
+    assert rgb.shape == (1,3)
+
+
+def test_upper_gap_uses_exposed_area_instead_of_bounding_rectangle():
+    from v2.build.upper_walls import upper_gap
+    w = dict(length=20, floor_m=3.5, drawn=[dict(kind="window", r=[1,3,4,5])],
+             outline=[[0,0],[20,0],[20,16],[0,16]])
+    assert upper_gap(w)["blank_m2"] == 220
+    assert upper_gap(dict(w, party=True)) is None
+    w["outline"] = [[0,0],[20,0],[20,5],[2,5],[2,16],[0,16]]
+    assert upper_gap(w) is None
