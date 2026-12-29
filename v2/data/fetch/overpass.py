@@ -34,7 +34,7 @@ def bbox_str(bbox_lonlat) -> str:
 
 
 TRANSPORT = """[out:json][timeout:300][bbox:{bbox}];
-(way["highway"];
+(way["highway"]; node["highway"="elevator"];
  way["railway"~"^(rail|tram|light_rail|subway|funicular|narrow_gauge|preserved|construction|disused)$"];
  way["aerialway"];
  way["man_made"="bridge"]; relation["man_made"="bridge"];

@@ -159,6 +159,7 @@ def ways_to_edges(elements, grid: Grid, select, p):
     """Split the graph ways into edges at junctions; cut where they leave the grid."""
     x0, y0, x1, y1 = grid.bounds()
     inner = (x0 + 3, y0 + 3, x1 - 3, y1 - 3)
+    lifts = {e["id"] for e in elements if e["type"] == "node" and e.get("tags", {}).get("highway") == "elevator"}
     pieces = []
     ways = [el for el in elements if el["type"] == "way" and "geometry" in el and "nodes" in el]
     twins = [t for t in map(rails_in_street, ways) if t]          # after every way: the others keep their numbers
@@ -200,12 +201,14 @@ def ways_to_edges(elements, grid: Grid, select, p):
         start = 0
         for j in range(1, len(run)):
             nid = nodes[run[j]]
-            if j == len(run) - 1 or use[nid] > 1:
+            if j == len(run) - 1 or use[nid] > 1 or nid in lifts:
                 ks = run[start:j + 1]
                 en = np.column_stack((e[ks], n[ks]))
                 if np.hypot(*np.diff(en, axis=0).T).sum() > 0.05:
                     edges.append({"el": el, "mode": mode, "cls": cls, "a": nodes[ks[0]], "b": nodes[ks[-1]],
                                   "en": en, "k": len(edges)})
+                    if nodes[ks[0]] in lifts or nodes[ks[-1]] in lifts:
+                        edges[-1]["lifts"] = lifts.intersection((nodes[ks[0]], nodes[ks[-1]]))
                 start = j
     keep = [shapely.intersects(select, shapely.linestrings(ed["en"])) for ed in edges]
     sel = [ed for ed, k in zip(edges, keep) if k]
@@ -704,6 +707,35 @@ def bridges_on_the_ground(edges, mnt, mns, p, blockers, water=None):
     return sorted({br[i]["el"]["id"] for i in out})
 
 
+def lift_landings(edges):
+    """Split a mapped pedestrian lift between a bridge landing and a ground path."""
+    decks = {e[k] for e in edges if e["structure"] == "bridge" for k in ("a", "b")}
+    by_node = defaultdict(list)
+    for ed in edges:
+        for end in ("a", "b"):
+            by_node[ed[end]].append((ed, end))
+    lifts = {}
+    for nid, incident in by_node.items():
+        if len(incident) != 2 or not all(ed["mode"] == "path" and nid in ed.get("lifts", ()) for ed, _ in incident):
+            continue
+        upper = [(ed, end) for ed, end in incident if ed["L"] <= 12
+                 and ed["b" if end == "a" else "a"] in decks]
+        if len(upper) != 1:
+            continue
+        ed, end = upper[0]
+        lower = next(e for e, _ in incident if e is not ed)
+        if lower["structure"] != "ground" or ed["structure"] not in ("ground", "bridge"):
+            continue
+        high = ed["b" if end == "a" else "a"]
+        if not any(other is not ed and other["structure"] == "bridge" for other, _ in by_node[high]):
+            continue
+        ed[end] = -nid
+        ed["structure"] = "bridge"
+        ed["lift_landing"] = True
+        lifts[nid] = high
+    return lifts
+
+
 def parallel_tram_decks(edges, p):
     """Infer a missing track from an observed parallel track. Never chain inferences."""
     trams = [e for e in edges if e["structure"] == "bridge" and e["mode"] == "tram"]
@@ -763,6 +795,7 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
             ed["structure"] = "elevator"
         ed["L"] = float(np.hypot(*np.diff(ed["en"], axis=0).T).sum())
     bridges_on_the_ground(edges, mnt, mns, p, Blockers(footprints_, crowns), water)
+    lifts = lift_landings(edges)
     sts = defaultdict(set)
     for ed in edges:
         sts[ed["a"]].add(ed["structure"]); sts[ed["b"]].add(ed["structure"])
@@ -779,6 +812,10 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
     for ed in edges:
         if ed["structure"] == "bridge":
             prepare(ed, mnt, mns, p, special, blockers, abutments)
+            if ed.get("lift_landing"):
+                # The survey can see the floor under the short landing.
+                ed["free"] = ed["deck_hold"] = None
+                ed["end_seen"] = (False, False)
     parallel_tram_decks(edges, p)
     for ed in edges:
         if ed["structure"] == "bridge":
@@ -788,6 +825,8 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
         if ed["structure"] != "bridge":
             prepare(ed, mnt, mns, p, special, blockers, abutments, deck_ends)
     nz, nkind, npos, inc = node_heights(edges, mnt, mns, p)
+    for nid, high in lifts.items():
+        nz[-nid] = nz[high]
     tdist, portal_nodes = tunnel_distances(edges, inc, nkind)
     # tunnel nodes have no observation: hold them under their cover (the earth, or what is built over them) by the
     # clearance of their tunnels + the minimum cover, ramped in from the portals, then back within the grade caps
@@ -841,10 +880,12 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
                 deck = ed["deck_hold"] if "parallel_deck" in ed else ed["deck"]
                 lin = np.linspace(z0, z1, len(s))
                 prior = ed["deck_hold"] if ed.get("deck_hold") is not None else lin
-                z = solve(deck, ds, p["deck_max_grade"][deck_key(mode)], lo_soft=ground + p["deck_min_above_ground_m"],
+                z = lin if ed.get("lift_landing") else solve(deck, ds, p["deck_max_grade"][deck_key(mode)], lo_soft=ground + p["deck_min_above_ground_m"],
                           prior=prior, prior_w=0.01, **kw)
                 rec_extra["deck_obs"] = ed["deck"]
                 how = "parallel_tram" if "parallel_deck" in ed else "mns"
+                if ed.get("lift_landing"):
+                    how = "lift_landing"
             elif st == "tunnel":
                 need = ed["clearance"] + chk["tunnel_min_cover_m"]
                 ramp = np.clip(tun_d / chk["portal_max_from_end_m"], 0, 1)
@@ -904,6 +945,17 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
             rec["under_built_share"] = round(float(np.mean(rec_extra["under_built"])), 3)
             rec["chain"] = chain_of[ed["k"]]; rec["chain_length"] = round(chain_len[chain_of[ed["k"]]], 1)
         out_edges.append(rec)
+    for nid in lifts:
+        xy = [round(float(c), 2) for c in npos[nid]]
+        z = [round(float(nz[n]), 2) for n in (nid, -nid)]
+        rise = round(abs(z[1] - z[0]), 2)
+        out_edges.append(dict(id=f"lift_{nid}", way=0, node=nid, a=nid, b=-nid, mode="elevator",
+                              cls="elevator", name="", ref="", width=2., lanes=1, oneway=False, layer=0,
+                              structure="elevator", bridge_name="", tunnel_name="", length=rise,
+                              solved="vertical", en=[xy, xy], s=[0., rise], z=z, ground=[z[0], z[0]],
+                              clearance_m=0.))
+        for end in (nid, -nid):
+            inc[end].append(out_edges[-1])
     portals = find_portals(out_edges, portal_nodes, p)
     nodes = [{"id": nid, "e": round(float(npos[nid][0]), 2), "n": round(float(npos[nid][1]), 2), "z": round(float(nz[nid]), 2),
               "kind": nkind[nid], "deg": len(inc[nid]), "boundary": nid in boundary} for nid in npos]

@@ -69,3 +69,10 @@ in the snapshot covers artwork, memorials, street furniture, hedges and fences. 
 ways, relations and points outside the city boundary. These are mapped features, with uneven
 coverage. Tags give no permission to reproduce mural images. Keep private model files and
 pilot output out of the public release.
+
+### Pedestrian lifts
+
+The transport query includes highway=elevator nodes from © OpenStreetMap contributors
+(ODbL 1.0). The 29 December 2026 pilot supplemented the cached ways with
+[the two lift nodes](https://api.openstreetmap.org/api/0.6/nodes.json?nodes=6070788308,6071633634)
+from the OSM API. Both node versions predate the cached ways snapshot.

@@ -221,3 +221,28 @@ def test_parallel_tram_requires_matching_geometry_and_independent_deck():
     assert "parallel_deck" not in far and "parallel_deck" not in wrong
     parallel_tram_decks([ref, seen], P)
     assert "parallel_deck" not in seen
+
+
+def test_mapped_lift_splits_path_and_joins_deck_at_its_level():
+    mnt, mns = grids()
+    pts = lambda xs: [(E0 + x, N0 + 200) for x in xs]
+    elements = [way(10, [10, 11], pts([190, 300]), highway="footway", bridge="yes"),
+                way(11, [11, 12, 13], pts([300, 305, 325]), highway="footway"),
+                {"type": "node", "id": 12, "tags": {"highway": "elevator"}}]
+    bounds = __import__("shapely").geometry.box(E0, N0, E0+800, N0+400)
+    edges, boundary = ways_to_edges(elements, mnt, bounds, P)
+    nodes, edges, _, relaxed = solve_graph(edges, boundary, mnt, mns, P, C)
+    lift, = [e for e in edges if e["mode"] == "elevator"]
+    assert lift["en"][0] == lift["en"][1]
+    assert lift["z"][0] == 270 and abs(lift["z"][1] - 300) < .5
+    assert lift["a"] == 12 and lift["b"] == -12
+    assert not relaxed
+    assert next(e for e in edges if e["solved"] == "lift_landing")["z"][-1] == lift["z"][1]
+    for node in nodes:
+        joined = [e["z"][i] for e in edges for k, i in [("a", 0), ("b", -1)] if e[k] == node["id"]]
+        assert node["deg"] == len(joined) and all(z == node["z"] for z in joined)
+    from v2.checks.data_checks import point_lift_faults
+    assert not point_lift_faults(edges)
+    assert point_lift_faults([e for e in edges if e is not lift])
+    ordinary, _ = ways_to_edges(elements[:-1], mnt, bounds, P)
+    assert len(ordinary) == 2

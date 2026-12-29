@@ -762,6 +762,8 @@ def check_transport_profiles(ctx):
             mouth = d < tp["abutment_ignore_m"]
             if (np.nan_to_num(np.where(mouth, np.nan, z - cov), nan=-1e9) > 1.0).any():
                 above.append([e["id"], e["name"] or e["tunnel_name"], round(float(np.nanmax(z - cov)), 2)])
+    lift_faults = point_lift_faults(g["edges"])
+    r.at_most("P16", "point lifts with missing or mismatched landings", len(lift_faults), 0, lift_faults)
     r.at_most("P1", "edges with a missing height", len(nonfinite), 0, nonfinite)
     r.at_most("P2", f"edge ends off their node height (> {c['node_height_tol_m']} m)", len(discont), 0, discont)
     r.at_most("P3", "vehicle edges with a height jump between samples (beyond the grade cap)", len(jumps), 0, jumps)
@@ -788,6 +790,19 @@ def check_transport_profiles(ctx):
     r.info("P15", "share of deck samples not observed (under buildings, crowns or higher bridges)",
            round(float(np.mean(bl)), 3) if bl else 0)
     return r.result()
+
+
+def point_lift_faults(edges):
+    ground = {e[k] for e in edges if e["structure"] == "ground" for k in ("a", "b")}
+    upper = {e[k] for e in edges if e.get("solved") == "lift_landing" and len(set(e["z"])) == 1
+             for k in ("a", "b") if e[k] < 0}
+    links = {e["b"] for e in edges if e.get("solved") == "vertical"}
+    faults = sorted(upper - links)
+    for e in edges:
+        if e.get("solved") == "vertical" and (e["a"] not in ground or e["b"] not in upper
+                or e["en"][0] != e["en"][-1] or e["z"][-1] <= e["z"][0]):
+            faults.append(e["id"])
+    return faults
 
 
 def check_transport_graph(ctx):

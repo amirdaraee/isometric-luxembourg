@@ -96,6 +96,7 @@ Build checks: `v2/checks/repo_checks.py`. Thresholds: `v2/config/params.json` "c
 | P7 | yes | Vehicle tunnels (in the area) a clearance + 1 m under their cover beyond 40 m from a portal |
 | P8 | yes | Vehicle tunnels (in the area, past the 6 m portal mouth) never > 1 m above their cover |
 | P9 | yes | Each portal of a vehicle tunnel ≥ 80 m long (ends in the area) found within 40 m of the tunnel end |
+| P16 | yes | Point lifts join a ground path and a level upper landing at the same plan position, with positive rise |
 | P10–12 | report | Paths/steps with jumps or relaxed grade (stairs mapped as paths); median deck error; portals found |
 | P13–15 | report | Bridges excepted (exceptions.json); approaches found on a structure past the OSM bridge tag; share of deck samples not observed |
 | **Transport graph** | | |
