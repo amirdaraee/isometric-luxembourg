@@ -833,6 +833,8 @@ class Renderer:
         if self.surface_tree is None:
             return np.asarray(rgb), np.asarray(ids), np.asarray(has)
         hits = [self.surfaces[i] for i in self.surface_tree.query(fp)]
+        other = [(i, line) for i, _, _, line, deck in hits
+                 if deck != bridge and self.edges[i].get("crossing") == "zebra"]
         hits = [h for h in hits if h[4] == bridge]
         hits.sort(key=lambda h: STYLE_ORDER.index(h[1]))
         ink = tuple(int(x) for x in np.round(pal("ink", "line_soft") * 0.45 + pal("ground", "paved") * 0.55))
@@ -890,10 +892,10 @@ class Renderer:
         # pass 4: marked crossings (the scene's `crossing`), striped where the crossing way lies on a carriageway
         zebra = [(i, line) for i, style, poly, line, _ in hits if self.edges[i].get("crossing") == "zebra"]
         out = np.asarray(rgb)
-        if zebra:
+        def bars(crossings):
             zb = Image.new("L", (cv.W, cv.H), 0)
             d_zb = ImageDraw.Draw(zb)
-            for i, line in zebra:
+            for i, line in crossings:
                 half = max(float(self.edges[i]["width"]), ZEBRA_WIDTH_M) / 2
                 en = np.array(line.coords)
                 tng = lambda nrm: np.array([nrm[1], -nrm[0]])                          # noqa: E731
@@ -902,7 +904,21 @@ class Renderer:
                     a, b = s - tng(nrm) * hb, s + tng(nrm) * hb
                     d_zb.polygon([cv_xy(cv, q) for q in (a - nrm * half, a + nrm * half, b + nrm * half, b - nrm * half)],
                                  fill=1)
-            on = (np.asarray(zb) > 0) & ((np.asarray(ids) & 255) == CLASS["road"])
+            return np.asarray(zb) > 0
+
+        if zebra or other:
+            encoded = np.asarray(ids)
+            road = (encoded & 255) == CLASS["road"]
+            on = (bars(zebra) & road) if zebra else np.zeros(road.shape, bool)
+            # A raised approach and a draped walk can meet at the same graph node.
+            # Only carry the marking onto the incident road, never an overpass.
+            for i, line in other:
+                walk = self.edges[i]
+                nodes = {walk.get("a"), walk.get("b")} - {None}
+                shared = [j+1 for j, _, _, _, _ in hits if
+                          nodes.intersection((self.edges[j].get("a"), self.edges[j].get("b")))]
+                if shared:
+                    on |= road & np.isin(encoded >> 8, shared) & bars([(i, line)])
             out = np.where(on[..., None], np.array(_c("transport.lane_dash"), np.uint8), out)
         return out, np.asarray(ids), np.asarray(has)
 

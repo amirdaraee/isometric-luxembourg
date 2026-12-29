@@ -721,3 +721,19 @@ def test_banded_ground_gradient_at_last_single_row():
     y, x = np.gradient(z.astype(float), 0.5)
     np.testing.assert_array_equal(hf.gx, x.astype("f4"))
     np.testing.assert_array_equal(hf.gy, y.astype("f4"))
+
+
+def test_crossing_on_a_raised_approach_requires_a_shared_node():
+    from v2.layers.common import CLASS, pal
+    r, cv, _ = road_scene()
+    r.edges[0].update(a=1, b=2)
+    r.edges[1].update(a=3, b=4)
+    r.surfaces[0] = (*r.surfaces[0][:-1], True)
+    separate, ids, _ = r._draw_transport(cv, bridge=True)
+    r.edges[1]["a"] = 2
+    joined, joined_ids, _ = r._draw_transport(cv, bridge=True)
+    changed = (separate != joined).any(axis=-1)
+    assert changed.any()
+    np.testing.assert_array_equal(ids, joined_ids)
+    assert ((ids[changed] & 255) == CLASS["road"]).all()
+    assert (joined[changed] == np.round(pal("transport", "lane_dash"))).all()
