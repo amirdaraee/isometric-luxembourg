@@ -251,6 +251,19 @@ def glazing_rectangles(wall, building, spec):
     return panes
 
 
+def oriented_glazing(wall, ring):
+    """An upper storey may sit entirely inside the podium footprint on both sides."""
+    if ring is None:
+        return wall
+    points = np.asarray(ring, float)
+    points = points - points[0]
+    normal = np.cross(points, np.roll(points, -1, axis=0)).sum(axis=0)
+    # Use the source surface winding only for a clear reversal on the same plane.
+    if normal[:2] @ wall["normal"] < -.999 * np.linalg.norm(normal):
+        return dict(wall, normal=[-x for x in wall["normal"]])
+    return wall
+
+
 def pilot_night(renderer):
     """Keep unrelated night seeds in place. Append only panes in the measured glazing grid."""
     from types import SimpleNamespace
@@ -261,9 +274,11 @@ def pilot_night(renderer):
     old_windows = np.isin(original[:, 6], list(renderer.profiles)) & np.isin(original[:, 7], [0, 4])
     original[old_windows, 7] = NIGHT_DARK
     selected = {scene.buildings[i]["id"]: (scene.buildings[i], spec) for i, spec in renderer.profiles.items()}
+    rings = {(key, face["id"]): face["ring"] for key, (b, _) in selected.items() for face in b.get("walls", [])}
     revised = []
     for w in scene.facades["walls"]:
         if w["building"] in selected:
+            w = oriented_glazing(w, rings.get((w["building"], w.get("wall"))))
             panes = glazing_rectangles(w, *selected[w["building"]])
             revised.append(dict(w, windows=panes, doors=[], shopfronts=[]))
     view = SimpleNamespace(buildings=scene.buildings, facades={"walls": revised})

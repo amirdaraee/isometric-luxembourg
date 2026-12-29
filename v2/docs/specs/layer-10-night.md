@@ -81,3 +81,8 @@ their original row numbers. Disable obsolete openings under the covered span.
 Check the full and compressed lists agree and each seed occurs exactly once
 across the pages. Do not change any original row except to switch an ordinary
 window to dark. Leave lamps and the static shadow inputs unchanged.
+
+For the private glass comparison, a tower can rise inside a wider podium.
+Use the matching source wall ring's winding to correct a reversed outward
+normal before testing visibility. Require opposite directions on the same
+plane (cosine below −0.999). Keep the original frame and original night rows.

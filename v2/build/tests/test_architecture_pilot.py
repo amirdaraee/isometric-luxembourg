@@ -117,3 +117,14 @@ def test_cropped_openings_keep_the_city_tint_when_an_earlier_window_goes():
     source[1]["drawn"].append({})
     with pytest.raises(ValueError, match="new opening"):
         restore(r, order, saved)
+
+
+def test_upper_glass_uses_source_winding_inside_a_wide_podium():
+    from v2.build.architecture_pilot import oriented_glazing
+    wall = dict(normal=[-1, 0])
+    ring = [[5, 0, 25], [5, 8, 25], [5, 8, 80], [5, 0, 80], [5, 0, 25]]
+    assert oriented_glazing(wall, ring)["normal"] == [1, 0]
+    assert oriented_glazing(wall, ring[::-1]) is wall
+    assert oriented_glazing(wall, None) is wall
+    assert oriented_glazing(wall, ring[:2]) is wall
+    assert wall["normal"] == [-1, 0]
