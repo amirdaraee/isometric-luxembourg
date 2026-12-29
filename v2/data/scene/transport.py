@@ -722,15 +722,18 @@ def lift_landings(edges):
             by_node[ed[end]].append((ed, end))
     lifts = {}
     for nid, incident in by_node.items():
-        if len(incident) != 2 or not all(ed["mode"] == "path" and nid in ed.get("lifts", ()) for ed, _ in incident):
+        if len(incident) < 2 or not all(ed["mode"] == "path" and nid in ed.get("lifts", ()) for ed, _ in incident):
             continue
         upper = [(ed, end) for ed, end in incident if ed["L"] <= 12
                  and ed["b" if end == "a" else "a"] in decks]
+        explicit = [(e, end) for e, end in upper if e["structure"] == "bridge"]
+        upper = explicit or upper
         if len(upper) != 1:
             continue
         ed, end = upper[0]
-        lower = next(e for e, _ in incident if e is not ed)
-        if lower["structure"] != "ground" or ed["structure"] not in ("ground", "bridge"):
+        if any(e["structure"] not in ("ground", "passage") for e, _ in incident if e is not ed):
+            continue
+        if ed["structure"] not in ("ground", "bridge"):
             continue
         high = ed["b" if end == "a" else "a"]
         if not any(other is not ed and other["structure"] == "bridge" for other, _ in by_node[high]):
@@ -740,6 +743,52 @@ def lift_landings(edges):
         ed["lift_landing"] = True
         lifts[nid] = high
     return lifts
+
+
+def concourse_levels(lifts, edges, nz):
+    """Infer a shared pedestrian deck from independent counted flights to platforms."""
+    linked = defaultdict(set)
+    flights = defaultdict(list)
+    for ed in edges:
+        a, b = ed["a"], ed["b"]
+        if ed["mode"] == "path" and ed["structure"] == "bridge":
+            linked[a].add(b)
+            linked[b].add(a)
+        if ed["mode"] == "steps" and ed["el"].get("tags", {}).get("level") == "0;1":
+            count = num(ed["el"]["tags"].get("step_count"))
+            if count and 10 <= count <= 80:
+                for top, foot in ((a, -1), (b, 0)):
+                    flights[top].append((ed["el"]["id"], ed["ground"][foot] + .17 * count))
+    inferred = {}
+    seen = set()
+    for start in lifts.values():
+        if start in seen:
+            continue
+        component, todo = set(), [start]
+        while todo:
+            node = todo.pop()
+            if node not in component:
+                component.add(node)
+                todo.extend(linked[node] - component)
+        seen.update(component)
+        lower = [nid for nid, high in lifts.items() if high in component]
+        if len(lower) < 3 or sum(nz[lifts[n]] - nz[n] < 1 for n in lower) < 3:
+            continue
+        estimates = dict(pair for n in component for pair in flights[n])
+        levels = np.array(list(estimates.values()))
+        if len(levels) < 3 or not np.isfinite(levels).all() or np.ptp(levels) > 1:
+            continue
+        level = float(np.median(levels))
+        if not all(2 < level - nz[n] < 12 for n in lower):
+            continue
+        if any(ed["mode"] not in ("path", "steps") or
+               (ed["mode"] == "path" and ed["structure"] != "bridge")
+               for ed in edges if ed["a"] in component or ed["b"] in component):
+            continue
+        for n in component:
+            nz[n] = level
+            inferred[n] = sorted(estimates)
+    return inferred
 
 
 def parallel_tram_decks(edges, p):
@@ -831,6 +880,7 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
         if ed["structure"] != "bridge":
             prepare(ed, mnt, mns, p, special, blockers, abutments, deck_ends)
     nz, nkind, npos, inc = node_heights(edges, mnt, mns, p)
+    inferred = concourse_levels(lifts, edges, nz)
     for nid, high in lifts.items():
         nz[-nid] = nz[high]
     tdist, portal_nodes = tunnel_distances(edges, inc, nkind)
@@ -876,7 +926,16 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
             cover = np.where(under, np.fmax(mns.sample(pts[:, 0], pts[:, 1]), ground), ground)
             tun_d = np.minimum(tdist.get(ed["a"], 0.0) + s, tdist.get(ed["b"], 0.0) + (s[-1] - s))
             rec_extra.update(cover=cover, tunnel_d=tun_d, under_built=under)
-        if st == "elevator":
+        if ed["a"] in inferred and ed["b"] in inferred and mode == "path":
+            z = np.linspace(z0, z1, len(s))
+            how = "lift_landing" if ed.get("lift_landing") else "counted_steps"
+            rec_extra["deck_obs"] = ed["deck"]
+        elif mode == "steps" and (ed["a"] in inferred or ed["b"] in inferred):
+            z = np.linspace(z0, z1, len(s))
+            how = "concourse_steps"
+            if st == "bridge":
+                rec_extra["deck_obs"] = ed["deck"]
+        elif st == "elevator":
             z = np.linspace(z0, z1, len(s))
             how = "linear"
         else:
@@ -940,6 +999,8 @@ def solve_graph(edges, boundary, mnt, mns, p, chk, footprints_=(), crowns=None, 
             rec["span_m"] = round(ed["span_m"], 1)
         if ed.get("tagged_bridge"):
             rec["tagged_bridge"] = True
+        if ed["a"] in inferred or ed["b"] in inferred:
+            rec["height_from_steps"] = inferred.get(ed["a"], inferred.get(ed["b"]))
         if "parallel_deck" in ed:
             rec["parallel_deck"] = ed["parallel_deck"]
         if "deck_obs" in rec_extra:

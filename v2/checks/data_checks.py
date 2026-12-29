@@ -793,14 +793,14 @@ def check_transport_profiles(ctx):
 
 
 def point_lift_faults(edges):
-    ground = {e[k] for e in edges if e["structure"] == "ground" for k in ("a", "b")}
+    ground = {e[k] for e in edges if e["structure"] in ("ground", "passage") for k in ("a", "b")}
     upper = {e[k] for e in edges if e.get("solved") == "lift_landing" and len(set(e["z"])) == 1
              for k in ("a", "b") if e[k] < 0}
     links = {e["b"] for e in edges if e.get("solved") == "vertical"}
     faults = sorted(upper - links)
     for e in edges:
         if e.get("solved") == "vertical" and (e["a"] not in ground or e["b"] not in upper
-                or e["en"][0] != e["en"][-1] or e["z"][-1] <= e["z"][0]):
+                or e["en"][0] != e["en"][-1] or e["z"][-1] - e["z"][0] < 1):
             faults.append(e["id"])
     return faults
 

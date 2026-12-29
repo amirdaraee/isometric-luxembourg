@@ -260,3 +260,20 @@ def test_point_lift_does_not_renumber_other_ways():
     assert len(after) == 3 and after[1]["k"] == before[1]["k"] == 1
     assert after[1]["el"]["id"] == before[1]["el"]["id"] == 11
     assert after[2]["a"] == 11 and after[2]["k"] == 2
+
+
+def test_counted_flights_require_agreement_on_shared_deck():
+    from v2.data.scene.transport import concourse_levels
+    lifts = {1: 11, 2: 12, 3: 13}
+    heights = {1: 280., 2: 280., 3: 280., 11: 280.1, 12: 280.2, 13: 280.1}
+    edges = [dict(mode="path", structure="bridge", a=11, b=12),
+             dict(mode="path", structure="bridge", a=12, b=13)]
+    for nid in lifts.values():
+        edges.append(dict(mode="steps", structure="passage", a=nid, b=nid+20, ground=[280., 280.],
+                          el=dict(id=nid, tags={"level": "0;1", "step_count": "34"})))
+    assert not concourse_levels(lifts, edges[:-1], heights)
+    edges[-1]["ground"][-1] = 282
+    assert not concourse_levels(lifts, edges, heights)
+    edges[-1]["ground"][-1] = 280
+    assert concourse_levels(lifts, edges, heights)[11] == [11, 12, 13]
+    assert heights[11] == heights[12] == heights[13] == 285.78
