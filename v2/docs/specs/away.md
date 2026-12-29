@@ -262,3 +262,10 @@ For a private architecture comparison append one more DIRECTORY MANIFEST_SHA256
 pair after the transport comparison. This final manifest can change only buildings
 and their corresponding buffers. Use the same coverage, parent and digest checks.
 View in daylight. Night rows and light maps from the source remain unchanged.
+
+To recover a comparison after a restart, run
+`python -m v2.build.resume_preview RECEIPT RECEIPT_SHA256 DIRECTORY --port 5199`.
+Pin the receipt separately. It records the candidate pod and index digest, then
+the ordered geometry, transport and optional architecture prefixes with archive
+and manifest digests. Download missing comparisons through the resumable archive
+reader. Refuse mismatched local manifests. Serve the full city from private ranges.

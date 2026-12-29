@@ -121,3 +121,23 @@ def test_surface_preview_pairs_verified_zoom_files_and_hides_removed_tiles(tmp_p
     changed[surface]["1"] = []
     with pytest.raises(ValueError, match="parent"):
         preview()
+
+
+def test_recover_preview_reuses_only_pinned_manifest(tmp_path):
+    import hashlib
+    from v2.build.resume_preview import recover
+    s = Bucket()
+    root = tmp_path/"src"
+    root.mkdir()
+    (root/"index.json").write_bytes(b"{}")
+    (root/"overlay.json").write_bytes(b"pinned")
+    key = "private-v2/city/validation/test/geometry-pyramid"
+    layer = dict(prefix=key, archive=upload(s, "bucket", key, root), name="geometry",
+                 manifest=hashlib.sha256(b"pinned").hexdigest())
+    receipt = dict(layers=[layer])
+    dest = tmp_path/"out"
+    folder, digest = recover(s, "bucket", receipt, dest)
+    assert recover(None, None, receipt, dest) == [folder, digest]
+    layer["manifest"] = "0"*64
+    with pytest.raises(ValueError, match="local preview"):
+        recover(s, "bucket", receipt, dest)
