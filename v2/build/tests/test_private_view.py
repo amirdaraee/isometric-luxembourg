@@ -73,3 +73,49 @@ def test_geometry_preview_requires_complete_verified_channels(tmp_path):
     hashes["../other"] = digest(b"other")
     with pytest.raises(ValueError, match="Unexpected"):
         preview()
+
+
+def test_transport_preview_pairs_verified_zoom_files_and_hides_removed_tiles(tmp_path):
+    import hashlib
+    import json
+    from types import SimpleNamespace
+    from v2.build.private_view import TransportPreview
+
+    def digest(b):
+        return hashlib.sha256(b).hexdigest()
+
+    original = json.dumps({"layers": {k: {"files":["g.bin"], "tiles":{"0":{"1_2":1}, "1":{"0_1":2}}}
+                                      for k in ("buffers", "transport")}}).encode()
+    base = SimpleNamespace(get=lambda n: original if n == "index.json" else b"old")
+    index = json.loads(original)
+    index["layers"]["transport"]["tiles"]["0"].clear()
+    hashes = {}
+    changed = {}
+    for layer, d in index["layers"].items():
+        changed[layer] = {"0":["1_2"], "1":["0_1"]}
+        for z, tiles in d["tiles"].items():
+            for n in tiles:
+                name = f"{layer}/{z}/{n}.g.bin"
+                (tmp_path/name).parent.mkdir(parents=True)
+                (tmp_path/name).write_bytes(b"trial")
+                hashes[name] = digest(b"trial")
+    data = json.dumps(index).encode()
+    (tmp_path/"index.json").write_bytes(data)
+    hashes["index.json"] = digest(data)
+
+    def preview():
+        manifest = json.dumps(dict(base=digest(original), sha256=hashes, tiles=changed)).encode()
+        (tmp_path/"overlay.json").write_bytes(manifest)
+        return TransportPreview(base, tmp_path, digest(manifest))
+
+    view = preview()
+    assert view.get("transport/1/0_1.g.bin") == b"trial"
+    assert view.get("other") == b"old"
+    with pytest.raises(KeyError):
+        view.get("transport/0/1_2.g.bin")
+    del hashes["buffers/0/1_2.g.bin"]
+    with pytest.raises(ValueError, match="incomplete"):
+        preview()
+    changed["transport"]["1"] = []
+    with pytest.raises(ValueError, match="parent"):
+        preview()

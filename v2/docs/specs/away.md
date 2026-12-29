@@ -242,3 +242,11 @@ recomputed tile scope. Restore ground and transport, draw the selected z0 transp
 tiles with the regular renderer and archive them before checking. In a separate
 directory combine original and recomputed inputs, including removals. Check L4.6
 and L4.7 over the whole city. Neither report certifies dependent layers or a release.
+
+For the private transport comparison, append a second DIRECTORY MANIFEST_SHA256
+pair after the geometry preview. Pin this manifest to the geometry preview index.
+Allow changes only to transport and matching geometry buffer tiles. Require a
+complete list of their parents through the last zoom, all channels for every
+replacement and the original buffer coverage. Hide removed roads from fallback
+reads. Serve unchanged tiles from the verified base. The lighting, structures,
+events and moving vehicles still belong to the original candidate.

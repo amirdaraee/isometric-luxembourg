@@ -91,6 +91,64 @@ class GeometryPreview:
         return data
 
 
+class TransportPreview:
+    """Paired roads and depth preview over a verified geometry trial."""
+
+    def __init__(self, base, folder, digest):
+        self.base, self.folder = base, Path(folder)
+        raw = (self.folder/"overlay.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError("Overlay manifest mismatch")
+        spec = json.loads(raw)
+        original = base.get("index.json")
+        if hashlib.sha256(original).hexdigest() != spec["base"]:
+            raise ValueError("Wrong geometry source")
+        self.hashes = spec["sha256"]
+        if "index.json" not in self.hashes:
+            raise ValueError("Missing trial index")
+        before, after = json.loads(original), json.loads(self.get("index.json"))
+        expected = {"index.json"}
+        self.removed = set()
+        for layer in ("transport", "buffers"):
+            files = before["layers"][layer]["files"]
+            old = before["layers"][layer].pop("tiles")
+            new = after["layers"][layer].pop("tiles")
+            if old.keys() != new.keys() or set(spec["tiles"][layer]) != set(old):
+                raise ValueError("Missing zoom level")
+            parents = None
+            for z in sorted(old, key=int):
+                names = set(spec["tiles"][layer][z])
+                if parents is not None and names != parents:
+                    raise ValueError("Missing or unexpected parent")
+                if layer == "buffers" and old[z].keys() != new[z].keys():
+                    raise ValueError("Buffer coverage changed")
+                for name in old[z].keys() | new[z].keys():
+                    if name not in names and old[z].get(name) != new[z].get(name):
+                        raise ValueError("Unlisted change")
+                parents = set()
+                for name in names:
+                    if not re.fullmatch(r"-?\d+_-?\d+", name):
+                        raise ValueError("Unexpected tile")
+                    x, y = map(int, name.split("_"))
+                    parents.add(f"{x//2}_{y//2}")
+                    target = expected if name in new[z] else self.removed
+                    target.update(f"{layer}/{z}/{name}.{ext}" for ext in files)
+        if before != after or expected != self.hashes.keys():
+            raise ValueError("Unexpected or incomplete transport preview")
+        if not set(spec["tiles"]["buffers"]["0"]) <= set(spec["tiles"]["transport"]["0"]):
+            raise ValueError("Unrelated buffer replacement")
+
+    def get(self, name):
+        if name in getattr(self, "removed", ()):
+            raise KeyError(name)
+        if name not in self.hashes:
+            return self.base.get(name)
+        data = (self.folder/name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != self.hashes[name]:
+            raise ValueError("Corrupt transport preview")
+        return data
+
+
 def serve(archive, dist, port=5196):
     class Handler(BaseHTTPRequestHandler):
         def do_HEAD(self):
@@ -152,7 +210,11 @@ def main(pod, index_sha, port, *preview):
     if json.loads(a.get("index.json"))["area"] != "commune":
         raise ValueError("Unexpected release")
     if preview:
-        a = GeometryPreview(a, *preview)
+        if len(preview) not in (2, 4):
+            raise ValueError("Provide directory and digest per preview")
+        a = GeometryPreview(a, *preview[:2])
+        if len(preview) == 4:
+            a = TransportPreview(a, *preview[2:])
     dist = REPO / "v2/web/dist"
     if not (dist / "index.html").exists():
         raise ValueError("Run npm run build in v2/web first")
