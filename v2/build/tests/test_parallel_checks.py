@@ -74,3 +74,24 @@ def test_imported_geometry_uses_city_ids_and_preserves_apron(monkeypatch):
     del saved["ids"]
     with pytest.raises(ValueError):
         ImportedBuildings(None, None).layer("buildings", tile)
+
+
+def test_saved_surfaces_preserve_ties_and_reject_missing_wall_ids():
+    from types import SimpleNamespace
+    from v2.build.geometry_replay import SavedSurfaces
+    from v2.layers.render import empty
+    from v2.layers.common import CLASS
+    tile = Tile(1, 2, apron=0)
+    walls = empty(tile)
+    r = SimpleNamespace(hf=None, layer=lambda name, t: walls)
+    depth = np.full((TILE, TILE), 30.)
+    old = dict(depth=depth, k=np.ones_like(depth), ids=np.ones_like(depth, dtype=np.uint32))
+    old["k"][0, 0] = 1+COLOUR_LAYERS.index("buildings")
+    relief = dict(k=np.full_like(depth, 3), depth=depth, normal=walls.normal)
+    replay = SavedSurfaces(r, {"relief":relief}, old)
+    with pytest.raises(ValueError, match="wall IDs"):
+        replay.layer("relief", tile)
+    walls.ids[0, 0] = (23 << 8) | CLASS["wall"]
+    result = replay.layer("relief", tile)
+    assert result.ids[0, 0] == walls.ids[0, 0]
+    assert np.isinf(result.depth[0, 1])

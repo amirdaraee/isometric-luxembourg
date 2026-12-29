@@ -40,3 +40,10 @@ height above terrain, normals and IDs together before writing. Reject missing im
 geometry. Never infer class IDs from colour files or overwrite the approved release.
 Compare each rebuilt z0 tile with the corresponding stored layers under L8.1. Rebuild
 the dependent zooms and rerun the gates before promoting a new candidate.
+
+For replay from saved layers, keep the old winner of equal centimetre depths if
+it is an unchanged surface. Recompute the building comparison using the approved
+geometry and remapped IDs. Ground and water have fixed classes. Get newly exposed
+wall IDs from the scene's relief renderer and fail on an unresolved wall. Retain
+the existing IDs of unchanged visible walls. Check for changes between unrelated
+surfaces and compare the rebuilt buffer to every saved colour layer on read-back.

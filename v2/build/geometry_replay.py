@@ -105,3 +105,55 @@ def rebuild(ctx, approved, dest, workers):
     rows = [compare(rel, name, folder, idx[name]) for name in sorted(idx)]
     (dest/"index.json").write_text(json.dumps(dict(tiles={"0": idx}, comparisons=rows)))
     return {k: sum(row[k] for row in rows) for k in ("before", "after", "changed_layer", "changed_id")}
+
+
+class SavedSurfaces:
+    """Supply frozen layer geometry to _BuffersJob for a single imported tile.
+
+    A ground/water surface has a class ID. A newly exposed relief wall requires the
+    scene's original wall index. Never assign a guessed ID to a wall.
+    """
+
+    def __init__(self, renderer, layers, old):
+        self.renderer = renderer
+        self.hf = renderer.hf
+        self.layers = layers
+        self.old = old
+
+    def layer(self, layer, tile):
+        from v2.layers.render import empty
+        from v2.layers.common import CLASS
+
+        result = empty(tile)
+        if layer not in self.layers:
+            return result
+        saved = self.layers[layer]
+        for key in ("depth", "normal", "k"):
+            tile.crop(getattr(result, key))[:] = saved[key]
+
+        # Depth is rounded to centimetres on disk. Preserve the original ordering
+        # of ties when the old winner was an unchanged surface.
+        building = COLOUR_LAYERS.index("buildings")+1
+        winner = self.old["k"]
+        tie = ((winner != building) & (winner != COLOUR_LAYERS.index(layer)+1)
+               & (self.old["depth"] == saved["depth"]))
+        tile.crop(result.depth)[tie] = np.inf
+        ids = tile.crop(result.ids)
+        if layer in ("ground", "water"):
+            ids[:] = np.where(np.isfinite(saved["depth"]), CLASS[layer], 0)
+        elif layer == "relief":
+            prior = winner == COLOUR_LAYERS.index("relief")+1
+            ids[prior] = self.old["ids"][prior]
+            exposed = (saved["k"] == 3) & (winner == building)
+            for name, other in self.layers.items():
+                if name != "relief":
+                    nearer = np.less_equal if name == "ground" else np.less
+                    exposed &= nearer(saved["depth"], other["depth"])
+            if exposed.any():
+                walls = self.renderer.layer("relief", tile)
+                ids[exposed] = tile.crop(walls.ids)[exposed]
+                if not ((ids[exposed] & 255) == CLASS["wall"]).all():
+                    raise ValueError(f"Unresolved wall IDs on {tile.name}")
+        else:
+            ids[:] = saved["ids"]
+        return result
