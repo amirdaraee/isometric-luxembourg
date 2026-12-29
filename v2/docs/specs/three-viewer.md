@@ -1,6 +1,6 @@
 # The three.js viewer
 
-**Status:** a trial on the square and the test area (owner's request, 29 Dec 2026). Today's viewer (`index.html`) is
+**Status:** a finished trial on the square and the test area (owner's request, 29 Dec 2026), stopped by the owner on 30 Dec 2026. Today's viewer (`index.html`) is
 unchanged and stays the map's viewer; this one is a second page, `three.html`.
 
 **Purpose.** The same map as real geometry: it can be turned to any heading and tilted from 15 to 89 degrees, with every
