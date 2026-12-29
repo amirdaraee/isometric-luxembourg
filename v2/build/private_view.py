@@ -334,20 +334,27 @@ def open_view(pod, index_sha, *preview):
     a = Archive(s, b, prefix + "/candidate", io.BytesIO(index))
     if json.loads(a.get("index.json"))["area"] != "commune":
         raise ValueError("Unexpected release")
-    if preview:
-        if len(preview) not in (2, 4, 6, 8, 10, 12):
-            raise ValueError("Provide directory and digest per preview")
-        a = GeometryPreview(a, *preview[:2])
-        if len(preview) >= 4:
-            a = TransportPreview(a, *preview[2:4])
-        if len(preview) >= 6:
-            a = ArchitecturePreview(a, *preview[4:6])
-        if len(preview) >= 8:
-            a = StructurePreview(a, *preview[6:8])
-        if len(preview) >= 4:
-            a = MergedPreview(a, *preview[8:10])
-        if len(preview) == 12:
-            a = NightPreview(a, *preview[10:])
+    return stack(a, *preview)
+
+
+def stack(base, *preview, buffers=None):
+    """Apply the same ordered revisions for both viewing and validation."""
+    if len(preview) % 2 or (len(preview) > 12 and len(preview) % 6):
+        raise ValueError("Provide directory and digest per preview")
+    kinds = [GeometryPreview, TransportPreview, ArchitecturePreview, StructurePreview,
+             MergedPreview, NightPreview]
+    kinds += [ArchitecturePreview, MergedPreview, NightPreview] * max(0, (len(preview)-12)//6)
+    count = len(preview)//2
+    # Without rebuilt seasonal composites, hide stale distant levels.
+    if 2 <= count <= 4:
+        kinds = kinds[:count] + [MergedPreview]
+    else:
+        kinds = kinds[:count]
+    a = base
+    for i, kind in enumerate(kinds):
+        a = kind(a, *preview[2*i:2*i+2])
+        if buffers is not None:
+            buffers.update(name for name in a.hashes if name.startswith("buffers/0/"))
     return a
 
 

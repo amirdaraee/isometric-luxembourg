@@ -97,14 +97,14 @@ def treatment(c, kind, u, z, xy, vertical, spec):
     c[roof & ~podium] = [155, 162, 170]
 
 
-def pilot_renderer(scene):
+def pilot_renderer(scene, renderer_type=ArchitecturePilot, omit=frozenset()):
     """Only call with a new scene for the pilot. Leave the input files unchanged."""
     import json
     from v2.config import REPO
 
     config = json.loads((REPO / "v2/data/structures/architecture_pilot.json").read_text())
     chosen = config["buildings"]
-    renderer = ArchitecturePilot(scene, art="a")
+    renderer = renderer_type(scene, art="a", omit=omit)
     renderer.profiles = {
         i: config["profiles"][chosen[b["id"]]] for i, b in enumerate(scene.buildings) if b["id"] in chosen
     }

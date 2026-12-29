@@ -216,3 +216,14 @@ roofs and unmeasured surfaces. Exclude party walls, surveyed walls, worship and
 ambiguous keys. Wide recessed areas interrupt vertical bars only. Compare the
 unmodified crop to every saved tile first. Do not mix a daytime trial into the
 viewer without the corresponding night, depth and seasonal passes.
+
+### Private skyline comparison
+
+Match the exact building and source segment, including length. Use the user's
+rectified OBJ views to distinguish vertical fins, dark curtain walls, light
+frames, bronze screens and arcades within one building. For fins, measure the
+relative contrast in each bay and store only opening occupancy. Use the same
+grid and occupancy for both geometry shading and night panes. Preserve doors,
+shops, surveyed and party walls. Treat dimensions, colours and coverage beyond
+the visible reference as estimates. The private comparison remains separate
+from the public release.

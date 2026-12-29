@@ -239,3 +239,8 @@ buffers in order before ranking. Read only the sample's present colour-layer
 files from the same corrected view. The seasonal composite and night list do
 not enter C1. Use the revised transport inputs in every render. Compare against
 the standard renderer and retain any differences from private landmark trials.
+
+When a receipt contains later architectural revisions, follow every pinned
+revision in viewer order including intermediate index changes. Collect the
+union of affected z0 buffers and take each buffer from the final view before
+ranking. A missing or partial revision fails validation.

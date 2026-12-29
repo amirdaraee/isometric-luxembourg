@@ -79,7 +79,7 @@ def mesh(data):
     return name, xyz, uv, faces
 
 
-def sample(root, dest, out, lon, lat, radius, *, grid=None):
+def sample(root, dest, out, lon, lat, radius, *, grid=None, collect=None):
     import moderngl as gl
     import pyproj
     from PIL import Image
@@ -137,9 +137,10 @@ def sample(root, dest, out, lon, lat, radius, *, grid=None):
     if grid is not None:
         ctx.release()
         return img
-    if np.mean(img[:, :, 3] == 0) > 0.01:
+    if collect is None and np.mean(img[:, :, 3] == 0) > 0.01:
         raise ValueError(f"Incomplete mesh coverage: {np.mean(img[:, :, 3] == 0)} missing")
-    np.savez(out / "plan.npz", en=[e, n], rgb=(img[:, :, :3] * 255).astype("u1"), height=img[:, :, 3])
+    if collect is None:
+        np.savez(out / "plan.npz", en=[e, n], rgb=(img[:, :, :3] * 255).astype("u1"), height=img[:, :, 3])
     print(len(objects), "materials", flush=True)
     if not (out / "walls.json").exists():
         return
@@ -168,7 +169,10 @@ def sample(root, dest, out, lon, lat, radius, *, grid=None):
             vao.render()
         im = Image.frombytes("RGB", f.size, f.read()).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         f.release()
-        im.save(out / f"wall{i}.png")
+        if collect is None:
+            im.save(out / f"wall{i}.png")
+        else:
+            collect(i, im)
 
 
 if __name__ == "__main__" and sys.argv[1] == "index":

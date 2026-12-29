@@ -304,3 +304,8 @@ coverage, three repeat distances and 70 percent agreement. Exclude gaps from
 the spacing estimate. Record the wall base and photo number as well as the ID.
 The output describes a pattern on one wall. It cannot establish a material
 or authorize a building-wide change.
+
+A private correction after the first six comparisons is a complete ordered
+triple of architecture, both seasonal composites and night windows. Number
+each triple in order from 1. Each replacement pins the preceding index and
+all of its own files. Reject incomplete triples. Retain previous releases.

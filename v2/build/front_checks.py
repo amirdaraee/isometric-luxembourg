@@ -23,21 +23,16 @@ def run(ctx, env, s, bucket, save):
     receipt = json.loads(fetch(s, bucket, env["FRONT_KEY"], env["FRONT_SHA"]))
     if receipt["pod"] != env["SOURCE_RUN"] or receipt["index"] != env["INDEX_SHA"]:
         raise ValueError("Wrong front")
-    # Later passes change only seasonal composites and night data.
-    receipt["layers"] = receipt["layers"][:4]
+    if len(receipt["layers"]) < 4:
+        raise ValueError("Missing corrections")
     preview = resume_preview.recover(s, bucket, receipt, root/"preview")
     prefix = "private-v2/city/runs/"+receipt["pod"]
     raw = fetch(s, bucket, prefix+"/index.jsonl.gz", receipt["index"])
     view = private_view.Archive(s, bucket, prefix+"/candidate", io.BytesIO(raw))
-    kinds = (private_view.GeometryPreview, private_view.TransportPreview,
-             private_view.ArchitecturePreview, private_view.StructurePreview)
-    if len(preview) != 2 * len(kinds):
-        raise ValueError("Missing corrections")
-    for kind, folder, digest in zip(kinds, preview[::2], preview[1::2]):
-        view = kind(view, folder, digest)
-        for name in view.hashes:
-            if name.startswith("buffers/0/"):
-                (rel/name).write_bytes(view.get(name))
+    buffers = set()
+    view = private_view.stack(view, *preview, buffers=buffers)
+    for name in sorted(buffers):
+        (rel/name).write_bytes(view.get(name))
     (rel/"index.json").write_bytes(view.get("index.json"))
     names = parallel_checks.select(rel, ctx.params["g1"]["independence_tiles"], 10)
     save("tiles", names)

@@ -223,3 +223,28 @@ and then with the OBJ reader candidates. Check the snapshot key, inputs, files a
 direction statistics. The reviewed painter predates the explicit texture archive
 argument and used the same ACT archive. Save both layer locations and exit statuses
 in control.json. A diagnostic layer can exist with failed gates. Do not release it.
+
+### Whole-city wall evidence
+
+Run V2_WORKERS=1 .venv/bin/python -m v2.build.city_wall_review data/server-prep-v2/city-wall-review MODEL.
+Stream the current façade file into 320 m neighbourhoods using each segment's
+midpoint. Record all non-party walls at least 3 m wide and 2.5 m high regardless
+of building priority. Include the approved area for comparison only. Render
+at 16 pixels per metre. In evidence-only mode no plan is produced and coverage
+is evaluated per wall. Never use this mode to validate a terrain plan.
+Write a complete report per patch atomically. Resume from intact reports.
+An incomplete wall, an opening pattern, or a colour flag never authorizes a
+change by itself. Retain the identity and base of the measured wall.
+
+Use v2.build.city_wall_report with the queue directory to compare model
+colour samples to the baseline z0 building-class RGB sums. Normalize exposure,
+exclude very dark and saturated samples, require at least two agreeing walls
+and 500 rendered wall pixels. Flag a chromatic difference of at least 24 only
+for finished buildings. Keep earlier flags, protected status and missing
+evidence visible. This screens the initial render and never certifies a repair.
+
+Group finished, unprotected IDs by tile and height (40 m separates towers
+from street buildings). Queue conflicts for comparison, missing or minority
+coverage for further evidence, and all remaining buildings for verification.
+Keep source patch references for locating individual wall records. A queue
+entry never implies a confirmed defect or approval.

@@ -7,7 +7,6 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import find_peaks
 
-from v2.build.building_review import DEST
 
 
 def spacing(grey, valid, axis, low, high, ppm):
@@ -68,6 +67,7 @@ def survey(root):
 
 
 if __name__ == "__main__":
+    from v2.build.building_review import DEST
     from collections import Counter
     results = survey(DEST.parent/"landmark-surveys")
     (DEST/"landmark-grid.json").write_text(json.dumps(results, indent=2))
