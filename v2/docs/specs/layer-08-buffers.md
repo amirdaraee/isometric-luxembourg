@@ -47,3 +47,9 @@ geometry and remapped IDs. Ground and water have fixed classes. Get newly expose
 wall IDs from the scene's relief renderer and fail on an unresolved wall. Retain
 the existing IDs of unchanged visible walls. Check for changes between unrelated
 surfaces and compare the rebuilt buffer to every saved colour layer on read-back.
+
+For a private transport replay, start with the verified building replay in the
+overlap. Reopen centimetre ties for transport only where its depth changed. If
+transport was the old winner there, compare all layers again and recover exposed
+wall IDs from relief. Preserve the old order among unchanged surfaces. Check
+L8.1 and report any changed IDs between unrelated surfaces before previewing.

@@ -114,7 +114,11 @@ class SavedSurfaces:
     scene's original wall index. Never assign a guessed ID to a wall.
     """
 
-    def __init__(self, renderer, layers, old):
+    def __init__(self, renderer, layers, old, *, replaced="buildings", changed=None):
+        if replaced not in ("buildings", "transport"):
+            raise ValueError("Unsupported replay layer")
+        self.replaced = replaced
+        self.changed = True if changed is None else changed
         self.renderer = renderer
         self.hf = renderer.hf
         self.layers = layers
@@ -133,10 +137,12 @@ class SavedSurfaces:
 
         # Depth is rounded to centimetres on disk. Preserve the original ordering
         # of ties when the old winner was an unchanged surface.
-        building = COLOUR_LAYERS.index("buildings")+1
         winner = self.old["k"]
-        tie = ((winner != building) & (winner != COLOUR_LAYERS.index(layer)+1)
+        displaced = (winner == COLOUR_LAYERS.index(self.replaced)+1) & self.changed
+        tie = (~displaced & (winner != COLOUR_LAYERS.index(layer)+1)
                & (self.old["depth"] == saved["depth"]))
+        if layer == self.replaced:
+            tie = tie & np.logical_not(self.changed)
         tile.crop(result.depth)[tie] = np.inf
         ids = tile.crop(result.ids)
         if layer in ("ground", "water"):
@@ -144,7 +150,7 @@ class SavedSurfaces:
         elif layer == "relief":
             prior = winner == COLOUR_LAYERS.index("relief")+1
             ids[prior] = self.old["ids"][prior]
-            exposed = (saved["k"] == 3) & (winner == building)
+            exposed = (saved["k"] == 3) & displaced
             for name, other in self.layers.items():
                 if name != "relief":
                     nearer = np.less_equal if name == "ground" else np.less

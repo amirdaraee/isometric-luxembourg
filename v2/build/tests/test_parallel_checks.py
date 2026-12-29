@@ -111,3 +111,20 @@ def test_shared_fields_exclude_private_inputs_and_tile_caches():
     for data in (terrain["mnt"], fields["water_grid"], fields["hf"].z, fields["hf"].gx, fields["hf"].gy):
         with pytest.raises(ValueError):
             data[0, 0] = 2
+
+
+def test_transport_replay_only_reopens_changed_depth_ties():
+    from types import SimpleNamespace
+    from v2.build.geometry_replay import SavedSurfaces
+    from v2.layers.render import empty
+    tile = Tile(1, 2, apron=0)
+    depth = np.full((TILE, TILE), 30.)
+    old = dict(depth=depth, k=np.ones_like(depth))
+    old["k"][1] = COLOUR_LAYERS.index("transport")+1
+    changed = np.zeros_like(depth, dtype=bool)
+    changed[:, 0] = True
+    road = dict(k=old["k"], depth=depth, normal=empty(tile).normal, ids=np.zeros_like(depth))
+    replay = SavedSurfaces(SimpleNamespace(hf=None), {"transport":road, "ground":road}, old,
+                           replaced="transport", changed=changed)
+    assert np.isfinite(replay.layer("transport", tile).depth[:2, :2]).tolist() == [[True, False], [True, True]]
+    assert np.isfinite(replay.layer("ground", tile).depth[:2, :2]).tolist() == [[True, True], [True, False]]
