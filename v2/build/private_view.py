@@ -251,7 +251,7 @@ def serve(archive, dist, port=5196):
     Server(("127.0.0.1", port), Handler).serve_forever()
 
 
-def main(pod, index_sha, port, *preview):
+def open_view(pod, index_sha, *preview):
     from v2.bakeoff.obj.pack import client
 
     if not re.fullmatch("[a-z0-9]+", pod):
@@ -286,6 +286,11 @@ def main(pod, index_sha, port, *preview):
             a = StructurePreview(a, *preview[6:8])
         if len(preview) >= 4:
             a = MergedPreview(a, *preview[8:])
+    return a
+
+
+def main(pod, index_sha, port, *preview):
+    a = open_view(pod, index_sha, *preview)
     dist = REPO / "v2/web/dist"
     if not (dist / "index.html").exists():
         raise ValueError("Run npm run build in v2/web first")

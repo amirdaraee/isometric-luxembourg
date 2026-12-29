@@ -173,3 +173,36 @@ def test_stale_merged_tiles_bypassed_until_both_seasons_supplied(tmp_path):
     (tmp_path/path).parent.mkdir(parents=True)
     (tmp_path/path).write_bytes(b"winter")
     assert view().get(path) == b"winter"
+
+
+def test_front_download_resumes_and_preserves_latest_layer(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from v2.build import front_download
+    from v2.build.front_download import download
+
+    monkeypatch.setattr(front_download.shutil, "disk_usage", lambda p: SimpleNamespace(free=12 << 30))
+    s = Ranges()
+    release = tmp_path/"release"
+    release.mkdir()
+    for name in ("index.json", "old", "unchanged", "new"):
+        (release/name).write_bytes(name.encode())
+    upload(s, "bucket", "src", release)
+    index = tmp_path/"index.gz"
+    write_index(release, index)
+    base = Archive(s, "bucket", "src", io.BytesIO(index.read_bytes()))
+    view = SimpleNamespace(base=base, hashes={"index.json":"", "new":""}, removed={"old"},
+                           get=lambda n: b"revised")
+    dest = tmp_path/"download"
+    assert download(view, dest, "test", estimate=True) == 23
+    assert not dest.exists()
+    download(view, dest, "test")
+    assert (dest/"unchanged").read_bytes() == b"unchanged"
+    assert (dest/"new").read_bytes() == b"revised"
+    assert not (dest/"old").exists()
+    s.clear()
+    download(view, dest, "test")
+    (dest/"unchanged").write_bytes(b"edited")
+    with pytest.raises(ValueError, match="Different"):
+        download(view, dest, "test")
+    with pytest.raises(FileExistsError):
+        download(view, dest, "other")

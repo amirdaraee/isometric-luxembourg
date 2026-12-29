@@ -279,3 +279,13 @@ per season. Verify the base index, preserve coverage and check each file on read
 Place the structures directory and digest after architecture and before the
 seasonal composites. The recovery order is geometry, transport, architecture,
 structures, merged. Each manifest pins the index produced by the previous one.
+
+Use `--estimate` with resume_preview to calculate the complete comparison size,
+or `--download NEW_FOLDER` to materialize it on a sufficiently large drive.
+Include every unchanged source file, remove superseded entries from the plan
+and use the last replacement per path. Verify files against the pinned archive
+index or overlay digests, including on resume. Read each needed archive part
+once, keep the index for last, refuse edited files and a different receipt.
+This is a private comparison with the original simulation and lighting.
+The receipt argument can also be the private validation object key ending
+in .json. The same pinned SHA-256 is required with either source.
