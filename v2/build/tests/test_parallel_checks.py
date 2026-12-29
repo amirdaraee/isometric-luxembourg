@@ -95,3 +95,19 @@ def test_saved_surfaces_preserve_ties_and_reject_missing_wall_ids():
     result = replay.layer("relief", tile)
     assert result.ids[0, 0] == walls.ids[0, 0]
     assert np.isinf(result.depth[0, 1])
+
+
+def test_shared_fields_exclude_private_inputs_and_tile_caches():
+    from types import SimpleNamespace
+    from v2.build.parallel_checks import _shared_terrain
+    from v2.layers.raster import HeightField
+    arr = np.ones((3, 3))
+    scene = SimpleNamespace(terrain={"mnt": arr}, graph={"edges": []})
+    renderer = SimpleNamespace(scene=scene, hf=HeightField(arr, 0, 0, 1),
+                               water_grid=arr > 2, _tcache={"a": 1}, decks=arr.copy())
+    terrain, fields = _shared_terrain(renderer)
+    assert set(fields) == {"hf", "water_grid"}
+    assert renderer.decks.flags.writeable
+    for data in (terrain["mnt"], fields["water_grid"], fields["hf"].z, fields["hf"].gx, fields["hf"].gy):
+        with pytest.raises(ValueError):
+            data[0, 0] = 2

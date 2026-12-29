@@ -33,12 +33,25 @@ def select(rel, n, workers):
     return [rich[int(i)][2] for i in np.linspace(0, len(rich)-1, n)]
 
 
+def _shared_terrain(renderer):
+    """Freeze only the shared terrain fields actually used by this output layer."""
+    terrain = renderer.scene.__dict__.get("terrain")
+    fields = {k: renderer.__dict__[k] for k in ("hf", "hf_smooth", "water_grid") if k in renderer.__dict__}
+    arrays = list(terrain.values()) if terrain is not None else []
+    for field in fields.values():
+        arrays.extend([field] if isinstance(field, np.ndarray) else [field.z, field.gx, field.gy])
+    for a in arrays:
+        a.flags.writeable = False
+    return terrain, fields
+
+
 def check_one(ctx, names, layer, notify=None):
     """Isolate one output layer. Each omission starts with a new renderer and fresh scene."""
     start = time.monotonic()
     tiles = [Tile(*map(int, name.split("_"))) for name in names]
     full = _renderer(ctx)
     ref = [full.layer(layer, t) for t in tiles]
+    terrain, fields = _shared_terrain(full)
     del full
     gc.collect()
     different, geometry, cmax, count = [], [], 0., 0
@@ -58,6 +71,9 @@ def check_one(ctx, names, layer, notify=None):
         if omit == layer:
             continue
         renderer = _renderer(ctx, omit=(omit,))
+        if terrain is not None:
+            renderer.scene.__dict__["terrain"] = terrain.copy()
+        renderer.__dict__.update(fields)
         for t, a in zip(tiles, ref):
             b = renderer.layer(layer, t)
             count += 1

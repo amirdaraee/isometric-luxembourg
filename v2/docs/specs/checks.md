@@ -224,7 +224,9 @@ Use the same descending sort, top three times the sample count and evenly spaced
 indices as the serial check. The packed empty depth code is the sole nonfinite code.
 
 Each job renders its output with all inputs, then uses a fresh renderer and scene for
-each other layer omitted. Compare colour, depth, normals, class and IDs on the full
+each other layer omitted. Within a job, reuse only read-only terrain arrays, including
+the height fields, their gradients and the common water mask. Never reuse any
+layer-specific input, tile cache or drawing between omissions. Compare colour, depth, normals, class and IDs on the full
 tile including the apron. Compare built geometry and colour over the crop with the
 same limits as C1b and C1c. Require all output layers, identical ordered samples and
 the full comparison count. Preserve failures and examples. C1d stays a viewer check.
