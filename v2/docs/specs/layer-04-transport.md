@@ -74,3 +74,10 @@ for unresolved samples only. Keep the same centre spacing, neighbours and depth 
 For L4.6, group the lookups for both heights and all nine pixel offsets by tile.
 Decode each touched tile once, then evaluate the original samples in order with the
 same missing-tile defaults and tolerances.
+
+For an apparent L4.6 gap at a raised approach, the unused projection on the
+terrain can be clear even when the approach itself is occluded. Count it as
+hidden only if a separate rasterization of the approach edge at the centre
+pixel confirms its own deck within the existing height tolerance, and a
+different deck in front matches the saved transport depth to its centimetre
+encoding precision (0.0051 m). Missing approach geometry still fails.

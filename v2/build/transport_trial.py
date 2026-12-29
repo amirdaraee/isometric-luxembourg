@@ -7,7 +7,7 @@ from v2.build import archive
 from v2.build.transport_delta import affected
 from v2.build.validation_worker import fetch
 from v2.checks.framework import Report
-from v2.checks.layer_checks import _l46, _l47
+from v2.checks.layer_checks import _l41, _l46, _l47
 from v2.layers.common import Scene, Tile
 from v2.layers.stages import LOSSLESS, QUALITY
 from v2.layers.tiles import layer_writer, run_tiles
@@ -80,9 +80,9 @@ def run(ctx, env, s, bucket, output, save):
     save("transport", dict(digest=archive.upload(s, bucket, output+"/tiles", overlay), drawn=len(new)))
     dest = root/"trial-check"
     combine(ctx.dep("release"), overlay, dest, selected, new)
-    for name, check in (("continuity", _l46), ("crossings", _l47)):
+    for name, check in (("continuity", _l46), ("crossings", _l47), ("coverage", _l41)):
         r = Report(name)
-        if check is _l46:
+        if check in (_l46, _l41):
             check(r, _warm, dest, ctx.params["g1"])
         else:
             check(r, _warm, dest)

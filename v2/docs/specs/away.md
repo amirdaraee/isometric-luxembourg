@@ -250,3 +250,5 @@ complete list of their parents through the last zoom, all channels for every
 replacement and the original buffer coverage. Hide removed roads from fallback
 reads. Serve unchanged tiles from the verified base. The lighting, structures,
 events and moving vehicles still belong to the original candidate.
+After reporting the bridge and crossing checks, the transport pilot runs L4.1
+and L4.3 on the same combined city and records them separately as coverage.

@@ -444,8 +444,32 @@ def _approach_pixels(positions, offsets, get, ground_depth):
     yield from zip(dd.reshape(shape), iv.reshape(shape), front.reshape(shape))
 
 
+def _hidden_approach(decks, edge, x, y, depth, front, tolerance):
+    """Require both the missing approach and its occluder at the actual pixel centre."""
+    from v2.layers.raster import raster_tris
+
+    if not np.isfinite(front) or front >= depth - .1:
+        return False
+
+    def trace(triangles):
+        if not len(triangles):
+            return np.inf
+        idx, tris = np.unique(triangles, return_inverse=True)
+        px, py, d = project(*decks["V"][idx].T)
+        p = np.column_stack([px - np.floor(x), py - np.floor(y)])
+        zb = np.full((1, 1), np.inf)
+        raster_tris(p, d, tris.reshape(-1, 3), 1, 1, zb, np.full((1, 1), -1, np.int64))
+        return zb[0, 0]
+
+    own = decks["obj"] == edge
+    actual = trace(decks["T"][own])
+    if abs(actual - depth) > tolerance or actual <= front + .1:
+        return False
+    return abs(trace(decks["T"][~own]) - front) <= .0051
+
+
 def abutment_continuity(sc, get, terrain, span, step, max_px, graze_min=0.15, detail=False, ground_depth=None,
-                        skip_ways=(), not_drawn=None):
+                        skip_ways=(), not_drawn=None, deck_source=None):
     """L4.6 on transport tiles (`get(tx, ty)` -> dict with depth and ids, or None; `terrain(e, n)` the drawn terrain).
 
     The drawn way at each sample is found where it can be: at its profile (a deck) or on the terrain (a drape); a
@@ -488,9 +512,11 @@ def abutment_continuity(sc, get, terrain, span, step, max_px, graze_min=0.15, de
         px, py, d = project(rows[:, 2], rows[:, 3], z)
         positions.append((z, px, py, d))
     samples = _approach_pixels(positions, offsets, get, ground_depth)
-    for z, px, py, d in positions:
+    for index, (z, px, py, d) in enumerate(positions):
         for dx, dy in offsets:
             dd, iv, front = next(samples)
+            if index == 0 and not (dx or dy):
+                profile_front = np.where(iv != 0, dd, np.inf)
             ok = np.isfinite(dd) & (iv != 0)
             # the way itself, or a way meeting it at the node (they share the node's surface)
             pe = (iv >> 8) - 1
@@ -508,6 +534,13 @@ def abutment_continuity(sc, get, terrain, span, step, max_px, graze_min=0.15, de
                 # covered: a transport surface in front of it (a deck over it, a way it joins drawn over it at a
                 # junction), or the terrain (a hill, a wall's top)
                 covered &= (ok & (dd < d - 0.1)) | (front < d - 1.0)
+    if deck_source is not None:
+        # A raised approach can be behind a second deck while its unused terrain
+        # projection is clear. Prove both surfaces before counting it as hidden.
+        _, px, py, d = positions[0]
+        for j in np.flatnonzero(~seen_any & ~covered & (profile_front < d - .1)):
+            covered[j] = _hidden_approach(deck_source(), int(rows[j, 0]), px[j], py[j],
+                                          d[j], profile_front[j], 2 * max_px / k)
     state[seen_any] = 1
     state[(state == 0) & covered] = 2
     state[(state == 0) & (rows[:, 7] < graze_min)] = 3
@@ -581,7 +614,8 @@ def _l46(rep, R, rel, P):
         rock, low = R.rock_face_en(rows[:, 2], rows[:, 3])
         return whole | (foot & rock & ~low)
     res = abutment_continuity(R.scene, tr.get, R.hf.sample, P["abutment_span_m"], P["abutment_step_m"],
-                              P["abutment_step_px"], ground_depth=ground_depth, skip_ways=set(skip), not_drawn=on_a_face)
+                              P["abutment_step_px"], ground_depth=ground_depth, skip_ways=set(skip), not_drawn=on_a_face,
+                              deck_source=lambda: R.decks)
     rep.at_most("L4.6", f"samples within {P['abutment_span_m']} m of the {res['nodes']} bridge ends in the area where the "
                 f"drawn way has a gap, or a step over {P['abutment_step_px']} px (of {res['samples']}; {res['hidden']} under "
                 f"another deck, {res['edge_on']} seen edge-on, {res['ruled_out']} of paths on a rock face, which are not "
