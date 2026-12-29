@@ -75,20 +75,22 @@ def test_geometry_preview_requires_complete_verified_channels(tmp_path):
         preview()
 
 
-def test_transport_preview_pairs_verified_zoom_files_and_hides_removed_tiles(tmp_path):
+@pytest.mark.parametrize("surface", ["transport", "buildings"])
+def test_surface_preview_pairs_verified_zoom_files_and_hides_removed_tiles(tmp_path, surface):
     import hashlib
     import json
     from types import SimpleNamespace
-    from v2.build.private_view import TransportPreview
+    from v2.build.private_view import ArchitecturePreview, TransportPreview
+    preview_type = ArchitecturePreview if surface == "buildings" else TransportPreview
 
     def digest(b):
         return hashlib.sha256(b).hexdigest()
 
     original = json.dumps({"layers": {k: {"files":["g.bin"], "tiles":{"0":{"1_2":1}, "1":{"0_1":2}}}
-                                      for k in ("buffers", "transport")}}).encode()
+                                      for k in ("buffers", surface)}}).encode()
     base = SimpleNamespace(get=lambda n: original if n == "index.json" else b"old")
     index = json.loads(original)
-    index["layers"]["transport"]["tiles"]["0"].clear()
+    index["layers"][surface]["tiles"]["0"].clear()
     hashes = {}
     changed = {}
     for layer, d in index["layers"].items():
@@ -106,16 +108,16 @@ def test_transport_preview_pairs_verified_zoom_files_and_hides_removed_tiles(tmp
     def preview():
         manifest = json.dumps(dict(base=digest(original), sha256=hashes, tiles=changed)).encode()
         (tmp_path/"overlay.json").write_bytes(manifest)
-        return TransportPreview(base, tmp_path, digest(manifest))
+        return preview_type(base, tmp_path, digest(manifest))
 
     view = preview()
-    assert view.get("transport/1/0_1.g.bin") == b"trial"
+    assert view.get(f"{surface}/1/0_1.g.bin") == b"trial"
     assert view.get("other") == b"old"
     with pytest.raises(KeyError):
-        view.get("transport/0/1_2.g.bin")
+        view.get(f"{surface}/0/1_2.g.bin")
     del hashes["buffers/0/1_2.g.bin"]
     with pytest.raises(ValueError, match="incomplete"):
         preview()
-    changed["transport"]["1"] = []
+    changed[surface]["1"] = []
     with pytest.raises(ValueError, match="parent"):
         preview()

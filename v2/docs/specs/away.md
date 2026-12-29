@@ -257,3 +257,8 @@ Use `python -m v2.build.span_audit BUILDINGS_JSON GRAPH_JSON` to stream surveyed
 walls against solved pedestrian bridges. Flag long walls reaching below raised,
 nearly level paths that run alongside them. These are review candidates only.
 Require an independent view of the opening before testing a paired span.
+
+For a private architecture comparison append one more DIRECTORY MANIFEST_SHA256
+pair after the transport comparison. This final manifest can change only buildings
+and their corresponding buffers. Use the same coverage, parent and digest checks.
+View in daylight. Night rows and light maps from the source remain unchanged.
