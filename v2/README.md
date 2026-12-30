@@ -3,8 +3,9 @@
 The whole City of Luxembourg as a layered isometric map, drawn by code from open data: the state's 3D buildings,
 terrain and LiDAR, and OpenStreetMap. Light, seasons and everything that moves are made in the browser.
 
-**State (28 December 2026)** — The approved test area is preserved. The whole-city front view is archived
-privately. Layer checks found faults. See the [roadmap](../ROADMAP.md) for validation and parallel corrections.
+**State (30 December 2026)** — The approved test area is preserved. The whole-city front view is archived
+in private R2. [Restore the latest preview or download the map](docs/PRIVATE_FRONT.md).
+Layer checks found faults. See the [roadmap](../ROADMAP.md) for validation and parallel corrections.
 Version 1 stays live.
 
 This page is how to run it. How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

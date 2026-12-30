@@ -255,3 +255,12 @@ windows, flag at least two floors and 7 m above the highest opening when the
 actual outline above it covers at least 100 m² and 20% of the wall. Exclude
 party walls and dormers. Keep protected records for diagnosis only. Blank
 areas can be intentional and require comparison to the owner's source.
+
+Use `v2.build.upper_survey` after the upper-wall screen. Join by building,
+wall and millimetre-rounded length. Reject ambiguous source matches. Skip
+protected segments, existing profiles and coverage below 70%. Keep the full
+photo for inspection, measuring rows only above the last drawn opening at
+16 pixels per metre with at least 112 pixels of height. Prefer framed grids,
+then more repeats. Verification requires matching ordered source records,
+photo presence and all ranked evidence, allowing ties in either order.
+See the [private front guide](../PRIVATE_FRONT.md) for commands.

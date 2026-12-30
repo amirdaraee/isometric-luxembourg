@@ -1,9 +1,9 @@
 # Isometric Luxembourg v2: plan
 
-Status (27 December 2026): **approved by the owner on 9 November 2026.** Phases 0–2 are done. **Gate G2 was decided on
+Status (30 December 2026): **approved by the owner on 9 November 2026.** Phases 0–2 are done. **Gate G2 was decided on
 10 November 2026: method A (all code), enriched in code; B and C are stopped** (section 7). **Phase 3: the owner approved
-the test area on 25 December 2026.** Phase 4 has begun: the whole city's data is built and passes gate G0; its drawing
-has not started. The next steps are in [ROADMAP.md](ROADMAP.md), the road so far in [HISTORY.md](v2/docs/HISTORY.md).
+the test area on 25 December 2026.** Phase 4 is underway. The city passed G0 and the [private front](v2/docs/PRIVATE_FRONT.md)
+is archived in R2. Architecture corrections and layer validation continue. The next steps are in [ROADMAP.md](ROADMAP.md), the road so far in [HISTORY.md](v2/docs/HISTORY.md).
 
 This is the plan as approved, with its principles. Three things have changed since: the buildings take their colours
 from the state's own wall photos (since 23 December, `v2/docs/specs/photo-paint.md`), the map has an art style of its own

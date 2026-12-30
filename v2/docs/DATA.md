@@ -57,8 +57,9 @@ commune's scene outputs.
 ## Private OBJ experiment, 27 December 2026
 
 Owner-supplied level-20 textured OBJ, with permission stated for noncommercial use. No publisher or open
-redistribution licence documented. Local inspection and preview only. Excluded from the public build, Git,
-and hosted releases. See [the experiment](specs/obj.md).
+redistribution licence documented. Keep the model, textures, extracted photos and private profiles outside Git.
+The [private comparison](PRIVATE_FRONT.md) in R2 includes illustrated corrections informed
+by this source. Exclude these from public builds and hosted releases pending rights review. See [the experiment](specs/obj.md).
 
 ### Street details, private pilot (27 December 2026)
 

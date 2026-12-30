@@ -115,3 +115,34 @@ def test_upper_gap_uses_exposed_area_instead_of_bounding_rectangle():
     assert upper_gap(dict(w, party=True)) is None
     w["outline"] = [[0,0],[20,0],[20,5],[2,5],[2,16],[0,16]]
     assert upper_gap(w) is None
+
+
+def test_upper_survey_resume_and_protection(tmp_path):
+    import json
+    from v2.build.upper_survey import run
+
+    root = tmp_path/"review"
+    folder = root/"patch"
+    folder.mkdir(parents=True)
+    (root/"queue.json").write_text('["patch"]')
+    (root/"upper-walls.csv").write_text(
+        "id,wall,length,protected,head,blank_m2\na,w,15,False,4,125\nb,w,15,True,4,140\n")
+    walls = [dict(building=b, wall="w", length=15) for b in "ab"]
+    (folder/"walls.json").write_text(json.dumps(walls))
+    (folder/"report.json").write_text(json.dumps([dict(coverage=1)]*2))
+    profiles = tmp_path/"profiles.json"
+    profiles.write_text("[]")
+    out = tmp_path/"survey"
+    patch = out/"patch"
+    patch.mkdir(parents=True)
+    (patch/"walls.json").write_text(json.dumps([dict(walls[0], head=4)]))
+    reading = dict(building="a", wall="w", photo=0, rows=dict(repeats=5), pattern="framed grid")
+    (patch/"readings.json").write_text(json.dumps([reading]))
+    (patch/"wall0.png").touch()
+    args = root, profiles, out, None, None, None
+    run(*args)
+    assert json.loads((out/"priority.json").read_text()) == [dict(reading, source="patch/wall0.png")]
+    run(*args, verify=True)
+    (out/"priority.json").write_text("[]")
+    with pytest.raises(ValueError, match="Priority"):
+        run(*args, verify=True)

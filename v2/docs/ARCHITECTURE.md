@@ -46,7 +46,7 @@ open data ──> scene ──> layers ──> release ──> viewer
 | Tests | pytest, Node's own test runner, headless Chromium through Playwright | code, viewer logic, the drawn frame |
 | CI | GitHub Actions | the unit tests and type checks of both versions |
 | Rented machines | RunPod: a graphics card for reading walls, processors for drawing | what is too slow or too large for a laptop |
-| Hosting (planned) | Cloudflare R2 | the city's tiles, far over GitHub Pages' 1 GB |
+| Private archive | Cloudflare R2 | City tiles, correction layers and recovery receipts |
 
 ## The build graph
 
@@ -231,7 +231,12 @@ built with `V2_WORKERS=1`.
 
 ## What the whole city still needs
 
-The city's data is built and checked. Before the city can be drawn and opened in a browser:
+The [private front](PRIVATE_FRONT.md) streams from R2. `build/resume_preview.py` restores
+the ordered overlays, `build/private_view.py` serves them and `build/front_download.py`
+materializes a verified copy. The survey runs separately. `build/city_wall_review.py`
+samples OBJ walls, `build/city_wall_report.py` indexes evidence and `build/upper_walls.py`
+with `build/upper_survey.py` checks missing upper floors. `build/skyline.py` applies
+measured profiles in private trials. Public release still requires the following work.
 
 - **Check paging on real hardware.** Large areas stream shadow pages and window lists (specs/layer-09-light.md,
   layer-10-night.md). The reference height map is still built whole offline. Compare coarse shadows, parking and
@@ -241,7 +246,7 @@ The city's data is built and checked. Before the city can be drawn and opened in
 - **Rehearse delivery.** Run the detached worker, interrupt and resume a layer, restore its private archive and
   verify the deletion deadline independently (specs/away.md). The local tests simulate storage and deletion.
 - **Review the building source.** The private OBJ experiment uses the existing illustration renderer (specs/obj.md).
-  Its geometry, openings and redistribution rights need separate review before a city render.
+  Its geometry, openings and redistribution rights need separate review before public release.
 - **The scene does not fit a laptop's memory:** loading it passed 14 GB. It needs a machine with 64 GB.
 
 The order of this work is in [ROADMAP.md](../../ROADMAP.md).

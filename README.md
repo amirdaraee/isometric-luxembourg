@@ -3,8 +3,9 @@
 Luxembourg City as an explorable isometric map, seen from the south-east.
 
 - **Version 1** is live at **[isometric.lu](https://isometric.lu)**: the centre, painted as an inked illustration.
-- **Version 2** is in the making on the `v2` branch: the whole city, drawn by code from open data, with real sun,
-  shadows, seasons, weather and traffic.
+- **Version 2** has a private whole-city front view on the `v2-city-prep` work branch.
+  The [recovery guide](v2/docs/PRIVATE_FRONT.md) explains how to open the map from private R2.
+  GitHub stores the code and documentation. The rendered map stays in R2.
 
 ![Version 2 by day: the old town, the Bock and the Grund](docs/screenshots/v2-day.jpg)
 
@@ -16,14 +17,14 @@ Luxembourg City as an explorable isometric map, seen from the south-east.
 |---|---|
 | ![Version 1: the old town by day](docs/screenshots/old-town-day.jpg) | ![Version 1: the Grand Ducal Palace card](docs/screenshots/landmark-card.jpg) |
 
-## Where it stands (27 December 2026)
+## Where it stands (30 December 2026)
 
 | | Version 1 | Version 2 |
 |---|---|---|
-| Area | the centre | the whole commune (51.7 km²); drawn so far: a test area of the old town and its valleys |
+| Area | the centre | whole commune (51.7 km²), front view |
 | Drawn by | an image model, over a render of the 3D city | our own code, from the 3D city; no image model draws the map |
 | Light | painted: day, golden hour, night | computed in the browser from the sun's real place |
-| State | live, summer by day | test area approved; the city's data built and checked; next, drawing the city |
+| State | live, summer by day | approved test area preserved, private city front under validation |
 
 What comes next: [ROADMAP.md](ROADMAP.md).
 

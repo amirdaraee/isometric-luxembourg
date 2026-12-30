@@ -1,6 +1,6 @@
 # Roadmap
 
-What comes next, as of 28 December 2026. Why things are as they are: [v2/docs/HISTORY.md](v2/docs/HISTORY.md). The plan
+What comes next, as of 30 December 2026. Why things are as they are: [v2/docs/HISTORY.md](v2/docs/HISTORY.md). The plan
 and its principles: [PLAN_V2.md](PLAN_V2.md). Version 1's old plans: [docs/archive/v1](docs/archive/v1/README.md).
 
 ## Where we are
@@ -10,6 +10,9 @@ and its principles: [PLAN_V2.md](PLAN_V2.md). Version 1's old plans: [docs/archi
 | **Version 1** | Live on [isometric.lu](https://isometric.lu): summer, by day. Kept as it is until version 2 replaces it |
 | **Version 2, test area** (Grund, Pfaffenthal, the Bock, the old town's edge) | Drawn, and approved by the owner on 25 December 2026 |
 | **Version 2, whole city** | Front view drawn, archived and read back from private R2. Layer checks failed. Further validation and architecture corrections remain open. |
+
+The [private front guide](v2/docs/PRIVATE_FRONT.md) records the current R2 receipt,
+download steps and survey coverage. The approved test area remains unchanged.
 
 ## Next steps for the city
 
@@ -30,7 +33,7 @@ and its principles: [PLAN_V2.md](PLAN_V2.md). Version 1's old plans: [docs/archi
    |---|---|
    | Geometry | Trace 83,053 depth mismatches to their source. Compare imported building tiles with the city buffers. |
    | Transport | Investigate five crossings and 25 bridge approach samples together. Some share a road segment. |
-   | Architecture | Automatically investigate 416 flagged buildings and validate the five Kirchberg trials. Compare landmark silhouettes, roofs, façades, entrances and night windows with available evidence. Track uncertain cases separately. |
+   | Architecture | Check the 19 upper-wall candidates on 11 buildings against the private OBJ, then revisit the 267 segments with limited evidence. Compare landmark silhouettes, roofs, façades, entrances and night windows with available evidence. Track uncertain cases separately. |
    | Visual checks | Test GPU support and compare detections with the CPU baseline before assigning batches to a GPU. |
    | Viewer | Measure startup, network transfer, memory and frame times on desktop and real phones. Test traffic and tile index loading. |
 
