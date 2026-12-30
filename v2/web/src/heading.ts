@@ -1,13 +1,27 @@
 // The camera's heading (v2/config/camera.py "Heading"): 0 to 3 quarter turns counter-clockwise from the south-east
 // camera. A heading turns the world by -90 degrees times it before heading 0's projection, so every sum is exact
 // (the cosine and sine are 0 or 1): heading 0 is the map as it always was, to the last bit.
+//
+// The three.js viewer (three.html, v2/docs/specs/three-viewer.md) turns and tilts freely: there a heading may be any
+// number of quarter turns, and the camera's elevation any angle (setTilt). The tiles' viewer never sets either.
 
 export type Heading = 0 | 1 | 2 | 3;
 export const HEADINGS: Heading[] = [0, 1, 2, 3];
 const R2 = Math.SQRT1_2;
 
+let tilt = 30, S = 0.5, C = Math.sqrt(3) / 2;
+/** The camera's elevation (degrees; 90: straight down), for every sum here. */
+export function setTilt(deg: number) {
+  tilt = deg;
+  [S, C] = deg === 30 ? [0.5, Math.sqrt(3) / 2] : [Math.sin(deg * Math.PI / 180), Math.cos(deg * Math.PI / 180)];
+}
+export function getTilt(): number { return tilt; }
+/** sin and cos of it. */
+export function tiltSC(): [number, number] { return [S, C]; }
+
 /** cos and sin of the heading's quarter turns. */
 export function headingCS(h: number): [number, number] {
+  if (!Number.isInteger(h)) return [Math.cos(h * Math.PI / 2), Math.sin(h * Math.PI / 2)];
   return ([[1, 0], [0, 1], [-1, 0], [0, -1]] as [number, number][])[((h % 4) + 4) % 4];
 }
 
@@ -36,8 +50,7 @@ export function fromUF(u: number, f: number, h: number): [number, number] {
 
 /** The way the camera looks, along the ground (E, N; not of unit length: heading 0's (-R2 cos 30, R2 cos 30)). */
 export function viewEN(h: number): [number, number] {
-  const C30 = Math.sqrt(3) / 2;
-  return turnOut(-R2 * C30, R2 * C30, h);
+  return turnOut(-R2 * C, R2 * C, h);
 }
 
 /** The heading a turn leads to: dir +1 counter-clockwise (the map turns clockwise on the screen), -1 the other way;
@@ -50,17 +63,17 @@ export function nextHeading(h: number, dir: 1 | -1, have: readonly number[]): nu
   return h;
 }
 
-/** A local point (E, N from the origin, z) to map pixels and depth (m), for a camera's frame and elevation 30. */
+/** A local point (E, N from the origin, z) to map pixels and depth (m), for a camera's frame. */
 export function project(e: number, n: number, z: number, h: number, frame: { sx0: number; sy1: number }, mpp: number): [number, number, number] {
   const [u, f] = toUF(e, n, h);
-  const sy = f * 0.5 + z * (Math.sqrt(3) / 2);
-  return [(u - frame.sx0) / mpp, (frame.sy1 - sy) / mpp, f * (Math.sqrt(3) / 2) - z * 0.5];
+  const sy = f * S + z * C;
+  return [(u - frame.sx0) / mpp, (frame.sy1 - sy) / mpp, f * C - z * S];
 }
 
 /** Map pixels and a depth (m) to the local point (E, N from the origin, z). */
 export function unproject(mx: number, my: number, depth: number, h: number, frame: { sx0: number; sy1: number }, mpp: number): [number, number, number] {
   const u = frame.sx0 + mx * mpp, sy = frame.sy1 - my * mpp;
-  const f = sy * 0.5 + depth * (Math.sqrt(3) / 2), z = sy * (Math.sqrt(3) / 2) - depth * 0.5;
+  const f = sy * S + depth * C, z = sy * C - depth * S;
   const [e, n] = fromUF(u, f, h);
   return [e, n, z];
 }

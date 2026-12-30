@@ -1,10 +1,12 @@
 // The v2 viewer: navigation, the clock, the compositor, the simulation, labels and hover.
 // Test hooks for the headless checks live on window.__v2 (scripts/viewer_checks.mjs).
 
-import { BASE, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
+import { WORLD, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { visiblePages } from "./windows.ts";
 import { readRegion, shadowRegion } from "./heightmap.ts";
-import { fromUF, HEADINGS, nextHeading, project, unproject } from "./heading.ts";
+import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
+import type { WorldCompositor } from "./three/world.ts";
+import { clampTilt, FIRST, shortWay, wrapHeading } from "./three/camera.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { dayShare } from "./gl/style.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
@@ -34,13 +36,14 @@ declare global { interface Window { __v2: Record<string, unknown> } }
 const hooks: Record<string, unknown> = {};
 window.__v2 = hooks;
 
-async function main() {
+/** make: the three.js viewer's compositor (three/main.ts), for the world in place of the tiles. */
+export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex) => WorldCompositor) {
   // the camera's heading (heading.ts): ?heading=, if the release has it; a turn changes it (and the release)
   let heading = params.heading;
-  setHeadingDir(heading);
+  if (make) setTilt(params.tilt); else setHeadingDir(heading);
   let idx: ReleaseIndex;
   try { idx = await fetchJSON<ReleaseIndex>("index.json"); } catch (e) {
-    if (!heading) throw e;
+    if (!heading || make) throw e;
     heading = 0; setHeadingDir(0);
     idx = await fetchJSON<ReleaseIndex>("index.json");
   }
@@ -50,12 +53,14 @@ async function main() {
   document.title = `Isometric Luxembourg v2 (${areaName})`;
   const h1 = document.querySelector("#panel h1");
   if (h1) h1.textContent = `Isometric Luxembourg v2 · ${areaName}`;
-  const comp = new Compositor(canvas, idx);
+  if (make) idx.camera.heading = heading;
+  const world = make ? make(canvas, idx) : null;           // the three.js viewer's: what only it can do is asked of it
+  const comp: Compositor = world ?? new Compositor(canvas, idx);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const size = () => comp.resize(Math.round(canvas.clientWidth * dpr), Math.round(canvas.clientHeight * dpr));
   size();
   // ------------------------------------------------------------------ view
-  const [ex0, ey0, ex1, ey1] = idx.extent_px;
+  const [ex0, ey0, ex1, ey1] = world && (heading || getTilt() !== 30) ? world.extent() : idx.extent_px;
   const fit = Math.min(comp.W / (ex1 - ex0), comp.H / (ey1 - ey0)) * 0.95;
   const view: View = { cx: (ex0 + ex1) / 2, cy: (ey0 + ey1) / 2, scale: fit };
   if (params.v1x !== null && params.v1y !== null) {
@@ -128,6 +133,7 @@ async function main() {
   let dirty = true;
   let showCutaway = () => {};
   comp.onTile = () => { dirty = true; };
+  if (world) world.onSeen = () => { depthsAt++; dirty = true; };
   setXray();
   setCutaway(cutOn);
   // ------------------------------------------------------------------ first view
@@ -140,7 +146,7 @@ async function main() {
   const offChanged = () => { namesLight(); showEvents(); dirty = true; };
   hooks.setOff = (names: string[]) => { off.clear(); names.forEach((n) => off.add(n)); offChanged(); };
   hooks.setDebug = (d: string) => { st.debug = DEBUG[d] ?? 0; dirty = true; };
-  hooks.missing = () => comp.missing(view, off, cutOn) + comp.pending;
+  hooks.missing = () => comp.missing(view, off, cutOn) + comp.pending + (world && world.owed ? 1 : 0);
   hooks.renderNow = () => { draw(); };
   // the light a cutaway's opening is given now (the checks compare the frame with it)
   hooks.openLight = () => { const g = grade(idx.config, st.el); return { light: g.open.map((v) => v * idx.config.sun.ambient), desat: g.moon > 0 ? g.desat : 0, el: st.el }; };
@@ -173,8 +179,8 @@ async function main() {
   const loadShadows = async () => {
     const L = idx.light;
     let grid = L;
-    const c = idx.camera, m = c.mpp;
-    const [e, n] = fromUF(c.frame.sx0 + view.cx * m, 2 * (c.frame.sy1 - view.cy * m - 300 * Math.sqrt(3) / 2), heading);
+    const c = idx.camera, m = c.mpp, [S, C] = tiltSC();
+    const [e, n] = fromUF(c.frame.sx0 + view.cx * m, (c.frame.sy1 - view.cy * m - 300 * C) / S, heading);
     const region = L.page && shadowRegion(L.width, L.height, L.page,
       (e + c.origin_en[0] - L.e0) / L.step, (n + c.origin_en[1] - L.n0) / L.step,
       ((comp.W + 2 * comp.H) * m * Math.SQRT1_2 / view.scale + 480) / L.step);
@@ -384,6 +390,7 @@ async function main() {
   const bufDecoded = new Map<string, { g: Uint8Array | null; i: Uint8Array | null } | null>();
   let depthsAt = 0;                // counts the depth tiles that have arrived (the labels are placed again when one does)
   const bufferAt = (mx: number, my: number, z: number) => {
+    if (world) return world.at(mx, my);
     const size = 512 * levelScale(idx, z), tx = Math.floor(mx / size), ty = Math.floor(my / size), name = `${tx}_${ty}`;
     const key = `${z}/${name}`;
     if (!bufDecoded.has(key)) { bufDecoded.set(key, null); bufTile(z, name).then((b) => { bufDecoded.set(key, b); depthsAt++; dirty = true; }); }
@@ -426,7 +433,7 @@ async function main() {
   const depthAt = (mx: number, my: number, z: number): number | null => {
     const b = bufferAt(mx, my, z);
     if (!b) return null;
-    if (!cutOn.length || off.has("buildings")) return b.depth;
+    if (world || !cutOn.length || off.has("buildings")) return b.depth;
     const d = depthWithCutaways(b, cutReplaced, cutDepthAt(mx, my, z));
     return Number.isNaN(d) ? null : d;
   };
@@ -436,13 +443,20 @@ async function main() {
   };
   hooks.depthAt = depthAt;
   hooks.labelHidden = labelHidden;
-  const loadLabels = async () => { labels = await fetchJSON<Label[]>("labels.json"); dirty = true; };
+  const loadLabels = async () => { labels = await fetchJSON<Label[]>("labels.json"); if (world) aimLabels(); dirty = true; };
+  /** The labels' places for the camera now (labels.json has the first camera's, and the places themselves). */
+  const aimLabels = () => {
+    const c = idx.camera, o = c.origin_en;
+    for (const l of labels as (Label & { e?: number; n?: number; z?: number })[]) if (l.e !== undefined && l.n !== undefined)
+      [l.px, l.py, l.depth] = project(l.e - o[0], l.n - o[1], l.z ?? 300, heading, c.frame, c.mpp);
+    labelsFor = "";
+  };
   const measureCtx = document.createElement("canvas").getContext("2d")!;
   // The labels are placed when what they depend on changes (the view, the window, the labels, the depth tiles that
   // hide them, what is switched off, the cutaways), not at every frame: with vehicles moving every frame is drawn.
   let labelsFor = "";
   const placeLabels = () => {
-    const key = [view.cx, view.cy, view.scale, comp.W, comp.H, labels.length, depthsAt, [...off].join(), cutOn.join()].join("|");
+    const key = [view.cx, view.cy, view.scale, heading, getTilt(), comp.W, comp.H, labels.length, depthsAt, [...off].join(), cutOn.join()].join("|");
     if (key === labelsFor) return;
     labelsFor = key;
     if (off.has("labels")) { labelsEl.replaceChildren(); return; }
@@ -473,18 +487,19 @@ async function main() {
     hooks.cutawayDrawn = (st.cut ?? []).join(",");
     placeLabels();
     placeNotes();
-    if (view.cx !== addr.cx || view.cy !== addr.cy || view.scale !== addr.scale || hourOverride !== addr.hour || heading !== addr.heading) {
-      addr = { cx: view.cx, cy: view.cy, scale: view.scale, hour: hourOverride, heading };
+    if (view.cx !== addr.cx || view.cy !== addr.cy || view.scale !== addr.scale || hourOverride !== addr.hour || heading !== addr.heading || getTilt() !== addr.tilt) {
+      addr = { cx: view.cx, cy: view.cy, scale: view.scale, hour: hourOverride, heading, tilt: getTilt() };
       clearTimeout(addrTimer);
       addrTimer = window.setTimeout(writeAddress, 300);
     }
   };
   // the address follows the view once it rests, so the view on screen can be opened again from its address
-  let addr = { cx: view.cx, cy: view.cy, scale: view.scale, hour: hourOverride, heading };
+  let addr = { cx: view.cx, cy: view.cy, scale: view.scale, hour: hourOverride, heading, tilt: getTilt() };
   let addrTimer = 0;
   const writeAddress = () => {
     const u = new URL(location.href);
-    history.replaceState(null, "", u.pathname + viewQuery(u.search, { x: view.cx, y: view.cy, z: view.scale / dpr, hour: hourOverride, heading }) + u.hash);
+    history.replaceState(null, "", u.pathname + viewQuery(u.search, { x: view.cx, y: view.cy, z: view.scale / dpr, hour: hourOverride, heading: world ? wrapHeading(heading) : heading,
+      ...(world ? { tilt: getTilt() } : {}) }) + u.hash);
   };
   let placeNotes = () => {};
   let lastT = performance.now();
@@ -546,6 +561,7 @@ async function main() {
       }
     }
     if (comp.settling) dirty = true;          // the kept shadows are owed a frame once the view rests
+    if (world?.owed) dirty = true;            // ... and what the pointer and the labels ask, a reading back
     hooks.frames = frames;
     requestAnimationFrame(loop);
   };
@@ -666,15 +682,23 @@ async function main() {
   window.setInterval(hearScene, 1000);
   // ------------------------------------------------------------------ navigation
   let drag: { x: number; y: number } | null = null;
+  // (the three.js viewer's turning and tilting: set where the turning is, below)
+  let turnStart: (e: PointerEvent) => boolean = () => false, turning2 = () => false;
+  let twist: ((radians: number, dy: number) => void) | null = null, two = { a: 0, y: 0 };
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch = 0;
   canvas.addEventListener("pointerdown", (e) => {
     if (turning) return;
     if (params.review && (e.altKey || e.ctrlKey || e.button === 2)) { if (e.altKey) askNote(e.clientX, e.clientY); return; }   // a note, not a drag
+    if (turnStart(e)) return;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     drag = { x: e.clientX, y: e.clientY };
-    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = Math.hypot(a.x - b.x, a.y - b.y);
+      two = { a: Math.atan2(b.y - a.y, b.x - a.x), y: (a.y + b.y) / 2 };
+    }
   });
   canvas.addEventListener("pointermove", (e) => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -682,14 +706,20 @@ async function main() {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (pinch > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch);
+      const squeeze = Math.abs(d - pinch);
       pinch = d;
+      if (twist) {
+        const an = Math.atan2(b.y - a.y, b.x - a.x), y = (a.y + b.y) / 2, da = Math.atan2(Math.sin(an - two.a), Math.cos(an - two.a));
+        const dy = Math.abs(y - two.y) > 1.5 * squeeze ? y - two.y : 0;             // (a pinch that wanders is no tilt)
+        if (Math.abs(da) > 0.004 || Math.abs(dy) > 1) { twist(da, dy); two = { a: an, y }; }
+      }
       return;
     }
     if (drag) {
       view.cx -= (e.clientX - drag.x) * dpr / view.scale; view.cy -= (e.clientY - drag.y) * dpr / view.scale;
       drag = { x: e.clientX, y: e.clientY };
       dirty = true;
-    } else hover(e.clientX, e.clientY);
+    } else if (!turning2()) hover(e.clientX, e.clientY);
   });
   // a tap (a press that hardly moved, let go soon) on a landmark opens its box (infobox.ts)
   let downAt: { x: number; y: number; t: number; one: boolean } | null = null;
@@ -876,9 +906,11 @@ async function main() {
   let turning = false;
   // the compass: north on the plan (the ground as if seen from straight above), a quarter turn a heading
   let needleDeg = 45 + 90 * heading;
+  if (world) needle.style.transition = "none";              // it follows the hand
   const showNeedle = () => { needle.style.transform = `rotate(${needleDeg}deg)`; };
   showNeedle();
   const findHeadings = async () => {
+    if (world) { have = HEADINGS; hooks.headings = have; turnEl.hidden = !params.ui; return; }
     const got = await Promise.all(HEADINGS.map((h) => h === heading ? Promise.resolve(true)
       : fetch(headingUrl(h, "index.json"), { method: "HEAD" }).then((r) => r.ok, () => false)));
     have = HEADINGS.filter((_, i) => got[i]);
@@ -904,6 +936,7 @@ async function main() {
   });
   /** Turn the map a quarter: dir 1 clockwise on the screen (the camera goes round anticlockwise), -1 the other way. */
   const turn = async (dir: 1 | -1) => {
+    if (world) return swing(quarterFrom(swinging ? swinging.to : heading, dir), swinging ? swinging.tilt : getTilt());
     const to = nextHeading(heading, dir, have);
     if (turning || to === heading) return;
     turning = true;
@@ -960,6 +993,83 @@ async function main() {
       dirty = true;
     }
   };
+  // ------------------------------------------------------------------ the three.js viewer: any heading, any tilt
+  /** The world point the map turns about: what is at the middle of the screen, or the ground's height there. */
+  let held: [number, number, number] | null = null;
+  const pivot = (): [number, number, number] => {
+    const cam = idx.camera, [S, C] = tiltSC(), z = world!.midHeight(view);
+    if (held) {                         // the point of the turn before, until the map is moved: there and back is the same place
+      const [x, y] = project(held[0], held[1], held[2], heading, cam.frame, cam.mpp);
+      if (Math.hypot(x - view.cx, y - view.cy) * view.scale < 0.5) return held;
+    }
+    let d = depthAt(view.cx, view.cy, 0);
+    if (d === null || !Number.isFinite(d)) d = ((cam.frame.sy1 - view.cy * cam.mpp) * C - z) / S;
+    return held = unproject(view.cx, view.cy, d, heading, cam.frame, cam.mpp);
+  };
+  /** The camera set to a heading and a tilt, the point P kept at the middle of the screen. */
+  const aim = (h: number, tilt: number, P: [number, number, number]) => {
+    heading = h;
+    world!.aim(h, tilt);
+    [view.cx, view.cy] = project(P[0], P[1], P[2], h, idx.camera.frame, idx.camera.mpp);
+    needleDeg = 45 + 90 * h; showNeedle();
+    showTilt();
+    aimLabels();
+    dirty = true;
+  };
+  const tiltIn = document.getElementById("tilt") as HTMLInputElement | null;
+  const showTilt = () => { if (tiltIn) { tiltIn.value = String(getTilt()); tiltIn.title = `Tilt: ${Math.round(getTilt())}°`; } };
+  /** The next whole quarter turn from a heading, one way or the other. */
+  const quarterFrom = (h: number, dir: 1 | -1) => dir > 0 ? Math.floor(h + 1.001) : Math.ceil(h - 1.001);
+  let swinging: { to: number; tilt: number; stop: boolean } | null = null;
+  /** The camera swung round to a heading and a tilt, about what is at the middle of the screen. */
+  const swing = (to: number, tilt: number) => new Promise<void>((done) => {
+    if (swinging) swinging.stop = true;
+    const S = swinging = { to, tilt: clampTilt(tilt), stop: false }, P = pivot(), h0 = heading, t0_ = getTilt(), s0 = performance.now();
+    const T = matchMedia("(prefers-reduced-motion: reduce)").matches || params.nosim ? 0 : (hooks.turnMs as number | undefined) ?? TURN_MS;
+    const step = () => {
+      if (S.stop) return done();
+      const k = T ? Math.min(1, (performance.now() - s0) / T) : 1, e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+      aim(k < 1 ? h0 + (to - h0) * e : wrapHeading(to), k < 1 ? t0_ + (S.tilt - t0_) * e : S.tilt, P);
+      if (k < 1) { requestAnimationFrame(step); return; }
+      swinging = null;
+      done();
+    };
+    step();
+  });
+  if (world) {
+    hooks.aim = (h: number, tilt: number) => { if (swinging) swinging.stop = true; swinging = null; aim(wrapHeading(h), tilt, pivot()); };
+    hooks.tilt = () => getTilt();
+    hooks.world = world;
+    showTilt();
+    tiltIn?.addEventListener("input", () => { if (swinging) swinging.stop = true; swinging = null; aim(heading, +tiltIn.value, pivot()); });
+    // the compass: back to how the map is first seen
+    document.getElementById("compass")!.addEventListener("click", () => { void swing(heading + shortWay(heading, FIRST.heading), FIRST.tilt); });
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+      const k = e.key.toLowerCase();
+      if (k === "r" || k === "f") { const P = pivot(); aim(heading, clampTilt(getTilt() + (k === "r" ? 3 : -3)), P); }
+    });
+    // the right button, or Shift held: across turns the map, up and down tilts it (in review the right button is a note)
+    let hold: { x: number; y: number; h: number; t: number; P: [number, number, number]; id: number } | null = null;
+    turnStart = (e) => {
+      if (!(e.shiftKey || (e.button === 2 && !params.review))) return false;
+      if (swinging) swinging.stop = true;
+      swinging = null;
+      hold = { x: e.clientX, y: e.clientY, h: heading, t: getTilt(), P: pivot(), id: e.pointerId };
+      canvas.setPointerCapture(e.pointerId);
+      tipEl.style.display = "none";
+      return true;
+    };
+    canvas.addEventListener("pointermove", (e) => {
+      if (!hold || e.pointerId !== hold.id) return;
+      aim(wrapHeading(hold.h - (e.clientX - hold.x) / 250), clampTilt(hold.t + (e.clientY - hold.y) * 0.25), hold.P);
+    });
+    for (const n of ["pointerup", "pointercancel"] as const) canvas.addEventListener(n, () => { hold = null; });
+    if (!params.review) canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    turning2 = () => hold !== null;
+    // two fingers: turned about each other they turn the map, moved up or down together they tilt it
+    twist = (da, dy) => { if (swinging) swinging.stop = true; swinging = null; const P = pivot(); aim(wrapHeading(heading + da / (Math.PI / 2)), clampTilt(getTilt() + dy * 0.2), P); };
+  }
   hooks.turn = (dir: 1 | -1) => turn(dir);
   hooks.heading = () => heading;
   turnL.addEventListener("click", () => { turn(-1); });
@@ -1002,7 +1112,10 @@ async function main() {
         const li = document.createElement("li");
         const go = li.appendChild(document.createElement("button"));
         go.type = "button"; go.className = "go"; go.textContent = n.text; go.title = "Go to this place";
-        go.addEventListener("click", () => { view.cx = n.x; view.cy = n.y; view.scale = n.z * dpr; dirty = true; });
+        go.addEventListener("click", () => {
+          if (world) aim(n.heading ?? 0, n.tilt ?? FIRST.tilt, [0, 0, 0]);       // seen as it was
+          view.cx = n.x; view.cy = n.y; view.scale = n.z * dpr; dirty = true;
+        });
         const del = li.appendChild(document.createElement("button"));
         del.type = "button"; del.className = "del"; del.textContent = "×"; del.title = "Remove this note";
         del.setAttribute("aria-label", `Remove note ${i + 1}`);
@@ -1016,12 +1129,19 @@ async function main() {
       notesEl.replaceChildren(...notes.map((n, i) => {
         const d = document.createElement("div");
         d.className = "note"; d.textContent = String(i + 1); d.title = n.text;
-        d.style.left = `${(n.x - view.cx) * view.scale / dpr + comp.W / dpr / 2}px`;
-        d.style.top = `${(n.y - view.cy) * view.scale / dpr + comp.H / dpr / 2}px`;
+        const [x, y] = world && n.at ? project(...n.at, heading, idx.camera.frame, idx.camera.mpp) : [n.x, n.y];
+        d.style.left = `${(x - view.cx) * view.scale / dpr + comp.W / dpr / 2}px`;
+        d.style.top = `${(y - view.cy) * view.scale / dpr + comp.H / dpr / 2}px`;
         return d;
       }));
     };
     const closeBox = () => { boxEl.hidden = true; at = null; };
+    /** The three.js viewer: where in the world a note's place is, and the tilt it is seen at. */
+    const placeOf = (m: [number, number]) => {
+      const d = depthAt(m[0], m[1], 0), c = idx.camera;
+      return { ...(getTilt() !== 30 ? { tilt: +getTilt().toFixed(1) } : {}),
+        ...(d !== null && Number.isFinite(d) ? { at: unproject(m[0], m[1], d, heading, c.frame, c.mpp).map((v) => +v.toFixed(2)) as [number, number, number] } : {}) };
+    };
     askNote = (x, y) => {
       at = toMap(x, y);
       boxEl.hidden = false;
@@ -1038,7 +1158,7 @@ async function main() {
         const d = params.date;
         notes.push({ x: Math.round(at[0]), y: Math.round(at[1]), z: +(view.scale / dpr).toFixed(3), hour: +st.hour.toFixed(2),
           date: d ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : null, what: whatAt(at[0], at[1]), text,
-          ...(heading ? { heading } : {}) });
+          ...(heading ? { heading: world ? wrapHeading(heading) : heading } : {}), ...(world ? placeOf(at) : {}) });
         keep(); show();
       }
       closeBox();
@@ -1058,12 +1178,13 @@ async function main() {
     hooks.noteLink = (i: number) => noteLink(page, notes[i]);
     show();
   }
-  void BASE; void inflate; void undelta;
+  void inflate; void undelta;
 }
 
-main().catch((e) => {
+export function failed(e: unknown) {
   const pre = document.body.appendChild(document.createElement("pre"));
   pre.className = "err";
-  pre.textContent = String(e?.stack ?? e);
+  pre.textContent = String((e as Error)?.stack ?? e);
   hooks.error = String(e);
-});
+}
+if (!WORLD) main().catch(failed);           // three.html starts it with its own compositor (three/main.ts)

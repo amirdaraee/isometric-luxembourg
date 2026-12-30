@@ -1,0 +1,54 @@
+# The three.js viewer
+
+**Status:** a finished trial on the square and the test area (owner's request, 29 Dec 2026), stopped by the owner on 30 Dec 2026. Today's viewer (`index.html`) is
+unchanged and stays the map's viewer; this one is a second page, `three.html`.
+
+**Purpose.** The same map as real geometry: it can be turned to any heading and tilted from 15 to 89 degrees, with every
+feature of today's viewer. From the first camera (heading 0, 30 degrees) it looks as today's does.
+
+**Made by:** `python -m v2.three.export <area>` (`v2/three/`), from a finished scene, and the page `v2/web/three.html`
+(`v2/web/src/three/`). No stage is built, and no tile of today's is read. The world is `data/v2/<area>/three/<key>/`;
+its parts are kept in `three/parts/`, so that a change to one module makes only its own part again.
+
+**Rules.**
+1. **One camera.** Orthographic, as `camera.md`, with the heading any number of quarter turns and the elevation free.
+   `heading.ts` holds both; at whole quarter turns and 30 degrees its numbers are today's to the last bit. The shaders'
+   fixed 30 degrees are a uniform here (`world.ts`, `FREE`). Depths run over the whole world's box at a heading and tilt.
+2. **Every side is drawn.** What the drawing code leaves out for its fixed camera is asked for as well (`allsides.py`).
+3. **The drawing code gives the colours.** A building's walls, roofs and openings are coloured by
+   `Renderer._shade_buildings_a`, at a texel's own place in the world. Its paint is found again by place (`planes.py`).
+4. **Charts and sheets.** A flat piece of a mesh is laid out at the art's own pixel (6.25 cm). One of one colour is
+   plain triangles; the others share their block's sheets, whole, at half and at a quarter of the size, by the view's scale.
+5. **Stone, walls and decks.** Stone is a pattern of the point's own place (`cliffs.py`, `detail.py`), so the shader draws
+   it from there, sharp at any scale, in the tones the export drew with. A wall ends where a rock face begins. The
+   casemates' openings are drawn from `cliffs.openings`' own numbers (`world.holes`; 32 at most).
+6. **The ground** is the drawing code's plan from straight above, 32 m a tile, laid on the terrain's 0.5 m grid. Ground,
+   relief, water and ways are put together in the shader only while one of them is off. A face takes its stone by rule 5.
+   A tile's mesh has 64 cells a side, and two to four times that where the ground is steep: coarser, a cliff has saw teeth.
+7. **Trees** are the drawing code's leaf tufts, each an ellipsoid met by the pixel's own ray. From afar a share of them is drawn,
+   each larger.
+8. **Cutaways** are blocks of their own; while one is on, the buildings it replaces are left out by number.
+9. **Lines.** What the tiles have drawn into their colours (edges of faces, tufts, crowns) is found in the G-buffer by a
+   pass of its own, in the same inks and strengths.
+10. **The rest is today's.** three.js draws the map into the G-buffer and nothing after it: shadows, light, night,
+    weather, style, vehicles, events and the tunnel view are the compositor's own passes. The map is drawn again only
+    when the view or what is loaded changes.
+11. **Turning** keeps the place at the middle of the screen where it is, there and back. Q and E and the buttons turn a
+    quarter; the right button or Shift turns and tilts; so do two fingers; R and F and the slider tilt; the compass
+    goes back to the first view. The address and the review notes hold heading and tilt.
+
+**Checks** (by script; not gates while this is a trial).
+- **T1** Today's viewer is unchanged: 0 pixels differ from the commit before, over six states of light, weather and layers.
+- **T2** `scripts/three_checks.mjs`: every control and feature answers, without an error of the page or of WebGL.
+- **T3** From the first camera, the layer of a pixel and its depth (to 0.5 m) agree with today's tiles.
+  29 Dec 2026: square 99.06 % and 97.20 % of 84,137 points; test area 98.27 % and 95.90 % of 133,415.
+- **T4** Numbers of the sums in `camera.test.ts` and `heading.test.ts`; of the export in `v2/three/tests/`.
+
+**Known differences** from today's viewer (29 Dec 2026).
+- A first view downloads two to four times as much, and holds up to twelve times the tiles' memory on the GPU.
+- The release was drawn from an older scene and code: a glass roof at the abbey is in it and not here.
+- The abbey's cut-open back wall has two faces in one plane. They show through each other in both viewers, not alike.
+- The Red Bridge looks greyer from afar: today's tiles let slivers of its red through between the kerbs.
+- One casemate mouth on the Bock, all but hidden by the ground in today's tiles, is seen here.
+- With buildings switched off more labels show, for what hides a label is what is drawn.
+- Where rock meets grass on steep ground the border is slightly frilled close up.

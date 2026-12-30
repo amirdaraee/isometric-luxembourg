@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The map in three.js: plan</title><style>
+:root{--ink:#2b2622;--soft:#6b6158;--line:#dccfbb;--bg:#f7f1e6;--card:#fffaf2;--acc:#a5622a}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:40px 22px 90px}
+h1{font-size:32px;line-height:1.2;margin:0 0 8px}h2{font-size:21px;margin:42px 0 10px}p,li{max-width:72ch}.lead{font-size:18px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);font-size:14.5px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:8px 11px;border-top:1px solid var(--line)}th{background:#efe5d3;border-top:0}td:first-child{width:30%;font-weight:600}
+code{background:#efe5d3;padding:1px 5px;border-radius:4px;font-size:.88em}.wrap{overflow-x:auto}.note{border-left:4px solid var(--acc);background:var(--card);padding:10px 16px}
+</style></head><body><main>
+<h1>The map in three.js: plan</h1>
+<p class="lead">A second viewer beside today's, on branch <code>v2-three</code>. Buildings, ground and trees are real geometry that turns and tilts freely, in today's colours, light and comic style. First Place Guillaume II, then the approved test area with the same code.</p>
+
+<h2>What changes, and what does not</h2>
+<p>Today each layer is a picture made for one camera, with its depth, and the viewer lights the pictures. In the new viewer the geometry itself is drawn each frame, and the same lighting runs on the result. So the light, night, weather and style code stays one code for both viewers.</p>
+<ul>
+<li><b>three.js</b> holds the context, the scene, the orthographic camera, culling, and the pass that draws the world into colour, normal, id and depth targets.</li>
+<li><b>Today's shaders</b> then light those targets, unchanged except that the camera's tilt and heading become free values. This is a mixed renderer on purpose: rewriting the style as three.js materials would change the look and gain nothing.</li>
+<li><b>The page</b> is the same page code (<code>main.ts</code>), started from <code>three.html</code>, so the panel, address, events, vehicles, sound and notes are the same code and cannot drift apart.</li>
+<li><b>Today's viewer</b> keeps working as it is. Its tests must still pass.</li>
+</ul>
+
+<h2>Step 1: export the world</h2>
+<p>New module <code>v2/three/</code>. It imports the drawing code and never edits it, so no built stage has to be made again. Output: <code>data/v2/&lt;area&gt;/three/</code>.</p>
+<div class="wrap"><table><tr><th>Part</th><th>How it is made</th></tr>
+<tr><td>Ground, relief, water, ways</td><td>Today's renderer drawing straight down instead of at 30°. Kept as a tile pyramid (colour; layer, class and id). The viewer lays it over the terrain's own 0.5 m heights. Tested on the square: works unchanged.</td></tr>
+<tr><td>Buildings and openings</td><td>The scene's mesh. Each flat face gets its own patch of texture, coloured by today's functions at each texel's place in the world, on all sides.</td></tr>
+<tr><td>Facade and roof colours</td><td>The photo paint settles one colour for every face, seen or not; they are read before it draws its one-camera picture. Tested on the square: 12,223 surfaces, none without a colour.</td></tr>
+<tr><td>Bridges, walls, stairs, lift, portals</td><td>Their meshes, coloured the same way.</td></tr>
+<tr><td>Rock and steep banks</td><td>A straight-down picture stretches on a cliff, so rock, dry stone and built faces are drawn in the shader from the same formulas, by height.</td></tr>
+<tr><td>Trees</td><td>Every leaf tuft as an exact ellipsoid with today's flat tones; trunks, feet and bare winter limbs as meshes.</td></tr>
+<tr><td>Cutaways</td><td>Today's cut models with their rooms and furniture, all sides. The cathedral's painted interior was made for one camera: it is projected on where that camera saw it, and the drawn interior shows elsewhere.</td></tr>
+<tr><td>Everything else</td><td>Shadow map, windows, lamps, water flow, labels, vehicles, timetable and tubes made from the same scene by today's functions. Models, events and landmark boxes come from the current release.</td></tr>
+</table></div>
+<p>Five spots in the drawing code leave out what the fixed camera cannot see: portals and gateways, a cutaway's faces, furniture, night windows, and tube walls. The export asks for all of them. A sixth, the roof lines, thins them by viewing angle; it is asked face-on.</p>
+
+<h2>Step 2: draw it</h2>
+<ul>
+<li>Ink between surfaces and round leaf clumps is in today's pictures. It depends on the view, so it becomes a pass after the geometry, by the same rules (20° creases, the nearer side, the same strengths).</li>
+<li>The still world is redrawn only when the view changes; moving vehicles are added on a kept copy.</li>
+<li>Hover, taps, labels and sound read what is on screen from a small copy of the id and depth targets.</li>
+<li>Textures load by view and zoom, coarse first, with a memory limit as today.</li></ul>
+
+<h2>Every feature, and how it carries over</h2>
+<div class="wrap"><table><tr><th>Feature</th><th>In the new viewer</th></tr>
+<tr><td>Pan, wheel zoom, pinch, resize</td><td>Same code.</td></tr>
+<tr><td>Turning: ↺ ↻, Q and E, compass needle, <code>heading</code></td><td>Quarter turns glide through real angles. New: drag with the right button, Shift, or two fingers to turn and tilt freely; <code>tilt</code> joins the address. Reduced motion is respected.</td></tr>
+<tr><td>Address: <code>x</code> <code>y</code> <code>z</code> <code>v1x</code> <code>v1y</code> <code>hour</code> <code>date</code> <code>season</code> <code>snow</code> <code>weather</code> <code>off</code> <code>xray</code> <code>cutaway</code> <code>event</code> <code>review</code> <code>nosim</code> <code>seed</code> <code>simtime</code> <code>noui</code> <code>debug</code></td><td>Same code. A link opens the same place in both viewers.</td></tr>
+<tr><td>Live clock, sun, moon, dusk, golden hour</td><td>Same shaders.</td></tr>
+<tr><td>Cast shadows; shadows of vehicles, objects and lamp posts</td><td>Same height map and march. Kept shadows are remade while turning.</td></tr>
+<tr><td>Seasons, autumn colours, bare trees, snow (not under cover)</td><td>Same rules; the bare set is swapped in from mid November to the end of March.</td></tr>
+<tr><td>Weather: live or picked, credit, cloud, wet ground, fog, rain, snowfall, storm flash</td><td>Same code; the wind's slant follows the heading.</td></tr>
+<tr><td>Night: <code>night</code> windows, halos, stained glass, street lamps, lamp light, head, tail and blue lamps</td><td>Same shaders, with the windows of all four sides.</td></tr>
+<tr><td>Art style, ink, blur, lens (<code>style</code>, <code>look</code>)</td><td>Same shaders. The plain look stays under <code>off=style</code>.</td></tr>
+<tr><td>Water flow and white water (<code>flow</code>); <code>wind</code> in trees</td><td>Same shaders.</td></tr>
+<tr><td><code>vehicles</code>: cars, buses, trams, trains, funicular, liveries, <code>parked</code> cars, slopes</td><td>Same simulation and models.</td></tr>
+<tr><td>Tunnel view: button and held X, <code>casemates</code>, vehicles in tubes</td><td>Same pass; the tubes' near walls are chosen again as the map turns.</td></tr>
+<tr><td>Cutaways: button, sky-lit opening (<code>cutlight</code>), windows removed</td><td>The whole building's mesh is swapped for the cut one.</td></tr>
+<tr><td><code>events</code>: picker, turning rides, twinkling bulbs, sparks and fireworks</td><td>Same code.</td></tr>
+<tr><td><code>works</code>, <code>monuments</code>, <code>street</code> (terraces, awnings, furniture), <code>lamps</code></td><td>Same code.</td></tr>
+<tr><td><code>labels</code>: declutter, hidden behind buildings, light at night</td><td>Placed from their world point at any angle.</td></tr>
+<tr><td>Hover text (tip) and landmark boxes (info), opening their cutaway</td><td>Same texts, read from the screen's ids.</td></tr>
+<tr><td><code>birds</code>; sound and volume</td><td>Same code.</td></tr>
+<tr><td>Review notes, <code>/notes</code>, copy, clear, links</td><td>Same code; a note also keeps its heading and tilt.</td></tr>
+<tr><td>Panel: hour, season, snow, weather, event, sound, every layer toggle (<code>ground relief water transport buildings structures trees light seasons</code>), title</td><td>Same page.</td></tr>
+<tr><td>Other switches: <code>shadows</code> <code>cast</code> <code>lamplight</code> <code>bare</code> <code>merged</code></td><td>Same, but <code>merged</code> has no meaning without merged tiles.</td></tr>
+<tr><td>Test hooks <code>window.__v2</code>, debug frames (albedo, layer, shadow, depth, normal, xid, xdepth)</td><td>Kept, so both viewers can be compared by script.</td></tr>
+</table></div>
+
+<h2>What will not be identical</h2>
+<ul><li>Lines are drawn sharp at every zoom; today they are pixels in a picture.</li>
+<li>The square's release was made from an older scene, some of whose parts are no longer on disk. Doors, trees and ways can differ a little for that reason alone.</li>
+<li>Sides nobody has seen yet will show faults of the source model that today's camera hides.</li></ul>
+
+<h2>Double-check at the end</h2>
+<ul><li>Same view, hour and season in both viewers, side by side, and the share of pixels that agree in layer and depth.</li>
+<li>Each row of the table above exercised by a script, on the square and on the test area.</li>
+<li>Views from eight headings and four tilts, looked at three times enlarged.</li>
+<li>Frame time, download and memory for both viewers.</li>
+<li>Today's own tests: Python, TypeScript and the viewer's.</li></ul>
+<h2>Order</h2>
+<p>Export the square; draw it unlit; light and ink; the shared page and every feature; check. Then export the test area with the same code, tune loading, check again.</p>
+<p class="note">Not part of this: replacing today's viewer, the whole city, any rented machine, and any change to built data. Whether to go further is decided after seeing the test area.</p>
+</main></body></html>

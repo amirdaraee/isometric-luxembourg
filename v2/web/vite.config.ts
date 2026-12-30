@@ -102,6 +102,13 @@ function serveRelease(): Plugin {
           res.statusCode = 204; res.end();
         });
       });
+      // the three.js viewer's world (three.html; python -m v2.three.export <area>): <area>/three/<current>/
+      server.middlewares.use("/world", (req, res, next) => {
+        const root = join(resolve(process.env.ISOLUX_DATA ?? resolve(__dirname, "../../data")), "v2", process.env.V2_AREA ?? "test", "three");
+        const cur = join(root, "current.json");
+        if (!existsSync(cur)) { res.statusCode = 404; res.end("no world: python -m v2.three.export <area>"); return; }
+        sendFile(join(root, JSON.parse(readFileSync(cur, "utf8")).folder), decodeURIComponent((req.url ?? "/").split("?")[0]), res, next);
+      });
       server.middlewares.use("/data", (req, res, next) => {
         let url = decodeURIComponent((req.url ?? "/").split("?")[0]);
         const hm = url.match(/^\/h([123])\//);
@@ -125,5 +132,5 @@ function serveRelease(): Plugin {
 export default defineConfig({
   plugins: [serveRelease()],
   server: { port: Number(process.env.PORT ?? 5174), strictPort: false },
-  build: { target: "es2022" },
+  build: { target: "es2022", rollupOptions: { input: ["index.html", "three.html"] } },
 });

@@ -27,6 +27,7 @@ Status of each check: **built** (implemented and run in Phase 0), **phase N** (w
 | [palette.md](palette.md) | The one palette |
 | [tiles-hosting.md](tiles-hosting.md) | Tile sets, versions and R2 hosting |
 | [compositor.md](compositor.md) | The viewer's WebGL layer compositor |
+| [three-viewer.md](three-viewer.md) | A trial: the map as geometry in three.js, turned and tilted freely |
 | [ledger.md](ledger.md) | The spend ledger |
 | [tunnel-view.md](tunnel-view.md) | Phase 3: the tunnel view (x-ray), code only |
 | [landmark-cutaways.md](landmark-cutaways.md) | Phase 3: landmarks cut open in place ("slice of cake") |
