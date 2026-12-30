@@ -288,7 +288,7 @@ export class WorldCompositor extends Compositor {
       const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: GROUND_VS, fragmentShader: GROUND_FS, side: THREE.DoubleSide,
         uniforms: { ...this.shared, uGrid: { value: new THREE.Vector3((e + o[0] - H.e0) / H.step, (n + o[1] - H.n0) / H.step, 1 / H.step) }, uSide: { value: side },
           uAbs: { value: new THREE.Vector2(e + o[0], n + o[1]) }, uSub: { value: new THREE.Vector4(0, 0, 1, 1) }, uSplit: { value: 0 },
-          uC: { value: null }, uD: { value: null }, uR: { value: null }, uW: { value: null }, uT: { value: null }, uK: { value: null } } });
+          uC: { value: null }, uD: { value: null }, uR: { value: null }, uW: { value: null }, uG: { value: null }, uK: { value: null } } });
       const mesh = new THREE.Mesh(this.meshFor(z, e, n, side), mat);
       mesh.position.set(e, n, 0);
       mesh.frustumCulled = false;
@@ -341,11 +341,11 @@ export class WorldCompositor extends Compositor {
       this.pending++;
       const at = `plan/${z}/${name}.`, wanted = () => this.frameNo - tt.used <= 8, rank = z + 1;
       const parts: [string, Promise<ImageBitmap | Uint8Array | null>][] = [["uD", fetchBin(`${at}d.bin`, 512, 4, wanted, rank)]];
-      if (!split) parts.push(["uC", fetchImage(`${at}c.webp`, wanted, rank)]);
-      else {
-        parts.push(["uC", fetchImage(`${at}g.webp`, wanted, rank)], ["uR", fetchImage(`${at}r.webp`, wanted, rank)], ["uK", fetchBin(`${at}k.bin`, 512, 1, wanted, rank)]);
-        if (has & 1) parts.push(["uW", fetchImage(`${at}w.webp`, wanted, rank)]);
-        if (has & 2) parts.push(["uT", fetchImage(`${at}t.webp`, wanted, rank)]);
+      parts.push(["uC", fetchImage(`${at}c.avif`, wanted, rank)]);
+      if (split) {                                             // and what the picture hides (v2/three/plan.py lean)
+        parts.push(["uR", fetchImage(`${at}r.avif`, wanted, rank)], ["uK", fetchBin(`${at}k.bin`, 512, 1, wanted, rank)]);
+        if (has & 1) parts.push(["uW", fetchImage(`${at}w.avif`, wanted, rank)]);
+        if (has & 2) parts.push(["uG", fetchImage(`${at}g.avif`, wanted, rank)]);
       }
       Promise.all(parts.map((p) => p[1])).then((got) => {
         got.forEach((g, i) => { if (g) tt.tex[parts[i][0]] = this.texture(g, 512, 512, !(g instanceof Uint8Array), parts[i][0] === "uK" ? 1 : 4); });
@@ -583,7 +583,7 @@ export class WorldCompositor extends Compositor {
         const k = 1 / 2 ** d, U = p.mat.uniforms;
         (U.uSub.value as THREE.Vector4).set((tx - ((tx >> d) << d)) * k, (ty - ((ty >> d) << d)) * k, k, k);
         U.uSplit.value = split ? 1 : 0;
-        for (const n of ["uC", "uD", "uR", "uW", "uT", "uK"]) U[n].value = t.tex[n] ?? (split && (n === "uW" || n === "uT") ? this.nothing() : null);
+        for (const n of ["uC", "uD", "uR", "uW", "uG", "uK"]) U[n].value = t.tex[n] ?? (split && (n === "uW" || n === "uG") ? this.nothing() : null);
         patches.push(p.mesh);
         break;
       }

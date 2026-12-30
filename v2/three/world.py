@@ -10,9 +10,10 @@ from shapely.strtree import STRtree
 
 from v2.layers import geometry as G
 from v2.layers.render import Renderer, colour_of
-from v2.three.bake import UNCUT, charts_of, fill, places, vertices
+from v2.three.bake import PAD, TEXEL, UNCUT, charts_of, fill, shorten, vertices
 
 BLOCK_M = 64.0                     # things stand in square blocks of ground this wide, loaded and culled as one
+SLICE = 400_000                    # texels coloured in one call: the drawing code holds over a kilobyte for each
 NEAR_M, FACE_COS = 0.4, 0.93       # a photo's surface is a triangle's own: this near its plane, facing its way
 L = {"relief": 2, "transport": 4, "buildings": 5, "structures": 6, "trees": 7}
 
@@ -22,13 +23,15 @@ class Texels:
     the texel's number, and gets the colour of the surface the texel lies on."""
 
     def __init__(self):
-        self.rgb = np.zeros((0, 3))
+        self.rgb, self.lent, self.number = np.zeros((0, 3)), None, None
 
     def at(self, px, py, depth, tol):
-        c = self.rgb[np.asarray(px).astype(np.int64)]
+        i = np.searchsorted(self.number, np.asarray(px).astype(np.int64))
+        c = self.rgb[i]
         ok = np.isfinite(c).all(-1)
         c = np.where(ok[..., None], c, 0.0)
-        return c.copy(), c, ok
+        # a lent colour is laid on plain: it is no surface's own, so the drawing puts no slates on it
+        return c.copy(), c if self.lent is None else np.where(self.lent[i][..., None], np.inf, c), ok
 
 
 class Whole(Renderer):
@@ -177,13 +180,70 @@ class Paints:
                 R.wall_of[int(b)] = c[np.bincount(i.ravel(), area[r]).argmax()]
             R.paint_by_texel = Texels()
 
-    def shade(self, mi, parent, P, nrm, base, cls, obj):
-        """The colours at places P on triangles `parent` of the shell (mi 0) or the openings (1)."""
+    @cached_property
+    def short(self):
+        """The shell and the openings with no triangle longer than a sheet, and whose part each one is."""
+        out = []
+        for M in (self.shell, self.opn):
+            V, T, of = shorten(M["V"], M["T"])
+            if len(T) > len(M["T"]):
+                M = {k: v[of] if isinstance(v, np.ndarray) and k not in ("V", "T") and len(v) == len(M["T"]) else v for k, v in M.items()} | {"V": V, "T": T}
+            out.append((M, of))
+        return out
+
+    def shade(self, mi, parent, P, nrm, base, cls, obj, number=None, src=None, lent=None):
+        """The colours at places P on triangles `parent` of the shell (mi 0) or the openings (1). Of a slice:
+        `number`, the texels' numbers in the whole (rising); `src`, `lent`: a colour a triangle and whether it is
+        lent (`lend`), in place of the paint's own."""
         n = len(P)
+        px = np.arange(n) if number is None else number
         if self.painted:
-            self.R.paint_by_texel.rgb = (self.of_shell if mi == 0 else self.of_open)[parent]
-        px = np.arange(n)
+            t = self.R.paint_by_texel
+            t.number, t.rgb = px, ((self.of_shell if mi == 0 else self.of_open) if src is None else src)[parent]
+            t.lent = None if lent is None else lent[parent]
         return self.R._shade_buildings_a(np.full(n, mi), parent, P, nrm, base, px, px, cls, obj)[0]
+
+    def lend(self, parent, up, count):
+        """What Renderer._painted does for a roof the paint did not reach, over one whole building: it takes the
+        middle colour of the building's painted surfaces that face its way. For triangles of the shell, their normals
+        and their texels' count: the shell's colours, and which triangles' are lent."""
+        src, lent = self.of_shell.copy(), np.zeros(len(self.of_shell), bool)
+        ok = np.isfinite(src[parent]).all(1)
+        key = np.round(up * 6).astype(np.int64)
+        hid = ~ok & (self.shell["kind"][parent] == 1) & (count > 0)
+        for q in np.unique(key[hid], axis=0):
+            same = (key == q).all(1)
+            r = np.flatnonzero(same & ok & (count > 0))
+            n = count[r].sum()
+            if n >= 24:
+                src[parent[same & hid]] = [_median(src[parent[r], k], count[r]) for k in range(3)]
+                lent[parent[same & hid]] = True
+        return src, lent
+
+
+def _median(v, n):
+    """The median of values v, each there n times."""
+    i = np.argsort(v)
+    upto = np.cumsum(n[i])
+    a, b = np.searchsorted(upto, [(upto[-1] - 1) // 2, upto[-1] // 2], side="right")
+    return (v[i[a]] + v[i[b]]) / 2
+
+
+def slices(n, kind=None, most=None):
+    """0..n in runs of `most`, each rising. `kind`: a number a texel; texels of one kind stay in one run."""
+    most = SLICE if most is None else most
+    if n <= most:
+        return [np.arange(n)]
+    if kind is None:
+        return [np.arange(i, min(i + most, n)) for i in range(0, n, most)]
+    order = np.argsort(kind, kind="stable")
+    ends = np.append(np.flatnonzero(np.diff(kind[order])) + 1, n)
+    out, a = [], 0
+    for e, after in zip(ends, np.append(ends[1:], n + most + 1)):
+        if after - a > most:
+            out.append(np.sort(order[a:e]))
+            a = e
+    return out
 
 
 def draw_building(paints, M, mi, rows, parent, flags, out, block, nrm=None, k=1):
@@ -203,11 +263,26 @@ def draw_building(paints, M, mi, rows, parent, flags, out, block, nrm=None, k=1)
     cs = [fill(c) for c in charts_of(V, sub["T"], key)]
     if not cs:
         return
-    tri = np.concatenate([rows[c.tri] for c in cs])
-    P = np.concatenate([places(c) for c in cs])
-    up = n[tri] * np.where(n[tri][:, 2] < 0, -1.0, 1.0)[:, None]                   # a roof faces up
-    rgb = np.clip(np.round(paints.shade(mi, parent[tri], P, up, colours[M["col"][tri]].astype(float), M["cls"][tri].copy(), M["obj"][tri])), 0, 255)
+    tri = np.concatenate([rows[c.tri].astype(np.int32) for c in cs])
     at = np.cumsum([0] + [len(c.tri) for c in cs])
+    chart = np.repeat(np.arange(len(cs), dtype=np.int32), np.diff(at))
+    x, y = (np.concatenate([getattr(c, k).astype(np.int32) for c in cs]) for k in ("x", "y"))
+    o, a_, b_ = (np.array([getattr(c, k) for c in cs]) for k in ("o", "a", "b"))
+    up = n * np.where(n[:, 2] < 0, -1.0, 1.0)[:, None]                             # a roof faces up
+    what = None if mi == 0 else paints.opn.get("spec")                            # a drawn opening's kind: one wall colour each
+    runs = slices(len(tri), None if what is None else what[parent[tri]])
+    lent = (None, None)
+    if len(runs) > 1 and mi == 0 and paints.painted:
+        some, back = np.unique(parent[rows], return_index=True)
+        # a triangle cut in parts (cuts.py) counts with all its parts' texels
+        count = np.bincount(np.searchsorted(some, parent[tri]), minlength=len(some))
+        lent = paints.lend(some, up[rows[back]], count)
+    rgb = np.empty((len(tri), 3), np.uint8)
+    for r in runs:
+        t, c = tri[r], chart[r]
+        P = o[c] + ((x[r] + 0.5 - PAD) * TEXEL)[:, None] * a_[c] + ((y[r] + 0.5 - PAD) * TEXEL)[:, None] * b_[c]       # bake.places
+        rgb[r] = np.clip(np.round(paints.shade(mi, parent[t], P, up[t], colours[M["col"][t]].astype(float), M["cls"][t].copy(),
+                                               M["obj"][t], r, *lent)), 0, 255)
     bias = M.get("bias")
     for c, a, b in zip(cs, at[:-1], at[1:]):
         c.rgb = rgb[a:b]
@@ -256,11 +331,10 @@ def middle(shell, b):
 def buildings(paints, which, out, own_flag=()):
     """Some buildings' walls, roofs and openings. own_flag: the buildings a cutaway replaces (their rows are marked,
     so the viewer leaves them out while it is on)."""
-    shell, opn = paints.shell, paints.opn
+    shell, short = paints.shell, paints.short
     with FaceOn():
         for b in which:
             flag = UNCUT if b in own_flag else 0
-            r = np.flatnonzero(shell["obj"] == b)
             block = middle(shell, b)
-            draw_building(paints, shell, 0, r, np.arange(len(shell["T"])), flag, out, block)
-            draw_building(paints, opn, 1, np.flatnonzero(opn["obj"] == b), np.arange(len(opn["T"])), flag, out, block)
+            for mi, (M, parent) in enumerate(short):
+                draw_building(paints, M, mi, np.flatnonzero(M["obj"] == b), parent, flag, out, block)

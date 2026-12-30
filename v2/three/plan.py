@@ -2,23 +2,27 @@
 relief, water and ways, on a level grid of the camera's own frame (u across, f away) in place of the camera's rays."""
 from __future__ import annotations
 
+import io
 import json
 import os
 from functools import cached_property
 
 import numpy as np
 import shapely
+from PIL import Image
+from scipy import ndimage
 from shapely.geometry import box
 
 from v2.config.camera import from_uf, to_uf
 from v2.layers import geometry as G
 from v2.layers.common import Tile, cam, pack_bin, pal
 from v2.layers.render import Renderer
-from v2.three.bake import webp
 
 TILE = 512
 TOWN_K = {14: 17, 15: 18}           # a built face in the terrain (town_faces): rock and dry stone drawn as masonry
 FAR_K = 32                          # a texel's class byte: its layer times this, and the layer's class (as in stages.py)
+HEM = 3
+QUALITY = 85                        # of the pictures; measured on Kirchberg: a colour is off by 2 of 255, a quarter of the bytes
 SETS = ("c.webp", "d.bin", "g.webp", "r.webp", "w.webp", "t.webp", "k.bin")
 
 
@@ -82,15 +86,49 @@ def merge(gr, rl, wt, tr, gk, sid, on):
             "w.webp": wt, "t.webp": tr, "k.bin": gk}
 
 
+def spread(rgb, on):
+    """A picture with what is not `on` in the colour of the nearest that is: nothing foreign bleeds over its edge when
+    it is compressed or read between its texels."""
+    if on.all() or not on.any():
+        return rgb
+    i, j = ndimage.distance_transform_edt(~on, return_distances=False, return_indices=True)
+    return rgb[i, j]
+
+
+def lean(a):
+    """What is kept of a tile (rule 6): the finished picture; the relief's shade; the two class maps; and what the
+    picture hides, the ground under water and ways and the water under ways. The rest is in the picture: the ground is
+    it without the shade, water and ways are it where they are. HEM: the hidden ground is kept this far past the edge
+    of what hides it, so the two meet where they are the same."""
+    layer = a["d.bin"][..., 0] // FAR_K
+    on = layer > 0
+    out = {"c.avif": spread(a["c.webp"], on), "r.avif": spread(a["r.webp"], on), "d.bin": a["d.bin"], "k.bin": a["k.bin"]}
+    hid = layer > 2
+    if hid.any():
+        hid = ndimage.binary_dilation(hid, iterations=HEM) & on
+        out["g.avif"] = np.dstack([spread(a["g.webp"], hid), np.where(hid, 255, 0)]).astype(np.uint8)
+    wet = (layer == 4) & (a["w.webp"][..., 3] > 127)
+    if wet.any():
+        out["w.avif"] = np.dstack([spread(a["w.webp"][..., :3], wet), np.where(wet, 255, 0)]).astype(np.uint8)
+    return out
+
+
+def avif(a):
+    """Every colour at full size (4:4:4): halved, the faint tints of paving go grey."""
+    f = io.BytesIO()
+    Image.fromarray(a).save(f, "AVIF", quality=QUALITY, subsampling="4:4:4", speed=6, max_threads=1)
+    return f.getvalue()
+
+
 def write(folder, name, a):
-    for f, v in a.items():
-        if f in ("w.webp", "t.webp") and not v[..., 3].any():
-            continue                                                 # no water, no way: the index says so
-        (folder / f"{name}.{f}").write_bytes(webp(v) if f.endswith("webp") else pack_bin(v))
+    for f, v in lean(a).items():
+        (folder / f"{name}.{f}").write_bytes(avif(v) if f.endswith("avif") else pack_bin(v))
 
 
 def has(a):
-    return (1 if a["w.webp"][..., 3].any() else 0) + (2 if a["t.webp"][..., 3].any() else 0)
+    """Which of the hidden pictures a tile has (lean): 1 the water under ways, 2 the ground under both."""
+    layer = a["d.bin"][..., 0] // FAR_K
+    return int(((layer == 4) & (a["w.webp"][..., 3] > 127)).any()) + 2 * int((layer > 2).any())
 
 
 def halve(a):
@@ -128,8 +166,8 @@ _R = None
 def _start(scene, ground, transport):
     global _R
     os.environ["OMP_NUM_THREADS"] = "1"
-    from v2.layers.common import Scene
-    _R = Plan(Scene(scene), ground_osm=ground, transport_osm=transport)
+    from v2.three.piece import open_scene
+    _R = Plan(open_scene(scene), ground_osm=ground, transport_osm=transport)
 
 
 def _one(job):

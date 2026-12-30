@@ -123,11 +123,11 @@ export const GROUND_FS = `${FRAG}${HASH}${STONE}
 in vec2 vUV;
 in vec2 vCell;
 in vec3 vAt;
-uniform sampler2D uC;             // the plan's picture, or the ground's own
+uniform sampler2D uC;             // the plan's picture
 uniform sampler2D uD;             // layer x 32 + class; number (two bytes), class
-uniform sampler2D uR;
-uniform sampler2D uW;
-uniform sampler2D uT;
+uniform sampler2D uR;             // the relief's shade
+uniform sampler2D uW;             // the water that ways hide
+uniform sampler2D uG;             // the ground that ways and water hide in it
 uniform sampler2D uK;
 uniform int uSplit;
 uniform vec4 uSub;                // the part of a coarser tile's picture while the tile's own loads
@@ -168,12 +168,14 @@ void main() {
   if (uSplit == 0) c = texture(uC, uv).rgb;
   else {
     bool g = ((uOff >> 1) & 1) == 0, r = ((uOff >> 2) & 1) == 0;
-    c = (g ? texture(uC, uv).rgb : uPaper) * (r ? texture(uR, uv).rgb : vec3(1.0));
+    vec3 seen = texture(uC, uv).rgb, shade = texture(uR, uv).rgb;
+    vec4 w = texture(uW, uv), under = texture(uG, uv);
+    int top = layer;                       // (what is hidden has its colours past its edge: nothing to divide by)
+    c = (!g ? uPaper : under.a > 0.5 ? under.rgb : min(seen / max(shade, vec3(0.05)), vec3(1.0))) * (r ? shade : vec3(1.0));
     layer = g ? 1 : r ? 2 : 0;
     k = g ? int(texelFetch(uK, p, 0).r * 255.0 + 0.5) : 0;
-    vec4 w = texture(uW, uv), t = texture(uT, uv);
-    if (((uOff >> 3) & 1) == 0 && w.a > 0.5) { c = w.rgb / w.a; layer = 3; k = 1; }
-    if (((uOff >> 4) & 1) == 0 && t.a > 0.5) { c = t.rgb / t.a; layer = 4; k = 1; }
+    if (((uOff >> 3) & 1) == 0 && (top == 3 || w.a > 0.5)) { c = top == 3 ? seen : w.rgb; layer = 3; k = 1; }
+    if (((uOff >> 4) & 1) == 0 && top == 4) { c = seen; layer = 4; k = 1; }
     if (layer == 0) discard;
     if (layer < 3) d.gba = vec3(0.0, 0.0, 1.0); else if (layer == 3) d.gba = vec3(0.0, 0.0, 3.0);
   }

@@ -18,13 +18,19 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
 2. **Every side is drawn.** What the drawing code leaves out for its fixed camera is asked for as well (`allsides.py`).
 3. **The drawing code gives the colours.** A building's walls, roofs and openings are coloured by
    `Renderer._shade_buildings_a`, at a texel's own place in the world. Its paint is found again by place (`planes.py`).
+   A large building is coloured in slices (`world.SLICE`), to the same colours as in one call: what looks at the whole
+   building (a roof the paint missed, a kind of drawn opening) is settled before, or kept in one slice.
+   A triangle longer than a sheet (255 m) is halved first (`bake.shorten`).
 4. **Charts and sheets.** A flat piece of a mesh is laid out at the art's own pixel (6.25 cm). One of one colour is
    plain triangles; the others share their block's sheets, whole, at half and at a quarter of the size, by the view's scale.
 5. **Stone, walls and decks.** Stone is a pattern of the point's own place (`cliffs.py`, `detail.py`), so the shader draws
    it from there, sharp at any scale, in the tones the export drew with. A wall ends where a rock face begins. The
    casemates' openings are drawn from `cliffs.openings`' own numbers (`world.holes`; 32 at most).
 6. **The ground** is the drawing code's plan from straight above, 32 m a tile, laid on the terrain's 0.5 m grid. Ground,
-   relief, water and ways are put together in the shader only while one of them is off. A face takes its stone by rule 5.
+   relief, water and ways are put together in the shader only while one of them is off. A tile keeps the finished picture,
+   the relief's shade, its classes, and what the picture hides (the ground under water and ways, the water under ways);
+   the rest is worked out of the picture (`plan.lean`). Pictures are AVIF with colour at full size: a browser of 2023 or
+   later (Safari 16.4). A face takes its stone by rule 5.
    A tile's mesh has 64 cells a side, and two to four times that where the ground is steep: coarser, a cliff has saw teeth.
 7. **Trees** are the drawing code's leaf tufts, each an ellipsoid met by the pixel's own ray. From afar a share of them is drawn,
    each larger.
@@ -37,6 +43,18 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
 11. **Turning** keeps the place at the middle of the screen where it is, there and back. Q and E and the buttons turn a
     quarter; the right button or Shift turns and tilts; so do two fingers; R and F and the slider tilt; the compass
     goes back to the first view. The address and the review notes hold heading and tilt.
+12. **The city in pieces.** The city's scene is too large for a laptop's memory. `v2/three/piece.py` cuts a box out of it as
+   a scene of its own: grids by window, 200 m of terrain and ways kept round the box, a building in the piece its middle stands in. The
+   piece keeps the city's name for its look and has its own outline. The city's scene is only read. The flat front view in R2 is no source.
+   With `--cover` the ground cover is read from the photo anew, as it was for the front view. Of the city's events, works, monuments
+   and street life a piece keeps what stands in it.
+13. **The city's corrected buildings** (`fixes.py`) are coloured by the front view's own code (`architecture_pilot.py`,
+   `skyline.py`), asked at each texel. The measured walls are private: they stay in the piece's `corrections.json`, not in Git.
+   The shadow height map takes the buildings as they were before the corrections (`fixes.casting`): it is solid to the ground, and a
+   colonnade would stand in its own roof's shadow all day.
+14. **Shadows start a stored step up.** The map stores heights rounded up in steps, coarser where a tower stands (0.45 m on Kirchberg);
+    the march starts at least one step over a surface (`export.lit`), or a flat roof shades itself. Of 60,000 places on Kirchberg's flat
+    roofs, 4.6 % were falsely in shadow before and 0.4 % after.
 
 **Checks** (by script; not gates while this is a trial).
 - **T1** Today's viewer is unchanged: 0 pixels differ from the commit before, over six states of light, weather and layers.

@@ -17,8 +17,9 @@ from pathlib import Path
 import numpy as np
 
 from v2.config import params, raw_dir, v1_work, v2_data
-from v2.three import allsides, bake, cuts, plan, planes, stones, trees, world
+from v2.three import allsides, bake, cuts, fixes, plan, planes, stones, trees, world
 from v2.three.bake import write_deflated, write_json
+from v2.three.piece import open_scene
 
 
 TONES = ("rock_1", "rock_2", "rock_3", "rock_cleft", "drystone_1", "drystone_2", "drystone_3", "drystone_joint", "masonry_1", "masonry_2",
@@ -32,7 +33,7 @@ def newest(area, stage, file):
     return got[-1]
 
 
-def key_of(scene, files, modules=(allsides, bake, cuts, plan, planes, stones, trees, world), more=""):
+def key_of(scene, files, modules=(allsides, bake, cuts, fixes, plan, planes, stones, trees, world), more=""):
     """A name for what these make of this scene: from their code, the drawing code, the palette and the files' own keys."""
     import v2
     root = Path(v2.__file__ or v2.__path__[0])
@@ -52,8 +53,7 @@ _P = None
 def _start(scene, planes_file, own, keep):
     global _P
     from v2.config.camera import camera
-    from v2.layers.common import Scene
-    R = world.Whole(Scene(scene))
+    R = fixes.renderer(open_scene(scene))
     P = world.Paints(R, (lambda: world.Surfaces(planes_file, camera()["origin_en"])) if planes_file else None, keep)
     _P = P, own, world.building_blocks(P.shell)
 
@@ -130,14 +130,14 @@ def link(src, dst):
                 os.link(f, to)
 
 
-def paint_planes(scene, log):
+def paint_planes(scene, home, log):
     """The paint's surfaces with their colours (planes.py), kept beside the exports under the paint's own key."""
     if scene.paint is None:
         return None
     from v2.data.scene.buildings import BATI
     from v2.data.scene.photopaint import pipeline
     folder = scene.part("photo_paint")
-    out = v2_data() / scene.area / "three" / "planes" / folder.name
+    out = home / "three" / "planes" / (folder.name if folder.name != "photo_paint" else scene.folder.name)
     if not (out / "planes.npz").exists():
         out.mkdir(parents=True, exist_ok=True)
         spec = json.loads((folder / "spec.json").read_text())
@@ -198,13 +198,29 @@ def write_pieces(pieces, folder, name, tufts=None):
 
 def windows(R):
     """The night windows of every side. A window is lit by its row's number: the first camera's rows keep theirs."""
-    from v2.layers.data import night_data
-    first = night_data(R)[0]
+    first = fixes.night(R)
     with allsides.all_sides():
-        every = night_data(R)[0]
+        every = fixes.night(R)
     have = {r.tobytes() for r in first}
     more = every[[r.tobytes() not in have and r[7] < 15.5 for r in every]] if len(every) else every
     return np.concatenate([first, more])
+
+
+def extent(scene, zs):
+    """The box of a piece on the map, in map pixels from the first camera: what the page shows when it opens."""
+    from v2.layers.common import cam, project
+    x0, y0, x1, y1 = scene.polygon.bounds
+    k = cam()["detail"]                                             # (project gives the art's pixels)
+    p = np.array([project(e, n, z)[:2] for e in (x0, x1) for n in (y0, y1) for z in (min(zs), max(zs))]) / k
+    return [int(v) for v in (*np.floor(p.min(0)), *np.ceil(p.max(0)))]
+
+
+def lit(config, units):
+    """The light's settings for a shadow map stored in these units: the march starts a whole unit over a surface at
+    least. Heights are stored rounded up, and a flat roof was in the shadow of its own stored height (specks and bars
+    on every roof of Kirchberg, whose towers make the unit 0.45 m; the start was 0.3 m, a unit elsewhere)."""
+    m = config["march"]
+    return {**config, "march": {**m, "bias_m": max(m["bias_m"], *units.values())}}
 
 
 def height(R, out):
@@ -230,11 +246,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     t0 = time.time()
     log = lambda *s: print(f"[{time.time() - t0:6.0f} s]", *s, flush=True)                      # noqa: E731
-    from v2.layers.common import Scene, cam, pack_bin, pal
+    from v2.layers.common import cam, pack_bin, pal
     from v2.config.camera import camera, frame
     home = v2_data() / a.area
     folder = home / "scene" / a.scene if a.scene else newest(a.area, "scene", "scene.json").parent
-    sc = Scene(folder)
+    sc = open_scene(folder)
     ground, transport = newest("_shared", "fetch_osm_ground", "ground.json"), newest("_shared", "fetch_osm_transport", "transport.json")
     release = home / "release" / json.loads((home / "release" / "current.json").read_text())["folder"]
     key = key_of(sc, [ground, transport, release / "index.json"], more=Path(__file__).read_text())
@@ -245,9 +261,9 @@ def main(argv=None):
     log("world", a.area, "scene", folder.name, "->", out)
     old = json.loads((release / "index.json").read_text())
 
-    R = world.Whole(sc, ground_osm=ground, transport_osm=transport)
-    file = paint_planes(sc, log)
-    painted = parts / f"b-{key_of(sc, [], (allsides, bake, planes, world))}"
+    R = fixes.renderer(sc, ground_osm=ground, transport_osm=transport)
+    file = paint_planes(sc, home, log)
+    painted = parts / f"b-{key_of(sc, [], (allsides, bake, fixes, planes, world))}"
     paints = world.Paints(R, (lambda: world.Surfaces(file, camera()["origin_en"])) if file else None, parts / f"{painted.name}.npz")
     if file:
         log("paint found again on", f"{np.isfinite(paints.of_shell).all(1).mean():.1%} of the triangles")
@@ -281,11 +297,12 @@ def main(argv=None):
     from v2.layers.light import build_heightmap
     from v2.layers.raster import HeightField
     P = params()
-    hm = build_heightmap(R)
+    hm = build_heightmap(fixes.casting(R))
     A, B = hm.encode()
     (out / "shadow_a.bin").write_bytes(pack_bin(A))
     (out / "shadow_b.bin").write_bytes(pack_bin(B))
     light = {"e0": hm.e0, "n0": hm.n0, "step": hm.step, "width": hm.shape[1], "height": hm.shape[0], "zbase": hm.zbase, "encoding": hm.encoding()}
+    hm_units = hm.units
     win = windows(R)
     lamps, _ = data.lamp_data(R, P["lamps"])
     (out / "windows.bin").write_bytes(win.astype("<f4").tobytes())
@@ -316,12 +333,12 @@ def main(argv=None):
     log("ground tiles", len(ground_tiles["tiles"]["0"]))
 
     kinds = [t["kind"] for t in tun["tubes"]]
-    idx = {"area": sc.area, "camera": {**{k: camera()[k] for k in ("origin_en", "elevation_deg", "mpp", "v1_offset_px")},
+    idx = {"area": a.area, "camera": {**{k: camera()[k] for k in ("origin_en", "elevation_deg", "mpp", "v1_offset_px")},
                                        "frame": {k: v for k, v in frame().items() if k != "heading"}},
            "tile_px": 512, "detail": cam()["detail"], "levels": ground_tiles["levels"], "layers": {}, "depth_cm": old["depth_cm"],
-           "extent_px": old["extent_px"], "light": light, "flow": flow_meta,
+           "extent_px": extent(sc, zs) if "piece" in sc.index else old["extent_px"], "light": light, "flow": flow_meta,
            "night": {"windows": len(win), "lamps": len(lamps), "window_floats": 8, "lamp_floats": 5, "lamp_kinds": ["lamp_post", "lamp_tall", "lamp_wall"]},
-           "config": old["config"], "palette": old["palette"], "polygon_en": [[round(v, 2) for v in p] for p in sc.polygon.exterior.coords],
+           "config": lit(old["config"], hm_units), "palette": old["palette"], "polygon_en": [[round(v, 2) for v in p] for p in sc.polygon.exterior.coords],
            "tunnels": {"file": "tunnels.json", "tubes": len(kinds), "casemates": kinds.count("casemate"), "depth_cm": tun["depth_cm"]},
            "models": old["models"], "events": old["events"], "info": old["info"], "cutaways": cut_index, "packed": [],
            "world": {"scene": folder.name, "release": release.name, "block_m": world.BLOCK_M, "plan": ground_tiles, "height": hgt,

@@ -24,6 +24,26 @@ MAT = {"flat": 0, "sheet": 1, "stone": 2, "bars": 3, "ballast": 4, "masonry": 5,
 ONE_SIDED, UNCUT, CUT = 1, 2, 4   # meta w: seen from its normal's side only; a landmark's own whole; its cut
 
 
+def shorten(V, T, most=(SHEET - 2 * PAD - 2) * TEXEL):
+    """A mesh with no edge longer than a sheet: (V, T, the triangle each one is a part of). Such a triangle is halved
+    at the middle of its longest edge, as its neighbour across that edge is; a mesh without one is given back."""
+    of = np.arange(len(T))
+    while len(T):
+        q = V[T]
+        e = np.linalg.norm(q - np.roll(q, -1, axis=1), axis=2)            # edge k: corner k to k + 1
+        long = e.max(1) > most
+        if not long.any():
+            break
+        k = e[long].argmax(1)
+        t, i = T[long], np.arange(long.sum())
+        a, b, c = t[i, k], t[i, (k + 1) % 3], t[i, (k + 2) % 3]
+        mid = len(V) + i
+        V = np.concatenate([V, (V[a] + V[b]) / 2])
+        T = np.concatenate([T[~long], np.column_stack([a, mid, c]), np.column_stack([mid, b, c])])
+        of = np.concatenate([of[~long], of[long], of[long]])
+    return V, T, of
+
+
 def basis(n):
     """Two directions in the plane of normal n: level (along an eave or a wall's courses), and up it."""
     if abs(n[2]) > 0.9995:
@@ -74,6 +94,8 @@ def charts_of(V, T, key, plan=False):
                     half = np.arange(len(r)) < len(r) // 2
                 todo.extend([r[half], r[~half]])
                 continue
+            if max(c.w, c.h) > SHEET:
+                raise ValueError(f"a triangle of {max(c.w, c.h) * TEXEL:.0f} m does not fit on a sheet: shorten() the mesh first")
             c.o = c.a * s.min() + c.b * t.min() + n * (P.mean(0) @ n)
             c.st = np.stack([(s - s.min()) / TEXEL + PAD, (t - t.min()) / TEXEL + PAD], -1).reshape(-1, 3, 2)
             out.append(c)
@@ -98,8 +120,8 @@ def fill(c):
     far, (iy, ix) = ndimage.distance_transform_edt(who < 0, return_indices=True)
     c.on = far <= PAD + 1
     y, x = np.nonzero(c.on)
-    c.x, c.y = x, y
-    c.tri = c.rows[np.maximum(who[iy[c.on], ix[c.on]], 0)]
+    c.x, c.y = x.astype(np.int32), y.astype(np.int32)
+    c.tri = c.rows[np.maximum(who[iy[c.on], ix[c.on]], 0)].astype(np.int32)
     return c
 
 
