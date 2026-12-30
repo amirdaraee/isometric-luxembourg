@@ -989,6 +989,12 @@ export class Compositor {
     return attrs;
   }
 
+  /** Whether the fronts are drawn without their openings (three/world.ts, from afar). */
+  protected plainFronts(_view: View): boolean { return false; }
+
+  /** How far behind what is drawn a window may lie and still show (m). */
+  protected windowEps(_view: View): number { return this.cfg.night.depth_eps_m; }
+
   protected windowMask(view: View, st: LightState) {
     const gl = this.gl, cfg = this.cfg;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.stybuf!.maskFb);
@@ -1003,7 +1009,7 @@ export class Compositor {
     const p = this.sty.mask;
     gl.useProgram(p.p);
     this.setView(p, view); this.setCam(p);
-    p.f("uEps", cfg.night.depth_eps_m);
+    p.f("uEps", this.windowEps(view));
     const share = litShare(cfg, st.hour, STYLE_LIT), night = !st.off.has("night") && duskFactor(cfg.night.lights!, st.el) > 0;
     p.f("uLit", night ? share.homes : -1, night ? share.shops : -1, 7.0, st.hour);
     p.f("uGrow", 0.04);
@@ -1466,6 +1472,7 @@ export class Compositor {
       this.setMarch(p, 4, st);
       if (styled) {
         gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, this.stybuf!.mask); p.i("uWinMask", 14);
+        p.f("uPlain", this.plainFronts(view) ? 1 : 0);
         p.f("uDay", day);
       }
       gl.activeTexture(gl.TEXTURE0 + 12); gl.bindTexture(gl.TEXTURE_2D, this.dyn ? this.dyn.tex : null); p.i("uDyn", 12);
@@ -1571,7 +1578,7 @@ export class Compositor {
           gl.uniform3fv(p.u("uCutHalf"), half);
         }
         this.setView(p, view); this.setCam(p);
-        p.f("uEps", cfg.night.depth_eps_m);
+        p.f("uEps", this.windowEps(view));
         const share = litShare(cfg, st.hour, styled ? STYLE_LIT : 1);
         p.f("uLit", share.homes, share.shops, 7.0, st.hour);
         p.f("uWarm", warm[0], warm[1], warm[2]);

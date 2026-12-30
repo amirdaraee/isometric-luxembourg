@@ -17,6 +17,7 @@ from v2.config.camera import from_uf, to_uf
 from v2.layers import geometry as G
 from v2.layers.common import Tile, cam, pack_bin, pal
 from v2.layers.render import Renderer
+from v2.three import crew
 
 TILE = 512
 TOWN_K = {14: 17, 15: 18}           # a built face in the terrain (town_faces): rock and dry stone drawn as masonry
@@ -178,10 +179,49 @@ def _one(job):
         if a is None:
             return x, y, None
         write(folder, f"{x}_{y}", a)
-        half = halve(a)
-        np.savez(done, has=has(a), **{k.replace(".", "_"): v for k, v in half.items()})
+        _keep(done, a)
     with np.load(done) as z:
         return x, y, int(z["has"])
+
+
+def _over(job):
+    """A tile made of the four under it."""
+    below, folder, x, y = job
+    done = folder / f"{x}_{y}.npz"
+    if not done.exists():
+        a = {f: np.zeros((TILE, TILE) + s, np.uint8) for f, s in zip(SETS, ((3,), (4,), (3,), (3,), (4,), (4,), ()))}
+        for i in (0, 1):
+            for j in (0, 1):
+                f = below / f"{2 * x + j}_{2 * y + i}.npz"
+                if not f.exists():
+                    continue
+                with np.load(f) as q:
+                    for k in a:
+                        a[k][i * 256:i * 256 + 256, j * 256:j * 256 + 256] = q[k.replace(".", "_")]
+        write(folder, f"{x}_{y}", a)
+        _keep(done, a)
+    with np.load(done) as z:
+        return x, y, int(z["has"])
+
+
+def _keep(done, a):
+    """What the tile above needs of this one: it is there only when the tile's own files are, and whole."""
+    part = done.with_suffix(".part.npz")
+    np.savez_compressed(part, has=has(a), **{k.replace(".", "_"): v for k, v in halve(a).items()})
+    part.rename(done)
+
+
+def drawn(jobs, workers, *start):
+    """The zoom-0 tiles, by processes that share one renderer (crew.py) or have one each."""
+    if crew.SHARED or workers < 2:
+        _start(*start)
+        for j in jobs[len(jobs) // 2:len(jobs) // 2 + 2]:            # (what the renderer makes once is made before the split)
+            _one(j)
+        yield from crew.together(_one, jobs, workers, 2)
+        return
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(max_workers=workers, initializer=_start, initargs=start) as ex:
+        yield from ex.map(_one, jobs, chunksize=2)
 
 
 def build(out, scene, ground, transport, polygon, workers, log=print):
@@ -193,31 +233,23 @@ def build(out, scene, ground, transport, polygon, workers, log=print):
     (root / "0").mkdir(parents=True, exist_ok=True)
     jobs = [(root / "0", x, y) for x, y in names(polygon)]
     idx = {"0": {}}
-    with ProcessPoolExecutor(max_workers=workers, initializer=_start, initargs=(scene, ground, transport)) as ex:
-        for n, (x, y, h) in enumerate(ex.map(_one, jobs, chunksize=2), 1):
-            if h is not None:
-                idx["0"][f"{x}_{y}"] = h
-            if n % 50 == 0:
-                log(f"ground tiles {n} of {len(jobs)}")
+    pace = crew.Pace("ground tiles", len(jobs), leave=0.25)
+    for n, (x, y, h) in enumerate(drawn(jobs, workers, scene, ground, transport), 1):
+        if h is not None:
+            idx["0"][f"{x}_{y}"] = h
+        if n % 50 == 0:
+            left = pace.at(n)
+            log(f"ground tiles {n} of {len(jobs)}" + (f", {left / 60:.0f} min to go" if left else ""))
     z = 0
     while len(idx[str(z)]) > 2 and z < 6:
         below, z = root / str(z), z + 1
         folder = root / str(z)
         folder.mkdir(exist_ok=True)
         idx[str(z)] = {}
-        for x, y in sorted({(int(a) >> 1, int(b) >> 1) for a, b in (k.split("_") for k in idx[str(z - 1)])}):
-            a = {f: np.zeros((TILE, TILE) + s, np.uint8) for f, s in zip(SETS, ((3,), (4,), (3,), (3,), (4,), (4,), ()))}
-            for i in (0, 1):
-                for j in (0, 1):
-                    f = below / f"{2 * x + j}_{2 * y + i}.npz"
-                    if not f.exists():
-                        continue
-                    with np.load(f) as q:
-                        for k in a:
-                            a[k][i * 256:i * 256 + 256, j * 256:j * 256 + 256] = q[k.replace(".", "_")]
-            write(folder, f"{x}_{y}", a)
-            idx[str(z)][f"{x}_{y}"] = has(a)
-            np.savez(folder / f"{x}_{y}.npz", has=has(a), **{k.replace(".", "_"): v for k, v in halve(a).items()})
+        over = [(below, folder, x, y) for x, y in sorted({(int(a) >> 1, int(b) >> 1) for a, b in (k.split("_") for k in idx[str(z - 1)])})]
+        with ProcessPoolExecutor(max_workers=max(workers, 1)) as ex:
+            for x, y, h in ex.map(_over, over, chunksize=4):
+                idx[str(z)][f"{x}_{y}"] = h
     for f in root.rglob("*.npz"):
         f.unlink()
     got = {"tile_px": TILE, "side_m": side(), "u0": cam()["frame"]["sx0"], "levels": z, "tiles": idx, "k_step": FAR_K}

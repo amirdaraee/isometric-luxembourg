@@ -9,7 +9,7 @@ from v2.layers.art_a import CROWN_SKY
 from v2.layers.common import CLASS, pal
 from v2.layers.detail import ihash
 from v2.layers.render import SPECIES_LEAN
-from v2.three.world import BLOCK_M, L, colour_of
+from v2.three.world import BLOCK_M, L, colour_of, grouped
 
 TUFT = np.dtype([("c", "<f4", 3), ("r", "<f4"), ("b", "<f4"), ("light", "u1", 4), ("dark", "u1", 4), ("id", "<u2", 2)])
 
@@ -58,8 +58,7 @@ def build(R, g, pieces):
     v, C = tufts(g), g["C"]
     ij = np.floor(np.column_stack([e, n])[g["tree"]] / BLOCK_M).astype(int)
     out = {}
-    for b in np.unique(ij, axis=0) if len(ij) else []:
-        r = np.flatnonzero((ij == b).all(1))
+    for b, r in grouped(ij):
         q = v[r]
         q["c"] = C[r] - np.array([b[0] * BLOCK_M, b[1] * BLOCK_M, 0.0])
         out[(int(b[0]), int(b[1]))] = q

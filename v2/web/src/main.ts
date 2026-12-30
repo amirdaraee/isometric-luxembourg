@@ -183,7 +183,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     const [e, n] = fromUF(c.frame.sx0 + view.cx * m, (c.frame.sy1 - view.cy * m - 300 * C) / S, heading);
     const region = L.page && shadowRegion(L.width, L.height, L.page,
       (e + c.origin_en[0] - L.e0) / L.step, (n + c.origin_en[1] - L.n0) / L.step,
-      ((comp.W + 2 * comp.H) * m * Math.SQRT1_2 / view.scale + 480) / L.step);
+      ((comp.W + comp.H / S) * m * Math.SQRT1_2 / view.scale + 480) / L.step);
     const key = region ? [region.stride, region.x, region.y].join("/") : "whole";
     requested = key;
     if (installed === key || loading || performance.now() < retryAt) return;
@@ -229,8 +229,8 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       if (idx === release) { comp.setWindows(new Float32Array(w)); dirty = true; }
       return;
     }
-    const names = visiblePages(grid, view.cx, view.cy, comp.W / view.scale, comp.H / view.scale);
-    const key = [heading, ...names].join("/");
+    const names = grid.m && world ? world.windowPages(view, grid as { m: number; pages: string[] }) : visiblePages(grid, view.cx, view.cy, comp.W / view.scale, comp.H / view.scale);
+    const key = [grid.m ? 0 : heading, ...names].join("/");
     if (key === windowKey) return;
     windowKey = key;
     try {
@@ -538,7 +538,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     } else st.weatherClock = undefined;
     if (first && idx.light.page) void loadShadows();
     if (first && idx.night.grid && t >= retryWindows) {
-      const stamp = [view.cx, view.cy, view.scale, comp.W, comp.H, heading].join("/");
+      const stamp = [view.cx, view.cy, view.scale, comp.W, comp.H, heading, getTilt()].join("/");
       if (stamp !== windowView) { windowView = stamp; void loadWindows(); }
     }
     drawBirds(t);

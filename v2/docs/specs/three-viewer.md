@@ -1,7 +1,7 @@
 # The three.js viewer
 
 **Status:** the owner decided on 30 Dec 2026 to convert the whole map to three.js. Built so far: the square and the test
-area (29 Dec 2026). The city is not exported yet. Until it is, today's viewer (`index.html`) stays the map's viewer, unchanged;
+area (29 Dec 2026) and Kirchberg, cut from the city (30 Dec 2026). The city is not exported yet. Until it is, today's viewer (`index.html`) stays the map's viewer, unchanged;
 this one is a second page, `three.html`.
 
 **Purpose.** The same map as real geometry: it can be turned to any heading and tilted from 15 to 89 degrees, with every
@@ -55,6 +55,21 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
 14. **Shadows start a stored step up.** The map stores heights rounded up in steps, coarser where a tower stands (0.45 m on Kirchberg);
     the march starts at least one step over a surface (`export.lit`), or a flat roof shades itself. Of 60,000 places on Kirchberg's flat
     roofs, 4.6 % were falsely in shadow before and 0.4 % after.
+15. **The whole city is one world,** not pieces put together: a machine with 128 GB holds its scene, so nothing is joined at an edge and a
+    building has one number. The same exporter makes it, and these keep it workable (a small area can be made so too: `--paged`).
+    - *Shared memory* (`crew.py`). On Linux the workers are forked from the process that holds the scene. macOS cannot do that safely:
+      there each worker loads the scene. The files are the same either way. Where `V2_STOP_AT` is set, a pace that would not be done by
+      then stops the run.
+    - *Pages* (`city.py`). The shadow height map (over 4,096 cells a side), the terrain and the night's windows are cut in pages, and the
+      viewer loads those in view. A coarse box of the terrain's lowest and highest tells it what is in view before a page has come.
+    - *The water's flow* is kept in cells of 2 m, not 1 m: a stream under 2 m wide may stand still in places.
+    - *From afar*, under a scale of 0.13, buildings are blocks of 512 m without what is under a pixel. A front has one colour, with its windows'
+      in it by their share. A tree is one ball; a leafless one an upright stroke of its bark. The night's windows still light the fronts, by the
+      mask alone (`uPlain`), down to a scale of 0.05; under that the street lamps make the night.
+    - *The paint's colours* (`paints.py`, `paint_parts.py`) need a graphics card and the photo archive, so they are made on the laptop. Photos are
+      read in parts of whole 400 m squares, as they are read together anyway; what shade took from them is settled over the city at once.
+    - *The rented run* (`rented.py`; the money's rules are `away.md`'s). Code and private inputs go to the private bucket under their own hash. The
+      machine's end is set with its provider when it is rented, and refused if it would pass the cap.
 
 **Checks** (by script; not gates while this is a trial).
 - **T1** Today's viewer is unchanged: 0 pixels differ from the commit before, over six states of light, weather and layers.

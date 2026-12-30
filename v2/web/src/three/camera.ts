@@ -1,5 +1,5 @@
 // The three.js viewer's camera sums (v2/docs/specs/three-viewer.md rule 1), without a page: tested in camera.test.ts.
-import { getTilt, headingCS, project, tiltSC, turnOut } from "../heading.ts";
+import { getTilt, headingCS, project, tiltSC, turnOut, unproject } from "../heading.ts";
 
 const R2 = Math.SQRT1_2;
 export type V3 = [number, number, number];
@@ -30,6 +30,24 @@ export function boxOnMap(lo: ArrayLike<number>, hi: ArrayLike<number>, h: number
     out[0] = Math.min(out[0], x); out[1] = Math.min(out[1], y); out[2] = Math.max(out[2], x); out[3] = Math.max(out[3], y);
   }
   return out;
+}
+
+/** The box on the ground (E, N, m from the origin) of all the places between two heights that a view can show:
+ * [e0, n0, e1, n1]. w, h: the view's size in map pixels. */
+export function groundBox(cx: number, cy: number, w: number, h: number, z0: number, z1: number, heading: number, frame: { sx0: number; sy1: number }, mpp: number): [number, number, number, number] {
+  const out: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity], [S, C] = tiltSC();
+  for (let i = 0; i < 8; i++) {
+    const x = cx + (i & 1 ? w : -w) / 2, y = cy + (i & 2 ? h : -h) / 2;
+    const [e, n] = unproject(x, y, ((frame.sy1 - y * mpp) * C - (i & 4 ? z1 : z0)) / S, heading, frame, mpp);
+    out[0] = Math.min(out[0], e); out[1] = Math.min(out[1], n); out[2] = Math.max(out[2], e); out[3] = Math.max(out[3], n);
+  }
+  return out;
+}
+
+/** The squares of a grid of `side` metres that a box touches, of those there are (names "i_j"). */
+export function squaresIn(b: [number, number, number, number], side: number, names: string[]): string[] {
+  const [i0, j0, i1, j1] = b.map((v) => Math.floor(v / side));
+  return names.filter((name) => { const [i, j] = name.split("_").map(Number); return i >= i0 && i <= i1 && j >= j0 && j <= j1; });
 }
 
 /** A heading as 0 to 4, to a thousandth of a quarter turn (what the address keeps). */

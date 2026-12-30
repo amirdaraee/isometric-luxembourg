@@ -11,7 +11,8 @@ import { CAM_GLSL, FULL_VS, SHADOW_FS } from "../gl/shaders.ts";
 import { getTilt, headingCS, setTilt, tiltSC, unproject } from "../heading.ts";
 import { retryWaitMs } from "../loadq.ts";
 import type { TunnelsData } from "../tunnels.ts";
-import { axes, boxOnMap, clampTilt, depthRange, type V3 } from "./camera.ts";
+import { axes, boxOnMap, clampTilt, depthRange, groundBox, squaresIn, type V3 } from "./camera.ts";
+import { shadowRegion } from "../heightmap.ts";
 import { BLOCK_FS, BLOCK_VS, GROUND_FS, GROUND_VS, INK_FS, PICK_FS, TUFT_FS, TUFT_VS } from "./shaders.ts";
 
 /** A block of things that stand (v2/three/export.py write_pieces). */
@@ -19,9 +20,15 @@ interface BlockInfo { f: string; o: [number, number]; lo: V3; hi: V3; n: number;
 interface PlanInfo { tile_px: number; side_m: number; u0: number; levels: number; tiles: Record<string, Record<string, number>>; k_step: number }
 export interface WorldInfo {
   scene: string; release: string; tones: number[][]; holes: { at: [number, number]; size: number[]; list: number[][] }; block_m: number; plan: PlanInfo; z: [number, number]; ink: number;
-  height: { file: string; e0: number; n0: number; step: number; width: number; height: number; lo: number; hi: number; unit: number };
+  height: { file: string; e0: number; n0: number; step: number; width: number; height: number; lo: number; hi: number; unit: number;
+    /** a large area's: in pages of this many cells (height/), and the lowest and highest of each box of `box` cells */
+    page?: number; box?: number; boxes?: [number, number] };
   blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] };
+  /** The whole once more in few triangles, for a view under `scale` (v2/three/city.py). */
+  far?: { scale: number; blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] } };
 }
+/** The heights in use: all of them, or the pages round the view (every stride-th cell of them). */
+interface Terrain { key: string; e0: number; n0: number; step: number; w: number; h: number; z: THREE.DataTexture; slope: THREE.DataTexture; data: Float32Array; steep: Uint8Array }
 export type WorldIndex = ReleaseIndex & { world: WorldInfo };
 type CutBlocks = CutLandmark & { blocks: BlockInfo[] };
 
@@ -63,6 +70,8 @@ const TURNED = [
 ];
 if (!CAM_GLSL.includes(FREE[0])) throw new Error("the camera's GLSL has changed: three/world.ts FREE");
 
+const WINDOWS_FROM = 0.05;            // the least scale at which the night's windows are drawn
+
 export class WorldCompositor extends Compositor {
   three: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -73,7 +82,10 @@ export class WorldCompositor extends Compositor {
   private kept!: { fb: WebGLFramebuffer; albedo: WebGLTexture; normal: WebGLTexture; depth: WebGLTexture };
   private inkProg: Prog; private pickProg: Prog;
   private shared: Record<string, THREE.IUniform>;
-  private terrain: { z: THREE.DataTexture; slope: THREE.DataTexture; data: Float32Array; steep: Uint8Array } | null = null;
+  private terrain: Terrain | null = null;
+  private reach: Uint16Array | null = null;           // the terrain's lowest and highest, box by box (paged heights only)
+  private terrainFor = ""; private terrainBusy = false; private terrainAgain = 0;
+  private heightPages = new Map<string, Uint8Array>();
   private grids: Map<number, THREE.BufferGeometry>;
   private planTiles = new Map<string, Tile>();
   private patches = new Map<string, { mesh: THREE.Mesh; lo: V3; hi: V3; mat: THREE.RawShaderMaterial; used: number }>();
@@ -211,48 +223,146 @@ export class WorldCompositor extends Compositor {
     const H = this.world.height;
     this.pending++;
     try {
-      const b = await fetchBin(H.file, H.height, 2);
-      if (!b) throw new Error("no terrain");
-      const n = H.width * H.height, z = new Float32Array(n), s = new Uint16Array(n * 2), half = THREE.DataUtils.toHalfFloat;
-      for (let i = 0; i < n; i++) z[i] = H.lo + (b[2 * i] + 256 * b[2 * i + 1]) * H.unit;
-      for (let j = 0, i = 0; j < H.height; j++) for (let k = 0; k < H.width; k++, i++) {
-        const l = Math.max(k - 1, 0), r = Math.min(k + 1, H.width - 1), d = Math.max(j - 1, 0), u = Math.min(j + 1, H.height - 1);
-        s[2 * i] = half((z[j * H.width + r] - z[j * H.width + l]) / ((r - l) * H.step));
-        s[2 * i + 1] = half((z[u * H.width + k] - z[d * H.width + k]) / ((u - d) * H.step));
+      if (H.page) {                                    // (the pages come with the first view: needTerrain)
+        const b = await fetchBin("height_boxes.bin", H.boxes![1], 4);
+        if (!b) throw new Error("no terrain");
+        this.reach = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+        this.patches.clear();
+      } else {
+        const b = await fetchBin(H.file, H.height, 2);
+        if (!b) throw new Error("no terrain");
+        await this.setTerrain("whole", b, H.e0, H.n0, H.step, H.width, H.height, () => true);
       }
-      const bw = Math.ceil(H.width / STEEP_BOX), steep = new Uint8Array(bw * Math.ceil(H.height / STEEP_BOX));
-      for (let i = 0; i < H.height - 1; i++) for (let k = 0; k < H.width - 1; k++) {
-        const v = z[i * H.width + k], dx = z[i * H.width + k + 1] - v, dy = z[(i + 1) * H.width + k] - v;
-        if (dx * dx + dy * dy > (STEEP * H.step) ** 2) steep[Math.floor(i / STEEP_BOX) * bw + Math.floor(k / STEEP_BOX)] = 1;
-      }
-      const tz = new THREE.DataTexture(z, H.width, H.height, THREE.RedFormat, THREE.FloatType);
-      const ts = new THREE.DataTexture(s, H.width, H.height, THREE.RGFormat, THREE.HalfFloatType);
-      ts.minFilter = ts.magFilter = THREE.LinearFilter;
-      tz.needsUpdate = ts.needsUpdate = true;
-      this.terrain = { z: tz, slope: ts, data: z, steep };
-      this.shared.uZ.value = tz; this.shared.uSlope.value = ts;
-      this.version++;
-    } finally { this.pending--; this.onTile(); }
+    } catch (e) { console.warn("Terrain load failed", e); this.terrainAgain = performance.now() + 5000; setTimeout(() => void this.loadTerrain(), 5000); }
+    finally { this.pending--; this.onTile(); }
   }
+
+  /** A large area's heights round the view, page by page; what is there stays until they are. Whether they are. */
+  private needTerrain(view: View): boolean {
+    const H = this.world.height;
+    if (!H.page) return !!this.terrain;
+    if (!this.reach) return false;
+    const mid = this.midHeight(view), b = this.box2(view, mid - 60, mid + 60), o = this.idx.camera.origin_en;
+    const span = Math.max(b[2] - b[0], b[3] - b[1]) / H.step + H.page;
+    const r = shadowRegion(H.width, H.height, H.page, ((b[0] + b[2]) / 2 + o[0] - H.e0) / H.step, ((b[1] + b[3]) / 2 + o[1] - H.n0) / H.step, span);
+    const key = [r.stride, r.x, r.y].join("/");
+    this.terrainFor = key;
+    if (this.terrain?.key === key) return true;
+    if (this.terrainBusy || performance.now() < this.terrainAgain) return false;
+    this.terrainBusy = true; this.pending++;
+    void (async () => {
+      const all = new Uint8Array(r.w * r.h * 2), side = r.side, jobs: Promise<void>[] = [], kept = new Map<string, Uint8Array>();
+      for (let j = 0; j < r.h; j += side) for (let i = 0; i < r.w; i += side) {
+        const f = `height/${r.stride}_${r.x + i}_${r.y + j}.bin`, rows = Math.min(side, r.h - j), n = Math.min(side, r.w - i) * 2;
+        jobs.push((async () => {
+          const page = this.heightPages.get(f) ?? await fetchBin(f, rows, 2);
+          if (page?.length !== rows * n) throw new Error(`Incomplete terrain page ${f}`);
+          kept.set(f, page);
+          for (let k = 0; k < rows; k++) all.set(page.subarray(k * n, (k + 1) * n), ((j + k) * r.w + i) * 2);
+        })());
+      }
+      await Promise.all(jobs);
+      this.heightPages = kept;
+      const shift = (1 - r.stride) / 2;
+      await this.setTerrain(key, all, H.e0 + (r.x * r.stride + shift) * H.step, H.n0 + (r.y * r.stride + shift) * H.step, H.step * r.stride, r.w, r.h, () => this.terrainFor === key);
+    })().catch((e) => { console.warn("Terrain load failed", e); this.terrainAgain = performance.now() + 5000; })
+      .finally(() => { this.terrainBusy = false; this.pending--; this.onTile(); });
+    return false;
+  }
+
+  /** Heights (two bytes each) as the textures the ground is drawn from, made a few milliseconds at a time. */
+  private async setTerrain(key: string, b: Uint8Array, e0: number, n0: number, step: number, w: number, h: number, wanted: () => boolean) {
+    const H = this.world.height, n = w * h, z = new Float32Array(n), s = new Uint16Array(n * 2), half = THREE.DataUtils.toHalfFloat;
+    const bw = Math.ceil(w / STEEP_BOX), steep = new Uint8Array(bw * Math.ceil(h / STEEP_BOX));
+    let t = performance.now();
+    const breathe = async () => { if (performance.now() - t > 5) { await new Promise((ok) => setTimeout(ok)); t = performance.now(); } return wanted(); };
+    for (let j = 0, i = 0; j < h; j++) {
+      for (let k = 0; k < w; k++, i++) z[i] = H.lo + (b[2 * i] + 256 * b[2 * i + 1]) * H.unit;
+      if ((j & 15) === 15 && !await breathe()) return;
+    }
+    for (let j = 0, i = 0; j < h; j++) {
+      const d = Math.max(j - 1, 0), u = Math.min(j + 1, h - 1);
+      for (let k = 0; k < w; k++, i++) {
+        const l = Math.max(k - 1, 0), r = Math.min(k + 1, w - 1), v = z[i];
+        s[2 * i] = half((z[j * w + r] - z[j * w + l]) / ((r - l) * step));
+        s[2 * i + 1] = half((z[u * w + k] - z[d * w + k]) / ((u - d) * step));
+        if (j < h - 1 && k < w - 1) {
+          const dx = z[i + 1] - v, dy = z[i + w] - v;
+          if (dx * dx + dy * dy > (STEEP * step) ** 2) steep[Math.floor(j / STEEP_BOX) * bw + Math.floor(k / STEEP_BOX)] = 1;
+        }
+      }
+      if ((j & 15) === 15 && !await breathe()) return;
+    }
+    const tz = new THREE.DataTexture(z, w, h, THREE.RedFormat, THREE.FloatType);
+    const ts = new THREE.DataTexture(s, w, h, THREE.RGFormat, THREE.HalfFloatType);
+    ts.minFilter = ts.magFilter = THREE.LinearFilter;
+    tz.needsUpdate = ts.needsUpdate = true;
+    const was = this.terrain;
+    this.terrain = { key, e0, n0, step, w, h, z: tz, slope: ts, data: z, steep };
+    this.shared.uZ.value = tz; this.shared.uSlope.value = ts;
+    (this.shared.uCells.value as THREE.Vector2).set(w, h);
+    was?.z.dispose(); was?.slope.dispose();
+    for (const p of this.patches.values()) p.mat.dispose();
+    this.patches.clear();                              // (each knows its place on the grid there was)
+    this.version++;
+  }
+
+  /** The box on the ground of what the view can show between two heights (all there are, if none are given). */
+  private box2(view: View, z0 = this.world.z[0], z1 = this.world.z[1]) {
+    const c = this.idx.camera;
+    return groundBox(view.cx, view.cy, this.W / view.scale, this.H / view.scale, z0, z1, this.heading, c.frame, c.mpp);
+  }
+
+  /** The pages of night windows the view shows (v2/three/city.py window_pages). They light the far view's plain fronts
+   *  too; none from so far off that a house is a few pixels, where the street lamps make the night. */
+  windowPages(view: View, grid: { m: number; pages: string[] }): string[] {
+    return view.scale < WINDOWS_FROM ? [] : squaresIn(this.box2(view), grid.m, grid.pages);
+  }
+
+  /** The far view's fronts have no openings, and their windows, set back in the wall, still show. */
+  protected override plainFronts(view: View): boolean { return view.scale < (this.world.far?.scale ?? 0); }
+  protected override windowEps(view: View): number { return Math.max(this.plainFronts(view) ? 1.5 : 0, super.windowEps(view)); }
 
   /** The terrain's lowest and highest over a square of the plan (its own box, for what is in view). */
   private heights(x: number, y: number, side: number): [number, number] {
-    const H = this.world.height, z = this.terrain?.data;
-    if (!z) return this.world.z;
-    const o = this.idx.camera.origin_en, u = this.world.plan.u0 + (x + 0.5) * side, f = (y + 0.5) * side, r = side * Math.SQRT1_2;
+    const H = this.world.height, T = this.terrain, o = this.idx.camera.origin_en, r = side * Math.SQRT1_2;
+    const u = this.world.plan.u0 + (x + 0.5) * side, f = (y + 0.5) * side;
     const e = (u - f) * Math.SQRT1_2 + o[0], n = (u + f) * Math.SQRT1_2 + o[1];
     const c = (v: number, m: number) => Math.max(0, Math.min(m - 1, Math.floor(v)));
-    const j0 = c((e - r - H.e0) / H.step, H.width), j1 = c((e + r - H.e0) / H.step + 1, H.width);
-    const i0 = c((n - r - H.n0) / H.step, H.height), i1 = c((n + r - H.n0) / H.step + 1, H.height), s = Math.max(1, Math.floor((j1 - j0) / 64));
     let lo = Infinity, hi = -Infinity;
-    for (let i = i0; i <= i1; i += s) for (let j = j0; j <= j1; j += s) { const v = z[i * H.width + j]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (H.page) {
+      const q = this.reach, [w, h] = H.boxes!, B = H.box! * H.step;
+      if (!q) return this.world.z;
+      const j1 = c((e + r - H.e0) / B, w), i1 = c((n + r - H.n0) / B, h);
+      for (let i = c((n - r - H.n0) / B, h); i <= i1; i++) for (let j = c((e - r - H.e0) / B, w); j <= j1; j++) {
+        lo = Math.min(lo, q[(i * w + j) * 2]); hi = Math.max(hi, q[(i * w + j) * 2 + 1]);
+      }
+      return [H.lo + lo * H.unit, H.lo + hi * H.unit];
+    }
+    if (!T) return this.world.z;
+    const j0 = c((e - r - T.e0) / T.step, T.w), j1 = c((e + r - T.e0) / T.step + 1, T.w);
+    const i0 = c((n - r - T.n0) / T.step, T.h), i1 = c((n + r - T.n0) / T.step + 1, T.h), s = Math.max(1, Math.floor((j1 - j0) / 64));
+    for (let i = i0; i <= i1; i += s) for (let j = j0; j <= j1; j += s) { const v = T.data[i * T.w + j]; if (v < lo) lo = v; if (v > hi) hi = v; }
     return [lo - (s > 1 ? 4 : 0), hi + (s > 1 ? 4 : 0)];
+  }
+
+  /** The ground's height at a place (m from the origin), as finely as it is known now; null outside the area. */
+  private zAt(e: number, n: number): number | null {
+    const H = this.world.height, T = this.terrain, o = this.idx.camera.origin_en;
+    if (T) {
+      const j = Math.floor((e + o[0] - T.e0) / T.step), i = Math.floor((n + o[1] - T.n0) / T.step);
+      if (i >= 0 && j >= 0 && i < T.h && j < T.w) return T.data[i * T.w + j];
+    }
+    if (!H.page || !this.reach) return null;
+    const [w, h] = H.boxes!, B = H.box! * H.step, j = Math.floor((e + o[0] - H.e0) / B), i = Math.floor((n + o[1] - H.n0) / B);
+    return i < 0 || j < 0 || i >= h || j >= w ? null : H.lo + (this.reach[(i * w + j) * 2] + this.reach[(i * w + j) * 2 + 1]) / 2 * H.unit;
   }
 
   /** The mesh of a tile around e, n (m from the origin): finer where there is steep ground. */
   private meshFor(z: number, e: number, n: number, side: number): THREE.BufferGeometry {
-    const H = this.world.height, st = this.terrain?.steep, o = this.idx.camera.origin_en, bw = Math.ceil(H.width / STEEP_BOX), bh = Math.ceil(H.height / STEEP_BOX);
-    const r = side / 2, B = STEEP_BOX * H.step, i0 = Math.floor((n + o[1] - H.n0) / B), j0 = Math.floor((e + o[0] - H.e0) / B), m = Math.ceil(side * Math.SQRT1_2 / B) + 1;
+    const H = this.terrain, st = H?.steep, o = this.idx.camera.origin_en;
+    if (!H) return this.grids.get(GRID)!;
+    const bw = Math.ceil(H.w / STEEP_BOX), bh = Math.ceil(H.h / STEEP_BOX), r = side / 2, B = STEEP_BOX * H.step, i0 = Math.floor((n + o[1] - H.n0) / B), j0 = Math.floor((e + o[0] - H.e0) / B), m = Math.ceil(side * Math.SQRT1_2 / B) + 1;
     if (st) for (let i = Math.max(0, i0 - m); i <= Math.min(bh - 1, i0 + m); i++) for (let j = Math.max(0, j0 - m); j <= Math.min(bw - 1, j0 + m); j++) {
       if (!st[i * bw + j]) continue;
       const de = (j + 0.5) * B + H.e0 - o[0] - e, dn = (i + 0.5) * B + H.n0 - o[1] - n;       // (the tile lies aslant on the terrain's cells)
@@ -263,13 +373,13 @@ export class WorldCompositor extends Compositor {
 
   /** The ground's height at the middle of the view (m): what is there, where no reading back says it. */
   midHeight(view: View): number {
-    const H = this.world.height, z = this.terrain?.data, c = this.idx.camera, [S, C] = tiltSC();
+    const H = this.world.height, c = this.idx.camera, [S, C] = tiltSC();
     let at = (H.lo + H.hi) / 2;
-    if (z) for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 6; k++) {
       const P = unproject(view.cx, view.cy, ((c.frame.sy1 - view.cy * c.mpp) * C - at) / S, this.heading, c.frame, c.mpp);
-      const j = Math.floor((P[0] + c.origin_en[0] - H.e0) / H.step), i = Math.floor((P[1] + c.origin_en[1] - H.n0) / H.step);
-      if (i < 0 || j < 0 || i >= H.height || j >= H.width) break;
-      at = z[i * H.width + j];
+      const z = this.zAt(P[0], P[1]);
+      if (z === null) break;
+      at = z;
     }
     return at;
   }
@@ -283,7 +393,7 @@ export class WorldCompositor extends Compositor {
     const key = `${z}/${name}`;
     let p = this.patches.get(key);
     if (!p) {
-      const [x, y] = name.split("_").map(Number), P = this.world.plan, H = this.world.height, side = P.side_m * 2 ** z, o = this.idx.camera.origin_en;
+      const [x, y] = name.split("_").map(Number), P = this.world.plan, H = this.terrain ?? this.world.height, side = P.side_m * 2 ** z, o = this.idx.camera.origin_en;
       const u = P.u0 + (x + 0.5) * side, f = (y + 0.5) * side, e = (u - f) * Math.SQRT1_2, n = (u + f) * Math.SQRT1_2, r = side * Math.SQRT1_2;
       const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: GROUND_VS, fragmentShader: GROUND_FS, side: THREE.DoubleSide,
         uniforms: { ...this.shared, uGrid: { value: new THREE.Vector3((e + o[0] - H.e0) / H.step, (n + o[1] - H.n0) / H.step, 1 / H.step) }, uSide: { value: side },
@@ -361,7 +471,12 @@ export class WorldCompositor extends Compositor {
 
   private wantedGround(view: View): [number, string, ReturnType<WorldCompositor["patch"]>][] {
     const z = this.level(view), out: [number, string, ReturnType<WorldCompositor["patch"]>][] = [];
-    for (const name of Object.keys(this.world.plan.tiles[String(z)])) {
+    const P = this.world.plan, side = P.side_m * 2 ** z, has = P.tiles[String(z)], [e0, n0, e1, n1] = this.box2(view), R = Math.SQRT1_2;
+    // the plan's squares that the ground in view can lie in (u across the first camera's picture, f away from it)
+    const u = [(e0 + n0) * R, (e1 + n1) * R], f = [(n0 - e1) * R, (n1 - e0) * R];
+    for (let y = Math.floor(f[0] / side); y <= f[1] / side; y++) for (let x = Math.floor((u[0] - P.u0) / side); x <= (u[1] - P.u0) / side; x++) {
+      const name = `${x}_${y}`;
+      if (has[name] === undefined) continue;
       const p = this.patch(z, name);
       if (this.inView(view, p.lo, p.hi)) out.push([z, name, p]);
     }
@@ -496,10 +611,12 @@ export class WorldCompositor extends Compositor {
 
   private wantedBlocks(view: View, off: Set<string>, cuts: Cut[]): BlockInfo[] {
     const W = (this.idx as WorldIndex).world, out: BlockInfo[] = [];
-    const lists = [W.blocks, off.has("trees") ? [] : this.bare ? W.trees.bare : W.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
+    const F = W.far && view.scale < W.far.scale ? W.far : W, g = this.box2(view);
+    const lists = [F.blocks, off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
     const O = this.idx.camera.origin_en;
     for (const L of lists) for (const b of L) {
       const x = b.o[0] - O[0], y = b.o[1] - O[1];
+      if (b.lo[0] + x > g[2] || b.hi[0] + x < g[0] || b.lo[1] + y > g[3] || b.hi[1] + y < g[1]) continue;      // (a city has 40,000)
       if (this.inView(view, [b.lo[0] + x, b.lo[1] + y, b.lo[2]], [b.hi[0] + x, b.hi[1] + y, b.hi[2]])) out.push(b);
     }
     return out;
@@ -507,9 +624,10 @@ export class WorldCompositor extends Compositor {
 
   /** What the view shows that has not arrived. */
   override missing(view: View, off: Set<string>, cut?: string[]): number {
+    const there = this.needTerrain(view);
     if (!this.terrain) return 1;
     const split = this.split(off);
-    let n = this.uploads.length;
+    let n = this.uploads.length + (there ? 0 : 1);
     if (split !== null) for (const [z, name] of this.wantedGround(view)) if (this.planTile(z, name, split) === undefined) n++;
     for (const b of this.wantedBlocks(view, off, this.cutsOn({ off, cut }))) { const k = this.block(b); if (!k.ready || !this.sheetsOf(k, view)) n++; }
     return n;
@@ -572,7 +690,7 @@ export class WorldCompositor extends Compositor {
     // what is in view is asked for at every frame (it is what loads it, and what keeps it)
     const ground = this.terrain && split !== null ? this.wantedGround(view) : [];
     const blocks = this.wantedBlocks(view, st.off, cuts).map((i) => this.block(i));
-    let missing = this.terrain ? 0 : 1;
+    let missing = this.needTerrain(view) ? 0 : 1;
     const patches: THREE.Object3D[] = [];
     for (const [z, name, p] of ground) {
       const [tx, ty] = name.split("_").map(Number), stand = Math.min(STAND_IN, this.world.plan.levels - z);

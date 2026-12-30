@@ -8,7 +8,7 @@ from v2.config.camera import to_uf
 from v2.layers.common import CLASS, VIEW, pal
 from v2.layers.render import STYLE_COLOUR, Canvas, colour_of, surface_style
 from v2.three.bake import MAT, TEXEL, charts_of, fill, places
-from v2.three.world import L, _normals, add_chart
+from v2.three.world import L, Pieces, _normals, add_chart
 
 
 def seen_from_first(nrm):
@@ -95,18 +95,31 @@ def along(V, T, nrm, stone):
 DECK_PIECE_M = 12.0
 
 
-def decks(R, out):
-    """The tops of bridges and raised approaches: their picture is the ways' own canvas, straight down."""
-    from v2.layers import detail
+def deck_charts(R):
+    """The decks' charts by the block they stand in."""
     M = R.decks
+    out = {}
     if not len(M["T"]):
-        return
+        return out
     V, T = M["V"], M["T"]
     cen = V[T].mean(1)
     grid = np.floor(cen[:, :2] / DECK_PIECE_M).astype(np.int64)
     key = np.unique(np.column_stack([M["obj"], grid]), axis=0, return_inverse=True)[1].ravel()
-    c0 = cam_origin()
     for c in charts_of(V, T, key, plan=True):
+        out.setdefault(Pieces.block(*V[T[c.rows]].reshape(-1, 3).mean(0)[:2]), []).append(c)
+    return out
+
+
+def decks(R, charts, out):
+    """The tops of bridges and raised approaches: their picture is the ways' own canvas, straight down."""
+    from v2.layers import detail
+    M = R.decks
+    V, T, c0 = M["V"], M["T"], cam_origin()
+    for c in charts:
+        inside = shapely.contains_xy(R.scene.polygon, *V[T[c.rows]][..., :2].reshape(-1, 2).T).reshape(-1, 3).any(1)
+        if not inside.any():
+            continue                                    # (its picture would be empty, and from afar there is no picture)
+        c.rows, c.st = c.rows[inside], c.st[inside]
         fill(c)
         P = places(c)
         u, f = to_uf(P[:, 0] - c0[0], P[:, 1] - c0[1])

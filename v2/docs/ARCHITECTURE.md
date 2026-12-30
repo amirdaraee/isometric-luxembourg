@@ -183,7 +183,7 @@ A release is never changed after it is made; a fix is a new release.
 | `notes.ts` | review notes on a place (`?review`) |
 | `params.ts` | the parameters in the address |
 | `bakeoff.ts` | several releases side by side |
-| `three/` | the three.js viewer, a trial (below): its camera, its G-pass and its page's start |
+| `three/` | the three.js viewer (below): its camera, its G-pass and its page's start |
 
 | Script in `scripts/` | What |
 |---|---|
@@ -193,10 +193,11 @@ A release is never changed after it is made; a fix is a new release.
 | `three_checks.mjs`, `three_agree.mjs`, `three_speed.mjs`, `three_compare.mjs`, `three_probe.mjs` | the three.js viewer: its controls driven, its picture against the tiles', its speed, many pictures at once, one state |
 | `firstview.mjs`, `compare_viewers.mjs`, `previews.mjs` | first-view timing; two viewers pixel for pixel; the reports' pictures |
 
-**The three.js viewer,** a trial on the square and the test area ([three-viewer.md](specs/three-viewer.md)). The same map
+**The three.js viewer,** on the square, the test area and Kirchberg, the city to follow ([three-viewer.md](specs/three-viewer.md)). The same map
 as geometry, to be turned and tilted freely: `three.html`, over a world made from a finished scene by
 `python -m v2.three.export <area>` (`v2/three/`). three.js draws the map into the G-buffer; every pass after it is
 `compositor.ts`'s own. To look at it: `V2_AREA=square npx vite` in `v2/web`, then `/three.html`.
+The city takes 128 GB of memory: `paints.py` makes its paint's colours here, and `rented.py` packs, rents, runs and reports the rest (rule 15).
 
 **Parameters in the address:**
 

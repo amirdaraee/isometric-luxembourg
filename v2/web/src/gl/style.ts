@@ -28,6 +28,7 @@ function swap(src: string, from: string, to: string): string {
 
 const STYLE_GLSL = `
 uniform float uDay;         // how much of the day shows (1 day, 0 night)
+uniform float uPlain;         // 1: the fronts are drawn without their openings (the far view): the mask alone says where a window is
 uniform sampler2D uWinMask;    // the windows: 0 none, else 0.25, and 0.25 more where one is lit by day, 0.5 where by night
 float lumOf(vec3 c) { return dot(c, vec3(0.30, 0.59, 0.11)); }
 // a surface's one colour: its neighbours' of the same surface, those near its own tone
@@ -110,7 +111,7 @@ const STYLE_MAIN = `
       vec2 sky = turnOut(vec2(0.5, -0.45));
       float face = 0.35 + 0.65 * clamp(dot(n, vec3(sky, 0.55)), 0.0, 1.0);
       night = s * mix(mix(${v3(INKS.nightCool)}, ${v3(INKS.sunsetCool)}, rose), mix(${v3(INKS.nightDusk)}, ${v3(INKS.sunsetDusk)}, rose), face) * (1.0 - 0.55 * shut);
-      if (glass && win > 0.7) night = mix(night, ${v3(INKS.nightWarm)} * (0.8 + 0.35 * la), 0.96);
+      if ((glass || (uPlain > 0.5 && layer == 5)) && win > 0.7) night = mix(night, ${v3(INKS.nightWarm)} * (0.8 + 0.35 * la), 0.96);
       night = mix(night, night * night * (3.0 - 2.0 * night), 0.25) * 1.1;
     }
     lit = mix(night, day, uDay);

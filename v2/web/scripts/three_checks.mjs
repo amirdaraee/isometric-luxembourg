@@ -93,8 +93,11 @@ const tests = {
   },
   async pointing() {
     const p = await page("?hour=13&nosim=1&weather=clear&season=summer");
-    const seen = await p.evaluate(() => { const h = window.__v2, out = {}; for (let y = -300; y < 300; y += 12) for (let x = -500; x < 500; x += 12) { const k = h.whatAt(h.view.cx + x / h.view.scale, h.view.cy + y / h.view.scale).split(":")[0]; out[k] = (out[k] ?? 0) + 1; } return out; });
-    ok("what the pointer names", ["building", "roof", "window", "tree", "road"].every((k) => seen[k]), JSON.stringify(seen));
+    const named = () => p.evaluate(() => { const h = window.__v2, out = {}; for (let y = -300; y < 300; y += 12) for (let x = -500; x < 500; x += 12) { const k = h.whatAt(h.view.cx + x / h.view.scale, h.view.cy + y / h.view.scale).split(":")[0]; out[k] = (out[k] ?? 0) + 1; } return out; });
+    // (from afar the fronts are drawn without their windows: those are asked for close up)
+    let seen = await named(); ok("what the pointer names", ["building", "roof", "tree", "road"].every((k) => seen[k]), JSON.stringify(seen).slice(0, 160));
+    const near_ = await page("?hour=13&nosim=1&weather=clear&season=summer&z=0.5"); seen = await near_.evaluate(() => { const h = window.__v2, out = {}; for (let y = -300; y < 300; y += 12) for (let x = -500; x < 500; x += 12) { const k = h.whatAt(h.view.cx + x / h.view.scale, h.view.cy + y / h.view.scale).split(":")[0]; out[k] = (out[k] ?? 0) + 1; } return out; });
+    ok("what the pointer names close up", ["building", "roof", "window", "tree", "road"].every((k) => seen[k]), JSON.stringify(seen).slice(0, 160)); await near_.close_("close up");
     const at = await p.evaluate(() => { const h = window.__v2, r = document.getElementById("map").getBoundingClientRect(); for (let y = 100; y < 700; y += 9) for (let x = 320; x < 1000; x += 9) { const m = [h.view.cx + (x - r.width / 2) / h.view.scale, h.view.cy + (y - r.height / 2) / h.view.scale]; if (h.whatAt(...m) === "roof") return [x, y]; } });
     await p.mouse.move(...at); await p.waitForTimeout(100); ok("the hover's text", (await p.innerText("#tip")) === "roof");
     for (const [h, t] of [[0, 30], [1.4, 45], [2, 70]]) {

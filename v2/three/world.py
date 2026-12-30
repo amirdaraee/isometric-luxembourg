@@ -74,8 +74,7 @@ class Surfaces:
         W = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4]], float)
         W /= W.sum(1, keepdims=True)
         pts = np.einsum("kc,tcx->tkx", W, tri)
-        for b in np.unique(bld):
-            rows = np.flatnonzero(bld == b)
+        for _, rows in grouped(bld):
             q = tri[rows].reshape(-1, 3)
             cand = self.tree.query(shapely.box(q[:, 0].min() - .5, q[:, 1].min() - .5, q[:, 0].max() + .5, q[:, 1].max() + .5))
             if not len(cand):
@@ -101,6 +100,19 @@ class Surfaces:
                         c, m = np.unique(self.rgb[cand[got]], axis=0, return_counts=True)
                         out[t] = c[m.argmax()]
         return out
+
+
+def grouped(key):
+    """(a value, its rows in order) for every value of `key`, in order: numbers (n,), or rows of numbers (n, k). Asked
+    once for all, where a search of the whole for each value grows with the square of the area."""
+    key = np.asarray(key)
+    if not len(key):
+        return
+    k = key.reshape(len(key), -1)
+    order = np.lexsort(k.T[::-1])
+    s = k[order]
+    for r in np.split(order, np.flatnonzero((s[1:] != s[:-1]).any(1)) + 1):
+        yield key[r[0]], r
 
 
 def _normals(tri):
@@ -131,8 +143,7 @@ class Pieces:
         n = len(T)
         col, mat, meta, bias = (np.broadcast_to(a, s) for a, s in ((col, (n, 3)), (mat, (n,)), (meta, (n, 4)), (bias, (n,))))
         ext = np.zeros((n, 2)) if ext is None else np.broadcast_to(ext, (n, 2))
-        for b in np.unique(ij, axis=0) if n else []:
-            r = np.flatnonzero((ij == b).all(1))
+        for b, r in grouped(ij):
             b = (int(b[0]), int(b[1]))
             self.plain[b].append(vertices(V, T, r, self.origin(b), nrm[r], col[r], mat[r], meta[r], bias[r],
                                           None if uv is None else uv[r], ext[r]))
@@ -174,8 +185,9 @@ class Paints:
             wall = (shell["kind"] == 2) & np.isfinite(self.of_shell).all(1)
             _, area = _normals(shell["V"][shell["T"]])
             R.wall_of = {}
-            for b in np.unique(shell["obj"][wall]):               # a building's commonest wall colour, by area
-                r = np.flatnonzero(wall & (shell["obj"] == b))
+            on = np.flatnonzero(wall)
+            for b, r in grouped(shell["obj"][on]):                # a building's commonest wall colour, by area
+                r = on[r]
                 c, i = np.unique(self.of_shell[r], axis=0, return_inverse=True)
                 R.wall_of[int(b)] = c[np.bincount(i.ravel(), area[r]).argmax()]
             R.paint_by_texel = Texels()
@@ -190,6 +202,15 @@ class Paints:
                 M = {k: v[of] if isinstance(v, np.ndarray) and k not in ("V", "T") and len(v) == len(M["T"]) else v for k, v in M.items()} | {"V": V, "T": T}
             out.append((M, of))
         return out
+
+    @cached_property
+    def rows(self):
+        """The triangles of each building: of the shell, and of `short`'s two meshes."""
+        return [{int(b): r for b, r in grouped(M["obj"])} for M in (self.shell, *(M for M, _ in self.short))]
+
+    @cached_property
+    def normals(self):
+        return [_normals(M["V"][M["T"]])[0] for M, _ in self.short]
 
     def shade(self, mi, parent, P, nrm, base, cls, obj, number=None, src=None, lent=None):
         """The colours at places P on triangles `parent` of the shell (mi 0) or the openings (1). Of a slice:
@@ -268,7 +289,7 @@ def draw_building(paints, M, mi, rows, parent, flags, out, block, nrm=None, k=1)
     chart = np.repeat(np.arange(len(cs), dtype=np.int32), np.diff(at))
     x, y = (np.concatenate([getattr(c, k).astype(np.int32) for c in cs]) for k in ("x", "y"))
     o, a_, b_ = (np.array([getattr(c, k) for c in cs]) for k in ("o", "a", "b"))
-    up = n * np.where(n[:, 2] < 0, -1.0, 1.0)[:, None]                             # a roof faces up
+    up = lambda r: n[r] * np.where(n[r, 2] < 0, -1.0, 1.0)[:, None]                # a roof faces up       # noqa: E731
     what = None if mi == 0 else paints.opn.get("spec")                            # a drawn opening's kind: one wall colour each
     runs = slices(len(tri), None if what is None else what[parent[tri]])
     lent = (None, None)
@@ -276,12 +297,12 @@ def draw_building(paints, M, mi, rows, parent, flags, out, block, nrm=None, k=1)
         some, back = np.unique(parent[rows], return_index=True)
         # a triangle cut in parts (cuts.py) counts with all its parts' texels
         count = np.bincount(np.searchsorted(some, parent[tri]), minlength=len(some))
-        lent = paints.lend(some, up[rows[back]], count)
+        lent = paints.lend(some, up(rows[back]), count)
     rgb = np.empty((len(tri), 3), np.uint8)
     for r in runs:
         t, c = tri[r], chart[r]
         P = o[c] + ((x[r] + 0.5 - PAD) * TEXEL)[:, None] * a_[c] + ((y[r] + 0.5 - PAD) * TEXEL)[:, None] * b_[c]       # bake.places
-        rgb[r] = np.clip(np.round(paints.shade(mi, parent[t], P, up[t], colours[M["col"][t]].astype(float), M["cls"][t].copy(),
+        rgb[r] = np.clip(np.round(paints.shade(mi, parent[t], P, up(t), colours[M["col"][t]].astype(float), M["cls"][t].copy(),
                                                M["obj"][t], r, *lent)), 0, 255)
     bias = M.get("bias")
     for c, a, b in zip(cs, at[:-1], at[1:]):
@@ -315,16 +336,20 @@ class FaceOn:
         art_a.RIGHT, art_a.UP, art_a.VIEW, art_a.B = self.was
 
 
+NO_ROWS = np.zeros(0, np.int64)
+
+
 def building_blocks(shell):
     """{block: the buildings that stand in it}, a building in the block of its box's middle."""
     out = defaultdict(list)
-    for b in np.unique(shell["obj"]):
-        out[Pieces.block(*middle(shell, b))].append(int(b))
+    for b, rows in grouped(shell["obj"]):
+        out[Pieces.block(*middle(shell, rows))].append(int(b))
     return out
 
 
-def middle(shell, b):
-    q = shell["V"][shell["T"][shell["obj"] == b]].reshape(-1, 3)[:, :2]
+def middle(shell, rows):
+    """The middle of the box of a building, given its triangles."""
+    q = shell["V"][shell["T"][rows]].reshape(-1, 3)[:, :2]
     return (q.min(0) + q.max(0)) / 2
 
 
@@ -335,6 +360,6 @@ def buildings(paints, which, out, own_flag=()):
     with FaceOn():
         for b in which:
             flag = UNCUT if b in own_flag else 0
-            block = middle(shell, b)
+            block = middle(shell, paints.rows[0][b])
             for mi, (M, parent) in enumerate(short):
-                draw_building(paints, M, mi, np.flatnonzero(M["obj"] == b), parent, flag, out, block)
+                draw_building(paints, M, mi, paints.rows[1 + mi].get(b, NO_ROWS), parent, flag, out, block, nrm=paints.normals[mi])
