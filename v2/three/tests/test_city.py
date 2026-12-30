@@ -276,3 +276,29 @@ def test_a_later_run_takes_up_what_a_failed_one_kept(tmp_path, monkeypatch):
     assert rented.take_up(s3, "bucket", "podpodpod") == ["b-1"]
     assert block.read_text() == "[]"
     assert rented.request("a" * 64, "b" * 64, 7, 10, kept="podpodpod")["env"]["KEPT"] == "podpodpod"
+
+
+def test_what_every_tile_reads_is_made_before_the_split():
+    """Each thing the ground's drawing makes once and keeps is named in Plan.ready()."""
+    import inspect
+    import re
+    from functools import cached_property
+    from v2.layers.render import Renderer
+    from v2.three.plan import Plan
+    once = {n for c in Plan.__mro__ for n, v in vars(c).items() if isinstance(v, cached_property)}
+    uses = lambda f: set(re.findall(r"self\.(\w+)", inspect.getsource(f)))                     # noqa: E731
+    seen, todo = set(), {"ground", "relief", "water", "transport", "town_at", "rock_at"}
+    while todo:
+        n = todo.pop()
+        seen.add(n)
+        v = getattr(Plan, n, None)
+        if callable(v) and not isinstance(v, cached_property):
+            todo |= {u for u in uses(v) if hasattr(Plan, u)} - seen
+    assert {"town_soft", "water_inner", "_centre_lines"} <= seen & once
+    made, todo = set(), uses(Plan.ready) & once                 # (what those need is made with them)
+    while todo:
+        n = todo.pop()
+        made.add(n)
+        v = next(vars(c)[n] for c in Plan.__mro__ if n in vars(c))
+        todo |= (uses(v.func) & once) - made
+    assert (seen & once) - made == set()

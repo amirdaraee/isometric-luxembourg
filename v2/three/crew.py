@@ -9,6 +9,7 @@ import gc
 import multiprocessing
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -37,12 +38,20 @@ def _own():
 
 
 def _tried(job):
-    most = 0
+    """The most it held at any moment, looked at twenty times a second: a grid's making can take ten times the grid."""
     fn, jobs = job
+    most, over = [0], threading.Event()
+
+    def look():
+        while not over.wait(0.05):
+            most[0] = max(most[0], _own())
+    t = threading.Thread(target=look, daemon=True)
+    t.start()
     for j in jobs:
         fn(j)
-        most = max(most, _own())
-    return most
+    over.set()
+    t.join()
+    return max(most[0], _own())
 
 
 def room(fn, jobs, workers, tries=24, share=0.8, grows=1.5, log=print):

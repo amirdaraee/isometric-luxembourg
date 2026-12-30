@@ -37,6 +37,18 @@ class Plan(Renderer):
     decks = cached_property(lambda self: G.Mesh().done())
     portals = cached_property(lambda self: G.Mesh().done())
 
+    def ready(self):
+        """Makes all that is made once and read by every tile. Left to the first tile that wants it, each worker would
+        make its own: the built rock faces alone take 10 GB for a moment at the city's size."""
+        self.hf, self.hf_smooth, self.ground_tree, self.surfaces, self.surface_tree, self.rock_soft, self.town_soft, self.casemate_openings
+        self.water_drawn, self.water_rivers, self.water_inner, self._centre_lines, self._foot_ways
+        self.walls_geo, self.decks, self.portals, self.scene.polygon
+        gc = self.scene.groundcover
+        if gc is not None:
+            from v2.data.scene.groundcover import vegetated
+            vegetated(gc, np.array([gc.e0]), np.array([gc.n0]))        # (its smooth form is made when first read)
+        return self
+
     def deck_ceiling(self, *a, **k):
         return np.inf
 
@@ -216,7 +228,7 @@ def drawn(jobs, workers, *start, log=print):
     global _R
     if crew.SHARED or workers < 2:
         _start(*start)
-        _R._centre_lines, _R._foot_ways
+        _R.ready()
         for j in jobs[len(jobs) // 2:len(jobs) // 2 + 2]:            # (what the renderer makes once is made before the split)
             _one(j)
         yield from crew.lasting(_one, jobs, crew.room(_one, jobs, workers, log=log), 2, log)
@@ -236,10 +248,11 @@ def build(out, scene, ground, transport, polygon, workers, log=print):
     (root / "0").mkdir(parents=True, exist_ok=True)
     jobs = [(root / "0", x, y) for x, y in names(polygon)]
     idx = {"0": {}}
-    pace = crew.Pace("ground tiles", len(jobs), leave=0.5)
+    pace = None
     for n, (x, y, h) in enumerate(drawn(jobs, workers, scene, ground, transport, log=log), 1):
         if h is not None:
             idx["0"][f"{x}_{y}"] = h
+        pace = pace or crew.Pace("ground tiles", len(jobs), leave=0.4)     # (from the first tile on: what is made before is made once)
         if n % 50 == 0:
             left = pace.at(n)
             log(f"ground tiles {n} of {len(jobs)}" + (f", {left / 60:.0f} min to go" if left else ""))
