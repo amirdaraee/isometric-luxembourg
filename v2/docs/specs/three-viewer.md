@@ -60,6 +60,9 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
     - *Shared memory* (`crew.py`). On Linux the workers are forked from the process that holds the scene. macOS cannot do that safely:
       there each worker loads the scene. The files are the same either way. Where `V2_STOP_AT` is set, a pace that would not be done by
       then stops the run.
+    - *Memory*. The ground is made first, with nothing else in memory. One worker is tried on tiles from all over, and as many are
+      started as the machine's own limit holds by that measure. If the system still ends one, half as many go on from the tiles that are
+      there. (The run of 30 Dec 2026 broke here, with 32 workers on 128 GB; the likely cause is memory, which its log did not show.)
     - *Pages* (`city.py`). The shadow height map (over 4,096 cells a side), the terrain and the night's windows are cut in pages, and the
       viewer loads those in view. A coarse box of the terrain's lowest and highest tells it what is in view before a page has come.
     - *The water's flow* is kept in cells of 2 m, not 1 m: a stream under 2 m wide may stand still in places.

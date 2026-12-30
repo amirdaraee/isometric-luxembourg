@@ -306,6 +306,12 @@ def main(argv=None):
     log("world", a.area, "scene", folder.name, "->", out)
     old = json.loads((release / "index.json").read_text())
 
+    # (first: it takes the most memory, and has it to itself; a run that must fail does so early)
+    tiles = parts / f"g-{key_of(sc, [ground, transport], (plan, bake))}"
+    ground_tiles = plan.build(tiles, folder, ground, transport, sc.polygon, a.workers, log)
+    link(tiles, out)
+    log("ground tiles", len(ground_tiles["tiles"]["0"]))
+
     R = fixes.renderer(sc, ground_osm=ground, transport_osm=transport)
     file = paint_planes(sc, home, log)
     painted = parts / f"b-{key_of(sc, [], (allsides, bake, fixes, planes, world))}"
@@ -382,10 +388,6 @@ def main(argv=None):
     gaps = holes(R, camera()["origin_en"])
     zs = [b[k][2] for bs in (blocks, *tree_blocks.values(), *(r["blocks"] for r in cut_index["landmarks"].values())) for b in bs for k in ("lo", "hi")]
     del R, paints, pieces, cut_sets, hm, A, B
-    tiles = parts / f"g-{key_of(sc, [ground, transport], (plan, bake))}"
-    ground_tiles = plan.build(tiles, folder, ground, transport, sc.polygon, a.workers, log)
-    link(tiles, out)
-    log("ground tiles", len(ground_tiles["tiles"]["0"]))
 
     kinds = [t["kind"] for t in tun["tubes"]]
     idx = {"area": a.area, "camera": {**{k: camera()[k] for k in ("origin_en", "elevation_deg", "mpp", "v1_offset_px")},

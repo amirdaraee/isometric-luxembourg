@@ -10,9 +10,72 @@ import multiprocessing
 import os
 import sys
 import time
+from pathlib import Path
 
 SHARED = os.environ.get("V2_FORK", "1" if sys.platform == "linux" else "0") == "1"
 WARM = 0.05                        # the share of a piece of work after which its pace is believed
+
+
+def memory():
+    """(used, allowed) bytes of this machine as it was rented: its container's, not its host's. Files the system keeps
+    at hand are not counted. None where that is not told."""
+    root = Path("/sys/fs/cgroup")
+    for used, most, stat, idle in ((root / "memory.current", root / "memory.max", root / "memory.stat", "inactive_file"),
+                                   (root / "memory/memory.usage_in_bytes", root / "memory/memory.limit_in_bytes", root / "memory/memory.stat", "total_inactive_file")):
+        try:
+            allowed = int(most.read_text())
+            kept = dict(line.split() for line in stat.read_text().splitlines())
+            return (int(used.read_text()) - int(kept.get(idle, 0)), allowed) if allowed < 1 << 50 else None
+        except (OSError, ValueError):                                 # ("max": no limit)
+            continue
+    return None
+
+
+def _own():
+    """The bytes this process holds alone."""
+    return sum(int(line.split()[1]) for line in open("/proc/self/smaps_rollup") if line.startswith("Private_Dirty")) * 1024
+
+
+def _tried(job):
+    most = 0
+    fn, jobs = job
+    for j in jobs:
+        fn(j)
+        most = max(most, _own())
+    return most
+
+
+def room(fn, jobs, workers, tries=24, share=0.8, grows=1.5, log=print):
+    """How many workers the memory holds: one does `tries` jobs from all over, and what it came to hold alone is
+    measured. It `grows` with more jobs, as a worker copies each page of the shared scene that it counts on."""
+    got = memory()
+    if not SHARED or workers < 2 or got is None or len(jobs) < 2:
+        return workers
+    some = jobs[::max(1, len(jobs) // tries)][:tries]
+    with multiprocessing.get_context("fork").Pool(1) as p:
+        each = p.apply(_tried, ((fn, some),)) * grows
+    used, allowed = memory()
+    n = max(1, min(workers, int((allowed * share - used) / max(each, 1))))
+    log(f"memory: {used / 1e9:.1f} of {allowed / 1e9:.0f} GB used, {each / 1e9:.2f} GB a worker: {n} workers")
+    return n
+
+
+def lasting(fn, jobs, workers, chunk=1, log=print):
+    """together(), for work that keeps each job's result on disk: when the system ends a worker (its memory is full),
+    half as many go on from the first job not yet handed back."""
+    from concurrent.futures.process import BrokenProcessPool
+    done = 0
+    while True:
+        try:
+            for r in together(fn, jobs[done:], workers, chunk):
+                yield r
+                done += 1
+            return
+        except BrokenProcessPool:
+            if workers < 2:
+                raise
+            workers //= 2
+            log(f"a worker was ended by the system after {done} of {len(jobs)}: on with {workers}")
 
 
 def together(fn, jobs, workers, chunk=1):

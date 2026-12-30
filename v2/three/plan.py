@@ -211,13 +211,16 @@ def _keep(done, a):
     part.rename(done)
 
 
-def drawn(jobs, workers, *start):
+def drawn(jobs, workers, *start, log=print):
     """The zoom-0 tiles, by processes that share one renderer (crew.py) or have one each."""
+    global _R
     if crew.SHARED or workers < 2:
         _start(*start)
+        _R._centre_lines, _R._foot_ways
         for j in jobs[len(jobs) // 2:len(jobs) // 2 + 2]:            # (what the renderer makes once is made before the split)
             _one(j)
-        yield from crew.together(_one, jobs, workers, 2)
+        yield from crew.lasting(_one, jobs, crew.room(_one, jobs, workers, log=log), 2, log)
+        _R = None
         return
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(max_workers=workers, initializer=_start, initargs=start) as ex:
@@ -233,8 +236,8 @@ def build(out, scene, ground, transport, polygon, workers, log=print):
     (root / "0").mkdir(parents=True, exist_ok=True)
     jobs = [(root / "0", x, y) for x, y in names(polygon)]
     idx = {"0": {}}
-    pace = crew.Pace("ground tiles", len(jobs), leave=0.25)
-    for n, (x, y, h) in enumerate(drawn(jobs, workers, scene, ground, transport), 1):
+    pace = crew.Pace("ground tiles", len(jobs), leave=0.5)
+    for n, (x, y, h) in enumerate(drawn(jobs, workers, scene, ground, transport, log=log), 1):
         if h is not None:
             idx["0"][f"{x}_{y}"] = h
         if n % 50 == 0:

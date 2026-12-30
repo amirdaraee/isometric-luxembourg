@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 
 from v2.config import REPO, v2_data
+from v2.three import crew
 
 SCENE = "8a1e499b276a"
 WHOLE = (72850.0, 69590.0, 82568.0, 80033.0)                   # the box of the whole commune; its own outline is what counts
@@ -80,7 +81,7 @@ def say(s3, bucket, key, log, state, every=60):
     """Tells how far the run is, once a minute, in the bucket."""
     def tell():
         text = log.read_text(errors="replace")[-3000:] if log.exists() else ""
-        mem = Path("/proc/meminfo").read_text().split("\n")[2] if Path("/proc/meminfo").exists() else ""
+        mem = [round(x / 1e9, 1) for x in crew.memory() or ()]            # (used and allowed, GB: the machine's, not its host's)
         s3.put_object(Bucket=bucket, Key=key + "/progress.json", Body=json.dumps(
             {**state, "time": time.time(), "load": os.getloadavg(), "memory": mem, "disk_free_gb": shutil.disk_usage(REPO).free >> 30, "log": text}).encode())
 
@@ -111,6 +112,9 @@ def run():
     tell = say(s3, bucket, key, log, state)
     try:
         city_worker.restore(s3, bucket, os.environ["CITY_INPUTS"])
+        if os.environ.get("KEPT"):
+            state["phase"] = "take up"
+            state["taken"] = take_up(s3, bucket, os.environ["KEPT"])
         state["phase"] = "make"
         with log.open("wb") as out:
             subprocess.run([sys.executable, "-u", "-m", "v2.three.rented", "make"], stdout=out, stderr=subprocess.STDOUT, check=True)
@@ -131,14 +135,26 @@ def run():
             s3.upload_file(str(log), bucket, key + "/run.log")
 
 
+def take_up(s3, bucket, run):
+    """What a failed run kept (keep): the exporter makes no part again that is there under its own key."""
+    parts = v2_data() / "city" / "three" / "parts"
+    parts.mkdir(parents=True, exist_ok=True)
+    f = WORK / "kept.tar"
+    s3.download_file(bucket, f"{PREFIX}/runs/{run}/parts.tar", str(f))
+    with tarfile.open(f) as tar:
+        tar.extractall(parts, filter="data")
+    f.unlink()
+    return sorted(p.name for p in parts.iterdir())
+
+
 def keep(s3, bucket, key, state):
-    """The buildings' blocks, the dearest part, if there are any and time is left to send them."""
+    """The buildings' blocks and the ground's tiles, the dearest parts, if there are any and time is left to send them."""
     parts = v2_data() / "city" / "three" / "parts"
     if not parts.exists() or time.time() > float(os.environ["V2_STOP_AT"]) - 300:
         return
     f = WORK / "parts.tar"
     with tarfile.open(f, "w") as tar:
-        for p in sorted(parts.glob("b-*")):
+        for p in sorted([*parts.glob("b-*"), *parts.glob("g-*")]):
             tar.add(p, arcname=p.name)
     s3.upload_file(str(f), bucket, key + "/parts.tar")
     state["kept"] = f.stat().st_size
@@ -162,10 +178,12 @@ def api(method, path, body=None):
     return json.loads(text) if text.strip() else {}
 
 
-def request(name, inputs, hours, cap, now=None, secret="ISOLUX_FRONT_R2_20261227", disk=160):
+def request(name, inputs, hours, cap, now=None, kept="", secret="ISOLUX_FRONT_R2_20261227", disk=160):
     """What is asked of the provider. It is refused if its last hour would pass the cap."""
     if not all(re.fullmatch("[0-9a-f]{64}", x) for x in (name, inputs)):
         raise ValueError("not the name of a bundle or of the city's inputs")
+    if kept and not re.fullmatch("[0-9a-z]{8,20}", kept):
+        raise ValueError("not the name of a run")
     if hours * PRICE > cap - 0.5:
         raise ValueError(f"{hours} hours at ${PRICE} pass the cap of ${cap}")
     stop = int((now or time.time()) + hours * 3600)
@@ -176,7 +194,7 @@ def request(name, inputs, hours, cap, now=None, secret="ISOLUX_FRONT_R2_20261227
             "startJupyter": False, "restarts": {"policy": "NEVER", "terminateOnExit": True},
             "stopAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(stop)), "entrypoint": ["/bin/bash", "-c"], "cmd": [cmd],
             "env": {"DEADLINE": str(inside), "V2_STOP_AT": str(inside), "BOOT": BOOT, "RENDER_CONFIG": "{{ RUNPOD_SECRET_%s }}" % secret, "BUNDLE": name,
-                    "CITY_INPUTS": inputs, "V2_WORKERS": str(MACHINE["vcpuCount"]), "V2_HEADING": "0", "V2_DETAIL": "2", "V2_ART": "a", "V2_FORK": "1",
+                    "CITY_INPUTS": inputs, **({"KEPT": kept} if kept else {}), "V2_WORKERS": str(MACHINE["vcpuCount"]), "V2_HEADING": "0", "V2_DETAIL": "2", "V2_ART": "a", "V2_FORK": "1",
                     "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "ISOLUX_DATA": "/work/repo/data", "PYTHONDONTWRITEBYTECODE": "1"}}
 
 
@@ -185,6 +203,7 @@ def main(argv=None):
     ap.add_argument("what", choices=("pack", "launch", "status", "run", "make"))
     ap.add_argument("name", nargs="?")
     ap.add_argument("--inputs", help="the city's inputs in the bucket (city_inputs.py)")
+    ap.add_argument("--kept", default="", help="a failed run whose parts are taken up")
     ap.add_argument("--hours", type=float)
     ap.add_argument("--cap", type=float)
     a = ap.parse_args(argv)
@@ -195,7 +214,7 @@ def main(argv=None):
     elif a.what == "make":
         make("city", WHOLE, os.environ["V2_WORKERS"])
     elif a.what == "launch":
-        got = api("POST", "pods", request(a.name, a.inputs, a.hours, a.cap))
+        got = api("POST", "pods", request(a.name, a.inputs, a.hours, a.cap, kept=a.kept))
         got = got.get("pod", got)
         print(json.dumps({k: got.get(k) for k in ("id", "cost", "status", "stopAt", "restarts", "dataCenterId", "disk", "cpu")}))
     else:

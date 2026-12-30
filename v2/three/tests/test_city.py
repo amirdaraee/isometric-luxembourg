@@ -1,5 +1,10 @@
 """What a large area needs besides (v2/three/city.py, crew.py; spec three-viewer.md rule 15)."""
+import os
+import shutil
+import sys
 import zlib
+from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -222,3 +227,52 @@ def test_a_rented_run_sends_what_it_made_and_what_is_left_of_a_failed_one(tmp_pa
     told = json.loads(b.held[at + "progress.json"])
     assert told["phase"] == ("failed" if fails else "done") and "at work" in told["log"] and b.held[at + "run.log"] == b"at work"
     assert (at + "parts.tar" in b.held) == fails and (at + "world/complete.json" in b.held) != fails
+
+
+def _dies_once(job):
+    folder, i = job
+    if i == 5 and not (folder / "died").exists():
+        (folder / "died").touch()
+        os._exit(9)
+    return i
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="forked workers")
+def test_the_work_goes_on_when_a_worker_is_ended(tmp_path, monkeypatch):
+    monkeypatch.setattr(crew, "SHARED", True)
+    said = []
+    assert list(crew.lasting(_dies_once, [(tmp_path, i) for i in range(20)], 4, 2, said.append)) == list(range(20))
+    assert len(said) == 1 and said[0].endswith("on with 2")
+
+
+def test_half_as_many_go_on_from_the_first_not_handed_back(monkeypatch):
+    from concurrent.futures.process import BrokenProcessPool
+    asked = []
+
+    def pool(fn, jobs, workers, chunk):
+        asked.append((list(jobs), workers))
+        for j in jobs:
+            if j == 3 and workers > 2:
+                raise BrokenProcessPool
+            yield fn(j)
+    monkeypatch.setattr(crew, "together", pool)
+    assert list(crew.lasting(lambda j: j * 10, list(range(6)), 8, log=lambda *_: None)) == [0, 10, 20, 30, 40, 50]
+    assert asked == [([0, 1, 2, 3, 4, 5], 8), ([3, 4, 5], 4), ([3, 4, 5], 2)]
+
+
+def test_a_later_run_takes_up_what_a_failed_one_kept(tmp_path, monkeypatch):
+    from v2.three import rented
+    monkeypatch.setattr(rented, "WORK", tmp_path)
+    monkeypatch.setattr(rented, "v2_data", lambda: tmp_path)
+    block = tmp_path / "city" / "three" / "parts" / "b-1" / "b_0_0.json"
+    block.parent.mkdir(parents=True)
+    block.write_text("[]")
+    (tmp_path / "city" / "three" / "parts" / "x-1").mkdir()
+    held = {}
+    s3 = SimpleNamespace(upload_file=lambda f, b, k: held.update({k: Path(f).read_bytes()}), download_file=lambda b, k, f: Path(f).write_bytes(held[k]))
+    monkeypatch.setenv("V2_STOP_AT", "9999999999")
+    rented.keep(s3, "bucket", rented.PREFIX + "/runs/podpodpod", {})
+    shutil.rmtree(tmp_path / "city")
+    assert rented.take_up(s3, "bucket", "podpodpod") == ["b-1"]
+    assert block.read_text() == "[]"
+    assert rented.request("a" * 64, "b" * 64, 7, 10, kept="podpodpod")["env"]["KEPT"] == "podpodpod"
