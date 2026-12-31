@@ -23,12 +23,23 @@ Known on 31 December 2026: a view draws 3 to 6.5 million triangles; traffic make
 screen is drawn at up to twice the size each way (four times the pixels); up to 768 MB of textures and blocks are kept beyond those in
 view; timetable, streets and index are some 24 MB to download before the traffic starts. No phone has been tried.
 
-1. **Measure and set limits.** One script for frame time, memory and download, on a dense screen, a slowed laptop and a real phone. The
-   owner agrees the limits; they become a check.
-2. **Do less when little happens.** Traffic at a lower rate, nothing drawn in a hidden tab, a pause when nobody touches the map.
-3. **Draw less.** Lighter trees at middle distance (most of the triangles), fewer pixels on dense screens while it moves.
-4. **Load less.** The timetable by the hour, the index by parts, and smaller limits on what is kept on small devices.
-5. **Levels.** The page picks full, light or lightest by what the device manages, with a switch. The lightest may be the flat front view.
+Done on 31 December 2026 (rules 16 and 17 of the spec): the page rests when left alone, opens once on a whole picture, has stand-ins for what has
+not arrived, and draws fewer pixels where a device cannot keep up.
+
+| Imitated device | Opens (s) | Pictures a second in a drag |
+|---|---|---|
+| Laptop, dense screen, files on the same machine | 1.1 (was 3.9, in layers) | 36 to 40 (was 24) |
+| Office laptop, processor 4 times slower, 50 Mbit/s | 6.8 (was 8.1, in layers) | 50 (was 4) |
+| Phone, processor 4 times slower, 20 Mbit/s | 10.1 (was 10.4, in layers) | 29 (was 29) |
+
+Still to do, in this order:
+
+1. **A real phone.** A slower graphics chip cannot be imitated. The page holds about 560 MB of its own and up to 770 MB on the graphics chip of a computer
+   (290 MB is the limit kept on a phone, what is in view apart): an iPhone may close it.
+2. **Memory.** Find what the 340 MB of arrays are; the traffic's streets by place.
+3. **A quicker opening on a phone.** The page's code built and packed (3.8 MB as served now), fewer shadow pages (about 5 MB), smaller height boxes.
+4. **Cars sooner.** They come some 40 s after the start on the imitated phone, all at once.
+5. **Fewer triangles.** 4 to 10 million a picture, most of them leaves.
 
 ## Next steps for the city
 

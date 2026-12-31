@@ -2,9 +2,11 @@
 // compositor's G-pass and of nothing after it: shadows, light, night, weather, style and the tunnel view are the
 // compositor's own passes, on buffers of the same meaning. three.js holds the scene, the camera, the textures and the
 // G-pass's target; the two share one WebGL context, and each finds it as it expects it (hand, take).
+import { small } from "./quality.ts";
+import { FAR_M, NEAR_M, SIDE, squareOf, waiting, waits } from "./standin.ts";
 import * as THREE from "three";
 import type { ReleaseIndex } from "../data.ts";
-import { fetchBin, fetchBytes, fetchImage, inflate } from "../data.ts";
+import { fetchBin, fetchBytes, fetchImage, fetchJSON, inflate } from "../data.ts";
 import type { CutLandmark } from "../cutaways.ts";
 import { Compositor, type Cut, LAYER_ID, type LightState, type Prog, type View } from "../gl/compositor.ts";
 import { CAM_GLSL, FULL_VS, SHADOW_FS } from "../gl/shaders.ts";
@@ -38,7 +40,7 @@ const GRID = 64;                 // cells along a ground tile's mesh: half a met
 const STEEP = 0.8, STEEP_BOX = 16;             // over this gradient a tile's mesh is finer (or a cliff has saw teeth); looked up by boxes of cells
 /** A block's sheets, by size: a quarter of it, half, the whole; each from its scale on (screen px a map px). */
 const SIZES = [{ name: "q", k: 0.25, from: 0 }, { name: "h", k: 0.5, from: 0.45 }, { name: "", k: 1, from: 1.1 }] as const;
-const MB = { ground: 256, blocks: 512 };       // the textures kept beyond those in view
+const MB = small() ? { ground: 96, blocks: 192 } : { ground: 256, blocks: 512 };       // kept in all, what is in view apart
 const REST_MS = 120;             // the view has not changed for this long: what the pointer asks is read back
 const STAND_IN = 3;
 const ABOVE_M = 260, BELOW_M = 60;             // what the depths leave room for over and under the map (fireworks, a tunnel)
@@ -70,6 +72,10 @@ const TURNED = [
 ];
 if (!CAM_GLSL.includes(FREE[0])) throw new Error("the camera's GLSL has changed: three/world.ts FREE");
 
+const ALL = [0xffffffff, 0xffffffff], FAR_RANK = 40;            // (what stands in for the rest is fetched before it)
+const FAR_AHEAD = small() ? 3 : 5;    // ... and what stands in, so many times
+const UPLOAD_MS = 4, UPLOAD_COVERED_MS = 60;           // for the GPU in a picture: once the page is open, and before
+const AHEAD = 1.5;                    // once a view is there, what lies round it is fetched: a view this many times as wide
 const WINDOWS_FROM = 0.05;            // the least scale at which the night's windows are drawn
 
 export class WorldCompositor extends Compositor {
@@ -91,6 +97,8 @@ export class WorldCompositor extends Compositor {
   private patches = new Map<string, { mesh: THREE.Mesh; lo: V3; hi: V3; mat: THREE.RawShaderMaterial; used: number }>();
   private blocks = new Map<string, Block>();
   private failed = new Map<string, number>();
+  private shares: Record<string, [number, number][]> | null = null;      // which vertices of a far block stand for which square (city.py far_shares)
+  private lacking = 0;
   private quadGeo: THREE.InstancedBufferGeometry;
   private version = 0;             // counts what has arrived: the map is drawn again then
   private drawn = "";
@@ -113,6 +121,7 @@ export class WorldCompositor extends Compositor {
     this.three.setClearColor(0x000000, 0);
     this.three.info.autoReset = false;
     this.three.sortObjects = false;
+    this.three.debug.checkShaderErrors = !!new URLSearchParams(location.search).get("glsl");      // (asking stops the page until the driver has compiled)
     this.inkProg = this.make(FULL_VS, INK_FS);
     this.pickProg = this.make(FULL_VS, PICK_FS);
     this.camera.matrixAutoUpdate = false;
@@ -122,7 +131,7 @@ export class WorldCompositor extends Compositor {
     const holes = this.world.holes.list, room = (n: number, k: number, f: (h: number[]) => number[]) => { const a = new Float32Array(n * k); a.set(holes.flatMap(f)); return a; };
     this.shared = { uHoles: { value: holes.length }, uHole: { value: room(32, 4, (h) => h.slice(0, 4)) }, uHoleZ: { value: room(32, 1, (h) => [h[4]]) },
       uHoleAt: { value: new THREE.Vector2(...this.world.holes.at) }, uHoleSize: { value: this.world.holes.size }, uOff: { value: 0 }, uFwd: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
-      uPx: { value: 1 }, uGrow: { value: 1 }, uZPerM: { value: 1 }, uTones: { value: tones }, uPaper: { value: rgb("ink", "paper") }, uInk: { value: rgb("ink", "line_soft") }, uZ: { value: null }, uSlope: { value: null },
+      uPx: { value: 1 }, uWait: { value: ALL }, uGrow: { value: 1 }, uZPerM: { value: 1 }, uTones: { value: tones }, uPaper: { value: rgb("ink", "paper") }, uInk: { value: rgb("ink", "line_soft") }, uZ: { value: null }, uSlope: { value: null },
       uCells: { value: new THREE.Vector2(this.world.height.width, this.world.height.height) }, uCutN: { value: 0 }, uCutIdx: { value: new Float32Array(16).fill(-1) } };
     this.grids = new Map([GRID, GRID * 2, GRID * 4].map((n) => {
       const g = new THREE.BufferGeometry(), at: number[] = [], ix: number[] = [];
@@ -141,7 +150,16 @@ export class WorldCompositor extends Compositor {
     this.box = [[Math.min(...e) - 60, Math.min(...n) - 60, W.z[0] - BELOW_M], [Math.max(...e) + 60, Math.max(...n) + 60, W.z[1] + ABOVE_M]];
     this.aim(idx.camera.heading ?? 0, getTilt());
     this.hand();
+    this.ahead = false;
     void this.loadTerrain();
+    if (this.world.far) fetchJSON<Record<string, [number, number][]>>("far_shares.json").then((s) => {
+      this.shares = s;
+      for (const b of this.blocks.values()) {               // (those that were quicker)
+        const c = b.ready && this.cells(b.info), g = (b.group.children[0] as THREE.Mesh | undefined)?.geometry;
+        if (c && g) g.setAttribute("aCell", new THREE.BufferAttribute(c, 1));
+      }
+      this.version++; this.onTile();
+    }, () => { /* a world without: nothing stands in */ });
   }
 
   /** three.js's own idea of the context's state is forgotten, and what the raw passes count on is put back. */
@@ -224,7 +242,7 @@ export class WorldCompositor extends Compositor {
     this.pending++;
     try {
       if (H.page) {                                    // (the pages come with the first view: needTerrain)
-        const b = await fetchBin("height_boxes.bin", H.boxes![1], 4);
+        const b = await fetchBin("height_boxes.bin", H.boxes![1], 4, undefined, FAR_RANK + 20);
         if (!b) throw new Error("no terrain");
         this.reach = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
         this.patches.clear();
@@ -255,7 +273,7 @@ export class WorldCompositor extends Compositor {
       for (let j = 0; j < r.h; j += side) for (let i = 0; i < r.w; i += side) {
         const f = `height/${r.stride}_${r.x + i}_${r.y + j}.bin`, rows = Math.min(side, r.h - j), n = Math.min(side, r.w - i) * 2;
         jobs.push((async () => {
-          const page = this.heightPages.get(f) ?? await fetchBin(f, rows, 2);
+          const page = this.heightPages.get(f) ?? await fetchBin(f, rows, 2, undefined, FAR_RANK + 10);
           if (page?.length !== rows * n) throw new Error(`Incomplete terrain page ${f}`);
           kept.set(f, page);
           for (let k = 0; k < rows; k++) all.set(page.subarray(k * n, (k + 1) * n), ((j + k) * r.w + i) * 2);
@@ -275,7 +293,7 @@ export class WorldCompositor extends Compositor {
     const H = this.world.height, n = w * h, z = new Float32Array(n), s = new Uint16Array(n * 2), half = THREE.DataUtils.toHalfFloat;
     const bw = Math.ceil(w / STEEP_BOX), steep = new Uint8Array(bw * Math.ceil(h / STEEP_BOX));
     let t = performance.now();
-    const breathe = async () => { if (performance.now() - t > 5) { await new Promise((ok) => setTimeout(ok)); t = performance.now(); } return wanted(); };
+    const breathe = async () => { if (performance.now() - t > (this.ahead ? 5 : 40)) { await new Promise((ok) => setTimeout(ok)); t = performance.now(); } return wanted(); };
     for (let j = 0, i = 0; j < h; j++) {
       for (let k = 0; k < w; k++, i++) z[i] = H.lo + (b[2 * i] + 256 * b[2 * i + 1]) * H.unit;
       if ((j & 15) === 15 && !await breathe()) return;
@@ -469,8 +487,8 @@ export class WorldCompositor extends Compositor {
     return t.ready ? t : undefined;
   }
 
-  private wantedGround(view: View): [number, string, ReturnType<WorldCompositor["patch"]>][] {
-    const z = this.level(view), out: [number, string, ReturnType<WorldCompositor["patch"]>][] = [];
+  private wantedGround(view: View, z = this.level(view)): [number, string, ReturnType<WorldCompositor["patch"]>][] {
+    const out: [number, string, ReturnType<WorldCompositor["patch"]>][] = [];
     const P = this.world.plan, side = P.side_m * 2 ** z, has = P.tiles[String(z)], [e0, n0, e1, n1] = this.box2(view), R = Math.SQRT1_2;
     // the plan's squares that the ground in view can lie in (u across the first camera's picture, f away from it)
     const u = [(e0 + n0) * R, (e1 + n1) * R], f = [(n0 - e1) * R, (n1 - e0) * R];
@@ -491,7 +509,7 @@ export class WorldCompositor extends Compositor {
       uniforms: { ...this.shared, uAbs: { value: new THREE.Vector2(...o) }, uSheet: { value: null }, uSheetSize: { value: new THREE.Vector3(...(size ?? [1, 1]), 0) } } });
   }
 
-  private block(info: BlockInfo): Block {
+  private block(info: BlockInfo, rank = 0): Block {
     let b = this.blocks.get(info.f);
     if (!b) {
       const O = this.idx.camera.origin_en;
@@ -500,7 +518,7 @@ export class WorldCompositor extends Compositor {
       bb.group.position.set(info.o[0] - O[0], info.o[1] - O[1], 0);
       this.blocks.set(info.f, bb);
       this.pending++;
-      const get = async (f: string) => { const u = await inflate(await fetchBytes(f)); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer; };
+      const get = async (f: string) => { const u = await inflate(await fetchBytes(f, rank)); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer; };
       Promise.all([get(`blocks/${info.f}.v`), info.t ? get(`blocks/${info.f}.t`) : null]).then(([v, t]) => {
         if (v.byteLength !== info.n * VERTEX_BYTES || (t && t.byteLength !== info.t * TUFT_BYTES)) throw new Error(`damaged block ${info.f}`);
         if (info.n) bb.group.add(this.triangles(bb, v));
@@ -512,6 +530,11 @@ export class WorldCompositor extends Compositor {
     }
     b.used = this.frameNo;
     return b;
+  }
+
+  /** Once the GPU has a block's numbers the page keeps no copy (a view of the city held some 200 MB of them). */
+  private handOver(g: THREE.BufferGeometry, but = "") {
+    for (const [name, a] of Object.entries(g.attributes)) if (name !== but) (a as THREE.BufferAttribute).onUpload(function (this: THREE.BufferAttribute) { (this as { array: unknown }).array = null; });
   }
 
   /** VERTEX rows apart, as three.js wants its attributes. */
@@ -530,16 +553,28 @@ export class WorldCompositor extends Compositor {
     g.setAttribute("aUV", new THREE.BufferAttribute(uv, 2));
     g.setAttribute("aMeta", new THREE.BufferAttribute(meta, 4));
     g.setAttribute("aExt", new THREE.BufferAttribute(ext, 2));
+    const cells = this.cells(b.info);
+    if (cells) g.setAttribute("aCell", new THREE.BufferAttribute(cells, 1));
     b.info.runs.forEach(([first, count], i) => {
       b.mats.push(this.blockMat(b.info.o, b.info.sheets[i] ?? null));
       if (count) g.addGroup(first, count, i);
     });
+    this.handOver(g);
     g.boundingSphere = new THREE.Sphere();
     const m = new THREE.Mesh(g, b.mats);
     m.frustumCulled = false;                       // (what is in view is told by the block's own box)
     return m;
   }
 
+  /** A far block's squares, to each vertex. */
+  private cells(info: BlockInfo): Float32Array | null {
+    const s = this.shares?.[info.f];
+    if (!s) return null;
+    const c = new Float32Array(info.n);
+    let at = 0;
+    for (const [cell, n] of s) c.fill(cell, at, at += n);
+    return at === info.n ? c : null;
+  }
   private tuftMat: THREE.RawShaderMaterial | null = null;
   private tufts(data: ArrayBuffer, info: BlockInfo): THREE.Mesh {
     const n = info.t, f = new Float32Array(data), u = new Uint8Array(data), h = new Uint16Array(data), g = new THREE.InstancedBufferGeometry();
@@ -567,9 +602,17 @@ export class WorldCompositor extends Compositor {
     g.setAttribute("iDark", new THREE.InstancedBufferAttribute(dark, 4, true));
     g.setAttribute("iId", new THREE.InstancedBufferAttribute(id, 2));
     g.instanceCount = n;
+    this.handOver(g, "position");
     g.boundingSphere = new THREE.Sphere();
     this.tuftMat ??= new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: TUFT_VS, fragmentShader: TUFT_FS, side: THREE.DoubleSide, uniforms: { ...this.shared } });
-    const m = new THREE.Mesh(g, this.tuftMat);
+    let mat = this.tuftMat;
+    if (info.f.startsWith("far-")) {
+      const cell = new Float32Array(n), at = (v: number) => Math.max(0, Math.min(SIDE - 1, Math.floor(v / NEAR_M)));
+      for (let k = 0; k < n; k++) cell[k] = at(c[3 * k + 1]) * SIDE + at(c[3 * k]);
+      g.setAttribute("iCell", new THREE.InstancedBufferAttribute(cell, 1));
+      mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: TUFT_VS, fragmentShader: TUFT_FS, side: THREE.DoubleSide, uniforms: { ...this.shared } });
+    }
+    const m = new THREE.Mesh(g, mat);
     m.frustumCulled = false;
     return m;
   }
@@ -622,12 +665,48 @@ export class WorldCompositor extends Compositor {
     return out;
   }
 
+  /** The far blocks in view, asked for with a near view too: they are what stands in for its blocks. */
+  private farBlocks(view: View, off: Set<string>, wide = false): Map<string, Block> {
+    const F = this.world.far, out = new Map<string, Block>();
+    if (!F || !this.shares || (!wide && view.scale < F.scale)) return out;
+    const g = this.box2(view), O = this.idx.camera.origin_en;
+    for (const [kind, L] of [["b", F.blocks], ["t", off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer]] as const) for (const b of L) {
+      const x = b.o[0] - O[0], y = b.o[1] - O[1];
+      if (b.lo[0] + x > g[2] || b.hi[0] + x < g[0] || b.lo[1] + y > g[3] || b.hi[1] + y < g[1]) continue;
+      out.set(`${kind}${Math.round(b.o[0] / FAR_M)}_${Math.round(b.o[1] / FAR_M)}`, this.block(b, wide ? FAR_RANK - 20 : FAR_RANK));
+    }
+    return out;
+  }
+  /** Set once the page is open: from then on what lies round the view is fetched too, so that a drag finds it there. */
+  get ahead() { return this.open_; }
+  set ahead(on: boolean) { this.open_ = on; this.uploadMs = on ? UPLOAD_MS : UPLOAD_COVERED_MS; }
+  private open_ = false;
+  /** What stands in, for a much wider view, whatever else is still to come: it is small, and a quick drag ends on it. */
+  private fetchStandins(view: View, off: Set<string>, split: boolean | null) {
+    if (!this.world.far || view.scale < this.world.far.scale) return;
+    const wide = { ...view, scale: view.scale / FAR_AHEAD }, z = Math.min(this.level(view) + STAND_IN, this.world.plan.levels);
+    this.farBlocks(wide, off, true);
+    if (split !== null) for (const [k, name] of this.wantedGround(wide, z)) this.planTile(k, name, split);
+  }
+  private fetchAhead(view: View, off: Set<string>, split: boolean) {
+    const wide = { ...view, scale: view.scale / AHEAD };
+    if (this.world.far && wide.scale < this.world.far.scale !== view.scale < this.world.far.scale) return;
+    if (this.worldStats.groundMB < MB.ground * 0.7) for (const [z, name] of this.wantedGround(wide, this.level(view))) this.planTile(z, name, split);
+    if (this.worldStats.blocksMB < MB.blocks * 0.7) for (const i of this.wantedBlocks(wide, off, [])) this.sheetsOf(this.block(i, -1), view);
+  }
+  /** Which of its squares a far block shows. */
+  private standFor(b: Block, m: number[]) {
+    for (const q of b.group.children) for (const mat of [(q as THREE.Mesh).material].flat() as THREE.RawShaderMaterial[]) mat.uniforms.uWait = { value: m };
+  }
+  /** Whether every place in view has something to show, if only its stand-in (as of the frame drawn last). */
+  get whole(): boolean { return this.lacking === 0; }
+
   /** What the view shows that has not arrived. */
   override missing(view: View, off: Set<string>, cut?: string[]): number {
     const there = this.needTerrain(view);
     if (!this.terrain) return 1;
     const split = this.split(off);
-    let n = this.uploads.length + (there ? 0 : 1);
+    let n = there ? 0 : 1;
     if (split !== null) for (const [z, name] of this.wantedGround(view)) if (this.planTile(z, name, split) === undefined) n++;
     for (const b of this.wantedBlocks(view, off, this.cutsOn({ off, cut }))) { const k = this.block(b); if (!k.ready || !this.sheetsOf(k, view)) n++; }
     return n;
@@ -689,7 +768,28 @@ export class WorldCompositor extends Compositor {
     const offs = Object.keys(LAYER_ID).filter((L) => st.off.has(L)), split = this.split(st.off);
     // what is in view is asked for at every frame (it is what loads it, and what keeps it)
     const ground = this.terrain && split !== null ? this.wantedGround(view) : [];
-    const blocks = this.wantedBlocks(view, st.off, cuts).map((i) => this.block(i));
+    // (the ground's pictures need not wait for its heights to be asked for)
+    if (!this.terrain && this.reach && split !== null) for (const [z, name] of this.wantedGround(view)) this.planTile(z, name, split);
+    const far = this.farBlocks(view, st.off), near = this.wantedBlocks(view, st.off, cuts).map((i) => this.block(i));
+    // a block is drawn once its triangles and a picture of each of its sheets are there; until then its square of the far view is
+    const kindOf = (b: Block) => (b.info.f.startsWith("cut-") ? "" : b.info.f.startsWith("summer") || b.info.f.startsWith("bare") ? "t" : "b"), there = (b: Block) => b.ready && b.sheets.every((s) => s.t.some(Boolean));
+    let lacking = this.terrain ? 0 : 1;
+    const blocks: Block[] = [], wait: Record<string, Map<string, [number, number]>> = {};
+    if (far.size) for (const k of ["b", "t"]) wait[k] = waiting(near.filter((b) => kindOf(b) === k).map((b) => ({ o: b.info.o, there: there(b) })));
+    for (const b of near) {
+      const k = kindOf(b), at = squareOf(b.info.o), stand = k && far.get(k + at.far);
+      if (stand && stand.ready && waits(wait[k].get(at.far), at.cell)) continue;
+      blocks.push(b);
+      if (!b.ready) lacking++;
+      if (b.info.f.startsWith("far")) this.standFor(b, ALL);
+    }
+    const stands: string[] = [];
+    for (const [key, b] of far) {
+      const m = wait[key[0]].get(key.slice(1));
+      if (!m || !b.ready) continue;
+      this.standFor(b, m);
+      blocks.push(b); stands.push(key + m.join());
+    }
     let missing = this.needTerrain(view) ? 0 : 1;
     const patches: THREE.Object3D[] = [];
     for (const [z, name, p] of ground) {
@@ -706,9 +806,13 @@ export class WorldCompositor extends Compositor {
         break;
       }
     }
-    for (const b of blocks) if (!b.ready || !this.sheetsOf(b, view)) missing++;
+    for (const b of near) if (!b.ready || !this.sheetsOf(b, view)) missing++;
+    if (split !== null) lacking += ground.length - patches.length;
+    this.lacking = lacking;
+    if (this.ahead) this.fetchStandins(view, st.off, split);
+    if (this.ahead && !missing && split !== null) this.fetchAhead(view, st.off, split);
     this.stats.tilesMissing = missing; this.stats.tilesDrawn = patches.length + blocks.length;
-    const key = [view.cx, view.cy, view.scale, this.W, this.H, this.heading, getTilt(), offs.join(), cuts.map((c) => c.key).join(), this.bare, this.version].join("|");
+    const key = [view.cx, view.cy, view.scale, this.W, this.H, this.heading, getTilt(), offs.join(), cuts.map((c) => c.key).join(), this.bare, this.version, stands.join()].join("|");
     if (key !== this.drawn) {
       this.drawn = key; this.moved = performance.now();
       this.setCamera(view);

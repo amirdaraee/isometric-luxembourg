@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from v2.config import params, raw_dir, v1_work, v2_data
-from v2.three import allsides, bake, city, crew, cuts, fixes, plan, planes, stones, trees, world
+from v2.three import allsides, bake, city, crew, cuts, fixes, light_files, plan, planes, stones, trees, world
 from v2.three.bake import write_deflated, write_json
 from v2.three.piece import open_scene
 
@@ -330,6 +330,7 @@ def main(argv=None):
     blocks = built + write_pieces(pieces, out / "blocks", "s") + deck_parts(R, out / "blocks", a.workers)
     log("walls, structures, decks")
     far = {"scale": city.FAR_SCALE, "blocks": city.far_blocks(out / "blocks", blocks, a.workers), "trees": {}}
+    write_json(out / "far_shares.json", city.far_shares(out / "blocks", blocks, far["blocks"], a.workers))
     log("from afar", sum(b["n"] for b in far["blocks"]) // 3, "triangles of", sum(b["n"] for b in blocks) // 3)
     sets = {"summer": R.tree_geo, "bare": R.tree_geo_bare}
     tree_blocks = {}
@@ -403,9 +404,13 @@ def main(argv=None):
                      "tones": tones, "holes": gaps, "ink": P["photo_paint"]["ink"] if sc.paint is not None else 0.65}}
     import zlib
     for f in ("transit.json", "vehicles.json", "models.bin", *([] if grid else ["windows.bin"]), "labels.json", "events.json", "tunnels.json", "models.json"):
-        (out / (f + ".z")).write_bytes(zlib.compress((out / f).read_bytes(), 9))
+        if f == "transit.json":
+            light_files.deflated(out / (f + ".z"), light_files.lines(json.loads((out / f).read_text())))
+        else:
+            (out / (f + ".z")).write_bytes(zlib.compress((out / f).read_bytes(), 9))
         idx["packed"].append(f)
     write_json(out / "index.json", idx)
+    light_files.deflated(out / "index.json.z", idx)
     (home / "three" / "current.json").write_text(json.dumps({"folder": key}))
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file() and not f.is_symlink())
     log("done", out, f"{size / 1e6:.0f} MB")

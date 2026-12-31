@@ -1,10 +1,11 @@
 // The v2 viewer: navigation, the clock, the compositor, the simulation, labels and hover.
 // Test hooks for the headless checks live on window.__v2 (scripts/viewer_checks.mjs).
 
-import { WORLD, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
+import { WORLD, fetchBin, fetchBytes, fetchIndex, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { visiblePages } from "./windows.ts";
 import { readRegion, shadowRegion } from "./heightmap.ts";
 import { MOVES_FROM, Pace } from "./three/pace.ts";
+import { Sharpness } from "./three/quality.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
 import type { WorldCompositor } from "./three/world.ts";
 import { clampTilt, FIRST, shortWay, wrapHeading } from "./three/camera.ts";
@@ -20,7 +21,7 @@ import { bareOf, luxDate, params, seasonOf, terraceSeason, today, type Season } 
 import { KINDS, LIVE_MS, live, parseWeather, picked, type Weather, type WeatherKind } from "./weather.ts";
 import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
-import { luxDayMask, luxSeconds } from "./sim/transit.ts";
+import { luxDayMask, luxSeconds, unshare } from "./sim/transit.ts";
 import { TunnelIndex, type TunnelsData } from "./tunnels.ts";
 import { Vehicles, busyAt, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
 import { day, type Day } from "./calendar.ts";
@@ -43,7 +44,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   let heading = params.heading;
   if (make) setTilt(params.tilt); else setHeadingDir(heading);
   let idx: ReleaseIndex;
-  try { idx = await fetchJSON<ReleaseIndex>("index.json"); } catch (e) {
+  try { idx = make ? await fetchIndex<ReleaseIndex>() : await fetchJSON<ReleaseIndex>("index.json"); } catch (e) {
     if (!heading || make) throw e;
     heading = 0; setHeadingDir(0);
     idx = await fetchJSON<ReleaseIndex>("index.json");
@@ -57,7 +58,16 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   if (make) idx.camera.heading = heading;
   const world = make ? make(canvas, idx) : null;           // the three.js viewer's: what only it can do is asked of it
   const comp: Compositor = world ?? new Compositor(canvas, idx);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // the three.js page draws fewer pixels where the device cannot keep up (three/quality.ts), and begins there next time
+  const SHARP_KEY = "v2-sharp";
+  let sharp: Sharpness | null = null;
+  if (world && !params.nosim) {
+    let was = NaN;
+    try { was = Number(localStorage.getItem(SHARP_KEY) ?? NaN); } catch { /* no storage */ }
+    sharp = new Sharpness(dpr, was > 0 ? was : dpr);
+    dpr = sharp.now;
+  }
   const size = () => comp.resize(Math.round(canvas.clientWidth * dpr), Math.round(canvas.clientHeight * dpr));
   size();
   // ------------------------------------------------------------------ view
@@ -148,6 +158,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   hooks.setOff = (names: string[]) => { off.clear(); names.forEach((n) => off.add(n)); offChanged(); };
   hooks.setDebug = (d: string) => { st.debug = DEBUG[d] ?? 0; dirty = true; };
   hooks.missing = () => comp.missing(view, off, cutOn) + comp.pending + (world && world.owed ? 1 : 0);
+  hooks.lacking = () => comp.missing(view, off, cutOn);           // of the view alone, not what is fetched round it
   hooks.renderNow = () => { draw(); };
   // the light a cutaway's opening is given now (the checks compare the frame with it)
   hooks.openLight = () => { const g = grade(idx.config, st.el); return { light: g.open.map((v) => v * idx.config.sun.ambient), desat: g.moon > 0 ? g.desat : 0, el: st.el }; };
@@ -243,6 +254,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
         return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
       }));
       if (windowKey !== key || idx !== release) return;
+      hooks.windowsReady = true;
       const rows = new Float32Array(pages.reduce((n, page) => n + page.length, 0));
       let offset = 0;
       windowCache = new Map();
@@ -351,7 +363,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     return { x0: (e - r) / unit, x1: (e + r) / unit, y0: (-n - r) / unit, y1: (-n + r) / unit };
   };
   const loadVehicles = async () => {
-    const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json")]);
+    const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json").then(unshare)]);
     const made = new Vehicles(vd, td, params.seed ?? 20240607,
       idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]), true);
     for (let over = false; !over;) {
@@ -528,22 +540,54 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   // at once.
   const SIM_FRAME_MS = 16;
   let simDirty = false, drawnAt = 0;
+  let moving = false;                          // the reader moved the map since the last picture
   // The three.js page rests when it is left alone (pace.ts). Today's viewer goes on as it was.
   const pace = world ? new Pace(performance.now()) : null;
   if (pace) for (const n of ["pointermove", "pointerdown", "wheel", "keydown", "input", "touchstart", "focus"])
     window.addEventListener(n, () => pace.touch(performance.now()), { capture: true, passive: true });
   hooks.pace = pace;
+  // The page opens once, on a whole picture (three.html #curtain): all of the view, its shadows and its names. On a slow line it opens after
+  // PATIENCE_MS if every place has at least its stand-in, with the shadows and names; what is finer then comes in its place.
+  const PATIENCE_MS = 6000, AT_LAST_MS = 25000, curtain = document.getElementById("curtain");
+  let opened = !curtain, lookedAt = 0, most = 1, named = false, lastMove = 0;
+  hooks.open = opened;
+  const openUp = (t: number) => {
+    if (!curtain || t - lookedAt < 100) return;
+    lookedAt = t;
+    const left = comp.missing(view, off, cutOn), age = t - t0;
+    most = Math.max(most, left);
+    (curtain.querySelector("i") as HTMLElement).style.width = `${Math.round(100 * Math.max(0.04, (1 - left / most) * (hooks.shadowsReady && first ? 1 : 0.9)))}%`;
+    const lit = !!hooks.shadowsReady && named && (st.el > 0 || !!hooks.windowsReady);
+    if (!(lit && ((first && !left) || (age > PATIENCE_MS && world!.whole && frames > 1))) && age < AT_LAST_MS) return;
+    opened = true; hooks.open = true; hooks.openMs = age;
+    world!.ahead = true; dirty = true;
+    curtain.classList.add("up");
+    setTimeout(() => curtain.remove(), 700);
+  };
+  if (world) { void loadShadows(); void loadLabels().finally(() => { named = true; }); }
   const loop = () => {
     const t = performance.now();
     const due = pace ? pace.due(t) : Math.min((t - lastT) / 1000, 0.1);
     lastT = t;
+    if (!opened) openUp(t);
     if (due !== null) living(t, pace ? pace.clock(t) : t, due);
     if (first && idx.light.page) void loadShadows();
     if (first && idx.night.grid && t >= retryWindows) {
       const stamp = [view.cx, view.cy, view.scale, comp.W, comp.H, heading, getTilt()].join("/");
       if (stamp !== windowView) { windowView = stamp; void loadWindows(); }
     }
+    // (behind the curtain only what brings the picture on is drawn, not each thing that arrives)
+    if (!opened && t - drawnAt < 100) { requestAnimationFrame(loop); return; }
     if (dirty || (simDirty && (pace || t - drawnAt >= SIM_FRAME_MS))) {
+      if (sharp && opened && moving) {
+        const v = sharp.feed(t - lastMove);
+        lastMove = t;
+        if (v !== null) {
+          view.scale *= v / dpr; dpr = v; size();
+          try { localStorage.setItem(SHARP_KEY, String(v)); } catch { /* no storage */ }
+        }
+      }
+      moving = false;
       dirty = false; simDirty = false; drawnAt = t;
       draw();
       frames++;
@@ -552,7 +596,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
         hooks.firstViewMs = first;
         void loadShadows();
         loadNight();
-        loadLabels();
+        if (!world) loadLabels();
         loadModels();
         loadEvents();
         loadVehicles();
@@ -741,6 +785,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       return;
     }
     if (drag) {
+      moving = true;
       view.cx -= (e.clientX - drag.x) * dpr / view.scale; view.cy -= (e.clientY - drag.y) * dpr / view.scale;
       drag = { x: e.clientX, y: e.clientY };
       dirty = true;
@@ -1207,6 +1252,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
 }
 
 export function failed(e: unknown) {
+  document.getElementById("curtain")?.remove();
   const pre = document.body.appendChild(document.createElement("pre"));
   pre.className = "err";
   pre.textContent = String((e as Error)?.stack ?? e);

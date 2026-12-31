@@ -13,7 +13,7 @@ from v2.layers.common import CLASS, pack_bin
 from v2.three import bake
 from v2.three.crew import together
 from v2.three.trees import TUFT
-from v2.three.world import grouped
+from v2.three.world import BLOCK_M, grouped
 
 PAGE = 512                         # cells a side of a page of a grid
 WHOLE = 4096                       # a grid no longer than this is one file
@@ -171,6 +171,28 @@ def _far(job):
         parts.append(v)
     v = np.concatenate(parts) if parts else np.zeros(0, bake.VERTEX)
     return record(folder, f"{name}_{i}_{j}", at, v, np.zeros(0, TUFT))
+
+
+def _shares(job):
+    folder, recs = job
+    return [len(simple(np.frombuffer(zlib.decompress((folder / f"{r['f']}.v").read_bytes()), bake.VERTEX))) if r["n"] else 0 for r in recs]
+
+
+def far_shares(folder, blocks, far, workers):
+    """Which of a far block's vertices stand for which block of the near view (far_blocks puts them one after another):
+    for each far block, by its name, [cell, vertices] in their order. A cell: the near block's square of BLOCK_M in the far one, row by
+    row from the south-west. The viewer draws the far block in the place of a near one that has not arrived."""
+    at = np.floor((np.array([b["o"] for b in blocks]) + 1e-6) / FAR_M).astype(int)
+    jobs, known = [(k, [blocks[r] for r in rows]) for k, rows in grouped(at)], {b["f"]: b["n"] for b in far}
+    out, side = {}, round(FAR_M / BLOCK_M)
+    for (k, recs), counts in zip(jobs, together(_shares, [(folder, recs) for _, recs in jobs], workers)):
+        name = f"far_{int(k[0])}_{int(k[1])}"
+        if sum(counts) != known.get(name, 0):
+            raise ValueError(f"{name}: {sum(counts)} vertices, and it has {known.get(name, 0)}")
+        cells = [np.floor((np.array(r["o"]) + 1e-6) / BLOCK_M).astype(int) - np.array(k) * side for r in recs]
+        if name in known:
+            out[name] = [[int(c[1] * side + c[0]), n] for c, n in zip(cells, counts) if n]
+    return out
 
 
 def record(folder, stem, at, v, t):

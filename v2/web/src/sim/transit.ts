@@ -36,6 +36,20 @@ export interface Shape {
   tunnels: [number, number][];
 }
 
+/** The timetable with its shapes written out: a large area's has each different point once (v2/three/light_files.py shared). */
+export function unshare(d: TransitData & { shared?: { xy: number[]; runs: number[][] } }): TransitData {
+  const q = d.shared;
+  if (!q) return d;
+  const xy = new Float64Array(q.xy.length);
+  for (let i = 0; i < xy.length; i++) xy[i] = q.xy[i] + (i > 1 ? xy[i - 2] : 0);
+  const shapes = q.runs.map((r) => {
+    const out: number[] = [];
+    for (let k = 0; k < r.length; k += 2) for (let i = r[k] * 2; i < (r[k] + r[k + 1]) * 2; i++) out.push(xy[i] / 100);
+    return out;
+  });
+  return { ...d, shapes };
+}
+
 export function prepareShapes(d: TransitData, fitted = true): Shape[] {
   const tun = new Set(d.tunnels ?? []);
   return d.shapes.map((p, si) => {
@@ -175,11 +189,25 @@ export interface Section {
  * `box` (x0, y0, x1, y1), far to near is the caller's business. Sections wholly inside a tunnel are left out.
  * `lengthPx(type)` gives a section's length in map px (the sprite's), or 0 for the default.
  */
+/** The trams' and trains' trips of a timetable under way in a minute of the day: a city's timetable has thousands, asked for several times a frame. */
+const underWay = new WeakMap<TransitData["trips"], { of: number; minutes: Map<number, TransitData["trips"]> }>();
+function tripsAt(trips: TransitData["trips"], sec: number): TransitData["trips"] {
+  let k = underWay.get(trips);
+  if (!k || k.of !== trips.length) underWay.set(trips, k = { of: trips.length, minutes: new Map() });
+  const m = Math.floor(sec / 60), was = k.minutes.get(m);
+  if (was) return was;
+  const a = m * 60, b = a + 60;
+  const now = trips.filter((q) => q.k !== "bus" && [0, 86400].some((day) => q.t[0][0] <= b + day && q.t[q.t.length - 1][1] >= a + day));
+  if (k.minutes.size > 8) k.minutes.clear();
+  k.minutes.set(m, now);
+  return now;
+}
+
 export function transitSections(d: TransitData, shapes: Shape[], sec: number, mask: number,
   box: [number, number, number, number], lengthPx: (type: string) => number = () => 0): Section[] {
   const out: Section[] = [];
-  for (const tr of d.trips) {
-    if (tr.k === "bus" || (tr.d !== undefined && !(tr.d & mask))) continue;
+  for (const tr of tripsAt(d.trips, sec)) {
+    if ((tr.d !== undefined && !(tr.d & mask))) continue;
     const t = tr.t;
     for (const s2 of [sec, sec + 86400]) {   // trips after midnight are stored with times > 24 h
       if (s2 < t[0][0] || s2 > t[t.length - 1][1]) continue;

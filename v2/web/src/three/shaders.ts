@@ -238,10 +238,14 @@ flat out vec4 vMeta;
 flat out vec2 vExt;
 out vec2 vUV;
 out vec3 vP;
+in float aCell;                   // which of a far block's squares it is of (0 in any other block)
+uniform uvec2 uWait;              // of a block seen from afar: the squares it stands in for now (three/standin.ts)
+bool stands(float c) { uint i = uint(c + 0.5); return (((i < 32u ? uWait.x : uWait.y) >> (i & 31u)) & 1u) == 1u; }
 void main() {
   gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0));
   gl_Position.z -= aNrm.w * 4.0 * 2.0 * uZPerM;
   vN = aNrm.xyz; vCol = aCol; vMeta = aMeta; vExt = aExt; vUV = aUV; vP = position;
+  if (!stands(aCell)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 export const BLOCK_FS = `${FRAG}${HASH}${STONE}
@@ -313,11 +317,15 @@ flat out vec2 vRB;
 flat out vec4 vLight;
 flat out vec4 vDark;
 flat out vec2 vId;
+in float iCell;
+uniform uvec2 uWait;              // of a block seen from afar: the squares it stands in for now (three/standin.ts)
+bool stands(float c) { uint i = uint(c + 0.5); return (((i < 32u ? uWait.x : uWait.y) >> (i & 31u)) & 1u) == 1u; }
 void main() {
   vRB = iRB * (iLight.a * 255.0 > 1.5 ? uGrow : 1.0);
   vXY = position * vec2(vRB.x, length(vec2(vRB.x * uFwd.z, vRB.y * uUp.z)));
   vC = iC; vLight = iLight; vDark = iDark; vId = iId;
   gl_Position = projectionMatrix * (modelViewMatrix * vec4(iC + uRight * vXY.x + uUp * vXY.y, 1.0));
+  if (!stands(iCell)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 export const TUFT_FS = `${FRAG}

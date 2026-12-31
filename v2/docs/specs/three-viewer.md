@@ -84,6 +84,24 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
     once. What moves by itself (traffic, water, rain, birds, lights) is drawn 30 times a second while the map is in use, 15 times after
     20 seconds without a touch, and not at all after a minute: any touch, key or pointer over the map wakes it, and it goes on where it
     stopped. Under a scale of 0.03, where a car is smaller than a pixel, traffic and water stand. Today's viewer is unchanged.
+17. **It opens once, and never shows a hole** (the owner, 31 Dec 2026: "user should not have to see layer by layer load"). For phones of about three
+    years and office laptops, in 3D.
+    - *Opening*. A cover (`three.html` `#curtain`) stays until the view is whole with its shadows and names, then fades once. After 6 s it is
+      enough that every place has its stand-in, with the shadows and names there; after 25 s it opens anyway.
+    - *Stand-ins* (`three/standin.ts`). A block that has not arrived is shown by its square of the far view (rule 15), so nothing is missing and
+      nothing is drawn twice. `far_shares.json` says which vertices are whose. Stand-ins are fetched first, and for a view five times as wide
+      (three on small devices); once the view is there, the finer blocks for one and a half times.
+    - *Sharpness* (`three/quality.ts`). If a drag's slower quarter of pictures takes over 28 ms, a fifth fewer pixels each way are drawn, down to one
+      a CSS pixel. A step that did not help is undone for good. The next visit begins where this one ended.
+    - *Only what is near*. The street lamps in and round the view are drawn, not the city's 15,000; the timetable's trips are looked up by the
+      minute. Neither changes a pixel. A block's numbers are not kept once the GPU has them.
+    - *Files* (`v2/three/light_files.py`). The index is deflated (7.2 to 1.3 MB); the bus lines' two million points are kept once each (16.3 to 2.8 MB),
+      with no number changed. The export makes these; `python -m v2.three.light_files <area>` makes them for an older world.
+    - *Measured* (`scripts/three_speed.mjs`; on the owner's laptop, others imitated by a slowed processor and line, not by a slower graphics chip):
+      see `ROADMAP.md`. A real phone has not been tried.
+    - *From others*: Cesium holds 512 MB of tiles and fetches where a flight will end; the three.js forum's "Adaptive pixel ratio on phones" is where the
+      sharpness rule's window and undoing come from; an anatomy atlas of 29 million triangles found shader error checks stop the page, so
+      they are off here (`?glsl=1` turns them on).
 
 **Checks** (by script; not gates while this is a trial).
 - **T1** Today's viewer is unchanged: 0 pixels differ from the commit before, over six states of light, weather and layers.

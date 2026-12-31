@@ -6,7 +6,7 @@ const base = process.env.V2_URL ?? "http://localhost:5230/three.html", only = pr
 const browser = await chromium.launch({ headless: true, args: BROWSER_ARGS });
 let bad = 0, n = 0;
 const ok = (name, yes, more = "") => { n++; if (!yes) bad++; console.log(`${yes ? "ok  " : "FAIL"} ${name}${more !== "" ? "  " + more : ""}`); };
-const ready = (p) => p.waitForFunction(() => { const h = window.__v2; return h && (h.error || (h.firstViewMs && h.shadowsReady && h.models && h.eventsReady && h.vehicles && h.tunnelsReady !== false && h.missing() === 0)); }, null, { timeout: 40000 });
+const ready = (p) => p.waitForFunction(() => { const h = window.__v2; return h && (h.error || (h.firstViewMs && h.shadowsReady && h.models && h.eventsReady && h.open !== false && h.vehicles && h.tunnelsReady !== false && h.missing() === 0)); }, null, { timeout: 40000 });
 const page = async (q, opt = {}) => {
   const c = await browser.newContext({ viewport: { width: 1100, height: 750 }, hasTouch: !!opt.touch }), p = await c.newPage();
   p.errors = [];
@@ -23,6 +23,22 @@ const diff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.leng
 const near = (a, b, e) => Math.abs(a - b) <= e;
 
 const tests = {
+  async opening() {
+    // the page opens once, on a whole picture (rule 17); and with nothing but stand-ins there is no hole in it
+    for (const only of [false, true]) {
+      const c = await browser.newContext({ viewport: { width: 1100, height: 750 } }), p = await c.newPage();
+      if (only) await p.route(/\/world\/blocks\/(b|s|d|summer)_/, (r) => r.abort());
+      const wide = await (await c.request.get(new URL("/world/far_shares.json", base).href)).ok();
+      if (only && !wide) { await c.close(); continue; }
+      await p.goto(base + "?hour=13&nosim=1&weather=clear&season=summer&z=0.5" + (wide ? "&x=60500&y=33300" : ""));
+      const early = await p.evaluate(() => { const q = document.getElementById("curtain"); return !!q && !window.__v2?.open; });
+      await p.waitForFunction(() => window.__v2?.open, null, { timeout: 40000 });
+      const s = await p.evaluate(() => { const h = window.__v2; return { missing: h.lacking(), whole: h.world.whole, shadows: h.shadowsReady, names: document.querySelectorAll(".lab").length }; });
+      ok(only ? "stand-ins alone make a whole picture" : "opens once, with all there", early && s.whole && s.shadows && s.names > 0 && (only || s.missing === 0), JSON.stringify(s));
+      await p.waitForFunction(() => !document.getElementById("curtain"), null, { timeout: 5000 });
+      await c.close();
+    }
+  },
   async moving() {
     const p = await page("?hour=13&nosim=1&weather=clear&season=summer");
     const a = await V(p);
@@ -123,7 +139,12 @@ const tests = {
     await p.close_("review");
   },
   async living() {
-    const p = await page("?hour=17.5&weather=clear&season=summer&seed=3");
+    const at = await page("?hour=17.5&weather=clear&season=summer&seed=3"), far = await at.evaluate(() => { const v = window.__v2.view, W = window.__v2.idx.world.far; return { ...v, wide: !!W }; });
+    if (far.wide && far.scale < 0.03) {                        // (rule 16: from so far off a car is less than a pixel)
+      const a = await shotSum(at); await at.waitForTimeout(1500); ok("a whole city in view rests", diff(a, await shotSum(at)) < 0.01);
+    }
+    await at.close_("from afar");
+    const p = await page(`?hour=17.5&weather=clear&season=summer&seed=3&x=${far.cx}&y=${far.cy}&z=0.4`);
     const draws = () => p.evaluate(() => window.__v2.world.worldStats.mapDraws), before = await draws();       // (each piece that arrives before this draws the map again)
     const a = await shotSum(p); await p.waitForTimeout(1500); const b = await shotSum(p); ok("the map moves", diff(a, b) > 0.01, diff(a, b).toFixed(3));
     const v = await p.evaluate(() => ({ frames: window.__v2.frames, draws: window.__v2.world.worldStats.mapDraws, parked: window.__v2.parked, birds: window.__v2.flocks?.length ?? window.__v2.birdsOnScreen }));

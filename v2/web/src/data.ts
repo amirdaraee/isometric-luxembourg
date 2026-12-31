@@ -127,14 +127,21 @@ export function fetchJSON<T>(name: string): Promise<T> {
   });
 }
 
-export function fetchBytes(name: string): Promise<ArrayBuffer> {
+/** The world's index, deflated where it is (v2/three/light_files.py): a city's has 7 MB. */
+export async function fetchIndex<T>(): Promise<T> {
+  const r = await retry(() => fetch(BASE + dir + "index.json.z")).catch(() => null);
+  if (!r?.ok) return fetchJSON<T>("index.json");
+  return JSON.parse(new TextDecoder().decode(await inflate(await r.arrayBuffer()))) as T;
+}
+
+export function fetchBytes(name: string, rank = 0): Promise<ArrayBuffer> {
   const z = packed.has(name);
   return get(z ? name + ".z" : name, async (r) => {
     if (!r.ok) throw new Error(`${name}: ${r.status}`);
     if (!z) return r.arrayBuffer();
     const u = await inflate(await r.arrayBuffer());
     return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
-  });
+  }, undefined, rank);
 }
 
 import { undelta } from "./delta.ts";
