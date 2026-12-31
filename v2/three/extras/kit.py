@@ -63,8 +63,10 @@ def board(S, text, at, along, z, high, col, ink, out, wide=0.0, thick=0.16):
     """A sign on a wall: a board with letters on it."""
     u, n = np.asarray(along, float), np.asarray(out, float)
     w = max(wide, text_width(text, high) + high * 1.1)
+    S.glow = True                                                                         # (a sign is lit at night)
     S.box(np.asarray(at)[:2] + n * thick / 2, u, (w, thick), z, z + high * 1.7, col, bottom=True)
     letters(S, text, np.asarray(at)[:2] + n * thick, u, z + high * 0.35, high, ink, n, 0.03)
+    S.glow = False
     return w
 
 
@@ -132,8 +134,10 @@ def stars(S, c, x, y, r, off, size):
 def emblem(S, m, u, n, z, side=3.4):
     """The twelve stars on blue, on a wall."""
     m, u, n = (np.asarray(v, float) for v in (m, u, n))
+    S.glow = True
     S.box(m + n * 0.18, u, (side * 1.5, 0.36), z, z + side, (0, 60, 160), bottom=True)
     stars(S, [*(m + n * 0.18), z + side / 2], u, [0, 0, 1], side * 0.34, n * 0.2, side * 0.06)
+    S.glow = False
 
 
 def vehicle(S, at, along, z, size, body, stripe=None, lamp=None, cab=None):
@@ -156,7 +160,9 @@ def vehicle(S, at, along, z, size, body, stripe=None, lamp=None, cab=None):
         for i, col in enumerate(stripe):
             S.box(at, u, (L * 1.004, W * 1.012), z + H * (0.34 + 0.07 * i), z + H * (0.41 + 0.07 * i), col)
     if lamp:
+        S.glow = True
         S.box(at + u * L * (0.0 if cab is None else 0.5 - cab / 2), v, (W * 0.6, 0.22), z + H * (0.93 if cab is None else 1.0), z + H * (0.93 if cab is None else 1.0) + 0.16, lamp)
+        S.glow = False
 
 
 class Fronts:
@@ -168,6 +174,7 @@ class Fronts:
         self.ways = [e for e in J.graph["edges"] if e["mode"] in ("road", "path") and e["structure"] == "ground" and len(e["en"]) > 1]
         self.lines = [shapely.LineString([p[:2] for p in e["en"]]) for e in self.ways]
         self.roads = shapely.STRtree(self.lines)
+        self.rails = shapely.STRtree([shapely.LineString([p[:2] for p in e["en"]]) for e in J.graph["edges"] if e["mode"] in ("tram", "rail") and e["structure"] == "ground" and len(e["en"]) > 1])
 
     def building(self, g, reach=8.0):
         """The building a place belongs to: that it lies in, covers most of, or stands beside."""
@@ -209,7 +216,9 @@ class Fronts:
         return best[1:] if best else None
 
     def free(self, g, roads=1.0):
-        """Nothing built and no carriageway in this place."""
+        """Nothing built, no carriageway and no track in this place."""
+        if len(self.rails.query(g, "dwithin", 1.7)):
+            return False
         if any(self.foot[i].distance(g) < 0.3 for i in self.tree.query(g.buffer(0.3), "intersects")):
             return False
         return all(self.lines[i].distance(g) > self.ways[i]["width"] / 2 + roads for i in self.roads.query(g.buffer(14), "intersects") if self.ways[i]["mode"] == "road")

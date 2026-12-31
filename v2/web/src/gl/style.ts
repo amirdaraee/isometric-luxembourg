@@ -66,7 +66,7 @@ const STYLE_MAIN = `
   {
     float win = texelFetch(uWinMask, fc, 0).r;
     vec3 F = flatColour(fc, alb.rgb, layer, n);
-    bool roof = (layer == 5 || (layer == 6 && k != 2)) && abs(n.z) > 0.2;      // a steep mansard is a roof too; an added thing (2: v2/three/extras) has its own colour
+    bool roof = (layer == 5 || (layer == 6 && k < 2)) && abs(n.z) > 0.2;      // a steep mansard is a roof too; an added thing (2: v2/three/extras) has its own colour
     float la = lumOf(alb.rgb);
     bool glass = layer == 5 && win > 0.1 && (alb.b > alb.r + 0.05 || la < 0.32);
     // lying ground takes the light of a level: under a low sun its hollows would be blotches
@@ -113,6 +113,7 @@ const STYLE_MAIN = `
       night = s * mix(mix(${v3(INKS.nightCool)}, ${v3(INKS.sunsetCool)}, rose), mix(${v3(INKS.nightDusk)}, ${v3(INKS.sunsetDusk)}, rose), face) * (1.0 - 0.55 * shut);
       if ((glass || (uPlain > 0.5 && layer == 5)) && win > 0.7) night = mix(night, ${v3(INKS.nightWarm)} * (0.8 + 0.35 * la), 0.96);
       night = mix(night, night * night * (3.0 - 2.0 * night), 0.25) * 1.1;
+      if ((layer == 6 || layer == 4) && k == 3) night = mix(night, (alb.b > alb.r + 0.1 && la > 0.45 ? ${v3(INKS.nightWarm)} : alb.rgb * 1.12), 0.9);     // (glass by the lamp behind it) a shop's window, a sign, a lamp of the extras
     }
     lit = mix(night, day, uDay);
   }

@@ -10,3 +10,8 @@ export function withExtras(w: WorldInfo, x: Extras): WorldInfo {
   return { ...w, shares: x.shares, blocks: [...w.blocks.map(own), ...x.add.map(add)],
     far: w.far && { ...w.far, blocks: w.far.blocks.map(own), more: (x.far ?? []).map(add) } };
 }
+
+/** Whether shops and terraces have their people (v2/three/extras/shops.py): from eight to eleven at night, and not on snow or in rain. */
+export function placesOpen(st: { hour: number; snow?: boolean; weather?: { rain: number; snowfall: number } | null }): boolean {
+  return st.hour >= 8 && st.hour < 23 && !st.snow && !(st.weather && (st.weather.rain > 0 || st.weather.snowfall > 0));
+}

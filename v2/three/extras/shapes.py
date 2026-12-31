@@ -21,7 +21,8 @@ class Shapes:
     """Triangles as they are made: V (n, 3, 3), a colour, a number and a class each."""
 
     def __init__(self, first=FIRST):
-        self.V, self.col, self.obj, self.cls, self.by, self.lay = [], [], [], [], [], []
+        self.V, self.col, self.obj, self.cls, self.by, self.lay, self.how = [], [], [], [], [], [], []
+        self.glow = self.guests = False       # what follows shines at night; is there only while places are open
         self.n, self.place, self.layer = first, None, "structures"
 
     def thing(self, place=None, layer="structures"):
@@ -41,6 +42,7 @@ class Shapes:
         self.obj.append(np.full(n, self.n))
         self.cls.append(np.full(n, CLASS[cls]))
         self.lay.append(np.full(n, L[self.layer]))
+        self.how.append(np.broadcast_to([3 if self.glow else 2, 4 if self.guests else 0], (n, 2)))
         self.by.append(P.mean(1)[:, :2] if self.place is None else np.broadcast_to(np.asarray(self.place, float)[:2], (n, 2)))
 
     def quad(self, a, b, c, d, col, cls="structure"):
@@ -93,8 +95,8 @@ class Shapes:
             top = R[-1]
             self.tri(np.stack([np.broadcast_to(top.mean(0), top.shape), top, np.roll(top, -1, 0)], 1), col[-1] if many else col, cls)
 
-    def beam(self, a, b, width, thick, col, cls="structure"):
-        """A bar from a to b (its middle line), width across it on the level, thick up and down."""
+    def beam(self, a, b, width, thick, col, cls="structure", ends=True):
+        """A bar from a to b (its middle line), width across it on the level, thick up and down; ends: closed."""
         a, b = np.asarray(a, float), np.asarray(b, float)
         d = (b - a) / max(np.linalg.norm(b - a), 1e-9)
         s = np.cross(d, [0, 0, 1.0])
@@ -105,18 +107,21 @@ class Shapes:
         for i in range(4):
             j = (i + 1) % 4
             self.quad(p[i], q[i], q[j], p[j], col, cls)
+        if not ends:
+            return
         self.quad(*p, col, cls)
         self.quad(*q[::-1], col, cls)
 
-    def into(self, pieces, k=2):
-        """All of it into a world's blocks. k 2: its level faces keep their own colour (the style makes a structure's roofs slate)."""
+    def into(self, pieces):
+        """All of it into a world's blocks. k 2: its level faces keep their own colour (the style makes a structure's roofs slate); 3: it shines at
+        night as well. The flag 4: only while places are open (shaders.ts uOpen)."""
         if not self.V:
             return
         V = np.concatenate(self.V)
         ok = np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1) > 1e-7
-        V, col, obj, cls, by, lay = V[ok], *(np.concatenate(a)[ok] for a in (self.col, self.obj, self.cls, self.by, self.lay))
+        V, col, obj, cls, by, lay, how = V[ok], *(np.concatenate(a)[ok] for a in (self.col, self.obj, self.cls, self.by, self.lay, self.how))
         n = len(V)
-        pieces.put(V.reshape(-1, 3), np.arange(3 * n).reshape(-1, 3), col, MAT["flat"], np.column_stack([lay, np.full(n, k), cls, np.zeros(n, int)]),
+        pieces.put(V.reshape(-1, 3), np.arange(3 * n).reshape(-1, 3), col, MAT["flat"], np.column_stack([lay, how[:, 0], cls, how[:, 1]]),
                    ext=np.column_stack([obj, np.zeros(n)]), by=by)
 
 

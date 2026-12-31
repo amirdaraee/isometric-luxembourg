@@ -107,3 +107,20 @@ def test_a_front_looks_on_the_street_and_not_on_a_neighbour():
     m, u, n, size = F.front(0)
     assert np.allclose(n, [0, -1]) and np.allclose(m, [6, 0]) and size == 12 and np.allclose(u, [1, 0])
     assert not F.free(box(4, -12, 6, -11)) and not F.free(box(4, 3, 6, 5)) and F.free(box(4, -6, 6, -4))
+
+
+def test_a_shop_has_its_front_and_its_tables_stand_clear():
+    from types import SimpleNamespace
+
+    from v2.three.extras.shops import Streets
+    road = {"mode": "road", "structure": "ground", "width": 6, "en": [[-20, -16, 0], [40, -16, 0]], "cls": "residential", "name": "Rue"}
+    tram = {"mode": "tram", "structure": "ground", "width": 3, "en": [[-20, -9, 0], [40, -9, 0]], "cls": "tram", "name": ""}
+    b = {**house(0, 0, 12, 8, 9), "ridge_z": 109.0, "eave_z": 109.0, "ground_z": 100.0}
+    J = SimpleNamespace(graph={"edges": [road, tram]}, shapes=Shapes(), buildings=[b], ground=Level())
+    T = Streets(J, np.array([[2.0, -3.0, 2.0]]))
+    T.fronts([({"shop": "books", "name": "Livres"}, shapely.Point(3, 2)), ({"amenity": "cafe", "name": "Café", "outdoor_seating": "yes"}, shapely.Point(9, 2))])
+    assert T.count["fronts"] == 2 and T.count["tables"] >= 2 and T.count["people"] > 0
+    V, how = np.concatenate(J.shapes.V), np.concatenate(J.shapes.how)
+    assert V[..., 1].min() > -7.4 and V[..., 0].min() > -0.5                      # off the track; no wider than the wall
+    assert not any(q.distance(shapely.Point(2, -3)) < 0.6 for c in T.taken.values() for q in c)            # none on the tree
+    assert (how[:, 0] == 3).any() and (how[:, 1] == 4).any() and set(np.unique(how[:, 1])) == {0, 4}

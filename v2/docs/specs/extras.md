@@ -27,4 +27,9 @@ of the world with something taken out: only their vertices are new, their pictur
    the stands and their colours are drawn from what is known of it, not measured.
    A sign is on the side that looks on the nearest street and has no neighbour before it. Nothing stands on a carriageway or in a building. The number of doors, pumps, cars and beds is
    the drawing's, not a count. `places.json` says what is where and which way it looks, for checking pictures.
-6. **Colour.** An added thing's material number is 2: the art style leaves its level faces in their own colour (those of the world's structures become slate roofs).
+6. **Colour.** An added thing's material number is 2: the art style leaves its level faces in their own colour (those of the world's structures become slate roofs). 3 shines at night as well: signs, shop windows, lamps.
+7. **Shopping streets** (`shops.py`). Every mapped shop, café, bank and pharmacy at street level gets a front on the piece of wall by its place: a frame in its trade's colour, glass that is lit at night,
+   its name, an awning for some trades. Fronts share a wall and never overlap. What the world has already (its terraces, awnings, monuments and works) is kept clear of. A café gets tables under
+   parasols where OpenStreetMap says it has them outside, or it is on a street for walking. A shopping street has six shops and more than five to 100 m (or 14 and more than two; and by
+   name Avenue de la Gare and Avenue de la Liberté): pennants and lamps across it where both walls are near, tubs of flowers, people. Nothing stands in a house, on a carriageway or a track, on a
+   trunk or before a door. How a front looks goes by its trade, not by a photograph. **People** (the flag 4) are there from 8 to 23 h, not in rain or on snow (`extras.ts placesOpen`).

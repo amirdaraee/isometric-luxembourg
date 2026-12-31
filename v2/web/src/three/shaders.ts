@@ -260,9 +260,11 @@ uniform vec3 uSheetSize;          // the sheet's whole size (texels); texels of 
 uniform vec2 uAbs;                // the block's corner, LUREF
 uniform int uCutN;                // the buildings a cutaway replaces now
 uniform float uCutIdx[16];
+uniform float uOpen;              // 1: shops and terraces have their people
 void main() {
   int layer = int(vMeta.x + 0.5), flags = int(vMeta.w + 0.5), mat = int(vCol.a * 255.0 + 0.5);
   gone(layer);
+  if ((flags & 4) == 4 && uOpen < 0.5) discard;           // guests: gone when places are shut (v2/three/extras)
   vec3 n = normalize(vN);
   if (dot(n, uFwd) > 0.0) { if ((flags & 1) == 1) discard; n = -n; }
   if ((flags & 2) == 2) for (int i = 0; i < 16; i++) if (i < uCutN && vExt.x == uCutIdx[i]) discard;

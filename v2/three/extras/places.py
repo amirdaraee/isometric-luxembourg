@@ -113,12 +113,14 @@ class Places:
             if j is not None and self.foot[j].intersection(c).area > 0.4 * c.area:
                 roof = float(np.median([self.wall_top(j, e, None) for e in edges]))
             S.thing(mid)
+            S.glow = True
             for p in polygons(c.buffer(0.25, join_style="mitre")):                        # the brand's band round the canopy's edge
                 S.sides(p, roof - 0.75, roof + 0.2, col)
                 S.sides(p.buffer(0.03, join_style="mitre"), roof - 0.5, roof - 0.38, ink)
             for s in (-1, 1):                                                             # its name on both long sides
                 w = v * s * (L[1 - k] / 2 + 0.3)
                 letters(S, brand, mid + w, u * -s if np.cross(np.append(u, 0), np.append(v, 0))[2] > 0 else u * s, roof - 0.68, 0.72, ink if ink != col else WHITE, v * s, 0.05)
+            S.glow = False
             rows = 1 if L[1 - k] < 9 else 2
             for r in range(rows):
                 for i in range(max(1, int(L[k] // 7))):
@@ -157,11 +159,13 @@ class Places:
                     n = np.array([u[1], -u[0]])
                     S.thing(p)
                     S.box(p, u, (1.9, 0.35), z - 0.3, z + 5.6, WHITE)
+                    S.glow = True
                     S.box(p, u, (1.94, 0.39), z + 4.0, z + 5.6, col)
                     for s in (-1, 1):
                         letters(S, brand[:5], p + n * s * 0.2, u * s, z + 4.55, min(0.55, 1.7 / text_width(brand[:5], 1)), ink, n * s, 0.02)
                         for i, tone in enumerate((GREEN, BLACK, BLUE)):
                             S.box(p + n * s * 0.185, u, (1.5, 0.03), z + 1.2 + i * 0.85, z + 1.75 + i * 0.85, tone)
+                    S.glow = False
                     return
 
     # -------------------------------------------------------------------------------------------- blue light
@@ -252,7 +256,9 @@ class Places:
             S.flat(rect(c + np.array([x * r * 0.22, 0]), (0, 1), r * 0.7, r * 0.12), z + 0.04, WHITE)
         S.flat(rect(c, (1, 0), r * 0.44, r * 0.12), z + 0.045, WHITE)
         for t in np.arange(12) * np.pi / 6:
+            S.glow = True
             S.round(c + (r - 0.25) * np.array([np.cos(t), np.sin(t)]), [(z, 0.14), (z + 0.2, 0.1)], (120, 255, 150), 5)
+        S.glow = False
         self.did("helipads")
 
     # -------------------------------------------------------------------------------------------- stadiums
@@ -310,7 +316,9 @@ class Places:
             for s in np.arange(4, line.length, 11.0):                                     # the lamps along its edge
                 c = np.asarray(line.interpolate(s).coords[0])
                 v = (mid - c) / np.hypot(*(mid - c))
+                S.glow = True
                 S.box(c, np.array([-v[1], v[0]]), (3.2, 0.5), top - 0.4, top + 0.7, (252, 250, 230))
+                S.glow = False
         self.name_on(j, "STADE DE LUXEMBOURG", None, col=(38, 42, 54), high=1.9, low=3.0, thick=0.9)
         self.did("stadiums")
 
@@ -332,9 +340,11 @@ class Places:
                 S.thing(c)
                 S.round(c, [(z - 0.3, 0.3), (z + 20, 0.16)], STEEL, 8)
                 S.box(c + v * 0.3, w, (3.6, 0.3), z + 19, z + 21.6, (90, 94, 102), bottom=True)
+                S.glow = True
                 for a in range(4):
                     for b in range(3):
                         S.box(c + v * 0.5 + w * (a - 1.5) * 0.85, w, (0.6, 0.12), z + 19.2 + b * 0.8, z + 19.75 + b * 0.8, (255, 250, 220))
+                S.glow = False
         self.did("stadiums")
 
     # -------------------------------------------------------------------------------------------- shops, gardens, water
