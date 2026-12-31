@@ -108,8 +108,8 @@ class Shapes:
         self.quad(*p, col, cls)
         self.quad(*q[::-1], col, cls)
 
-    def into(self, pieces, k=1):
-        """All of it into a world's blocks."""
+    def into(self, pieces, k=2):
+        """All of it into a world's blocks. k 2: its level faces keep their own colour (the style makes a structure's roofs slate)."""
         if not self.V:
             return
         V = np.concatenate(self.V)

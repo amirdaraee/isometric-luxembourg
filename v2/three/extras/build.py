@@ -12,12 +12,14 @@ import numpy as np
 import shapely
 
 from v2.config import area_geojson, v2_data
+from v2.data.scene.water import load_polygons
 from v2.layers.common import CLASS
 from v2.three import world
 from v2.three.bake import VERTEX, write_deflated, write_json
 from v2.three.export import newest, write_pieces
 from v2.three.extras import open_roofs, osm
 from v2.three.extras.ground import Ground
+from v2.three.extras.places import public_places
 from v2.three.extras.shapes import Shapes
 from v2.three.extras.towers import water_towers
 
@@ -36,6 +38,7 @@ class Job:
         self.ground = Ground(self.world)
         self.buildings_file = newest(self.scene_area, "scene_buildings", "buildings.json")
         self.buildings = json.loads(self.buildings_file.read_text())["buildings"]
+        self.graph = json.loads(newest(self.scene_area, "scene_transport", "graph.json").read_text())
         raw = v2_data() / area / "extras-raw"
         kept = sorted(raw.glob("osm-*.json"))
         if fetch or not kept:
@@ -45,8 +48,11 @@ class Job:
             kept = sorted(raw.glob("osm-*.json"))
         self.raw = kept[-1]
         self.osm = osm.Osm(self.raw)
+        wet = load_polygons(newest(self.scene_area, "scene_water", "water.json"))
+        self.water = shapely.union_all([w[0] if isinstance(w, tuple) else w for w in wet])
         self.outline = shapely.Polygon(self.index["polygon_en"])
         self.shapes, self.far, self.edits, self.said = Shapes(), Shapes(), [self.taken], {}
+        self.at = []                                                        # what is where, for whoever checks the pictures
         self.gone = set()                                                   # buildings something else stands in the place of
 
     def taken(self, t, origin):
@@ -152,7 +158,7 @@ def edited(J, folder):
     return out, shares or {}
 
 
-MAKERS = [stations, water_towers]
+MAKERS = [stations, water_towers, public_places]
 
 
 def main(argv=None):
@@ -179,6 +185,7 @@ def main(argv=None):
     far = write_pieces(pieces, folder, "x_far")
     replace, shares = edited(J, folder)
     write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "far": far, "replace": replace, "shares": shares, "said": J.said})
+    write_json(out / "places.json", J.at)
     write_json(out.parent / "current.json", {"folder": out.name})
     size = sum(f.stat().st_size for f in folder.iterdir())
     print(f"{out}: {len(add)} blocks, {sum(b['n'] for b in add) // 3} triangles, {len(replace)} of the world's edited, {size / 1e6:.1f} MB, {time.time() - t0:.0f} s")

@@ -66,7 +66,7 @@ const STYLE_MAIN = `
   {
     float win = texelFetch(uWinMask, fc, 0).r;
     vec3 F = flatColour(fc, alb.rgb, layer, n);
-    bool roof = (layer == 5 || layer == 6) && abs(n.z) > 0.2;      // a steep mansard is a roof too
+    bool roof = (layer == 5 || (layer == 6 && k != 2)) && abs(n.z) > 0.2;      // a steep mansard is a roof too; an added thing (2: v2/three/extras) has its own colour
     float la = lumOf(alb.rgb);
     bool glass = layer == 5 && win > 0.1 && (alb.b > alb.r + 0.05 || la < 0.32);
     // lying ground takes the light of a level: under a low sun its hollows would be blotches

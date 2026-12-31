@@ -71,3 +71,39 @@ def test_each_water_tower_has_its_height_and_stands_in_its_outline():
         body = V[np.ptp(V[..., :2], axis=1).max(1) > 0.15]                      # (masts are thinner)
         assert abs(body[..., 2].max() - 300 - high) < 2, draw.__name__
         assert np.hypot(*V.reshape(-1, 3)[:, :2].T).max() < wide, draw.__name__
+
+
+def test_letters_read_from_outside_and_have_their_width():
+    from v2.three.extras import kit
+    assert all(len(rows) == 7 and max(rows) < 32 for rows in kit.FONT.values())
+    assert kit.plain("Théâtre d’été") == "THEATRE D'ETE"
+    S = Shapes()
+    S.thing((0, 0))
+    kit.letters(S, "POLICE", (0, 0), (1, 0), 3.0, 0.7, (1, 2, 3), (0, -1))
+    V = np.concatenate(S.V)
+    n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])
+    assert (n[:, 1] < 0).all()                                                # (they look the way their wall does)
+    assert abs(np.ptp(V[..., 0]) - kit.text_width("POLICE", 0.7)) < 0.01 and V[..., 2].min() >= 3 - 1e-9 and V[..., 2].max() <= 3.7 + 1e-9
+
+
+def test_every_flag_and_emblem_can_be_drawn():
+    from v2.three.extras import kit
+    for kind in kit.FLAGS:
+        S = Shapes()
+        S.thing((0, 0))
+        kit.flag(S, (0, 0), 100.0, kind)
+        kit.wall_flag(S, (0, 0), (0, -1), 104.0, kind)
+        V = np.concatenate(S.V)
+        assert np.isfinite(V).all() and np.abs(V[..., :2]).max() < 3
+
+
+def test_a_front_looks_on_the_street_and_not_on_a_neighbour():
+    from types import SimpleNamespace
+
+    from v2.three.extras import kit
+    road = {"mode": "road", "structure": "ground", "width": 6, "en": [[-20, -12, 0], [40, -12, 0]]}
+    foot = [box(0, 0, 12, 8), box(0, 10, 12, 18)]
+    F = kit.Fronts(SimpleNamespace(graph={"edges": [road]}), foot)
+    m, u, n, size = F.front(0)
+    assert np.allclose(n, [0, -1]) and np.allclose(m, [6, 0]) and size == 12 and np.allclose(u, [1, 0])
+    assert not F.free(box(4, -12, 6, -11)) and not F.free(box(4, 3, 6, 5)) and F.free(box(4, -6, 6, -4))
