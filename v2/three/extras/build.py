@@ -19,6 +19,7 @@ from v2.three.export import newest, write_pieces
 from v2.three.extras import open_roofs, osm
 from v2.three.extras.ground import Ground
 from v2.three.extras.shapes import Shapes
+from v2.three.extras.towers import water_towers
 
 SCENE_OF = {"city": "commune"}                 # the world whose scene has another area's name
 
@@ -45,7 +46,11 @@ class Job:
         self.raw = kept[-1]
         self.osm = osm.Osm(self.raw)
         self.outline = shapely.Polygon(self.index["polygon_en"])
-        self.shapes, self.edits, self.said = Shapes(), [], {}
+        self.shapes, self.far, self.edits, self.said = Shapes(), Shapes(), [self.taken], {}
+        self.gone = set()                                                   # buildings something else stands in the place of
+
+    def taken(self, t, origin):
+        return np.isin(t["ext"][:, 0, 0].astype(int), list(self.gone)) & (t["meta"][:, 0, 0] == world.L["buildings"])
 
     def inside(self, found):
         return [f for f in found if self.outline.contains(f[2].representative_point())]
@@ -147,7 +152,7 @@ def edited(J, folder):
     return out, shares or {}
 
 
-MAKERS = [stations]
+MAKERS = [stations, water_towers]
 
 
 def main(argv=None):
@@ -169,8 +174,11 @@ def main(argv=None):
     pieces = world.Pieces()
     J.shapes.into(pieces)
     add = write_pieces(pieces, folder, "x")
+    pieces = world.Pieces()                                                  # what is also seen from afar
+    J.far.into(pieces)
+    far = write_pieces(pieces, folder, "x_far")
     replace, shares = edited(J, folder)
-    write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "replace": replace, "shares": shares, "said": J.said})
+    write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "far": far, "replace": replace, "shares": shares, "said": J.said})
     write_json(out.parent / "current.json", {"folder": out.name})
     size = sum(f.stat().st_size for f in folder.iterdir())
     print(f"{out}: {len(add)} blocks, {sum(b['n'] for b in add) // 3} triangles, {len(replace)} of the world's edited, {size / 1e6:.1f} MB, {time.time() - t0:.0f} s")

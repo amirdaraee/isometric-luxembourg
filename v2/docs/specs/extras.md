@@ -17,3 +17,6 @@ of the world with something taken out: only their vertices are new, their pictur
    9.5 m high (a glazed footbridge over the platforms keeps its walls), or where OpenStreetMap has a building that is only a roof. The roof gets a rim of 0.55 m, an
    underside, and columns: one row under a narrow roof, two or three under a wide one, every 9 m, each from the platform to the roof over it.
 3. **A platform** is mapped, never guessed: 0.55 m over the rails (a tram's 0.3 m), one slope along its length, a pale edge and a line to stand behind.
+4. **A water tower has its own shape** (`towers.py`): Belair, Cessange (Zéisseng), Limpertsberg, Kirchberg, Gasperich and the old reservoir on the Rham. Place, outline and height are
+   the official model's (its plain body is taken out, from afar too); the shape is drawn from photographs and, at Kirchberg, the city's section drawing. Its top is within 2 m of the
+   published or measured height, masts not counted. Bonnevoie's, in Howald, and Senningerberg's come with the larger map.

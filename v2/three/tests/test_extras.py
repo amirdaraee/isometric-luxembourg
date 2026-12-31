@@ -57,3 +57,17 @@ def test_columns_reach_the_roof_and_a_platform_clears_the_ground():
     assert n == 7 and z.min() < 100.55 and z.max() < 105
     open_roofs.stairs(S, LineString([(10, 3), (16, 3)]), None, top)
     assert np.isfinite(np.concatenate(S.V)).all() and shapely.__version__
+
+
+def test_each_water_tower_has_its_height_and_stands_in_its_outline():
+    from v2.three.extras import towers
+    # the official model's height; Gasperich 68.43 m as published
+    for draw, high, wide in ((towers.belair, 33.2, 9), (towers.cessange, 25.5, 13), (towers.limpertsberg, 27.8, 7), (towers.kirchberg, 44.9, 14), (towers.gasperich, 68.43, 9), (towers.rham, 6.2, 4)):
+        S = Shapes()
+        S.thing((0, 0))
+        draw(S, np.zeros(2), 300.0)
+        V = np.concatenate(S.V)
+        assert np.isfinite(V).all()
+        body = V[np.ptp(V[..., :2], axis=1).max(1) > 0.15]                      # (masts are thinner)
+        assert abs(body[..., 2].max() - 300 - high) < 2, draw.__name__
+        assert np.hypot(*V.reshape(-1, 3)[:, :2].T).max() < wide, draw.__name__
