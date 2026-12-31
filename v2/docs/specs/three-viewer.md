@@ -128,3 +128,9 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
 - One casemate mouth on the Bock, all but hidden by the ground in today's tiles, is seen here.
 - With buildings switched off more labels show, for what hides a label is what is drawn.
 - Where rock meets grass on steep ground the border is slightly frilled close up.
+
+## Wind in the trees
+
+Each tree moves by itself (the owner, 31 December 2026): its beat, strength and way come from its own number (written beside its normal, `shaders.ts` TUFT_FS), its tufts lag behind each other, a
+conifer is stiffer, and gusts cross the city at three paces in three ways, so no front of them is straight. A tree's pixel takes colour from its own tree only. Checked on pictures over ten
+seconds on Place Guillaume: how alike squares of neighbouring crowns brighten and darken fell from 0.62 to 0.25 (the middle of all pairs; 0 is not alike, 1 is the same).

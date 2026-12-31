@@ -22,7 +22,7 @@ class Shapes:
 
     def __init__(self, first=FIRST):
         self.V, self.col, self.obj, self.cls, self.by, self.lay, self.how = [], [], [], [], [], [], []
-        self.glow = self.guests = False       # what follows shines at night; is there only while places are open
+        self.glow = self.guests = self.outside = False       # what follows shines at night; is there only while places are open; only from April to October
         self.n, self.place, self.layer = first, None, "structures"
 
     def thing(self, place=None, layer="structures"):
@@ -42,7 +42,7 @@ class Shapes:
         self.obj.append(np.full(n, self.n))
         self.cls.append(np.full(n, CLASS[cls]))
         self.lay.append(np.full(n, L[self.layer]))
-        self.how.append(np.broadcast_to([3 if self.glow else 2, 4 if self.guests else 0], (n, 2)))
+        self.how.append(np.broadcast_to([3 if self.glow else 2, 4 * self.guests + 8 * self.outside], (n, 2)))
         self.by.append(P.mean(1)[:, :2] if self.place is None else np.broadcast_to(np.asarray(self.place, float)[:2], (n, 2)))
 
     def quad(self, a, b, c, d, col, cls="structure"):
@@ -114,7 +114,7 @@ class Shapes:
 
     def into(self, pieces):
         """All of it into a world's blocks. k 2: its level faces keep their own colour (the style makes a structure's roofs slate); 3: it shines at
-        night as well. The flag 4: only while places are open (shaders.ts uOpen)."""
+        night as well. The flag 4: only while places are open; 8: only from April to October (shaders.ts uOpen)."""
         if not self.V:
             return
         V = np.concatenate(self.V)

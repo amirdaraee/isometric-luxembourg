@@ -134,6 +134,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     namesLight();
     st.hour = luxSeconds(t) / 3600;
     st.season = season ?? seasonOf(t);
+    st.terraces = terraceSeason(t);
     // leafless by the day; a season chosen by hand: in winter, and in no other
     st.bare = season ? season === "winter" : bareOf(t);
     // the weather: picked, or live while the map shows today (a date picked is drawn clear)

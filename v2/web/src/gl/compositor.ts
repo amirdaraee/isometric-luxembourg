@@ -50,6 +50,7 @@ export interface LightState {
   xray?: boolean;          // tunnel view on
   bare?: boolean;          // the broadleaved trees have no leaves (mid November to the end of March)
   water?: number;          // the moving water's clock (s); undefined or with ?off=flow: the water stands as the art has it
+  terraces?: boolean;      // do cafés' tables stand outside (params.ts terraceSeason); undefined: they do
   clock?: number;          // the clock of what turns and twinkles (s): a ride's turning parts, a festive bulb; undefined: they stand
   cut?: string[];          // the landmarks whose cutaway is on
   weather?: Weather | null;   // weather.ts: none is a clear day

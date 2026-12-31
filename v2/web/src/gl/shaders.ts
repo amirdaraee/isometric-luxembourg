@@ -612,19 +612,25 @@ void main() {
   // crowns by their place in the world, slowly; in them the leaves move, fast and small. A crown's pixel takes a little
   // of its neighbour's colour across the wind (a crown's own neighbour only) and lightens and darkens a little.
   if (crown && uWind.w > 0.5) {
-    float gust = 0.5 + 0.5 * sin(P.x * 0.045 + P.y * 0.03 - uWind.y * 0.9);
-    float sway = sin(uWind.y * (1.7 + uWind.z) + P.x * 0.23 + P.y * 0.17 + P.z * 0.4) * (0.3 + 0.7 * gust);
-    float off = uWind.x * sway;
-    // the crown's colour from where the wind has moved it: the neighbour that far upwind, the part pixel blended
-    float fo = floor(off), fr = off - fo;
-    vec3 s0 = c, s1 = c;
-    for (int j = 0; j < 2; j++) {
-      ivec2 q = fc - ivec2(int(fo) + j, 0);
-      vec4 a2 = texelFetch(uAlbedo, q, 0);
-      int k2 = int(floor(texelFetch(uNormal, q, 0).b * 255.0 + 0.5));
-      if (int(floor(a2.a * 255.0 + 0.5)) == 7 && k2 >= 1 && k2 <= 4) { if (j == 0) s0 = a2.rgb; else s1 = a2.rgb; }
+    // Each tree moves by itself (the owner, 31 Dec 2026: "unified movement of trees are a bit bad"): its own beat, strength
+    // and way, by its number (three/shaders.ts TUFT_FS; a tile has none: by its place). Tufts lag behind each other.
+    float own = nk.a > 0.0 ? nk.a : fract(sin(dot(floor(P.xy / 7.0), vec2(12.9898, 78.233))) * 43758.5453);
+    vec4 o4 = fract(own * vec4(37.17, 91.73, 153.31, 211.97));
+    float tuft = fract(sin(dot(floor(P / 1.3), vec3(12.9898, 78.233, 37.719))) * 43758.5453), T = uWind.y;
+    // gusts cross the city at three paces in three ways, so no front of them is straight or comes back
+    float gust = clamp(0.5 + 0.3 * sin(P.x * 0.045 + P.y * 0.03 - T * 0.9) + 0.25 * sin(P.y * 0.052 - P.x * 0.021 + T * 0.37) + 0.2 * sin(P.x * 0.11 - P.y * 0.07 - T * 1.31), 0.0, 1.0);
+    float sway = 0.62 * sin(T * (0.8 + 1.7 * o4.x + uWind.z) + 6.2832 * o4.y) + 0.38 * sin(T * (2.0 + 2.3 * o4.z) + 6.2832 * o4.w + 2.4 * tuft + P.z * 0.4);
+    sway *= (0.25 + 0.75 * gust) * (0.6 + 0.8 * o4.z) * (k == 3 ? 0.55 : 1.0);              // (a conifer is stiff)
+    // the crown's colour from where the wind has moved it: that far upwind in the same tree, the part pixel blended
+    vec2 off = uWind.x * sway * vec2(1.0, 0.7 * (o4.x - 0.5)), fo = floor(off), fr = off - fo;
+    vec3 s4[4] = vec3[4](c, c, c, c);
+    for (int j = 0; j < 4; j++) {
+      ivec2 q = fc - ivec2(fo) - ivec2(j & 1, j >> 1);
+      vec4 a2 = texelFetch(uAlbedo, q, 0), n2 = texelFetch(uNormal, q, 0);
+      int k2 = int(floor(n2.b * 255.0 + 0.5));
+      if (int(floor(a2.a * 255.0 + 0.5)) == 7 && k2 >= 1 && k2 <= 4 && n2.a == nk.a) s4[j] = a2.rgb;
     }
-    c = mix(s0, s1, fr);
+    c = mix(mix(s4[0], s4[1], fr.x), mix(s4[2], s4[3], fr.x), fr.y);
     c *= 1.0 + 0.12 * uWind.z * sway;
   }
   if (crown && k == 3) {

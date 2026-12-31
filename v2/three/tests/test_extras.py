@@ -123,4 +123,4 @@ def test_a_shop_has_its_front_and_its_tables_stand_clear():
     V, how = np.concatenate(J.shapes.V), np.concatenate(J.shapes.how)
     assert V[..., 1].min() > -7.4 and V[..., 0].min() > -0.5                      # off the track; no wider than the wall
     assert not any(q.distance(shapely.Point(2, -3)) < 0.6 for c in T.taken.values() for q in c)            # none on the tree
-    assert (how[:, 0] == 3).any() and (how[:, 1] == 4).any() and set(np.unique(how[:, 1])) == {0, 4}
+    assert (how[:, 0] == 3).any() and (how[:, 1] & 4).any() and set(np.unique(how[:, 1])) == {0, 8, 12}

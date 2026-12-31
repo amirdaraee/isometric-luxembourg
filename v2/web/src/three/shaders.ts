@@ -260,11 +260,12 @@ uniform vec3 uSheetSize;          // the sheet's whole size (texels); texels of 
 uniform vec2 uAbs;                // the block's corner, LUREF
 uniform int uCutN;                // the buildings a cutaway replaces now
 uniform float uCutIdx[16];
-uniform float uOpen;              // 1: shops and terraces have their people
+uniform vec2 uOpen;               // 1: shops and terraces have their people; the terraces stand
 void main() {
   int layer = int(vMeta.x + 0.5), flags = int(vMeta.w + 0.5), mat = int(vCol.a * 255.0 + 0.5);
   gone(layer);
-  if ((flags & 4) == 4 && uOpen < 0.5) discard;           // guests: gone when places are shut (v2/three/extras)
+  if ((flags & 4) == 4 && uOpen.x < 0.5) discard;         // guests: gone when places are shut (v2/three/extras)
+  if ((flags & 8) == 8 && uOpen.y < 0.5) discard;         // tables outside: from April to October
   vec3 n = normalize(vN);
   if (dot(n, uFwd) > 0.0) { if ((flags & 1) == 1) discard; n = -n; }
   if ((flags & 2) == 2) for (int i = 0; i < 16; i++) if (i < uCutN && vExt.x == uCutIdx[i]) discard;
@@ -366,7 +367,7 @@ void main() {
     col = col * (1.0 - u) + dark * u * 0.5;
   }
   oAlbedo = vec4(col, 7.0 / 255.0);
-  oNormal = vec4(octEncode(n), vDark.a, 0.0);
+  oNormal = vec4(octEncode(n), vDark.a, (1.0 + mod(vId.x * 97.0, 251.0)) / 255.0);      // the tree's own number, for the wind
   oId = idOf(vId.x, 18.0, vId.y);
 }`;
 

@@ -235,11 +235,12 @@ class Streets:
     def terrace(self, t, m, u, n, w, col, cloth, key, way, most):
         """Tables with chairs under parasols before a café, where there is room; a way is left to walk."""
         S, line, wide = self.S, self.F.lines[way], self.F.ways[way]["width"]
+        S.outside = True
         kind, made = zlib.crc32(b"%d" % (key % 7)) % 3, 0
         for row in range(3):
             for i in np.argsort(np.abs(np.arange(-4, 5))) - 4:
                 if made >= most * 3:
-                    return
+                    break
                 p = m + n * (2.7 + row * 2.7) + u * i * 2.6
                 g = rect(p, u, 2.3, 2.3)
                 if abs(i * 2.6) > w / 2 + (4 if most > 1 else 0) or line.distance(g) < min(1.3, wide / 2 - 1.0) or not self.room(g):
@@ -269,7 +270,7 @@ class Streets:
                         self.person(c, a + np.pi, key + made * 17 + q, z + 0.46)
                 made += 1
                 self.count["tables"] += 1
-        return
+        S.outside = False
 
     # ------------------------------------------------------------------------------------------------ the streets
     def shopping(self, shops, name, ways):

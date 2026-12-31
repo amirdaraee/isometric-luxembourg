@@ -143,7 +143,7 @@ export class WorldCompositor extends Compositor {
     const tones = this.world.tones.map((c) => new THREE.Vector3(...c.map((v) => v / 255) as V3));
     const holes = this.world.holes.list, room = (n: number, k: number, f: (h: number[]) => number[]) => { const a = new Float32Array(n * k); a.set(holes.flatMap(f)); return a; };
     this.shared = { uHoles: { value: holes.length }, uHole: { value: room(32, 4, (h) => h.slice(0, 4)) }, uHoleZ: { value: room(32, 1, (h) => [h[4]]) },
-      uHoleAt: { value: new THREE.Vector2(...this.world.holes.at) }, uHoleSize: { value: this.world.holes.size }, uOff: { value: 0 }, uOpen: { value: 1 }, uFwd: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
+      uHoleAt: { value: new THREE.Vector2(...this.world.holes.at) }, uHoleSize: { value: this.world.holes.size }, uOff: { value: 0 }, uOpen: { value: new THREE.Vector2(1, 1) }, uFwd: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
       uPx: { value: 1 }, uWait: { value: ALL }, uGrow: { value: 1 }, uZPerM: { value: 1 }, uTones: { value: tones }, uPaper: { value: rgb("ink", "paper") }, uInk: { value: rgb("ink", "line_soft") }, uZ: { value: null }, uSlope: { value: null },
       uCells: { value: new THREE.Vector2(this.world.height.width, this.world.height.height) }, uCutN: { value: 0 }, uCutIdx: { value: new Float32Array(16).fill(-1) } };
     this.grids = new Map([GRID, GRID * 2].map((n) => {
@@ -839,11 +839,11 @@ export class WorldCompositor extends Compositor {
     if (this.ahead) this.fetchStandins(view, st.off, split);
     if (this.ahead && !missing && split !== null) this.fetchAhead(view, st.off, split);
     this.stats.tilesMissing = missing; this.stats.tilesDrawn = patches.length + blocks.length;
-    const key = [view.cx, view.cy, view.scale, this.W, this.H, this.heading, getTilt(), offs.join(), cuts.map((c) => c.key).join(), this.bare, this.version, stands.join(), placesOpen(st)].join("|");
+    const key = [view.cx, view.cy, view.scale, this.W, this.H, this.heading, getTilt(), offs.join(), cuts.map((c) => c.key).join(), this.bare, this.version, stands.join(), placesOpen(st), st.terraces].join("|");
     if (key !== this.drawn) {
       this.drawn = key; this.moved = performance.now();
       this.setCamera(view);
-      this.shared.uOpen.value = placesOpen(st) ? 1 : 0;
+      (this.shared.uOpen.value as THREE.Vector2).set(placesOpen(st) ? 1 : 0, st.terraces === false ? 0 : 1);
       this.shared.uOff.value = offs.reduce((m, L) => m | (1 << LAYER_ID[L]), 0);
       const ids = cuts.flatMap((c) => c.lm.replaces_index).slice(0, 16), U = this.shared.uCutIdx.value as Float32Array;
       U.fill(-1); U.set(ids); this.shared.uCutN.value = ids.length;
