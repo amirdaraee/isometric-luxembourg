@@ -23,6 +23,7 @@ from v2.three.extras.lines import street_lines
 from v2.three.extras.places import public_places
 from v2.three.extras.shapes import Shapes
 from v2.three.extras.shops import shopping_streets
+from v2.three.extras.trains import standing_trains
 from v2.three.extras.towers import water_towers
 
 SCENE_OF = {"city": "commune"}                 # the world whose scene has another area's name
@@ -59,6 +60,9 @@ class Job:
 
     def taken(self, t, origin):
         return np.isin(t["ext"][:, 0, 0].astype(int), list(self.gone)) & (t["meta"][:, 0, 0] == world.L["buildings"])
+
+    def footprints(self):
+        return [open_roofs.footprint(b) for b in self.buildings]
 
     def trees(self):
         """Where trees stand, and how wide their crowns are."""
@@ -165,7 +169,7 @@ def edited(J, folder):
     return out, shares or {}
 
 
-MAKERS = [stations, water_towers, public_places, shopping_streets, street_lines]
+MAKERS = [stations, water_towers, public_places, shopping_streets, street_lines, standing_trains]
 
 
 def main(argv=None):

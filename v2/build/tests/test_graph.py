@@ -136,7 +136,8 @@ def test_what_the_tile_stages_leave_out_of_their_keys_no_tile_code_reads():
     from v2.config import REPO
     paints = re.compile(r'(?:\bpal|\b_c|palette_cfg\(\)\s*\[)\(?\s*"(%s)"' % "|".join(stages.MODEL_PAINTS))
     light = re.compile(r'LIGHT(?:\.get\(|\[)\s*"(%s)"' % "|".join(stages.VIEWER_LIGHT))
-    models = {"v2/layers/models.py", "v2/layers/events.py"}
+    models = {"v2/layers/models.py", "v2/layers/events.py",
+              "v2/three/extras/trains.py"}                       # no stage: the extras are named by what is in them, and no tile code reads them
     bad = []
     for p in sorted((REPO / "v2").rglob("*.py")):
         rel = str(p.relative_to(REPO))

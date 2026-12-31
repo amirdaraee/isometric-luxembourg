@@ -37,3 +37,6 @@ of the world with something taken out: only their vertices are new, their pictur
    at mapped lights and stop signs, over the half that drives up to them, behind the walkers' crossing; teeth where one gives way. Arrows, bus and cycle lanes and the marks between parked cars are only where
    OpenStreetMap has them; a way it says has no lane markings gets none. No line runs over a junction, a crossing, another street or the map's edge. Side streets get no edge lines. The paint lies 3 cm
    over the ground's own heights (on a bridge: over its deck's) and is drawn a quarter of a metre nearer, so it never sinks in.
+9. **Trains at rest** (`trains.py`). On yard tracks and sidings only (OpenStreetMap `service`), never within 3.2 m of a track the timetable's trains use, nor within 3.7 m of another track (so clear of every switch), a way
+   across, a shed or another train, and none past the map's edge; about two fifths of a yard stay empty. Double-deck sets are the map's own models in CFL's colours, some in those of its neighbours (SNCF's TER, DB, SNCB), and strings of container, hopper
+   and tank wagons. Which train stands where is made up; it does not change with the day.

@@ -159,3 +159,34 @@ def test_arrows_and_lanes_are_read_from_the_tags():
     assert lanes_of({"turn:lanes:forward": "left|through", "bus:lanes:forward": "|designated"}, "forward") == (["left", "through"], [False, True])
     assert lanes_of({"lanes:psv:backward": "1"}, "backward") == ([], ["last"]) and lanes_of({}, "") == ([], [])
     assert cycle_sides({"cycleway:both": "lane"}, False) == [-1, 1] and cycle_sides({"cycleway:right": "lane"}, False) == [-1] and cycle_sides({"cycleway": "no"}, False) == []
+
+
+def test_a_standing_train_fits_its_siding_and_faces_look_outward():
+    from v2.layers import models as M
+    from v2.three.extras.trains import GAP, container, faces_of, make_up, tank
+    for seed in range(40):
+        t = make_up(120, seed)
+        assert sum(v[0] + GAP for v in t) <= 120
+        assert not t or t[0][0] != 26.0 or t[0][3] is False
+    for parts in (M.coach(True), container(1), tank(0)):
+        for v, *_ in parts:
+            mid = v.reshape(-1, 3).mean(0)
+            for q, _ in faces_of([(v, (1, 2, 3), None)]):
+                n = np.cross(q[1] - q[0], q[2] - q[0])
+                assert n @ (q.mean(0) - mid) >= -1e-9
+
+
+def test_the_tracks_in_use_are_found_on_the_map(tmp_path):
+    import json
+
+    from v2.three.extras.trains import used_tracks
+    (tmp_path / "vehicles.json").write_text(json.dumps({"origin_en": [100, 200], "unit_m": 0.25}))
+    (tmp_path / "transit.json").write_text(json.dumps({"shapes": [[0, 0, 40, -80], [0, 0, 4, 4]], "trips": [{"s": 0, "k": "train"}, {"s": 1, "k": "bus"}]}))        # (north is less there)
+    got = used_tracks(tmp_path, box(90, 190, 130, 240))
+    assert len(got) == 1 and np.allclose(got[0].coords, [[100, 200], [110, 220]])
+
+
+def test_a_siding_is_cut_where_no_train_can_turn():
+    from v2.three.extras.trains import runs
+    got = runs(shapely.LineString([(0, 0), (50, 2), (100, 8), (50, 5), (0, 5)]))
+    assert [len(g.coords) for g in got] == [3, 3] and got[0].coords[-1] == got[1].coords[0] == (100, 8)

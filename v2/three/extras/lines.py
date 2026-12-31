@@ -319,8 +319,8 @@ class Lines:
         e, back = self.E[i], 1 if flip else -1
         for k in self.zebras.query(self.line[i], "intersects"):                           # behind the walkers' crossing
             x = self.line[i].intersection(self.zebra[k])
-            if not x.is_empty and -2.5 < (self.line[i].project(x.centroid) - s) * -back < 7 or not x.is_empty and abs(self.line[i].project(x.centroid) - s) < 2.5:
-                s = self.line[i].project(x.centroid) + back * 2.5
+            if not x.is_empty and -2.5 < ((at := self.line[i].project(x.centroid)) - s) * back < 7:
+                s = at + back * 2.5
         if not 0.5 < s < self.line[i].length - 0.5:
             return
         p, u = self.along(i, s)
