@@ -100,6 +100,24 @@ export function inside(ring: [number, number][], x: number, y: number): boolean 
   return c;
 }
 
+/** inside(), for many points again and again: a square of CELL m that the outline does not touch is asked once. The
+ * city's outline has 2,300 points, and every vehicle asks at every frame. */
+export function insideOf(ring: [number, number][]): (x: number, y: number) => boolean {
+  const CELL = 64, key = (i: number, j: number) => (i + 50000) * 100000 + (j + 50000), cut = new Set<number>(), known = new Map<number, boolean>();
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[i], [bx, by] = ring[j];
+    for (let a = Math.floor(Math.min(ax, bx) / CELL); a <= Math.floor(Math.max(ax, bx) / CELL); a++)
+      for (let b = Math.floor(Math.min(ay, by) / CELL); b <= Math.floor(Math.max(ay, by) / CELL); b++) cut.add(key(a, b));
+  }
+  return (x, y) => {
+    const k = key(Math.floor(x / CELL), Math.floor(y / CELL));
+    if (cut.has(k)) return inside(ring, x, y);
+    let v = known.get(k);
+    if (v === undefined) known.set(k, v = inside(ring, x, y));
+    return v;
+  };
+}
+
 function interp(xs: number[], ys: number[], x: number): number {
   const n = xs.length;
   if (x <= xs[0]) return ys[0];
@@ -111,10 +129,10 @@ function interp(xs: number[], ys: number[], x: number): number {
 }
 
 export class Vehicles {
-  traffic: Traffic;
-  shapes: Shape[];
+  traffic!: Traffic;
+  shapes!: Shape[];
   roadById = new Map<number, RoadLine & { cum: number[] }>();
-  area: { x0: number; y0: number; x1: number; y1: number };
+  area!: { x0: number; y0: number; x1: number; y1: number };
   inst = new Float32Array(4 * 4096);
   size = new Float32Array(4 * 4096);
   count = 0;
@@ -137,6 +155,7 @@ export class Vehicles {
 
   /** The area's outline in local metres (E, N relative to the camera origin): vehicles are drawn inside it. */
   ring: [number, number][] | null = null;
+  private within: { ring: [number, number][]; has: (x: number, y: number) => boolean } | null = null;
 
   data: VehiclesData;
   transit: TransitData;
@@ -190,11 +209,19 @@ export class Vehicles {
   }
 
   /** ring: the area's outline in local metres (E, N from the camera origin), when known from the start: beyond it
-   * the traffic leaves (Traffic's ring). */
-  constructor(data: VehiclesData, transit: TransitData, seed = 20240607, ring: [number, number][] | null = null) {
+   * the traffic leaves (Traffic's ring). slow: `making` is run by the caller, a little at a time: a city's streets
+   * take seconds, and the page would stand still. Nothing else may be asked before it is done. */
+  constructor(data: VehiclesData, transit: TransitData, seed = 20240607, ring: [number, number][] | null = null, slow = false) {
     this.ring = ring;
     this.data = data;
     this.transit = transit;
+    this.making = this.make(seed, ring);
+    if (!slow) while (!this.making.next().done);
+  }
+  readonly making: Generator<void>;
+
+  private *make(seed: number, ring: [number, number][] | null): Generator<void> {
+    const { data, transit } = this;
     for (const r of data.roads) {
       const cum = [0];
       for (let i = 2; i < r.p.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(r.p[i] - r.p[i - 2], r.p[i + 1] - r.p[i - 1]));
@@ -205,15 +232,21 @@ export class Vehicles {
       x0 = Math.min(x0, r.p[i]); x1 = Math.max(x1, r.p[i]); y0 = Math.min(y0, r.p[i + 1]); y1 = Math.max(y1, r.p[i + 1]);
     }
     this.area = { x0, y0, x1, y1 };
+    yield;
     this.shapes = prepareShapes(transit, false);
+    yield;
     for (const t of transit.trips) if (t.k !== "bus") this.railShapes.add(t.s);
     this.prepareBuses();
+    yield;
     // the buses are the timetable's when it has any (v1: one vehicle in twenty on a main road, by chance)
     const rails = this.streetRails();
-    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: rails.lines, railZ: rails.z, buses: !this.busTrips.length,
+    yield;
+    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: rails.lines, railZ: rails.z, buses: !this.busTrips.length, slow: true,
       level: (rid, x, y) => this.roadZ(rid, x, y),
       ring: ring ? ring.map(([e, n]) => [e / data.unit_m, -n / data.unit_m] as [number, number]) : undefined });
+    yield* this.traffic.making;
     this.crossings = this.findCrossings();
+    yield;
     this.traffic.setCrossings(this.crossings);
   }
 
@@ -527,13 +560,15 @@ export class Vehicles {
     let n = 0;
     if (keepSamples) this.samples = [];
     const tun = this.tunnels;
+    if (this.ring && this.within?.ring !== this.ring) this.within = { ring: this.ring, has: insideOf(this.ring) };
+    const within = this.ring ? this.within!.has : null;
     // along: how far along its edge (sim units) the vehicle is, asked only for an edge that is a tube
     const put = (id: number, kind: string, x: number, y: number, z: number, hScreen: number, edge: number, tunnel: boolean, bridge: boolean,
       along: () => number, variant = 0, lamps = 3, rise = 0) => {
       const sz = SIZES[kind] ?? SIZES.car;
       if (n >= this.inst.length / 4) return;
       const le = x * U, ln = -y * U, h = -hScreen;
-      if (this.ring && !inside(this.ring, le, ln)) return;
+      if (within && !within(le, ln)) return;
       this.inst[n * 4] = le; this.inst[n * 4 + 1] = ln; this.inst[n * 4 + 2] = z; this.inst[n * 4 + 3] = h;
       this.size[n * 4] = sz[0]; this.size[n * 4 + 1] = sz[1]; this.size[n * 4 + 2] = sz[2]; this.size[n * 4 + 3] = COLOUR[kind] ?? 0;
       const mi = this.modelOf.get(kind) ?? this.modelOf.get("car") ?? 0;
@@ -549,9 +584,6 @@ export class Vehicles {
       if (keepSamples) this.samples.push({ id, kind, x: le, y: ln, z, h, L: sz[0], W: sz[1], H: sz[2], edge, tunnel, bridge, deep, tilt: rise });
       n++;
     };
-    for (const [i, c] of this.parked.entries()) {
-      put(2_000_000 + i, c.variant % 7 === 0 ? "van" : "car", c.x, c.y, c.z, c.hs, -1, false, false, () => 0, c.variant, 0);
-    }
     for (const c of this.traffic.cars()) {
       const half = (SIZES[c.type] ?? SIZES.car)[0] / 2 / U;
       put(c.id, c.type, c.x, c.y, this.carZ(c), c.headingScreenRad, c.rid, c.tunnel, c.bridge, () => this.roadS(c.rid, c.x, c.y), c.variant,
@@ -566,6 +598,10 @@ export class Vehicles {
       const rise = s.way >= 0 ? this.edgeRise(s.way, s.s, (SIZES[s.type] ?? SIZES.tram_mid)[0] / 2 / U) * s.along : 0;
       put(1_000_000 + s.shape * 1000 + Math.round(s.d0) % 1000, s.type, s.x, s.y, z, s.h, s.way, e?.st === "tunnel", e?.st === "bridge", () => s.s, 0,
         one ? 3 : s.end === 1 ? 1 : last ? (s.kind === "tram" ? 0 : 2) : 0, rise);
+    }
+    // (last: there is room for 4,096, and a city seen from afar has more parked cars than that)
+    for (const [i, c] of this.parked.entries()) {
+      put(2_000_000 + i, c.variant % 7 === 0 ? "van" : "car", c.x, c.y, c.z, c.hs, -1, false, false, () => 0, c.variant, 0);
     }
     this.count = n;
     return n;

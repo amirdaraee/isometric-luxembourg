@@ -343,8 +343,14 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   const WARM_MS = 8;
   const loadVehicles = async () => {
     const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json")]);
-    veh = new Vehicles(vd, td, params.seed ?? 20240607,
-      idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]));
+    const made = new Vehicles(vd, td, params.seed ?? 20240607,
+      idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]), true);
+    for (let over = false; !over;) {
+      const s0 = performance.now();
+      while (!over && performance.now() - s0 < WARM_MS) over = !!made.making.next().done;
+      if (!over) await new Promise((r) => requestAnimationFrame(r));
+    }
+    veh = made;
     if (models) veh.setModels(models);
     veh.tunnels = tunnels;
     park();

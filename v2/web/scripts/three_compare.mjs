@@ -17,7 +17,7 @@ const run = async (j) => {
       && (!location.search.includes("xray") || h.tunnelsReady))); }, null, { timeout: 30000 });
     await page.waitForTimeout(300);
     if (j.js) { const r = await page.evaluate(j.js); if (r !== undefined && r !== null) console.log(j.name, JSON.stringify(r)); await page.waitForTimeout(j.wait ?? 500); }
-    await page.screenshot({ path: `${out}/${j.name}.png`, timeout: 10000 });
+    await page.screenshot({ path: `${out}/${j.name}.png`, timeout: 20000 });
   } catch (e) { errors.push(String(e).slice(0, 200)); }
   if (errors.length) console.log(j.name, [...new Set(errors)].slice(0, 4).join(" | "));
   await page.close();

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { declutter, overlaps, type Label } from "./labels.ts";
-import { SIZES, Vehicles, inside, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
+import { insideOf, SIZES, Vehicles, inside, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
 import type { TransitData } from "./sim/transit.ts";
 
 const U = 0.25;
@@ -232,4 +232,22 @@ test("labels by tier: far out only the famous and the quarters, codes never, a p
   const shown = declutter(two, 1, (l) => [l.px * 3, l.py * 3], () => 40, () => false, { w: 2000, h: 2000 });
   assert.equal(shown.length, 1);
   assert.equal(shown[0].l.src, "landmark");
+});
+
+test("the outline asked by squares says what the outline says", () => {
+  const ring: [number, number][] = [];
+  for (let i = 0; i < 90; i++) { const a = i / 90 * 2 * Math.PI, r = 700 + 300 * Math.sin(a * 7) + (i % 5) * 40; ring.push([r * Math.cos(a), r * Math.sin(a)]); }
+  const has = insideOf(ring);
+  let n = 0;
+  for (let x = -1200; x < 1200; x += 13.7) for (let y = -1200; y < 1200; y += 13.7) { const v = inside(ring, x, y); if (v) n++; assert.equal(has(x, y), v); }
+  assert.ok(n > 1000);
+});
+
+test("made a little at a time, the traffic is the same", () => {
+  const a = new Vehicles(network(), tram(), 3), b = new Vehicles(network(), tram(), 3, null, true);
+  let steps = 0;
+  while (!b.making.next().done) steps++;
+  assert.ok(steps > 3);
+  for (const v of [a, b]) for (let i = 0; i < 300; i++) v.step(0.1, 13);
+  assert.deepEqual(a.traffic.cars(), b.traffic.cars());
 });

@@ -88,6 +88,8 @@ export interface TrafficOptions {
   /** v2: buses among the traffic that comes and goes by chance (default true, as in v1). False: the only buses
    * are those put in by the timetable. */
   buses?: boolean;
+  /** v2: the network is not made at once: `making` is run by the caller, a little at a time (the city's takes seconds). */
+  slow?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -488,8 +490,11 @@ export class Traffic {
     this.fitted = opts.fitted ?? true;
     this.chanceBuses = opts.buses ?? true;
     this.ring = opts.ring ?? null;
-    this.build(roads, opts.areas, opts.rails, opts.railZ, opts.level);
+    this.making = this.build(roads, opts.areas, opts.rails, opts.railZ, opts.level);
+    if (!opts.slow) while (!this.making.next().done);
   }
+  /** The making of the network, in small steps (opts.slow); nothing else may be asked before it is done. */
+  readonly making: Generator<void>;
 
   /** Number of graph edges and lanes, for checks. */
   get size() { return { edges: this.edges.length, lanes: this.lanes.length, junctions: this.junctions.length,
@@ -498,7 +503,7 @@ export class Traffic {
   // -------------------------------------------------------------------------------------------------------------
   // Graph
 
-  private build(roads: RoadLine[], areas?: TrafficOptions["areas"], rails?: number[][], railZ?: number[][], level?: TrafficOptions["level"]) {
+  private *build(roads: RoadLine[], areas?: TrafficOptions["areas"], rails?: number[][], railZ?: number[][], level?: TrafficOptions["level"]) {
     const M = this.mpp;
     const inArea = (x: number, y: number, pad: number) => !areas || areas.some((a) =>
       x >= a.x0 - pad && x <= a.x0 + a.w + pad && y >= a.y0 - pad && y <= a.y0 + a.h + pad);
@@ -541,7 +546,9 @@ export class Traffic {
       return best;
     };
     const seqs: number[][] = [], vixs: number[][] = [];
+    let turn_ = 0;                                         // (a pause every so many: `making`)
     for (const w of ways) {
+      if (++turn_ % 200 === 0) yield;
       const layer = w.t ? -1 : w.b ? 1 : 0, n = w.p.length / 2, seq: number[] = [], vix: number[] = [];
       for (let i = 0; i < n; i++) {
         const end = i === 0 || i === n - 1;
@@ -567,6 +574,7 @@ export class Traffic {
     const isGraph = (id: number) => nEnd[id] === 1 || nRefs[id] >= 2;
     const nodeEdges: { e: Edge; atStart: boolean }[][] = nx.map(() => []);
     for (let wi = 0; wi < ways.length; wi++) {
+      if (wi % 100 === 0) yield;
       const w = ways[wi], seq = seqs[wi];
       if (seq.length < 2) continue;
       let oneway = !!w.o;
@@ -687,6 +695,7 @@ export class Traffic {
 
     // 4. Lanes: offset to the right of the centreline, cut back to the edge of each box.
     for (const e of this.edges) {
+      if (++turn_ % 100 === 0) yield;
       const ja = nodeJ[e.a]!, jb = nodeJ[e.b]!;
       if (ja === jb && ja.box && e.a !== e.b && e.len < 30) continue; // inside a merged box
       const x = new Float64Array(e.px.length), y = new Float64Array(e.px.length);
@@ -724,7 +733,7 @@ export class Traffic {
     }
 
     // 4b. v2: lanes keep a vehicle's width from the rails beside them and from the lanes of other streets beside them.
-    this.spread(rails ?? [], railZ, level);
+    yield* this.spread(rails ?? [], railZ, level);
 
     // 5. Connectors: every allowed move through a junction, as a short curve from lane end to lane start.
     const uturn = (a: Lane, b: Lane) => a.edge === b.edge && a.fwd !== b.fwd;
@@ -740,8 +749,9 @@ export class Traffic {
       }
       return cur.to === j && len < 30;
     };
-    const link = () => {
+    const link = function* (this: Traffic): Generator<void> {
       for (const j of this.junctions) {
+        if (++turn_ % 100 === 0) yield;
         for (const L of j.ins) {
           // v2: a lane that leaves what is drawn is a way out
           if (this.ring && this.inRing(L.x[0], L.y[0]) && !this.inRing(L.x[L.x.length - 1], L.y[L.y.length - 1])) continue;
@@ -791,7 +801,7 @@ export class Traffic {
         }
       }
     };
-    link();
+    yield* link.call(this);
 
     // 5a. v2: the lanes with a sharp bend (bendGap)
     for (const l of this.lanes) {
@@ -808,6 +818,7 @@ export class Traffic {
     // move only where the two are a vehicle's width apart
     for (const l of this.lanes) {
       if (l.outs.length < 2) continue;
+      if (++turn_ % 100 === 0) yield;
       for (const c of l.outs) {
         if (c.len <= 12) continue;
         let far = 0;
@@ -879,7 +890,7 @@ export class Traffic {
    * to begin with, if that is further out). Where a rail or another street lies nearer than that allows, the
    * street is too narrow for both as the map has them, and the lane stays on the street.
    */
-  private spread(rails: number[][], railZ?: number[][], level?: (rid: number, x: number, y: number) => number) {
+  private *spread(rails: number[][], railZ?: number[][], level?: (rid: number, x: number, y: number) => number) {
     const M = this.mpp, NEED = 2.9, LEVEL = 2.5, cell = 20, o = this.tmp;
     type Group = { lanes: Lane[]; edge: Edge; n: number; len: number; bx: Float64Array[]; by: Float64Array[]; bh: Float64Array[]; bz: Float64Array[];
       A: Float64Array; lo: Float64Array; hi: Float64Array };
@@ -888,7 +899,9 @@ export class Traffic {
       const k = l.edge.id * 2 + (l.fwd ? 1 : 0);
       (groups.get(k) ?? groups.set(k, { lanes: [], edge: l.edge, n: 0, len: 0, bx: [], by: [], bh: [], bz: [], A: new Float64Array(0), lo: new Float64Array(0), hi: new Float64Array(0) }).get(k)!).lanes.push(l);
     }
+    let turn = 0;
     for (const g of groups.values()) {
+      if (++turn % 50 === 0) yield;
       for (const l of g.lanes) g.len = Math.max(g.len, l.len);
       g.n = Math.max(2, Math.ceil(g.len / 3)) + 1;
       g.A = new Float64Array(g.n);
@@ -909,6 +922,7 @@ export class Traffic {
           for (let k = 0; k + 1 < e.px.length; k++) {
             const ax = e.px[k] * M, ay = e.py[k] * M, dx = e.px[k + 1] * M - ax, dy = e.py[k + 1] * M - ay, L2 = dx * dx + dy * dy || 1;
             const t = Math.min(1, Math.max(0, ((x[i] - ax) * dx + (y[i] - ay) * dy) / L2)), qx = ax + dx * t, qy = ay + dy * t;
+            if ((qx - x[i]) ** 2 + (qy - y[i]) ** 2 > best * best * (1 + 1e-9)) continue;        // (cheaper than the root)
             const d = Math.hypot(qx - x[i], qy - y[i]);
             if (d < best) { best = d; d0 = (x[i] - qx) * -Math.sin(h[i]) + (y[i] - qy) * Math.cos(h[i]); }
           }
@@ -928,6 +942,9 @@ export class Traffic {
       }
     });
     let moved = false;
+    // A street is looked at again only where something moved in the pass before, itself or what lies within reach of
+    // it (`stir`: those cells and the ones about them): of the rest nothing could come out but what came out before.
+    let stir: Set<number> | null = null, went = new Set<Group>();
     for (let pass = 0; pass < 16; pass++) {
       // per segment: whose it is, and whether it begins (1) or ends (2) its lane
       const seg: number[] = [], own: number[] = [], tip: number[] = [], of: (Lane | null)[] = [], lev: number[] = [], grid = new Map<number, number[]>();
@@ -945,6 +962,7 @@ export class Traffic {
         o.x = g.bx[li][i] - Math.sin(g.bh[li][i]) * g.A[i]; o.y = g.by[li][i] + Math.cos(g.bh[li][i]) * g.A[i];
       };
       for (const g of groups.values()) for (let li = 0; li < g.lanes.length; li++) {
+        if (++turn % 200 === 0) yield;
         at(g, li, 0);
         let px = o.x, py = o.y;
         for (let i = 1; i < g.n; i++) {
@@ -956,6 +974,15 @@ export class Traffic {
       let any = false;
       const P = new Map<Group, Float64Array>();
       for (const g of groups.values()) {
+        if (stir && !went.has(g)) {
+          let by = false;
+          for (let li = 0; li < g.lanes.length && !by; li++) for (let i = 0; i < g.n && !by; i++) {
+            at(g, li, i);
+            by = stir.has(ck(Math.floor(o.x / cell), Math.floor(o.y / cell)));
+          }
+          if (!by) continue;
+        }
+        if (++turn % 50 === 0) yield;
         // what has to be gained to the right and to the left, each the most any lane of the group needs there
         const pr = new Float64Array(g.n), pl = new Float64Array(g.n), p = new Float64Array(g.n);
         let some = false;
@@ -976,7 +1003,9 @@ export class Traffic {
             const t0 = ((x - ax) * dx + (y - ay) * dy) / L2, t = Math.min(1, Math.max(0, t0));
             // beyond the end of the other lane: it lies ahead or behind (the next street's lane), not beside
             if ((t0 <= 0 && tip[k] & 1) || (t0 >= 1 && tip[k] & 2)) continue;
-            const qx = ax + dx * t, qy = ay + dy * t, d = Math.hypot(qx - x, qy - y);
+            const qx = ax + dx * t, qy = ay + dy * t;
+            if ((qx - x) ** 2 + (qy - y) ** 2 > NEED * NEED + 1e-6) continue;
+            const d = Math.hypot(qx - x, qy - y);
             if (d >= NEED || d < (e < 0 ? 1 : 0.2)) continue;
             const amount = (NEED - d) * (e < 0 ? 1 : 0.5);
             if (hx * (qy - y) - hy * (qx - x) > 0) left = Math.max(left, amount); else right = Math.max(right, amount);   // y is down
@@ -1006,6 +1035,8 @@ export class Traffic {
         }
         for (let i = 0; i < g.n; i++) g.A[i] = Math.max(g.lo[i], Math.min(g.hi[i], pos[i] - neg[i]));
       };
+      const was = new Map<Group, Float64Array>();
+      for (const g of groups.values()) was.set(g, g.A.slice());
       for (const [g, p] of P) {
         for (let i = 0; i < g.n; i++) g.A[i] = Math.max(-4, Math.min(4, g.A[i] + p[i]));
         easeAll(g);
@@ -1023,6 +1054,25 @@ export class Traffic {
         }
       }
       moved = true;
+      stir = new Set(); went = new Set();
+      for (const [g, a] of was) {
+        if (a.every((v, i) => v === g.A[i])) continue;
+        went.add(g);
+        const now = g.A;
+        for (const A of [a, now]) {
+          g.A = A;
+          for (let li = 0; li < g.lanes.length; li++) for (let i = 0, px = 0, py = 0; i < g.n; i++) {
+            at(g, li, i);
+            // (as `add` files a piece: by its box)
+            const qx = i ? px : o.x, qy = i ? py : o.y;
+            for (let cx = Math.floor(Math.min(qx, o.x) / cell) - 1; cx <= Math.floor(Math.max(qx, o.x) / cell) + 1; cx++)
+              for (let cy = Math.floor(Math.min(qy, o.y) / cell) - 1; cy <= Math.floor(Math.max(qy, o.y) / cell) + 1; cy++) stir.add(ck(cx, cy));
+            px = o.x; py = o.y;
+          }
+        }
+        g.A = now;
+      }
+      yield;
     }
     if (!moved) return;
     for (const g of groups.values()) {
@@ -1653,10 +1703,19 @@ export class Traffic {
     const els: El[] = [];
     for (const l of this.lanes) { els.push(l); for (const c of l.outs) els.push(c); }
     for (const el of els) el.rail = undefined;
+    const box = new Float64Array(els.length * 4);              // (each one's own box first: a city has many, and few crossings each)
+    els.forEach((el, k) => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < el.x.length; i++) { x0 = Math.min(x0, el.x[i]); x1 = Math.max(x1, el.x[i]); y0 = Math.min(y0, el.y[i]); y1 = Math.max(y1, el.y[i]); }
+      box[k * 4] = x0; box[k * 4 + 1] = y0; box[k * 4 + 2] = x1; box[k * 4 + 3] = y1;
+    });
     pts.forEach((q, id) => {
       const x = q.x * M, y = q.y * M, tl = Math.hypot(q.tx, q.ty) || 1, tx = q.tx / tl, ty = q.ty / tl;
       const ax = x - tx * R, ay = y - ty * R, bx = x + tx * R, by = y + ty * R;
-      for (const el of els) {
+      const X0 = Math.min(ax, bx), X1 = Math.max(ax, bx), Y0 = Math.min(ay, by), Y1 = Math.max(ay, by);
+      for (let k = 0; k < els.length; k++) {
+        if (box[k * 4] > X1 || box[k * 4 + 2] < X0 || box[k * 4 + 1] > Y1 || box[k * 4 + 3] < Y0) continue;
+        const el = els[k];
         for (let i = 1; i < el.x.length; i++) {
           const px = el.x[i - 1], py = el.y[i - 1], dx = el.x[i] - px, dy = el.y[i] - py;
           if (Math.min(px, px + dx) > Math.max(ax, bx) || Math.max(px, px + dx) < Math.min(ax, bx) ||

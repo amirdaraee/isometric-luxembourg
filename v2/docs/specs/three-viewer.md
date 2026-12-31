@@ -1,7 +1,8 @@
 # The three.js viewer
 
 **Status:** the owner decided on 30 Dec 2026 to convert the whole map to three.js. Built so far: the square and the test
-area (29 Dec 2026) and Kirchberg, cut from the city (30 Dec 2026). The city is not exported yet. Until it is, today's viewer (`index.html`) stays the map's viewer, unchanged;
+area (29 Dec 2026) and Kirchberg, cut from the city (30 Dec 2026). The whole city is exported (31 Dec 2026: 10 GB, world
+`bde68f2e8cc7`, 50 of 50 of T2). Until the owner has approved it, today's viewer (`index.html`) stays the map's viewer, unchanged;
 this one is a second page, `three.html`.
 
 **Purpose.** The same map as real geometry: it can be turned to any heading and tilted from 15 to 89 degrees, with every
@@ -72,6 +73,10 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
       mask alone (`uPlain`), down to a scale of 0.05; under that the street lamps make the night.
     - *The paint's colours* (`paints.py`, `paint_parts.py`) need a graphics card and the photo archive, so they are made on the laptop. Photos are
       read in parts of whole 400 m squares, as they are read together anyway; what shade took from them is settled over the city at once.
+    - *Traffic*. The streets' network is made a little at a time between frames (`Vehicles.making`): at once it stopped the page for ten
+      seconds. A vehicle's place is held against the city's outline by squares of 64 m (`insideOf`). Moving vehicles are placed before
+      the parked ones, as there is room for 4,096. Known: 900 cars at most are shared over the whole city, a tenth of what its streets
+      have in the test area; they should be made round the view alone.
     - *The rented run* (`rented.py`; the money's rules are `away.md`'s). Code and private inputs go to the private bucket under their own hash. The
       machine's end is set with its provider when it is rented, and refused if it would pass the cap.
 
