@@ -33,3 +33,7 @@ of the world with something taken out: only their vertices are new, their pictur
    parasols where OpenStreetMap says it has them outside, or it is on a street for walking. A shopping street has six shops and more than five to 100 m (or 14 and more than two; and by
    name Avenue de la Gare and Avenue de la Liberté): pennants and lamps across it where both walls are near, tubs of flowers, people. Nothing stands in a house, on a carriageway or a track, on a
    trunk or before a door. How a front looks goes by its trade, not by a photograph. **People** (the flag 4) are there from 8 to 23 h, not in rain or on snow (`extras.ts placesOpen`); tables outside (8) from April to October, as the world's own.
+8. **Lines on the streets** (`lines.py`). Main roads (motorway to tertiary, and their slip roads) have edge lines; every street of two lanes its dashes, on those of the world's plan. Lines to wait at:
+   at mapped lights and stop signs, over the half that drives up to them, behind the walkers' crossing; teeth where one gives way. Arrows, bus and cycle lanes and the marks between parked cars are only where
+   OpenStreetMap has them; a way it says has no lane markings gets none. No line runs over a junction, a crossing, another street or the map's edge. Side streets get no edge lines. The paint lies 3 cm
+   over the ground's own heights (on a bridge: over its deck's) and is drawn a quarter of a metre nearer, so it never sinks in.

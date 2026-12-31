@@ -124,3 +124,38 @@ def test_a_shop_has_its_front_and_its_tables_stand_clear():
     assert V[..., 1].min() > -7.4 and V[..., 0].min() > -0.5                      # off the track; no wider than the wall
     assert not any(q.distance(shapely.Point(2, -3)) < 0.6 for c in T.taken.values() for q in c)            # none on the tree
     assert (how[:, 0] == 3).any() and (how[:, 1] & 4).any() and set(np.unique(how[:, 1])) == {0, 8, 12}
+
+
+def crossroads():
+    from types import SimpleNamespace
+    e = lambda i, a, b, p, **k: {"way": i, "a": a, "b": b, "mode": "road", "structure": "ground", "layer": 0, "cls": "primary", "name": "", "width": 6.5, "lanes": 2, "oneway": False, "en": p, **k}    # noqa: E731
+    E = [e(1, 10, 0, [[-60, 0], [0, 0]]), e(2, 0, 11, [[0, 0], [60, 0]]), e(3, 12, 0, [[0, -60], [0, 0]]), e(4, 0, 13, [[0, 0], [0, 60]]),
+         {**e(5, 20, 21, [[-8, -8], [-8, 8]]), "mode": "path", "cls": "footway", "crossing": "zebra", "width": 2}]
+    return SimpleNamespace(graph={"edges": E}, shapes=Shapes(), ground=Level(), at=[], waits=[], outline=box(-50, -50, 50, 50), buildings=[])
+
+
+def test_lines_keep_off_junctions_crossings_and_the_maps_edge():
+    from v2.three.extras.lines import Lines
+    J = crossroads()
+    T = Lines(J, {1: {"turn:lanes:forward": "left|through;right"}})
+    J.shapes.thing(None, "transport")
+    for i in range(4):
+        T.stroke(i, shapely.LineString(T.xy[i] + [0, 2.9] if i < 2 else T.xy[i] + [2.9, 0]))
+    V = np.concatenate(J.shapes.V)
+    c = V.mean(1)
+    assert np.abs(V[..., :2]).max() <= 50
+    assert not ((np.abs(c[:, 0]) < 3.2) & (np.abs(c[:, 1]) < 3.2)).any()
+    assert not ((np.abs(c[:, 0] + 8) < 1.9) & (np.abs(c[:, 1]) < 3.25)).any()
+    T.stops([("traffic_signals", {}, shapely.Point(0, 0))])
+    assert T.count["lines to wait at"] == 4
+    west = next(w for w in J.waits if w[1] == 0)
+    assert -11.5 < west[2] < -10 and west[4:6] == [1.0, 0.0]                       # behind the crossing, looking to the junction
+
+
+def test_arrows_and_lanes_are_read_from_the_tags():
+    from v2.three.extras.lines import arrow, cycle_sides, lanes_of
+    assert arrow("none") is None and arrow("") is None
+    assert arrow("left").bounds[0] < -1 and arrow("right").bounds[2] > 1 and arrow("through;right").bounds[3] == 4.0
+    assert lanes_of({"turn:lanes:forward": "left|through", "bus:lanes:forward": "|designated"}, "forward") == (["left", "through"], [False, True])
+    assert lanes_of({"lanes:psv:backward": "1"}, "backward") == ([], ["last"]) and lanes_of({}, "") == ([], [])
+    assert cycle_sides({"cycleway:both": "lane"}, False) == [-1, 1] and cycle_sides({"cycleway:right": "lane"}, False) == [-1] and cycle_sides({"cycleway": "no"}, False) == []

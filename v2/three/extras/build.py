@@ -19,6 +19,7 @@ from v2.three.bake import VERTEX, write_deflated, write_json
 from v2.three.export import newest, write_pieces
 from v2.three.extras import open_roofs, osm
 from v2.three.extras.ground import Ground
+from v2.three.extras.lines import street_lines
 from v2.three.extras.places import public_places
 from v2.three.extras.shapes import Shapes
 from v2.three.extras.shops import shopping_streets
@@ -164,7 +165,7 @@ def edited(J, folder):
     return out, shares or {}
 
 
-MAKERS = [stations, water_towers, public_places, shopping_streets]
+MAKERS = [stations, water_towers, public_places, shopping_streets, street_lines]
 
 
 def main(argv=None):

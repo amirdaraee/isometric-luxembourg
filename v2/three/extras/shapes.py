@@ -7,7 +7,7 @@ from shapely.geometry import Polygon
 
 from v2.layers.common import CLASS
 from v2.three.bake import MAT
-from v2.three.world import L
+from v2.three.world import BLOCK_M, L
 
 FIRST = 40_000                     # the numbers of what is added: over any building's
 
@@ -21,13 +21,15 @@ class Shapes:
     """Triangles as they are made: V (n, 3, 3), a colour, a number and a class each."""
 
     def __init__(self, first=FIRST):
-        self.V, self.col, self.obj, self.cls, self.by, self.lay, self.how = [], [], [], [], [], [], []
+        self.V, self.col, self.obj, self.cls, self.by, self.lay, self.how, self.near = [], [], [], [], [], [], [], []
+        self.bias = 0.0                       # how much nearer to the camera it is drawn (m): paint on a road
         self.glow = self.guests = self.outside = False       # what follows shines at night; is there only while places are open; only from April to October
         self.n, self.place, self.layer = first, None, "structures"
 
     def thing(self, place=None, layer="structures"):
         """What follows is one thing: one number, one layer (what lies on the ground is "transport": a structure's level faces are painted
-        as roofs), and (place: e, n) in one block."""
+        as roofs), and (place: e, n) in one block; without a place it is gathered by squares three blocks wide (fewer files to
+        ask for)."""
         self.n += 1
         if self.n > 65_000:
             self.n = FIRST + 1
@@ -42,8 +44,9 @@ class Shapes:
         self.obj.append(np.full(n, self.n))
         self.cls.append(np.full(n, CLASS[cls]))
         self.lay.append(np.full(n, L[self.layer]))
+        self.near.append(np.full(n, self.bias))
         self.how.append(np.broadcast_to([3 if self.glow else 2, 4 * self.guests + 8 * self.outside], (n, 2)))
-        self.by.append(P.mean(1)[:, :2] if self.place is None else np.broadcast_to(np.asarray(self.place, float)[:2], (n, 2)))
+        self.by.append((np.floor(P.mean(1)[:, :2] / (3 * BLOCK_M)) + 0.5) * 3 * BLOCK_M if self.place is None else np.broadcast_to(np.asarray(self.place, float)[:2], (n, 2)))
 
     def quad(self, a, b, c, d, col, cls="structure"):
         self.tri([[a, b, c], [a, c, d]], col, cls)
@@ -119,10 +122,10 @@ class Shapes:
             return
         V = np.concatenate(self.V)
         ok = np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1) > 1e-7
-        V, col, obj, cls, by, lay, how = V[ok], *(np.concatenate(a)[ok] for a in (self.col, self.obj, self.cls, self.by, self.lay, self.how))
+        V, col, obj, cls, by, lay, how, near = V[ok], *(np.concatenate(a)[ok] for a in (self.col, self.obj, self.cls, self.by, self.lay, self.how, self.near))
         n = len(V)
         pieces.put(V.reshape(-1, 3), np.arange(3 * n).reshape(-1, 3), col, MAT["flat"], np.column_stack([lay, how[:, 0], cls, how[:, 1]]),
-                   ext=np.column_stack([obj, np.zeros(n)]), by=by)
+                   ext=np.column_stack([obj, np.zeros(n)]), by=by, bias=near)
 
 
 def rect(at, u, length, width):
