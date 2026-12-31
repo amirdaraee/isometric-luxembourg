@@ -39,15 +39,29 @@ The owner's own window (2552 x 1321, dense screen, winter), moved by hand; "even
 Graphics memory went from 1 to 6.5 GB to 0.3 to 1.1 GB. "Before" moved the map by script, "now" by pointer (`scripts/three_hand.mjs`). A still map with traffic
 keeps the graphics chip busy for a quarter to a half of the time.
 
+How long the view takes to be sharp after a move, in the same window ("takes so long to load the part that user is viewing"; `scripts/three_fill.mjs`, files on
+the same computer, seconds; what stands in is there at once):
+
+| Move | Before | Now |
+|---|---|---|
+| Zoom in from the districts to the streets | 4.6 to 4.8 | 1.0 to 1.4 |
+| The next quarter | 1.5 to 1.7 | 0.5 to 0.9 |
+| Across the city | 2.9 to 3.0 | 0.8 to 0.9 |
+| Zoom out to 0.3 | 3.9 to 5.2 | 1.6 to 1.7 |
+| Out to the districts | 2.0 | 1.0 to 1.3 |
+
+On a line of 20 Mbit/s the same views take 15 s and more: the files are too many and too large for it (a view is 10 to 50 MB).
+
 Still to do, in this order:
 
 1. **A real phone.** A slower graphics chip cannot be imitated (`scripts/phone.mjs` serves the built page to one and writes down what it tells).
    An iPhone may close the page for its memory.
-2. **Memory.** Find what the 340 MB of arrays are; the traffic's streets by place.
-3. **A quicker opening on a phone.** The page's code built and packed (3.8 MB as served now), fewer shadow pages (about 5 MB), smaller height boxes.
-4. **Cars sooner.** They come some 40 s after the start on the imitated phone, all at once.
-5. **Windows on the far view's fronts**, drawn by the shader, so that it can be used sooner without being seen.
-6. **A cheaper still picture:** only what moves drawn again, not the light and lines of the whole map.
+2. **Less to fetch.** A view in one file for each quarter instead of hundreds, smaller numbers for its triangles; needed before it is published.
+3. **Memory.** Find what the 340 MB of arrays are; the traffic's streets by place.
+4. **A quicker opening on a phone.** The page's code built and packed (3.8 MB as served now), fewer shadow pages (about 5 MB), smaller height boxes.
+5. **Cars sooner.** They come some 40 s after the start on the imitated phone, all at once.
+6. **Windows on the far view's fronts**, drawn by the shader, so that it can be used sooner without being seen.
+7. **A cheaper still picture:** only what moves drawn again, not the light and lines of the whole map.
 
 ## Next steps for the city
 

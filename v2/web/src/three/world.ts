@@ -6,12 +6,13 @@ import { small } from "./quality.ts";
 import { FAR_M, NEAR_M, SIDE, squareOf, waiting, waits } from "./standin.ts";
 import * as THREE from "three";
 import type { ReleaseIndex } from "../data.ts";
-import { fetchBin, fetchBytes, fetchImage, fetchJSON, inflate } from "../data.ts";
+import { fetchBin, fetchBlock, fetchImage, fetchJSON } from "../data.ts";
+import { TUFT_BYTES, VERTEX_BYTES, type Tris, type Tufts } from "./unblock.ts";
 import type { CutLandmark } from "../cutaways.ts";
 import { Compositor, type Cut, LAYER_ID, type LightState, type Prog, type View } from "../gl/compositor.ts";
 import { CAM_GLSL, FULL_VS, SHADOW_FS } from "../gl/shaders.ts";
-import { getTilt, headingCS, setTilt, tiltSC, unproject } from "../heading.ts";
-import { retryWaitMs } from "../loadq.ts";
+import { getTilt, headingCS, project, setTilt, tiltSC, unproject } from "../heading.ts";
+import { retryWaitMs, Stale, type Rank } from "../loadq.ts";
 import type { TunnelsData } from "../tunnels.ts";
 import { axes, boxOnMap, clampTilt, depthRange, groundBox, squaresIn, type V3 } from "./camera.ts";
 import { shadowRegion } from "../heightmap.ts";
@@ -34,7 +35,6 @@ interface Terrain { key: string; e0: number; n0: number; step: number; w: number
 export type WorldIndex = ReleaseIndex & { world: WorldInfo };
 type CutBlocks = CutLandmark & { blocks: BlockInfo[] };
 
-const VERTEX_BYTES = 44, TUFT_BYTES = 32;
 const TUFTS_ALL = 0.55;          // under this scale (screen px a map px) a share of the leaf tufts is drawn, each larger
 const GRID = 64;                 // cells along a ground tile's mesh: half a metre at the finest zoom, as the terrain
 const STEEP = 0.8, STEEP_BOX = 16;             // over this gradient a tile's mesh is finer (or a cliff has saw teeth); looked up by boxes of cells
@@ -45,9 +45,10 @@ const REST_MS = 120;             // the view has not changed for this long: what
 const STAND_IN = 3;
 const ABOVE_M = 260, BELOW_M = 60;             // what the depths leave room for over and under the map (fireworks, a tunnel)
 
-interface Tile { tex: Record<string, THREE.Texture>; ready: boolean; used: number; bytes: number }
+interface Tile { tex: Record<string, THREE.Texture>; ready: boolean; rank: number; used: number; bytes: number }
 interface Block { info: BlockInfo; group: THREE.Group; ready: boolean; mats: THREE.RawShaderMaterial[]; sheets: { t: (THREE.Texture | undefined)[]; asked: number }[]; want: number;
-  used: number; bytes: number }
+  /** which is fetched first (FAR_RANK and the like) */
+  rank: number; used: number; bytes: number }
 /** What the last reading back saw: numbers and depths at half the frame's size, and the view they are of. */
 interface Seen { id: Uint8Array; depth: Uint8Array; w: number; h: number; view: View; W: number; H: number; heading: number; tilt: number; range: [number, number] }
 
@@ -72,10 +73,15 @@ const TURNED = [
 ];
 if (!CAM_GLSL.includes(FREE[0])) throw new Error("the camera's GLSL has changed: three/world.ts FREE");
 
-const ALL = [0xffffffff, 0xffffffff], FAR_RANK = 40;            // (what stands in for the rest is fetched before it)
+const ALL = [0xffffffff, 0xffffffff];
+// what is fetched first: what stands in for the view, its ground, (0: the shadows, the names and the like,) its blocks from the middle of the
+// screen outwards (0 to 10 more), among them what stands in for the land close by, their pictures in full; then what stands in for the
+// land farther off, and the land round the view itself
+const FAR_RANK = 40, GROUND_RANK = 20, NEAR_RANK = -15, CLOSE_RANK = -8, SHARP_LATER = 5, ROUND_RANK = -30, AHEAD_RANK = -50;
 const FAR_AT_MOST = 0.3, NEAR_AREA = small() ? 20e6 : 50e6;       // map px of a view drawn of near blocks (some 500 of buildings, 900 MB in all)
-const FAR_AHEAD = small() ? 3 : 5;    // ... and what stands in, so many times
-const UPLOAD_MS = 4, UPLOAD_COVERED_MS = 60;           // for the GPU in a picture: once the page is open, and before
+const CLOSE = 2.2, FAR_AHEAD = small() ? 3 : 5;    // ... and what stands in, so many times
+const UPLOAD_MS = 4, UPLOAD_STILL_MS = 25, UPLOAD_COVERED_MS = 60;      // for the GPU in a picture: while the map moves, at rest, and before the page is open
+const BYTES_A_MS = 1.5e6;             // of a block's numbers, to the GPU
 const AHEAD = 1.5;                    // once a view is there, what lies round it is fetched: a view this many times as wide
 const TWIG_PX2 = 0.5;                // the least triangle of a leafless tree that is drawn (screen px squared)
 /** How many of these, largest first, are over v. */
@@ -156,7 +162,7 @@ export class WorldCompositor extends Compositor {
     this.hand();
     this.ahead = false;
     void this.loadTerrain();
-    if (this.world.far) fetchJSON<Record<string, [number, number][]>>("far_shares.json").then((s) => {
+    if (this.world.far) fetchJSON<Record<string, [number, number][]>>("far_shares.json", FAR_RANK + 20).then((s) => {
       this.shares = s;
       for (const b of this.blocks.values()) {               // (those that were quicker)
         const c = b.ready && this.cells(b.info), g = (b.group.children[0] as THREE.Mesh | undefined)?.geometry;
@@ -444,7 +450,7 @@ export class WorldCompositor extends Compositor {
     return t;
   }
   /** To the GPU in a frame's own time (Compositor.upload), then `done`. */
-  private queue(rank: number, texs: THREE.Texture[], done: () => void) {
+  private queue(rank: Rank, texs: THREE.Texture[], done: () => void) {
     this.uploads.push({ rank, run: () => {
       this.three.resetState();
       for (const t of texs) { this.three.initTexture(t); const i = t.image as unknown; if (typeof ImageBitmap !== "undefined" && i instanceof ImageBitmap) i.close(); }
@@ -461,33 +467,36 @@ export class WorldCompositor extends Compositor {
   }
 
   /** A square of the plan: its one picture, or its layers' own when one of them is off. */
-  private planTile(z: number, name: string, split: boolean, load = true): Tile | null | undefined {
+  private planTile(z: number, name: string, split: boolean, load = true, rank = GROUND_RANK + z): Tile | null | undefined {
     const has = this.world.plan.tiles[String(z)]?.[name];
     if (has === undefined) return null;
     const key = `${z}/${name}${split ? "/s" : ""}`;
     let t = this.planTiles.get(key);
     if (!t) {
       if (!load) return undefined;
-      const tt: Tile = t = { tex: {}, ready: false, used: this.frameNo, bytes: split ? 512 * 512 * 23 : 512 * 512 * 9.4 };
+      const tt: Tile = t = { tex: {}, ready: false, rank, used: this.frameNo, bytes: split ? 512 * 512 * 23 : 512 * 512 * 9.4 };
       this.planTiles.set(key, tt);
       this.pending++;
-      const at = `plan/${z}/${name}.`, wanted = () => this.frameNo - tt.used <= 8, rank = z + 1;
-      const parts: [string, Promise<ImageBitmap | Uint8Array | null>][] = [["uD", fetchBin(`${at}d.bin`, 512, 4, wanted, rank)]];
-      parts.push(["uC", fetchImage(`${at}c.avif`, wanted, rank)]);
+      const at = `plan/${z}/${name}.`, wanted = () => this.frameNo - tt.used <= 8, first = () => tt.rank;
+      const parts: [string, Promise<ImageBitmap | Uint8Array | null>][] = [["uD", fetchBin(`${at}d.bin`, 512, 4, wanted, first)]];
+      parts.push(["uC", fetchImage(`${at}c.avif`, wanted, first)]);
       if (split) {                                             // and what the picture hides (v2/three/plan.py lean)
-        parts.push(["uR", fetchImage(`${at}r.avif`, wanted, rank)], ["uK", fetchBin(`${at}k.bin`, 512, 1, wanted, rank)]);
-        if (has & 1) parts.push(["uW", fetchImage(`${at}w.avif`, wanted, rank)]);
-        if (has & 2) parts.push(["uG", fetchImage(`${at}g.avif`, wanted, rank)]);
+        parts.push(["uR", fetchImage(`${at}r.avif`, wanted, first)], ["uK", fetchBin(`${at}k.bin`, 512, 1, wanted, first)]);
+        if (has & 1) parts.push(["uW", fetchImage(`${at}w.avif`, wanted, first)]);
+        if (has & 2) parts.push(["uG", fetchImage(`${at}g.avif`, wanted, first)]);
       }
       Promise.all(parts.map((p) => p[1])).then((got) => {
         got.forEach((g, i) => { if (g) tt.tex[parts[i][0]] = this.texture(g, 512, 512, !(g instanceof Uint8Array), parts[i][0] === "uK" ? 1 : 4); });
         if (!tt.tex.uC || !tt.tex.uD) throw new Error(`no ground ${key}`);
-        this.queue(rank, Object.values(tt.tex), () => { tt.ready = true; });
+        this.queue(first, Object.values(tt.tex), () => { tt.ready = true; });
         this.failed.delete(key);
-      }).catch(() => this.again(key, () => { if (this.planTiles.get(key) === tt) this.planTiles.delete(key); }))
+      }).catch((e) => {
+        const forget = () => { if (this.planTiles.get(key) === tt) this.planTiles.delete(key); };
+        if (e instanceof Stale) forget(); else this.again(key, forget);
+      })
         .finally(() => { this.pending--; this.onTile(); });
     }
-    t.used = this.frameNo;
+    t.rank = t.used === this.frameNo ? Math.max(t.rank, rank) : rank; t.used = this.frameNo;
     return t.ready ? t : undefined;
   }
 
@@ -517,22 +526,31 @@ export class WorldCompositor extends Compositor {
     let b = this.blocks.get(info.f);
     if (!b) {
       const O = this.idx.camera.origin_en;
-      const bb: Block = b = { info, group: new THREE.Group(), ready: false, mats: [], sheets: info.sheets.map(() => ({ t: [], asked: 0 })), want: 0, used: this.frameNo,
+      const bb: Block = b = { info, group: new THREE.Group(), ready: false, mats: [], sheets: info.sheets.map(() => ({ t: [], asked: 0 })), want: 0, rank, used: this.frameNo,
         bytes: info.n * VERTEX_BYTES + info.t * TUFT_BYTES };
       bb.group.position.set(info.o[0] - O[0], info.o[1] - O[1], 0);
       this.blocks.set(info.f, bb);
       this.pending++;
-      const get = async (f: string) => { const u = await inflate(await fetchBytes(f, rank)); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer; };
-      Promise.all([get(`blocks/${info.f}.v`), info.t ? get(`blocks/${info.f}.t`) : null]).then(([v, t]) => {
-        if (v.byteLength !== info.n * VERTEX_BYTES || (t && t.byteLength !== info.t * TUFT_BYTES)) throw new Error(`damaged block ${info.f}`);
-        if (info.n) bb.group.add(this.triangles(bb, v));
-        if (t) bb.group.add(this.tufts(t, info));
-        bb.ready = true; this.version++;
+      const at = `blocks/${info.f}`, wanted = () => this.frameNo - bb.used <= 8, first = () => bb.rank;
+      Promise.all([info.n || !info.t ? fetchBlock<Tris>(at + ".v", info.f.startsWith("bare") ? "twigs" : "tris", info.n, VERTEX_BYTES, wanted, first) : null,
+        info.t ? fetchBlock<Tufts>(at + ".t", "tufts", info.t, TUFT_BYTES, wanted, first) : null]).then(([v, t]) => {
         this.failed.delete(info.f);
-      }).catch((e) => { console.warn("Block load failed", info.f, e); this.again(info.f, () => { if (this.blocks.get(info.f) === bb) this.blocks.delete(info.f); }); })
+        // (three.js sends its numbers to the GPU when it is first drawn)
+        this.uploads.push({ rank: first, later: bb.bytes / BYTES_A_MS, run: () => {
+          if (this.blocks.get(info.f) !== bb) return;
+          if (info.n) bb.group.add(this.triangles(bb, v!));
+          if (t) bb.group.add(this.tufts(t, info));
+          bb.ready = true; this.version++;
+        } });
+      }).catch((e) => {
+        const forget = () => { if (this.blocks.get(info.f) === bb) this.blocks.delete(info.f); };
+        if (e instanceof Stale) return forget();                  // (the reader has moved on: asked anew if they come back)
+        console.warn("Block load failed", info.f, e); this.again(info.f, forget);
+      })
         .finally(() => { this.pending--; this.onTile(); });
     }
-    b.used = this.frameNo;
+    // (asked for twice in a picture, as in view and as round it: the higher)
+    b.rank = b.used === this.frameNo ? Math.max(b.rank, rank) : rank; b.used = this.frameNo;
     return b;
   }
 
@@ -541,38 +559,16 @@ export class WorldCompositor extends Compositor {
     for (const [name, a] of Object.entries(g.attributes)) if (name !== but) (a as THREE.BufferAttribute).onUpload(function (this: THREE.BufferAttribute) { (this as { array: unknown }).array = null; });
   }
 
-  /** A leafless tree's triangles, the largest first: from afar the twigs that are less than a pixel are left out. */
-  private bySize(g: THREE.BufferGeometry, p: Float32Array, rest: (Float32Array | Int16Array | Uint8Array)[], n: number) {
-    const m = n / 3, area = new Float32Array(m);
-    for (let i = 0; i < m; i++) {
-      const o = i * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
-      area[i] = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
-    }
-    const order = new Uint32Array(m).map((_, i) => i).sort((x, y) => area[y] - area[x]);
-    for (const a of [p, ...rest]) {
-      const k = a.length / m, was = a.slice();
-      for (let i = 0; i < m; i++) a.set(was.subarray(order[i] * k, (order[i] + 1) * k), i * k);
-    }
-    g.userData.areas = area.slice().sort().reverse();
-  }
-
   /** VERTEX rows apart, as three.js wants its attributes. */
-  private triangles(b: Block, data: ArrayBuffer): THREE.Mesh {
-    const n = b.info.n, f = new Float32Array(data), s = new Int16Array(data), u = new Uint8Array(data), g = new THREE.BufferGeometry();
-    const pos = new Float32Array(n * 3), nrm = new Int16Array(n * 4), col = new Uint8Array(n * 4), uv = new Float32Array(n * 2), meta = new Uint8Array(n * 4), ext = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) {
-      const F = i * 11, B = i * 44;
-      pos[3 * i] = f[F]; pos[3 * i + 1] = f[F + 1]; pos[3 * i + 2] = f[F + 2];
-      for (let k = 0; k < 4; k++) { nrm[4 * i + k] = s[i * 22 + 6 + k]; col[4 * i + k] = u[B + 20 + k]; meta[4 * i + k] = u[B + 32 + k]; }
-      uv[2 * i] = f[F + 6]; uv[2 * i + 1] = f[F + 7]; ext[2 * i] = f[F + 9]; ext[2 * i + 1] = f[F + 10];
-    }
+  private triangles(b: Block, { pos, nrm, col, uv, meta, ext, areas }: Tris): THREE.Mesh {
+    const g = new THREE.BufferGeometry();
+    if (areas) g.userData.areas = areas;
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("aNrm", new THREE.BufferAttribute(nrm, 4, true));
     g.setAttribute("aCol", new THREE.BufferAttribute(col, 4, true));
     g.setAttribute("aUV", new THREE.BufferAttribute(uv, 2));
     g.setAttribute("aMeta", new THREE.BufferAttribute(meta, 4));
     g.setAttribute("aExt", new THREE.BufferAttribute(ext, 2));
-    if (b.info.f.startsWith("bare")) this.bySize(g, pos, [nrm, col, uv, meta, ext], n);
     const cells = this.cells(b.info);
     if (cells) g.setAttribute("aCell", new THREE.BufferAttribute(cells, 1));
     b.info.runs.forEach(([first, count], i) => {
@@ -596,26 +592,10 @@ export class WorldCompositor extends Compositor {
     return at === info.n ? c : null;
   }
   private tuftMat: THREE.RawShaderMaterial | null = null;
-  private tufts(data: ArrayBuffer, info: BlockInfo): THREE.Mesh {
-    const n = info.t, f = new Float32Array(data), u = new Uint8Array(data), h = new Uint16Array(data), g = new THREE.InstancedBufferGeometry();
+  private tufts({ c, rb, light, dark, id, first }: Tufts, info: BlockInfo): THREE.Mesh {
+    const n = info.t, g = new THREE.InstancedBufferGeometry();
     g.index = this.quadGeo.index; g.setAttribute("position", this.quadGeo.getAttribute("position"));
-    const c = new Float32Array(n * 3), rb = new Float32Array(n * 2), light = new Uint8Array(n * 4), dark = new Uint8Array(n * 4), id = new Uint16Array(n * 2);
-    // the crowns' insides and the whole crowns first, then the tufts in no order: from afar a share of them stands for all
-    const order = new Uint32Array(n);
-    let first = 0, last = n;
-    for (let i = 0; i < n; i++) if (u[i * 32 + 23] === 2) order[--last] = i; else order[first++] = i;
-    for (let i = n - 1, seed = 1; i > first; i--) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const j = first + seed % (i - first + 1), t = order[i];
-      order[i] = order[j]; order[j] = t;
-    }
     g.userData.first = first;
-    for (let k = 0; k < n; k++) {
-      const i = order[k], o = k;
-      c.set(f.subarray(i * 8, i * 8 + 3), o * 3); rb[2 * o] = f[i * 8 + 3]; rb[2 * o + 1] = f[i * 8 + 4];
-      light.set(u.subarray(i * 32 + 20, i * 32 + 24), o * 4); dark.set(u.subarray(i * 32 + 24, i * 32 + 28), o * 4);
-      id[2 * o] = h[i * 16 + 14]; id[2 * o + 1] = h[i * 16 + 15];
-    }
     g.setAttribute("iC", new THREE.InstancedBufferAttribute(c, 3));
     g.setAttribute("iRB", new THREE.InstancedBufferAttribute(rb, 2));
     g.setAttribute("iLight", new THREE.InstancedBufferAttribute(light, 4, true));
@@ -649,8 +629,8 @@ export class WorldCompositor extends Compositor {
           if (s.asked & (1 << n) || (n < want && s.t.some(Boolean))) continue;
           s.asked |= 1 << n;
           this.pending++;
-          const [w, h] = b.info.sheets[i], { name, k } = SIZES[n], rank = n ? 0 : 1;
-          fetchImage(`blocks/${b.info.f}_${i}${name}.webp`, undefined, rank).then((img) => {
+          const [w, h] = b.info.sheets[i], { name, k } = SIZES[n], sharp = n ? SHARP_LATER : 0, rank = () => b.rank - sharp;
+          fetchImage(`blocks/${b.info.f}_${i}${name}.webp`, () => this.frameNo - b.used <= 8 && (n === b.want || n === 0), rank).then((img) => {
             if (!img) throw new Error("no sheet");
             const t = this.texture(img, w, h, true);
             this.queue(rank, [t], () => {
@@ -658,7 +638,10 @@ export class WorldCompositor extends Compositor {
               s.t[n] = t;
               b.bytes += w * h * k * k * 5.4;
             });
-          }).catch(() => this.again(`${b.info.f}/${i}/${n}`, () => { s.asked &= ~(1 << n); }))
+          }).catch((e) => {
+            const forget = () => { s.asked &= ~(1 << n); };
+            if (e instanceof Stale) forget(); else this.again(`${b.info.f}/${i}/${n}`, forget);
+          })
             .finally(() => { this.pending--; this.onTile(); });
         }
       }
@@ -670,6 +653,13 @@ export class WorldCompositor extends Compositor {
       (m.uniforms.uSheetSize.value as THREE.Vector3).z = n === undefined ? 0 : SIZES[n].k;
     });
     return ok;
+  }
+
+  /** A block's rank in view: the nearer the middle of the screen, the sooner. */
+  private nearness(view: View, b: BlockInfo): number {
+    const O = this.idx.camera.origin_en, c = [0, 1, 2].map((k) => (b.lo[k] + b.hi[k]) / 2 + (k < 2 ? b.o[k] - O[k] : 0));
+    const [x, y] = project(c[0], c[1], c[2], this.heading, this.idx.camera.frame, this.idx.camera.mpp);
+    return NEAR_RANK + 10 * (1 - Math.min(1, 2 * Math.hypot(x - view.cx, y - view.cy) * view.scale / Math.hypot(this.W, this.H)));
   }
 
   private wantedBlocks(view: View, off: Set<string>, cuts: Cut[], afar = this.afar(view)): BlockInfo[] {
@@ -686,14 +676,14 @@ export class WorldCompositor extends Compositor {
   }
 
   /** The far blocks in view, asked for with a near view too: they are what stands in for its blocks. */
-  private farBlocks(view: View, off: Set<string>, wide = false): Map<string, Block> {
+  private farBlocks(view: View, off: Set<string>, rank = FAR_RANK): Map<string, Block> {
     const F = this.world.far, out = new Map<string, Block>();
-    if (!F || !this.shares || (!wide && this.afar(view))) return out;
+    if (!F || !this.shares || (rank === FAR_RANK && this.afar(view))) return out;
     const g = this.box2(view), O = this.idx.camera.origin_en;
     for (const [kind, L] of [["b", F.blocks], ["t", off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer]] as const) for (const b of L) {
       const x = b.o[0] - O[0], y = b.o[1] - O[1];
       if (b.lo[0] + x > g[2] || b.hi[0] + x < g[0] || b.lo[1] + y > g[3] || b.hi[1] + y < g[1]) continue;
-      out.set(`${kind}${Math.round(b.o[0] / FAR_M)}_${Math.round(b.o[1] / FAR_M)}`, this.block(b, wide ? FAR_RANK - 20 : FAR_RANK));
+      out.set(`${kind}${Math.round(b.o[0] / FAR_M)}_${Math.round(b.o[1] / FAR_M)}`, this.block(b, rank));
     }
     return out;
   }
@@ -708,19 +698,25 @@ export class WorldCompositor extends Compositor {
   }
   /** Set once the page is open: from then on what lies round the view is fetched too, so that a drag finds it there. */
   get ahead() { return this.open_; }
-  set ahead(on: boolean) { this.open_ = on; this.uploadMs = on ? UPLOAD_MS : UPLOAD_COVERED_MS; }
+  set ahead(on: boolean) { this.open_ = on; this.uploadMs = on ? UPLOAD_STILL_MS : UPLOAD_COVERED_MS; }
+  /** Told by the page: while the map is moved a picture must be quick, at rest what arrives may take its time. */
+  set moving(on: boolean) { if (this.open_) this.uploadMs = on ? UPLOAD_MS : UPLOAD_STILL_MS; }
   private open_ = false;
   /** What stands in, for a much wider view, whatever else is still to come: it is small, and a quick drag ends on it. */
   private fetchStandins(view: View, off: Set<string>, split: boolean | null) {
     if (!this.world.far || this.afar(view)) return;
-    const wide = { ...view, scale: view.scale / FAR_AHEAD }, z = Math.min(this.level(view) + STAND_IN, this.world.plan.levels);
-    this.farBlocks(wide, off, true);
-    if (split !== null) for (const [k, name] of this.wantedGround(wide, z)) this.planTile(k, name, split);
+    const z = Math.min(this.level(view) + STAND_IN, this.world.plan.levels);
+    for (const [times, rank] of [[CLOSE, CLOSE_RANK], [FAR_AHEAD, ROUND_RANK]]) this.standinsOf({ ...view, scale: view.scale / times }, off, split, z, rank);
+  }
+  // (its ground is a few squares and covers much: soon)
+  private standinsOf(wide: View, off: Set<string>, split: boolean | null, z: number, rank: number) {
+    this.farBlocks(wide, off, rank);
+    if (split !== null) for (const [k, name] of this.wantedGround(wide, z)) this.planTile(k, name, split, true, GROUND_RANK - 10);
   }
   private fetchAhead(view: View, off: Set<string>, split: boolean) {
     const wide = { ...view, scale: view.scale / AHEAD };
-    if (this.worldStats.groundMB < MB.ground * 0.7) for (const [z, name] of this.wantedGround(wide, this.level(view))) this.planTile(z, name, split);
-    if (this.worldStats.blocksMB < MB.blocks * 0.7) for (const i of this.wantedBlocks(wide, off, [], this.afar(view))) this.sheetsOf(this.block(i, -1), view);
+    if (this.worldStats.groundMB < MB.ground * 0.7) for (const [z, name] of this.wantedGround(wide, this.level(view))) this.planTile(z, name, split, true, AHEAD_RANK);
+    if (this.worldStats.blocksMB < MB.blocks * 0.7) for (const i of this.wantedBlocks(wide, off, [], this.afar(view))) this.sheetsOf(this.block(i, AHEAD_RANK), view);
   }
   /** Which of its squares a far block shows. */
   private standFor(b: Block, m: number[]) {
@@ -736,7 +732,7 @@ export class WorldCompositor extends Compositor {
     const split = this.split(off);
     let n = there ? 0 : 1;
     if (split !== null) for (const [z, name] of this.wantedGround(view)) if (this.planTile(z, name, split) === undefined) n++;
-    for (const b of this.wantedBlocks(view, off, this.cutsOn({ off, cut }))) { const k = this.block(b); if (!k.ready || !this.sheetsOf(k, view)) n++; }
+    for (const b of this.wantedBlocks(view, off, this.cutsOn({ off, cut }))) { const k = this.block(b, this.nearness(view, b)); if (!k.ready || !this.sheetsOf(k, view)) n++; }
     return n;
   }
   /** Whether the ground's layers are put together here (one is off): null when all of them are. */
@@ -798,7 +794,7 @@ export class WorldCompositor extends Compositor {
     const ground = this.terrain && split !== null ? this.wantedGround(view) : [];
     // (the ground's pictures need not wait for its heights to be asked for)
     if (!this.terrain && this.reach && split !== null) for (const [z, name] of this.wantedGround(view)) this.planTile(z, name, split);
-    const far = this.farBlocks(view, st.off), near = this.wantedBlocks(view, st.off, cuts).map((i) => this.block(i));
+    const far = this.farBlocks(view, st.off), near = this.wantedBlocks(view, st.off, cuts).map((i) => this.block(i, this.nearness(view, i)));
     // a block is drawn once its triangles and a picture of each of its sheets are there; until then its square of the far view is
     const kindOf = (b: Block) => (b.info.f.startsWith("cut-") ? "" : b.info.f.startsWith("summer") || b.info.f.startsWith("bare") ? "t" : "b"), there = (b: Block) => b.ready && b.sheets.every((s) => s.t.some(Boolean));
     let lacking = this.terrain ? 0 : 1;
@@ -986,8 +982,8 @@ export class WorldCompositor extends Compositor {
     this.seen = R.seen; this.seenFor = R.key;
     this.onSeen();
   }
-  /** A reading is owed: the page keeps asking for frames until it is there. */
-  get owed(): boolean { return !this.seenNow; }
+  /** A reading is owed at t: the page keeps asking for frames until it is there (not while the map still changes). */
+  owed(t: number): boolean { return !this.seenNow && (!!this.reading || t - this.moved >= REST_MS); }
 
   /** What is at a map pixel, as today's viewer has it from its tiles: the depth (m), the number and class. */
   at(mx: number, my: number): { depth: number; id: number } | null {

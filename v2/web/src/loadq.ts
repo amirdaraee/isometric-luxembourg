@@ -11,17 +11,21 @@ export class Stale extends Error {
   constructor() { super("no longer wanted"); }
 }
 
-export type Limit = <T>(run: () => Promise<T>, wanted?: () => boolean, rank?: number) => Promise<T>;
+/** A rank that changes while the load waits (the reader moves on) is a function, asked at each turn. */
+export type Rank = number | (() => number);
+export const rankOf = (r: Rank) => (typeof r === "number" ? r : r());
+
+export type Limit = <T>(run: () => Promise<T>, wanted?: () => boolean, rank?: Rank) => Promise<T>;
 
 /** At most `max` runs at a time: the highest rank first, those of one rank in the order asked. `wanted` is asked
  *  when a load's turn comes: false drops it. */
 export function limiter(max: number): Limit {
   let active = 0;
-  const queue: { run: () => Promise<unknown>; wanted?: () => boolean; rank: number; res: (v: unknown) => void; rej: (e: unknown) => void }[] = [];
+  const queue: { run: () => Promise<unknown>; wanted?: () => boolean; rank: Rank; res: (v: unknown) => void; rej: (e: unknown) => void }[] = [];
   const next = () => {
     while (active < max && queue.length) {
-      let at = 0;
-      for (let i = 1; i < queue.length; i++) if (queue[i].rank > queue[at].rank) at = i;
+      let at = 0, top = rankOf(queue[0].rank);
+      for (let i = 1; i < queue.length; i++) { const r = rankOf(queue[i].rank); if (r > top) { at = i; top = r; } }
       const j = queue.splice(at, 1)[0];
       if (j.wanted && !j.wanted()) { j.rej(new Stale()); continue; }
       active++;
@@ -30,7 +34,7 @@ export function limiter(max: number): Limit {
       p.then(j.res, j.rej).finally(() => { active--; next(); });
     }
   };
-  return <T>(run: () => Promise<T>, wanted?: () => boolean, rank = 0) => new Promise<T>((res, rej) => {
+  return <T>(run: () => Promise<T>, wanted?: () => boolean, rank: Rank = 0) => new Promise<T>((res, rej) => {
     queue.push({ run, wanted, rank, res: res as (v: unknown) => void, rej });
     next();
   });

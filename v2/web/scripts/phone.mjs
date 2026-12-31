@@ -18,7 +18,7 @@ const send = (root, path, req, res) => {
   const p = resolve(root, "." + path);
   let real; try { real = realpathSync(p); } catch { res.writeHead(404).end(); return; }
   if (!p.startsWith(root + sep) || !statSync(real).isFile()) { res.writeHead(403).end(); return; }
-  const type = TYPES[extname(p)] ?? "application/octet-stream", head = { "Content-Type": type, "Cache-Control": "no-cache" };
+  const type = TYPES[extname(p)] ?? "application/octet-stream", head = { "Content-Type": type, "Cache-Control": /\/(blocks|plan)\//.test(path) ? "max-age=86400" : "no-cache" };
   if (/html|javascript|css|json/.test(type)) {
     let b = readFileSync(real);
     if (type === "text/html") b = Buffer.from(b.toString().replace("<head>", "<head>" + TELL));

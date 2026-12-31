@@ -24,7 +24,7 @@ const near = (a, b, e) => Math.abs(a - b) <= e;
 
 const tests = {
   async opening() {
-    // the page opens once, on a whole picture (rule 17); and with nothing but stand-ins there is no hole in it
+    // the page opens once, on a whole picture (rule 17), after 6 s one with stand-ins (main.ts PATIENCE_MS); and with nothing but stand-ins there is no hole in it
     for (const only of [false, true]) {
       const c = await browser.newContext({ viewport: { width: 1100, height: 750 } }), p = await c.newPage();
       if (only) await p.route(/\/world\/blocks\/(b|s|d|summer)_/, (r) => r.abort());
@@ -33,8 +33,8 @@ const tests = {
       await p.goto(base + "?hour=13&nosim=1&weather=clear&season=summer&z=0.5" + (wide ? "&x=60500&y=33300" : ""));
       const early = await p.evaluate(() => { const q = document.getElementById("curtain"); return !!q && !window.__v2?.open; });
       await p.waitForFunction(() => window.__v2?.open, null, { timeout: 40000 });
-      const s = await p.evaluate(() => { const h = window.__v2; return { missing: h.lacking(), whole: h.world.whole, shadows: h.shadowsReady, names: document.querySelectorAll(".lab").length }; });
-      ok(only ? "stand-ins alone make a whole picture" : "opens once, with all there", early && s.whole && s.shadows && s.names > 0 && (only || s.missing === 0), JSON.stringify(s));
+      const s = await p.evaluate(() => { const h = window.__v2; return { ms: Math.round(h.openMs), missing: h.lacking(), whole: h.world.whole, shadows: h.shadowsReady, names: document.querySelectorAll(".lab").length }; });
+      ok(only ? "stand-ins alone make a whole picture" : "opens once, with all there", early && s.whole && s.shadows && s.names > 0 && (only ? s.missing > 0 : s.missing === 0 || s.ms > 6000), JSON.stringify(s));
       await p.waitForFunction(() => !document.getElementById("curtain"), null, { timeout: 5000 });
       await c.close();
     }

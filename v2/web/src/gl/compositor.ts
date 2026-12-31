@@ -23,7 +23,7 @@
 import type { LightConfig, ReleaseIndex } from "../data.ts";
 import type { Weather } from "../weather.ts";
 import { fetchBin, fetchImage, levelScale } from "../data.ts";
-import { retryWaitMs, Stale } from "../loadq.ts";
+import { rankOf, retryWaitMs, Stale, type Rank } from "../loadq.ts";
 import { BLUR_FS, INKS, dayShare, STYLE_LIGHT_CUT_FS, STYLE_LIGHT_FS, STYLE_LOOK_FS, STYLE_POST_FS, WINMASK_FS, WINMASK_VS } from "./style.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
@@ -199,18 +199,19 @@ export class Compositor {
   onTile: () => void = () => {};
   /** Tiles loaded and waiting to go to the GPU: a few each frame, the coarse first (all at once, many tiles
    * arriving together stopped a frame for up to 80 ms while panning). */
-  protected uploads: { rank: number; run: () => void }[] = [];
+  protected uploads: { rank: Rank; run: () => void; /** ms it takes later in the picture */ later?: number }[] = [];
   /** Tiles still to go to the GPU (a frame is owed while there are). */
   get uploading() { return this.uploads.length; }
   protected uploadMs = UPLOAD_MS;
   protected upload() {
     if (!this.uploads.length) return;
-    this.uploads.sort((a, b) => b.rank - a.rank);
+    this.uploads.sort((a, b) => rankOf(b.rank) - rankOf(a.rank));
     const s = performance.now();
-    let n = 0;
-    while (this.uploads.length && (n < 2 || performance.now() - s < this.uploadMs)) {
+    let n = 0, later = 0;
+    while (this.uploads.length && (n < 2 || performance.now() - s + later < this.uploadMs)) {
       const u0 = performance.now();
-      this.uploads.shift()!.run(); n++;
+      const u = this.uploads.shift()!;
+      u.run(); n++; later += u.later ?? 0;
       this.stats.uploadMax = Math.max(this.stats.uploadMax, performance.now() - u0);
     }
     if (this.uploads.length) this.onTile();

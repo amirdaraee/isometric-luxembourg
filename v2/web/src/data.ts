@@ -3,7 +3,8 @@
 
 import type { LightsConfig } from "./lights.ts";
 import type { CutawaysIndex } from "./cutaways.ts";
-import { limiter, retry } from "./loadq.ts";
+import { limiter, retry, type Rank } from "./loadq.ts";
+import { shape, type Shape } from "./three/unblock.ts";
 
 /** from_zoom, k_step: the merged set's (far): the zoom it is made from, and its class byte = layer x k_step + class
  *  (releases before it covered every zoom: 16, the classes over 15 cut down). */
@@ -110,7 +111,7 @@ const load = limiter(LOADS);
 let dir = "";
 export function setHeadingDir(h: number) { dir = h ? `h${h}/` : ""; }
 export function headingUrl(h: number, name: string) { return BASE + (h ? `h${h}/` : "") + name; }
-function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => boolean, rank = 0): Promise<T> {
+function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => boolean, rank: Rank = 0): Promise<T> {
   const url = BASE + dir + name;
   return load(async () => read(await retry(() => fetch(url))), wanted, rank);
 }
@@ -119,12 +120,12 @@ function get<T>(name: string, read: (r: Response) => Promise<T>, wanted?: () => 
 let packed = new Set<string>();
 export function setPacked(names: string[] | undefined) { packed = new Set(names ?? []); }
 
-export function fetchJSON<T>(name: string): Promise<T> {
-  if (packed.has(name)) return fetchBytes(name).then((b) => JSON.parse(new TextDecoder().decode(b)) as T);
+export function fetchJSON<T>(name: string, rank = 0): Promise<T> {
+  if (packed.has(name)) return fetchBytes(name, rank).then((b) => JSON.parse(new TextDecoder().decode(b)) as T);
   return get(name, (r) => {
     if (!r.ok) throw new Error(`${name}: ${r.status}`);
     return r.json() as Promise<T>;
-  });
+  }, undefined, rank);
 }
 
 /** The world's index, deflated where it is (v2/three/light_files.py): a city's has 7 MB. */
@@ -156,12 +157,12 @@ export async function inflate(buf: ArrayBuffer): Promise<Uint8Array> {
 // A few workers unpack the data tiles (unpack.worker.ts); where there are none (the tests), the page does.
 const POOL = typeof Worker === "undefined" ? [] : Array.from({ length: Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1)) },
   () => new Worker(new URL("./unpack.worker.ts", import.meta.url), { type: "module" }));
-const waiting = new Map<number, [(u: Uint8Array) => void, (e: Error) => void]>();
+const waiting = new Map<number, [(u: any) => void, (e: Error) => void]>();
 let nextId = 0;
-for (const w of POOL) w.onmessage = (e: MessageEvent<{ id: number; out?: Uint8Array; error?: string }>) => {
+for (const w of POOL) w.onmessage = (e: MessageEvent<{ id: number; out?: unknown; error?: string }>) => {
   const p = waiting.get(e.data.id);
   waiting.delete(e.data.id);
-  if (p) e.data.out ? p[0](e.data.out) : p[1](new Error(e.data.error));
+  if (p) e.data.error === undefined ? p[0](e.data.out) : p[1](new Error(e.data.error));
 };
 function unpack(buf: ArrayBuffer, rows: number, bpp: number): Promise<Uint8Array> {
   if (!POOL.length) return inflate(buf).then((u) => undelta(u, rows, bpp));
@@ -169,12 +170,30 @@ function unpack(buf: ArrayBuffer, rows: number, bpp: number): Promise<Uint8Array
   return new Promise((res, rej) => { waiting.set(id, [res, rej]); POOL[id % POOL.length].postMessage({ id, buf, rows, bpp }, [buf]); });
 }
 
+/** The three.js viewer's files are fetched and unpacked by a worker, start to end; null: there is no such file. */
+const AWAY = WORLD && POOL.length > 0;
+function away<T>(name: string, as: Shape | "image" | undefined, rows: number, bpp: number, wanted: (() => boolean) | undefined, rank: Rank): Promise<T> {
+  const url = new URL(BASE + dir + name, location.href).href;
+  return load(() => new Promise<T>((res, rej) => { const id = nextId++; waiting.set(id, [res, rej]); POOL[id % POOL.length].postMessage({ id, url, rows, bpp, as }); }), wanted, rank);
+}
+
+/** A block of the three.js viewer: rows of `bytes`, as three/unblock.ts shapes them. */
+export function fetchBlock<T>(name: string, as: Shape, rows: number, bytes: number, wanted?: () => boolean, rank: Rank = 0): Promise<T> {
+  if (AWAY) return away(name, as, rows, bytes, wanted, rank);
+  return get(name, async (r) => {
+    if (!r.ok) throw new Error(`${name}: ${r.status}`);
+    return shape(as, (await inflate(await r.arrayBuffer())).buffer as ArrayBuffer) as T;
+  }, wanted, rank);
+}
+
 /** A data tile: rows x (cols * bpp) bytes. Null if the release has no such file. */
-export function fetchBin(name: string, rows: number, bpp: number, wanted?: () => boolean, rank = 0): Promise<Uint8Array | null> {
+export function fetchBin(name: string, rows: number, bpp: number, wanted?: () => boolean, rank: Rank = 0): Promise<Uint8Array | null> {
+  if (AWAY) return away(name, undefined, rows, bpp, wanted, rank);
   return get(name, async (r) => (r.ok ? unpack(await r.arrayBuffer(), rows, bpp) : null), wanted, rank);
 }
 
-export function fetchImage(name: string, wanted?: () => boolean, rank = 0): Promise<ImageBitmap | null> {
+export function fetchImage(name: string, wanted?: () => boolean, rank: Rank = 0): Promise<ImageBitmap | null> {
+  if (AWAY) return away(name, "image", 0, 0, wanted, rank);
   return get(name, async (r) => (r.ok ? createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }) : null),
     wanted, rank);
 }

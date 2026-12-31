@@ -145,7 +145,9 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   comp.zTop = 1e9;
   let dirty = true;
   let showCutaway = () => {};
-  comp.onTile = () => { dirty = true; };
+  // at rest what arrives is gathered: a picture for each took the time the rest needed to arrive
+  let arrived = false;
+  comp.onTile = () => { if (world?.ahead) arrived = true; else dirty = true; };
   if (world) world.onSeen = () => { depthsAt++; dirty = true; };
   setXray();
   setCutaway(cutOn);
@@ -159,7 +161,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   const offChanged = () => { namesLight(); showEvents(); dirty = true; };
   hooks.setOff = (names: string[]) => { off.clear(); names.forEach((n) => off.add(n)); offChanged(); };
   hooks.setDebug = (d: string) => { st.debug = DEBUG[d] ?? 0; dirty = true; };
-  hooks.missing = () => comp.missing(view, off, cutOn) + comp.pending + (world && world.owed ? 1 : 0);
+  hooks.missing = () => comp.missing(view, off, cutOn) + comp.pending + (world && !world.seenNow ? 1 : 0);
   hooks.lacking = () => comp.missing(view, off, cutOn);           // of the view alone, not what is fetched round it
   hooks.renderNow = () => { draw(); };
   // the light a cutaway's opening is given now (the checks compare the frame with it)
@@ -540,7 +542,8 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   // A frame that only the moving vehicles ask for is drawn at most sixty times a second (a 120 Hz screen would
   // draw the whole map twice as often for them); a frame the reader asks for (a drag, a zoom, a switch) is drawn
   // at once.
-  const SIM_FRAME_MS = 16;
+  const GATHER_MS = 50;
+const SIM_FRAME_MS = 16;
   let simDirty = false, drawnAt = 0;
   let movedFrom = "";
   // The three.js page rests when it is left alone (pace.ts). Today's viewer goes on as it was.
@@ -580,6 +583,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
         if (v === sharp.still) try { localStorage.setItem(SHARP_KEY, String(sharp.share)); } catch { /* no storage */ }
       }
     }
+    if (arrived && (t - drawnAt >= GATHER_MS || (sharp && dpr !== sharp.still))) dirty = true;
     if (due !== null) living(t, pace ? pace.clock(t) : t, due);
     if (first && idx.light.page) void loadShadows();
     if (first && idx.night.grid && t >= retryWindows) {
@@ -589,7 +593,8 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     // (behind the curtain only what brings the picture on is drawn, not each thing that arrives)
     if (!opened && t - drawnAt < 100) { requestAnimationFrame(loop); return; }
     if (dirty || (simDirty && (pace || t - drawnAt >= SIM_FRAME_MS))) {
-      dirty = false; simDirty = false; drawnAt = t;
+      dirty = false; simDirty = false; arrived = false; drawnAt = t;
+      if (world) world.moving = !!sharp && dpr !== sharp.still;
       draw();
       frames++;
       if (!first && comp.missing(view, off, cutOn) === 0 && comp.pending === 0) {
@@ -605,7 +610,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       }
     }
     if (comp.settling) dirty = true;          // the kept shadows are owed a frame once the view rests
-    if (world?.owed) dirty = true;            // ... and what the pointer and the labels ask, a reading back
+    if (world?.owed(t)) dirty = true;            // ... and what the pointer and the labels ask, a reading back
     hooks.frames = frames;
     requestAnimationFrame(loop);
   };

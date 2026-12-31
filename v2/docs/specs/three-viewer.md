@@ -97,6 +97,12 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
     - *Less to draw*. A ground square's mesh is twice as fine on steep ground, not four times (the ground was 19 to 29 million triangles). A
       leafless tree's triangles under half a pixel are left out. Up to a scale of 0.3 the far view is drawn too where more than 50 million
       map pixels are in the window (20 on small devices): a large window loses the fronts' windows a little sooner than a small one.
+    - *What is looked at comes first*. The order of the loads (`three/world.ts` FAR_RANK and on): what stands in for the view, its ground, its blocks
+      from the middle of the screen outwards, their pictures in full, then the land round it. The order follows the view, on the way to the GPU too.
+      What the reader has left is dropped unasked, and asked for at once when they come back (it counted as failed, and waited up to 30 s).
+      Workers fetch and unpack the files from start to end (`unpack.worker.ts`, `three/unblock.ts`). At rest a picture may take 25 ms of
+      uploads, 4 while the map moves, and what arrives is drawn 20 times a second at most.
+    - *Kept by the browser*. `blocks/` and `plan/` of a world never change: they are to be served with a long `max-age`.
     - *Only what is near*. The street lamps in and round the view are drawn, not the city's 15,000; the timetable's trips are looked up by the
       minute. Neither changes a pixel. A block's numbers are not kept once the GPU has them.
     - *Files* (`v2/three/light_files.py`). The index is deflated (7.2 to 1.3 MB); the bus lines' two million points are kept once each (16.3 to 2.8 MB),

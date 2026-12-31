@@ -75,3 +75,13 @@ test("of the loads waiting, the highest rank runs first, and those of one rank i
   await Promise.all([first, ...rest]);
   assert.deepEqual(ran, ["first", "top", "coarse a", "coarse b", "fine a", "fine b", "other"]);
 });
+
+test("a waiting load whose rank changes is taken by the rank it has when a place is free", async () => {
+  const load = limiter(1), ran: string[] = [], rank: Record<string, number> = { a: 2, b: 1 };
+  let free = () => {};
+  const held = load(() => new Promise<void>((r) => { free = r; }));
+  const rest = ["a", "b"].map((n) => load(async () => { ran.push(n); }, undefined, () => rank[n]));
+  rank.b = 3; free();
+  await Promise.all([held, ...rest]);
+  assert.deepEqual(ran, ["b", "a"]);
+});

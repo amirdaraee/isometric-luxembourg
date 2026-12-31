@@ -13,7 +13,7 @@ try {
     await page.waitForTimeout(300);
     s = await page.evaluate(() => { const h = window.__v2 ?? {}; let m = null; try { m = h.missing?.(); } catch (e) { m = String(e); }
       return { error: h.error, first: h.firstViewMs, shadows: h.shadowsReady, vehicles: !!h.vehicles, models: !!h.models, events: h.eventsReady, missing: m,
-        pending: h.world?.pending, owed: h.world?.owed, stats: h.world?.stats, world: h.world?.worldStats, gl: h.world?.gl.getError() }; });
+        pending: h.world?.pending, owed: h.world && !h.world.seenNow, stats: h.world?.stats, world: h.world?.worldStats, gl: h.world?.gl.getError() }; });
   } while (Date.now() < end && !(s.missing === 0 && s.first && s.shadows && s.models && s.events) && !s.error);
   await page.waitForTimeout(300);
   console.log(JSON.stringify(s));
