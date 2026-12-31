@@ -7,7 +7,8 @@ import { readRegion, shadowRegion } from "./heightmap.ts";
 import { MOVES_FROM, Pace } from "./three/pace.ts";
 import { Sharpness, stillSharpness } from "./three/quality.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
-import type { WorldCompositor } from "./three/world.ts";
+import type { WorldCompositor, WorldInfo } from "./three/world.ts";
+import { withExtras, type Extras } from "./three/extras.ts";
 import { clampTilt, FIRST, shortWay, wrapHeading } from "./three/camera.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { dayShare } from "./gl/style.ts";
@@ -50,6 +51,10 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     idx = await fetchJSON<ReleaseIndex>("index.json");
   }
   setPacked(idx.packed);
+  if (make) {
+    const x = await fetchJSON<Extras>("x/index.json").catch(() => null), w = idx as ReleaseIndex & { world: WorldInfo };
+    if (x) w.world = withExtras(w.world, x);
+  }
   // the area's own name in the title (it read "test area" over the centre, 6 Dec 2026)
   const areaName = ({ test: "test area", centre: "the centre" } as Record<string, string>)[idx.area] ?? idx.area;
   document.title = `Isometric Luxembourg v2 (${areaName})`;

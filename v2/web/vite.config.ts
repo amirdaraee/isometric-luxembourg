@@ -107,7 +107,13 @@ function serveRelease(): Plugin {
         const root = join(resolve(process.env.ISOLUX_DATA ?? resolve(__dirname, "../../data")), "v2", process.env.V2_AREA ?? "test", "three");
         const cur = join(root, "current.json");
         if (!existsSync(cur)) { res.statusCode = 404; res.end("no world: python -m v2.three.export <area>"); return; }
-        sendFile(join(root, JSON.parse(readFileSync(cur, "utf8")).folder), decodeURIComponent((req.url ?? "/").split("?")[0]), res, next);
+        const url = decodeURIComponent((req.url ?? "/").split("?")[0]), more = join(root, "extras", "current.json");
+        // what is added beside the world (python -m v2.three.extras <area>)
+        if (url.startsWith("/x/")) {
+          if (!existsSync(more)) { res.statusCode = 404; res.end(); return; }
+          sendFile(join(root, "extras", JSON.parse(readFileSync(more, "utf8")).folder), url.slice(2), res, next); return;
+        }
+        sendFile(join(root, JSON.parse(readFileSync(cur, "utf8")).folder), url, res, next);
       });
       server.middlewares.use("/data", (req, res, next) => {
         let url = decodeURIComponent((req.url ?? "/").split("?")[0]);

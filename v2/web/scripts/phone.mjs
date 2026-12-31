@@ -33,5 +33,9 @@ createServer((req, res) => {
     req.on("end", () => { try { appendFileSync(report, JSON.stringify(JSON.parse(b)) + "\n"); } catch { /* not a report */ } res.writeHead(204).end(); }); return;
   }
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405).end(); return; }
+  if (path.startsWith("/world/x/")) {
+    let x; try { x = join(three, "extras", JSON.parse(readFileSync(join(three, "extras", "current.json"), "utf8")).folder); } catch { res.writeHead(404).end(); return; }
+    send(x, path.slice(8), req, res); return;
+  }
   if (path.startsWith("/world/")) send(world, path.slice(6), req, res); else send(resolve(dist), path === "/" ? "/three.html" : path, req, res);
 }).listen(+port, "0.0.0.0", () => console.log(`http://<this computer>:${port}/`));

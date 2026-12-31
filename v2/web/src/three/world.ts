@@ -19,7 +19,7 @@ import { shadowRegion } from "../heightmap.ts";
 import { BLOCK_FS, BLOCK_VS, GROUND_FS, GROUND_VS, INK_FS, PICK_FS, TUFT_FS, TUFT_VS } from "./shaders.ts";
 
 /** A block of things that stand (v2/three/export.py write_pieces). */
-interface BlockInfo { f: string; o: [number, number]; lo: V3; hi: V3; n: number; runs: [number, number][]; sheets: [number, number][]; t: number }
+export interface BlockInfo { /** its vertices' folder, where they are not the world's own (extras.ts) */ v?: string; f: string; o: [number, number]; lo: V3; hi: V3; n: number; runs: [number, number][]; sheets: [number, number][]; t: number }
 interface PlanInfo { tile_px: number; side_m: number; u0: number; levels: number; tiles: Record<string, Record<string, number>>; k_step: number }
 export interface WorldInfo {
   scene: string; release: string; tones: number[][]; holes: { at: [number, number]; size: number[]; list: number[][] }; block_m: number; plan: PlanInfo; z: [number, number]; ink: number;
@@ -27,8 +27,10 @@ export interface WorldInfo {
     /** a large area's: in pages of this many cells (height/), and the lowest and highest of each box of `box` cells */
     page?: number; box?: number; boxes?: [number, number] };
   blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] };
+  /** the extras' word on which part of a far block stands for which square */
+  shares?: Record<string, [number, number][]>;
   /** The whole once more in few triangles, for a view under `scale` (v2/three/city.py). */
-  far?: { scale: number; blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] } };
+  far?: { scale: number; /** of the extras, those seen from afar too: they stand in for nothing */ more?: BlockInfo[]; blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] } };
 }
 /** The heights in use: all of them, or the pages round the view (every stride-th cell of them). */
 interface Terrain { key: string; e0: number; n0: number; step: number; w: number; h: number; z: THREE.DataTexture; slope: THREE.DataTexture; data: Float32Array; steep: Uint8Array }
@@ -163,7 +165,7 @@ export class WorldCompositor extends Compositor {
     this.ahead = false;
     void this.loadTerrain();
     if (this.world.far) fetchJSON<Record<string, [number, number][]>>("far_shares.json", FAR_RANK + 20).then((s) => {
-      this.shares = s;
+      this.shares = { ...s, ...(this.world.shares ?? {}) };
       for (const b of this.blocks.values()) {               // (those that were quicker)
         const c = b.ready && this.cells(b.info), g = (b.group.children[0] as THREE.Mesh | undefined)?.geometry;
         if (c && g) g.setAttribute("aCell", new THREE.BufferAttribute(c, 1));
@@ -531,7 +533,7 @@ export class WorldCompositor extends Compositor {
       bb.group.position.set(info.o[0] - O[0], info.o[1] - O[1], 0);
       this.blocks.set(info.f, bb);
       this.pending++;
-      const at = `blocks/${info.f}`, wanted = () => this.frameNo - bb.used <= 8, first = () => bb.rank;
+      const at = `${info.v ?? ""}blocks/${info.f}`, wanted = () => this.frameNo - bb.used <= 8, first = () => bb.rank;
       Promise.all([info.n || !info.t ? fetchBlock<Tris>(at + ".v", info.f.startsWith("bare") ? "twigs" : "tris", info.n, VERTEX_BYTES, wanted, first) : null,
         info.t ? fetchBlock<Tufts>(at + ".t", "tufts", info.t, TUFT_BYTES, wanted, first) : null]).then(([v, t]) => {
         this.failed.delete(info.f);
@@ -665,7 +667,7 @@ export class WorldCompositor extends Compositor {
   private wantedBlocks(view: View, off: Set<string>, cuts: Cut[], afar = this.afar(view)): BlockInfo[] {
     const W = (this.idx as WorldIndex).world, out: BlockInfo[] = [];
     const F = W.far && afar ? W.far : W, g = this.box2(view);
-    const lists = [F.blocks, off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
+    const lists = [F.blocks, (F as WorldInfo["far"])?.more ?? [], off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
     const O = this.idx.camera.origin_en;
     for (const L of lists) for (const b of L) {
       const x = b.o[0] - O[0], y = b.o[1] - O[1];
@@ -796,7 +798,7 @@ export class WorldCompositor extends Compositor {
     if (!this.terrain && this.reach && split !== null) for (const [z, name] of this.wantedGround(view)) this.planTile(z, name, split);
     const far = this.farBlocks(view, st.off), near = this.wantedBlocks(view, st.off, cuts).map((i) => this.block(i, this.nearness(view, i)));
     // a block is drawn once its triangles and a picture of each of its sheets are there; until then its square of the far view is
-    const kindOf = (b: Block) => (b.info.f.startsWith("cut-") ? "" : b.info.f.startsWith("summer") || b.info.f.startsWith("bare") ? "t" : "b"), there = (b: Block) => b.ready && b.sheets.every((s) => s.t.some(Boolean));
+    const kindOf = (b: Block) => (b.info.f.startsWith("cut-") || b.info.f.startsWith("x_") ? "" : b.info.f.startsWith("summer") || b.info.f.startsWith("bare") ? "t" : "b"), there = (b: Block) => b.ready && b.sheets.every((s) => s.t.some(Boolean));
     let lacking = this.terrain ? 0 : 1;
     const blocks: Block[] = [], wait: Record<string, Map<string, [number, number]>> = {};
     if (far.size) for (const k of ["b", "t"]) wait[k] = waiting(near.filter((b) => kindOf(b) === k).map((b) => ({ o: b.info.o, there: there(b) })));
@@ -804,7 +806,7 @@ export class WorldCompositor extends Compositor {
       const k = kindOf(b), at = squareOf(b.info.o), stand = k && far.get(k + at.far);
       if (stand && stand.ready && waits(wait[k].get(at.far), at.cell)) continue;
       blocks.push(b);
-      if (!b.ready) lacking++;
+      if (!b.ready && !b.info.f.startsWith("x_")) lacking++;
       if (b.info.f.startsWith("far")) this.standFor(b, ALL);
     }
     const stands: string[] = [];
