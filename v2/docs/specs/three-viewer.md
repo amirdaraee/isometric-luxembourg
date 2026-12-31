@@ -75,8 +75,9 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
       read in parts of whole 400 m squares, as they are read together anyway; what shade took from them is settled over the city at once.
     - *Traffic*. The streets' network is made a little at a time between frames (`Vehicles.making`): at once it stopped the page for ten
       seconds. A vehicle's place is held against the city's outline by squares of 64 m (`insideOf`). Moving vehicles are placed before
-      the parked ones, as there is room for 4,096. Known: 900 cars at most are shared over the whole city, a tenth of what its streets
-      have in the test area; they should be made round the view alone.
+      the parked ones, as there is room for 4,096. An area
+      wider than 4 km has traffic round the view alone (`Vehicles.step`, `look`), so its streets are as busy as a small area's under the
+      same 900 cars; the timetable's buses are put in where they are due there, out of sight unless the view has just moved.
     - *The rented run* (`rented.py`; the money's rules are `away.md`'s). Code and private inputs go to the private bucket under their own hash. The
       machine's end is set with its provider when it is rented, and refused if it would pass the cap.
 

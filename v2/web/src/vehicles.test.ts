@@ -251,3 +251,16 @@ test("made a little at a time, the traffic is the same", () => {
   for (const v of [a, b]) for (let i = 0; i < 300; i++) v.step(0.1, 13);
   assert.deepEqual(a.traffic.cars(), b.traffic.cars());
 });
+
+test("in a wide area only the streets round the view have traffic", () => {
+  const d = network(), far = structuredClone(d.roads[0]);
+  const v0 = new Vehicles(d, tram(), 3), A = v0.area, U = d.unit_m;
+  far.id = Math.max(...d.roads.map((r) => r.id)) + 1; far.p = far.p.map((c, i) => c + (i % 2 ? 0 : 6000 / U));
+  const v = new Vehicles({ ...d, roads: [...d.roads, far] }, tram(), 3);
+  for (let i = 0; i < 300; i++) v.step(0.1, 13, undefined, 1, A);
+  assert.ok(v.traffic.cars().length > 0);
+  assert.equal(v.traffic.busyRoad(d.roads[0].id), true); assert.equal(v.traffic.busyRoad(far.id), false);
+  const all = { x0: v.area.x0, y0: v.area.y0, x1: v.area.x1, y1: v.area.y1 };
+  v.step(0.1, 13, undefined, 1, all);
+  assert.equal(v.traffic.busyRoad(far.id), true);
+});

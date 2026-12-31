@@ -14,6 +14,22 @@ and its principles: [PLAN_V2.md](PLAN_V2.md). Version 1's old plans: [docs/archi
 The [private front guide](v2/docs/PRIVATE_FRONT.md) records the current R2 receipt,
 download steps and survey coverage. The approved test area remains unchanged.
 
+## Next: the 3D city light enough for people's devices
+
+The owner on 31 December 2026, of the 3D city on their laptop: "we need a step to optimize performance as well, this is not
+runnable on peoples devices". It comes before more detail and before launch ([three-viewer.md](v2/docs/specs/three-viewer.md)).
+
+Known on 31 December 2026: a view draws 3 to 6.5 million triangles; traffic makes the page draw again up to 60 times a second; a dense
+screen is drawn at up to twice the size each way (four times the pixels); up to 768 MB of textures and blocks are kept beyond those in
+view; timetable, streets and index are some 24 MB to download before the traffic starts. No phone has been tried.
+
+1. **Measure and set limits.** One script for frame time, memory and download, on a dense screen, a slowed laptop and a real phone. The
+   owner agrees the limits; they become a check.
+2. **Do less when little happens.** Traffic at a lower rate, nothing drawn in a hidden tab, a pause when nobody touches the map.
+3. **Draw less.** Lighter trees at middle distance (most of the triangles), fewer pixels on dense screens while it moves.
+4. **Load less.** The timetable by the hour, the index by parts, and smaller limits on what is kept on small devices.
+5. **Levels.** The page picks full, light or lightest by what the device manages, with a switch. The lightest may be the flat front view.
+
 ## Next steps for the city
 
 1. **Finish validation and save the results.** Preserve the private front view and approved test release.

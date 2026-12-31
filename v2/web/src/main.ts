@@ -341,6 +341,14 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   let veh: Vehicles | null = null;
   let vehOn = false;                           // the warm-up done: the vehicles are shown and step
   const WARM_MS = 8;
+  /** The ground in view, as a box in the traffic's units (vehicles.ts step); only the three.js page's large areas need it. */
+  const looking = (unit: number) => {
+    if (!world) return undefined;
+    const c = idx.camera, m = c.mpp, [S, C] = tiltSC();
+    const [e, n] = fromUF(c.frame.sx0 + view.cx * m, (c.frame.sy1 - view.cy * m - 300 * C) / S, heading);
+    const r = (comp.W + comp.H / S) * m * Math.SQRT1_2 / view.scale / 2;
+    return { x0: (e - r) / unit, x1: (e + r) / unit, y0: (-n - r) / unit, y1: (-n + r) / unit };
+  };
   const loadVehicles = async () => {
     const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json")]);
     const made = new Vehicles(vd, td, params.seed ?? 20240607,
@@ -360,7 +368,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     const v = veh;
     for (let t = 0; t < warm;) {
       const s0 = performance.now();
-      while (t < warm && performance.now() - s0 < WARM_MS) { v.step(0.1, st.hour); t += 0.1; }
+      while (t < warm && performance.now() - s0 < WARM_MS) { v.step(0.1, st.hour, undefined, 1, looking(vd.unit_m)); t += 0.1; }
       if (t < warm) await new Promise((r) => requestAnimationFrame(r));
     }
     v.update(luxSeconds(now()), luxDayMask(now()));
@@ -526,7 +534,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     if (veh && vehOn && !params.nosim && !off.has("vehicles")) {
       if (hourOverride === null && t - sunAt >= SUN_MS) { sunAt = t; updateSun(); }
       const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (t - t0) / 1000) % 86400;
-      veh.step(dt, st.hour, sec, luxDayMask(now()));
+      veh.step(dt, st.hour, sec, luxDayMask(now()), looking(veh.data.unit_m));
       veh.update(sec, luxDayMask(now()));
       simDirty = true;
     }

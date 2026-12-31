@@ -100,6 +100,10 @@ export function inside(ring: [number, number][], x: number, y: number): boolean 
   return c;
 }
 
+/** What is in view, in sim units. */
+export interface Look { x0: number; y0: number; x1: number; y1: number }
+const WIDE_M = 4000;
+
 /** inside(), for many points again and again: a square of CELL m that the outline does not touch is asked once. The
  * city's outline has 2,300 points, and every vehicle asks at every frame. */
 export function insideOf(ring: [number, number][]): (x: number, y: number) => boolean {
@@ -507,13 +511,14 @@ export class Vehicles {
       stops.push({ i: way.at[rj] - p0, x, y, leave: this.traffic.t + (dep - sec) });
     }
     const [x, y] = at(sh, Math.max(d, 0));
-    return { svc: { type: "bus", variant: trip.v ?? 0, path: way.path.slice(p0), fwd: sh.runs[ri].k > 0, stops }, at: { x, y } };
+    return { svc: { key: k, type: "bus", variant: trip.v ?? 0, path: way.path.slice(p0), fwd: sh.runs[ri].k > 0, stops }, at: { x, y } };
   }
 
   /** The buses that reach the map between the last step and this one; all that are on their way, when the clock
    * has been moved (or at the first step). */
-  private buses(sec: number, mask: number) {
+  private buses(sec: number, mask: number, look?: Look) {
     if (!this.busTrips.length || this.traffic.t === 0) return;       // the traffic has no streets before its first step
+    if (look) { this.muster(sec, mask, look); this.putBuses(sec, mask); return; }
     const jumped = this.busClock < 0 || mask !== this.busMask || Math.abs(sec - this.busClock) > 20 && Math.abs(sec - this.busClock) < 86380;
     if (jumped) {
       this.traffic.clearServices();
@@ -535,6 +540,45 @@ export class Vehicles {
         for (const base of [0, 86400]) if (b.t0 > last + base && b.t0 <= sec + base) this.busWaiting.push({ k, base, until: this.traffic.t + 120, mid: false });
       }
     }
+    this.putBuses(sec, mask);
+  }
+
+  private musterAt = -Infinity;
+  private musterRegion = -1;
+  /** Where only the streets round the view have traffic: once a second, the buses that the timetable has on them now
+   * and that are not there. One comes in out of sight; in sight only when the view has just moved there. */
+  private muster(sec: number, mask: number, look: Look) {
+    const T = this.traffic, moved = T.regions !== this.musterRegion;
+    const jumped = this.busClock < 0 || mask !== this.busMask || Math.abs(sec - this.busClock) > 20 && Math.abs(sec - this.busClock) < 86380;
+    if (jumped) { T.clearServices(); this.busWaiting = []; }
+    if (!jumped && !moved && T.t - this.musterAt < 1) return;
+    this.musterAt = T.t; this.musterRegion = T.regions;
+    this.busWaiting = this.busWaiting.filter((w) => T.busyRoad(this.busRoad(w.k, sec + w.base)));
+    const there = T.onWay();
+    for (const w of this.busWaiting) there.add(w.k);
+    for (let k = 0; k < this.busTrips.length; k++) {
+      const b = this.busTrips[k];
+      if (there.has(k) || b.trip.d !== undefined && !(b.trip.d & mask)) continue;
+      for (const base of [0, 86400]) {
+        const s = sec + base;
+        if (s <= b.t0 || s >= b.t1 || !T.busyRoad(this.busRoad(k, s))) continue;
+        const [x, y] = at(this.shapes[b.trip.s], Math.max(this.busDist(b.trip, s), 0));
+        if (!moved && !jumped && x > look.x0 && x < look.x1 && y > look.y0 && y < look.y1) continue;
+        this.busWaiting.push({ k, base, until: T.t + (moved || jumped ? 3 : 30), mid: true });
+      }
+    }
+  }
+
+  /** The road a bus trip is on at second s of its day, by the timetable. */
+  private busRoad(k: number, s: number): number {
+    const { trip } = this.busTrips[k], R = this.shapes[trip.s].runs, d = this.busDist(trip, s);
+    let i = 0;
+    while (i < R.length - 1 && R[i].d1 < d) i++;
+    return R[i].id;
+  }
+
+  /** Puts in those that wait, where there is room. */
+  private putBuses(sec: number, mask: number) {
     for (let i = this.busWaiting.length - 1; i >= 0; i--) {
       const w = this.busWaiting[i], b = this.busTrips[w.k], s = sec + w.base;
       // at the start of its way, or at its first stop when its way begins there; or where the timetable has it now
@@ -548,10 +592,13 @@ export class Vehicles {
   }
 
   /** One step of the traffic. With the clock (seconds of the day, the day's type) the buses of the timetable come
-   * onto the streets and the trams close their crossings. */
-  step(dt: number, hour: number, secOfDay?: number, dayMask = 1) {
-    if (secOfDay !== undefined) { this.closeCrossings(secOfDay, dayMask); this.buses(secOfDay, dayMask); }
-    this.traffic.step(dt, this.area, busyAt(hour));
+   * onto the streets and the trams close their crossings. look: what is in view (sim units); an area wider than
+   * WIDE_M has traffic round it alone, as many cars to a street as a small area has. */
+  step(dt: number, hour: number, secOfDay?: number, dayMask = 1, look?: Look) {
+    const A = this.area, wide = Math.max(A.x1 - A.x0, A.y1 - A.y0) * this.data.unit_m > WIDE_M;
+    const near = look && wide ? look : undefined;
+    if (secOfDay !== undefined) { this.closeCrossings(secOfDay, dayMask); this.buses(secOfDay, dayMask, near); }
+    this.traffic.step(dt, near ?? A, busyAt(hour));
   }
 
   /** Every vehicle now, as boxes for the compositor (and as samples for the audit). */

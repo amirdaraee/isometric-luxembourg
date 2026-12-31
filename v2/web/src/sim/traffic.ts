@@ -56,6 +56,8 @@ export interface SignalLight { x: number; y: number; state: "green" | "amber" | 
  * place (map px) it leaves no earlier than `leave` (in the simulation's seconds, Traffic.t).
  */
 export interface Service {
+  /** Whose it is, for who puts it in (onWay). */
+  key?: number;
   type: VehicleType; variant: number; path: number[]; fwd: boolean;
   stops: { i: number; x: number; y: number; leave: number }[];
 }
@@ -243,7 +245,7 @@ interface Car {
   /** v2: on a set way (addService): the way, how far along it the car's lane is (index into path), the next stop
    * (index into stops) with the lane it is on and where on it the car's front stops (-1 until the car is on that
    * lane), since when it stands there (-1: not yet), and the lane beside its own it has to change to. */
-  svc: { path: number[]; pi: number; stops: Service["stops"]; si: number; lane: Lane | null; s: number; since: number; want: Lane | null } | null;
+  svc: { key?: number; path: number[]; pi: number; stops: Service["stops"]; si: number; lane: Lane | null; s: number; since: number; want: Lane | null } | null;
 }
 const isEmg = (t: VehicleType) => t === "police" || t === "ambulance" || t === "fire";
 
@@ -1227,11 +1229,33 @@ export class Traffic {
       l.entry = !l.ins.some((c) => c.from.edge.active);
       target += (l.density * l.len) / 1000;
     }
+    const was = this.densScale;
     this.densScale = Math.min(1, (this.maxCars * 0.9) / Math.max(target, 1));
+    this.regions++;
+    // come nearer from afar, where the cars there may be were shared over many more streets: these get their own share
+    if (r && this.densScale > was * 1.3) for (const l of this.activeLanes) if (!fresh.includes(l)) this.freshLanes.push(l);
     this.target = target * this.densScale;
     this.freshLanes.push(...fresh);
   }
   private freshLanes: Lane[] = [];
+  /** How many times the streets that have traffic have changed with the view. */
+  regions = 0;
+  private edgeOfRid: Map<number, Edge[]> | null = null;
+  /** Whether there is traffic on a road (RoadLine id) now. */
+  busyRoad(rid: number): boolean {
+    if (!this.edgeOfRid) {
+      this.edgeOfRid = new Map();
+      for (const e of this.edges) for (const id of this.rids(e)) (this.edgeOfRid.get(id) ?? this.edgeOfRid.set(id, []).get(id)!).push(e);
+    }
+    return !!this.edgeOfRid.get(rid)?.some((e) => e.active);
+  }
+  /** The keys (Service.key) of the vehicles on a set way now on the streets. */
+  onWay(): Set<number> {
+    const out = new Set<number>(), add = (c: Car) => { if (c.svc?.key !== undefined) out.add(c.svc.key); };
+    for (const l of this.activeLanes) for (const c of l.cars) add(c);
+    for (const cn of this.busyConns) for (const c of cn.cars) add(c);
+    return out;
+  }
   /** Cars wanted near the view at the busiest hour. */
   private target = 0;
 
@@ -1433,7 +1457,7 @@ export class Traffic {
     if (!ahead && lane.len - s < 13) for (const o of lane.outs) { const r = o.cars[o.cars.length - 1]; if (r && lane.len - s + r.s - r.len < IDM_S0) return false; }
     const c = this.makeCar(lane, s, Math.min(lane.v0 * 0.6, ahead ? ahead.v + 1 : 99), { type: svc.type, siren: false });
     c.variant = svc.variant; c.dest = 0; c.route.length = 0;
-    c.svc = { path: svc.path, pi: 0, stops: svc.stops, si: 0, lane: null, s: -1, since: -1, want: null };
+    c.svc = { key: svc.key, path: svc.path, pi: 0, stops: svc.stops, si: 0, lane: null, s: -1, since: -1, want: null };
     c.svc.pi = this.reach(svc.path, 0, lane);
     lane.cars.splice(i, 0, c);
     this.plan(c);
@@ -2140,7 +2164,7 @@ export class Traffic {
     for (const l of this.freshLanes) {
       if (!l.edge.active) continue;
       const want = (k(l) * l.len) / 1000;
-      let n = Math.floor(want + this.rnd());
+      let n = Math.floor(want + this.rnd()) - l.cars.length;
       while (n-- > 0 && this.stats.alive < this.maxCars && this.insertInGap(l, 0.7)) { /* placed */ }
     }
     this.freshLanes.length = 0;
