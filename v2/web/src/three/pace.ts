@@ -2,8 +2,8 @@
 // the reader does is always drawn at once; this is only for the rest, which else keeps a laptop's fans running.
 
 const S = 1000;
-/** Thirty pictures a second while the map is in use, fifteen when it is only looked at, none when it is left alone. */
-export const PACE = { used: 33, watched: 66, watchedAfter: 20 * S, restAfter: 60 * S };
+/** Twenty pictures a second while the map is in use, twelve when it is only looked at, none when it is left alone. */
+export const PACE = { used: 50, watched: 83, watchedAfter: 8 * S, restAfter: 45 * S };
 /** Under this scale (screen px per map px) a car is smaller than a pixel: no traffic and no waves are drawn. */
 export const MOVES_FROM = 0.03;
 

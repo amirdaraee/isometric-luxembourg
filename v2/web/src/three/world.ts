@@ -73,9 +73,13 @@ const TURNED = [
 if (!CAM_GLSL.includes(FREE[0])) throw new Error("the camera's GLSL has changed: three/world.ts FREE");
 
 const ALL = [0xffffffff, 0xffffffff], FAR_RANK = 40;            // (what stands in for the rest is fetched before it)
+const FAR_AT_MOST = 0.3, NEAR_AREA = small() ? 20e6 : 50e6;       // map px of a view drawn of near blocks (some 500 of buildings, 900 MB in all)
 const FAR_AHEAD = small() ? 3 : 5;    // ... and what stands in, so many times
 const UPLOAD_MS = 4, UPLOAD_COVERED_MS = 60;           // for the GPU in a picture: once the page is open, and before
 const AHEAD = 1.5;                    // once a view is there, what lies round it is fetched: a view this many times as wide
+const TWIG_PX2 = 0.5;                // the least triangle of a leafless tree that is drawn (screen px squared)
+/** How many of these, largest first, are over v. */
+function largerThan(a: Float32Array, v: number): number { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] > v) lo = m + 1; else hi = m; } return lo; }
 const WINDOWS_FROM = 0.05;            // the least scale at which the night's windows are drawn
 
 export class WorldCompositor extends Compositor {
@@ -133,7 +137,7 @@ export class WorldCompositor extends Compositor {
       uHoleAt: { value: new THREE.Vector2(...this.world.holes.at) }, uHoleSize: { value: this.world.holes.size }, uOff: { value: 0 }, uFwd: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
       uPx: { value: 1 }, uWait: { value: ALL }, uGrow: { value: 1 }, uZPerM: { value: 1 }, uTones: { value: tones }, uPaper: { value: rgb("ink", "paper") }, uInk: { value: rgb("ink", "line_soft") }, uZ: { value: null }, uSlope: { value: null },
       uCells: { value: new THREE.Vector2(this.world.height.width, this.world.height.height) }, uCutN: { value: 0 }, uCutIdx: { value: new Float32Array(16).fill(-1) } };
-    this.grids = new Map([GRID, GRID * 2, GRID * 4].map((n) => {
+    this.grids = new Map([GRID, GRID * 2].map((n) => {
       const g = new THREE.BufferGeometry(), at: number[] = [], ix: number[] = [];
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) at.push(i / n, j / n);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; ix.push(a, a + 1, a + n + 2, a, a + n + 2, a + n + 1); }
@@ -334,11 +338,11 @@ export class WorldCompositor extends Compositor {
   /** The pages of night windows the view shows (v2/three/city.py window_pages). They light the far view's plain fronts
    *  too; none from so far off that a house is a few pixels, where the street lamps make the night. */
   windowPages(view: View, grid: { m: number; pages: string[] }): string[] {
-    return view.scale < WINDOWS_FROM ? [] : squaresIn(this.box2(view), grid.m, grid.pages);
+    return this.finely(view) < WINDOWS_FROM ? [] : squaresIn(this.box2(view), grid.m, grid.pages);
   }
 
   /** The far view's fronts have no openings, and their windows, set back in the wall, still show. */
-  protected override plainFronts(view: View): boolean { return view.scale < (this.world.far?.scale ?? 0); }
+  protected override plainFronts(view: View): boolean { return this.afar(view); }
   protected override windowEps(view: View): number { return Math.max(this.plainFronts(view) ? 1.5 : 0, super.windowEps(view)); }
 
   /** The terrain's lowest and highest over a square of the plan (its own box, for what is in view). */
@@ -377,14 +381,14 @@ export class WorldCompositor extends Compositor {
   }
 
   /** The mesh of a tile around e, n (m from the origin): finer where there is steep ground. */
-  private meshFor(z: number, e: number, n: number, side: number): THREE.BufferGeometry {
+  private meshFor(e: number, n: number, side: number): THREE.BufferGeometry {
     const H = this.terrain, st = H?.steep, o = this.idx.camera.origin_en;
     if (!H) return this.grids.get(GRID)!;
     const bw = Math.ceil(H.w / STEEP_BOX), bh = Math.ceil(H.h / STEEP_BOX), r = side / 2, B = STEEP_BOX * H.step, i0 = Math.floor((n + o[1] - H.n0) / B), j0 = Math.floor((e + o[0] - H.e0) / B), m = Math.ceil(side * Math.SQRT1_2 / B) + 1;
     if (st) for (let i = Math.max(0, i0 - m); i <= Math.min(bh - 1, i0 + m); i++) for (let j = Math.max(0, j0 - m); j <= Math.min(bw - 1, j0 + m); j++) {
       if (!st[i * bw + j]) continue;
       const de = (j + 0.5) * B + H.e0 - o[0] - e, dn = (i + 0.5) * B + H.n0 - o[1] - n;       // (the tile lies aslant on the terrain's cells)
-      if (Math.max(Math.abs(de + dn), Math.abs(dn - de)) * Math.SQRT1_2 < r + B * Math.SQRT1_2) return this.grids.get(GRID * (z ? 4 : 2))!;
+      if (Math.max(Math.abs(de + dn), Math.abs(dn - de)) * Math.SQRT1_2 < r + B * Math.SQRT1_2) return this.grids.get(GRID * 2)!;
     }
     return this.grids.get(GRID)!;
   }
@@ -403,7 +407,7 @@ export class WorldCompositor extends Compositor {
   }
 
   override level(view: View): number {
-    const z = Math.floor(Math.log2((this.idx.detail ?? 1) / Math.max(view.scale, 1e-6)) + 0.25);
+    const z = Math.floor(Math.log2((this.idx.detail ?? 1) / Math.max(this.finely(view), 1e-6)) + 0.25);
     return Math.max(0, Math.min((this.idx as WorldIndex).world.plan.levels, z));
   }
 
@@ -417,7 +421,7 @@ export class WorldCompositor extends Compositor {
         uniforms: { ...this.shared, uGrid: { value: new THREE.Vector3((e + o[0] - H.e0) / H.step, (n + o[1] - H.n0) / H.step, 1 / H.step) }, uSide: { value: side },
           uAbs: { value: new THREE.Vector2(e + o[0], n + o[1]) }, uSub: { value: new THREE.Vector4(0, 0, 1, 1) }, uSplit: { value: 0 },
           uC: { value: null }, uD: { value: null }, uR: { value: null }, uW: { value: null }, uG: { value: null }, uK: { value: null } } });
-      const mesh = new THREE.Mesh(this.meshFor(z, e, n, side), mat);
+      const mesh = new THREE.Mesh(this.meshFor(e, n, side), mat);
       mesh.position.set(e, n, 0);
       mesh.frustumCulled = false;
       const [lo, hi] = this.heights(x, y, side);
@@ -537,6 +541,21 @@ export class WorldCompositor extends Compositor {
     for (const [name, a] of Object.entries(g.attributes)) if (name !== but) (a as THREE.BufferAttribute).onUpload(function (this: THREE.BufferAttribute) { (this as { array: unknown }).array = null; });
   }
 
+  /** A leafless tree's triangles, the largest first: from afar the twigs that are less than a pixel are left out. */
+  private bySize(g: THREE.BufferGeometry, p: Float32Array, rest: (Float32Array | Int16Array | Uint8Array)[], n: number) {
+    const m = n / 3, area = new Float32Array(m);
+    for (let i = 0; i < m; i++) {
+      const o = i * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
+      area[i] = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
+    }
+    const order = new Uint32Array(m).map((_, i) => i).sort((x, y) => area[y] - area[x]);
+    for (const a of [p, ...rest]) {
+      const k = a.length / m, was = a.slice();
+      for (let i = 0; i < m; i++) a.set(was.subarray(order[i] * k, (order[i] + 1) * k), i * k);
+    }
+    g.userData.areas = area.slice().sort().reverse();
+  }
+
   /** VERTEX rows apart, as three.js wants its attributes. */
   private triangles(b: Block, data: ArrayBuffer): THREE.Mesh {
     const n = b.info.n, f = new Float32Array(data), s = new Int16Array(data), u = new Uint8Array(data), g = new THREE.BufferGeometry();
@@ -553,6 +572,7 @@ export class WorldCompositor extends Compositor {
     g.setAttribute("aUV", new THREE.BufferAttribute(uv, 2));
     g.setAttribute("aMeta", new THREE.BufferAttribute(meta, 4));
     g.setAttribute("aExt", new THREE.BufferAttribute(ext, 2));
+    if (b.info.f.startsWith("bare")) this.bySize(g, pos, [nrm, col, uv, meta, ext], n);
     const cells = this.cells(b.info);
     if (cells) g.setAttribute("aCell", new THREE.BufferAttribute(cells, 1));
     b.info.runs.forEach(([first, count], i) => {
@@ -620,7 +640,7 @@ export class WorldCompositor extends Compositor {
   /** The block's sheets at the size the view asks for (a quarter of it first); whether they are there. */
   private sheetsOf(b: Block, view: View): boolean {
     let want = 0, ok = true;
-    SIZES.forEach((s, i) => { if (view.scale >= s.from) want = i; });
+    SIZES.forEach((s, i) => { if (this.finely(view) >= s.from) want = i; });
     b.want = want;
     b.sheets.forEach((s, i) => {
       if (!s.t[want]) {
@@ -652,9 +672,9 @@ export class WorldCompositor extends Compositor {
     return ok;
   }
 
-  private wantedBlocks(view: View, off: Set<string>, cuts: Cut[]): BlockInfo[] {
+  private wantedBlocks(view: View, off: Set<string>, cuts: Cut[], afar = this.afar(view)): BlockInfo[] {
     const W = (this.idx as WorldIndex).world, out: BlockInfo[] = [];
-    const F = W.far && view.scale < W.far.scale ? W.far : W, g = this.box2(view);
+    const F = W.far && afar ? W.far : W, g = this.box2(view);
     const lists = [F.blocks, off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
     const O = this.idx.camera.origin_en;
     for (const L of lists) for (const b of L) {
@@ -668,7 +688,7 @@ export class WorldCompositor extends Compositor {
   /** The far blocks in view, asked for with a near view too: they are what stands in for its blocks. */
   private farBlocks(view: View, off: Set<string>, wide = false): Map<string, Block> {
     const F = this.world.far, out = new Map<string, Block>();
-    if (!F || !this.shares || (!wide && view.scale < F.scale)) return out;
+    if (!F || !this.shares || (!wide && this.afar(view))) return out;
     const g = this.box2(view), O = this.idx.camera.origin_en;
     for (const [kind, L] of [["b", F.blocks], ["t", off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer]] as const) for (const b of L) {
       const x = b.o[0] - O[0], y = b.o[1] - O[1];
@@ -677,22 +697,30 @@ export class WorldCompositor extends Compositor {
     }
     return out;
   }
+  /** The still picture's sharpness by this one's: how fine things are goes by the still one, or it would change with every move. */
+  fine = 1;
+  private finely(view: View): number { return view.scale * this.fine; }
+  /** Whether the view is drawn as from afar: under the far view's own scale, or somewhat over it where so much of the city is in the
+   *  window that its near blocks would be too many (a large window; a small device). */
+  private afar(view: View): boolean {
+    const F = this.world.far, s = this.finely(view);
+    return !!F && (s < F.scale || (s < FAR_AT_MOST && this.W / view.scale * (this.H / view.scale) > NEAR_AREA));
+  }
   /** Set once the page is open: from then on what lies round the view is fetched too, so that a drag finds it there. */
   get ahead() { return this.open_; }
   set ahead(on: boolean) { this.open_ = on; this.uploadMs = on ? UPLOAD_MS : UPLOAD_COVERED_MS; }
   private open_ = false;
   /** What stands in, for a much wider view, whatever else is still to come: it is small, and a quick drag ends on it. */
   private fetchStandins(view: View, off: Set<string>, split: boolean | null) {
-    if (!this.world.far || view.scale < this.world.far.scale) return;
+    if (!this.world.far || this.afar(view)) return;
     const wide = { ...view, scale: view.scale / FAR_AHEAD }, z = Math.min(this.level(view) + STAND_IN, this.world.plan.levels);
     this.farBlocks(wide, off, true);
     if (split !== null) for (const [k, name] of this.wantedGround(wide, z)) this.planTile(k, name, split);
   }
   private fetchAhead(view: View, off: Set<string>, split: boolean) {
     const wide = { ...view, scale: view.scale / AHEAD };
-    if (this.world.far && wide.scale < this.world.far.scale !== view.scale < this.world.far.scale) return;
     if (this.worldStats.groundMB < MB.ground * 0.7) for (const [z, name] of this.wantedGround(wide, this.level(view))) this.planTile(z, name, split);
-    if (this.worldStats.blocksMB < MB.blocks * 0.7) for (const i of this.wantedBlocks(wide, off, [])) this.sheetsOf(this.block(i, -1), view);
+    if (this.worldStats.blocksMB < MB.blocks * 0.7) for (const i of this.wantedBlocks(wide, off, [], this.afar(view))) this.sheetsOf(this.block(i, -1), view);
   }
   /** Which of its squares a far block shows. */
   private standFor(b: Block, m: number[]) {
@@ -821,12 +849,14 @@ export class WorldCompositor extends Compositor {
       U.fill(-1); U.set(ids); this.shared.uCutN.value = ids.length;
       this.scene.clear();
       for (const m of patches) this.scene.add(m);
-      const share = Math.max(0.12, Math.min(1, (view.scale / TUFTS_ALL) ** 1.5));
+      const share = Math.max(0.12, Math.min(1, (this.finely(view) / TUFTS_ALL) ** 1.5));
       this.shared.uGrow.value = share ** -0.5;
       for (const b of blocks) if (b.ready) {
         this.scene.add(b.group);
         for (const m of b.group.children) {
           const g = (m as THREE.Mesh).geometry as THREE.InstancedBufferGeometry;
+          if (g.userData.areas) m.visible = g.userData.areas.length > 0;
+          if (g.userData.areas) g.setDrawRange(0, 3 * largerThan(g.userData.areas, TWIG_PX2 * (this.idx.camera.mpp / this.finely(view)) ** 2));
           if (g.isInstancedBufferGeometry) g.instanceCount = Math.ceil(g.userData.first + (b.info.t - g.userData.first) * share);
         }
       }

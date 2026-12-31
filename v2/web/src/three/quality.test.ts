@@ -1,26 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SHARP, Sharpness } from "./quality.ts";
+import { SHARP, Sharpness, stillSharpness } from "./quality.ts";
 
-/** A device: its pictures take `fixed` ms, and `k` ms for each sharpness squared. */
-const run = (s: Sharpness, fixed: number, k: number, n = 600) => { const got: number[] = []; for (let i = 0; i < n; i++) { const v = s.feed(fixed + k * s.now ** 2); if (v !== null) got.push(v); } return got; };
+/** Moves of 60 pictures with rests between; a picture takes `fixed` ms and `k` for each sharpness squared. The last move's sharpness. */
+const moves = (s: Sharpness, fixed: number, k: number, n = 20) => { let t = 0, v = s.still; for (let i = 0; i < n; i++) { t += 1000; for (let j = 0; j < 60; j++) { v = s.at(t, true); t += Math.max(8, fixed + k * v * v); } } return v; };
 
-test("a quick device stays sharp", () => assert.deepEqual(run(new Sharpness(2), 4, 2), []));
-test("a device slow by its pixels goes down until it keeps up", () => {
-  const s = new Sharpness(2);
-  run(s, 5, 15);
-  assert.ok(5 + 15 * s.now ** 2 <= SHARP.slow && s.now >= 1, String(s.now));
+test("a big window on a dense screen has no more pixels than a picture may", () => {
+  const v = stillSharpness(2, 2552, 1321);
+  assert.ok(v * v * 2552 * 1321 <= SHARP.pixels + 1);
+  assert.equal(stillSharpness(2, 390, 844), 2);
+  assert.equal(stillSharpness(1, 1400, 900), 1);
 });
-test("a device slow by something else gets its sharpness back, for good", () => {
+test("sharp at rest, less while it moves", () => {
   const s = new Sharpness(2);
-  assert.deepEqual(run(s, 60, 0.5), [1.6, 2]);
-  assert.deepEqual(run(s, 60, 15), []);
+  assert.equal(s.at(0, false), 2);
+  assert.equal(s.at(10, true), 2 * SHARP.first);
+  assert.equal(s.at(100, false), 2 * SHARP.first);
+  assert.equal(s.at(10 + SHARP.restMs, false), 2);
 });
-test("never under one, nor under a plain screen's own", () => {
-  const s = new Sharpness(2); run(s, 0, 100); assert.equal(s.now, 1);
-  const p = new Sharpness(1); assert.deepEqual(run(p, 0, 100), []);
+test("a quick device moves as sharp as it rests", () => assert.equal(moves(new Sharpness(2), 2, 1), 2));
+test("a slower one finds what it keeps up with, and no less than the least", () => {
+  const v = moves(new Sharpness(2), 5, 12);
+  assert.ok(5 + 12 * v * v <= SHARP.slow + 1 && v > 2 * SHARP.least, String(v));
+  assert.equal(moves(new Sharpness(2), 100, 50), 2 * SHARP.least);
 });
-test("a rest between two drags is not a slow picture", () => {
-  const s = new Sharpness(2);
-  for (let i = 0; i < 300; i++) assert.equal(s.feed(i % 20 ? 10 : 900), null);
+test("the sharpness holds through a move, unless the device is far behind", () => {
+  const s = new Sharpness(1), seen = new Set<number>();
+  for (let t = 0; t < 3000; t += 30) seen.add(s.at(t, true));
+  assert.equal(seen.size, 1);
 });

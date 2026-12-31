@@ -5,7 +5,7 @@ import { WORLD, fetchBin, fetchBytes, fetchIndex, fetchJSON, headingUrl, inflate
 import { visiblePages } from "./windows.ts";
 import { readRegion, shadowRegion } from "./heightmap.ts";
 import { MOVES_FROM, Pace } from "./three/pace.ts";
-import { Sharpness } from "./three/quality.ts";
+import { Sharpness, stillSharpness } from "./three/quality.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
 import type { WorldCompositor } from "./three/world.ts";
 import { clampTilt, FIRST, shortWay, wrapHeading } from "./three/camera.ts";
@@ -59,15 +59,17 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   const world = make ? make(canvas, idx) : null;           // the three.js viewer's: what only it can do is asked of it
   const comp: Compositor = world ?? new Compositor(canvas, idx);
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  // the three.js page draws fewer pixels where the device cannot keep up (three/quality.ts), and begins there next time
-  const SHARP_KEY = "v2-sharp";
+  // the three.js page has a most of pixels, and fewer while it moves (three/quality.ts); what it found is where the next visit begins
+  const SHARP_KEY = "v2-sharp-share";
   let sharp: Sharpness | null = null;
+  const still = () => stillSharpness(window.devicePixelRatio || 1, canvas.clientWidth, canvas.clientHeight);
   if (world && !params.nosim) {
     let was = NaN;
     try { was = Number(localStorage.getItem(SHARP_KEY) ?? NaN); } catch { /* no storage */ }
-    sharp = new Sharpness(dpr, was > 0 ? was : dpr);
-    dpr = sharp.now;
+    sharp = new Sharpness(still(), was > 0 ? was : undefined);
+    dpr = sharp.still;
   }
+  hooks.sharp = sharp;
   const size = () => comp.resize(Math.round(canvas.clientWidth * dpr), Math.round(canvas.clientHeight * dpr));
   size();
   // ------------------------------------------------------------------ view
@@ -540,7 +542,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   // at once.
   const SIM_FRAME_MS = 16;
   let simDirty = false, drawnAt = 0;
-  let moving = false;                          // the reader moved the map since the last picture
+  let movedFrom = "";
   // The three.js page rests when it is left alone (pace.ts). Today's viewer goes on as it was.
   const pace = world ? new Pace(performance.now()) : null;
   if (pace) for (const n of ["pointermove", "pointerdown", "wheel", "keydown", "input", "touchstart", "focus"])
@@ -549,7 +551,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   // The page opens once, on a whole picture (three.html #curtain): all of the view, its shadows and its names. On a slow line it opens after
   // PATIENCE_MS if every place has at least its stand-in, with the shadows and names; what is finer then comes in its place.
   const PATIENCE_MS = 6000, AT_LAST_MS = 25000, curtain = document.getElementById("curtain");
-  let opened = !curtain, lookedAt = 0, most = 1, named = false, lastMove = 0;
+  let opened = !curtain, lookedAt = 0, most = 1, named = false;
   hooks.open = opened;
   const openUp = (t: number) => {
     if (!curtain || t - lookedAt < 100) return;
@@ -570,6 +572,14 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     const due = pace ? pace.due(t) : Math.min((t - lastT) / 1000, 0.1);
     lastT = t;
     if (!opened) openUp(t);
+    else if (sharp) {
+      const at = [view.cx, view.cy, (view.scale / dpr).toPrecision(9), heading, getTilt()].join("|"), v = sharp.at(t, movedFrom !== "" && at !== movedFrom);
+      movedFrom = at;
+      if (v !== dpr) {
+        view.scale *= v / dpr; dpr = v; world!.fine = sharp.still / v; size(); dirty = true;
+        if (v === sharp.still) try { localStorage.setItem(SHARP_KEY, String(sharp.share)); } catch { /* no storage */ }
+      }
+    }
     if (due !== null) living(t, pace ? pace.clock(t) : t, due);
     if (first && idx.light.page) void loadShadows();
     if (first && idx.night.grid && t >= retryWindows) {
@@ -579,15 +589,6 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     // (behind the curtain only what brings the picture on is drawn, not each thing that arrives)
     if (!opened && t - drawnAt < 100) { requestAnimationFrame(loop); return; }
     if (dirty || (simDirty && (pace || t - drawnAt >= SIM_FRAME_MS))) {
-      if (sharp && opened && moving) {
-        const v = sharp.feed(t - lastMove);
-        lastMove = t;
-        if (v !== null) {
-          view.scale *= v / dpr; dpr = v; size();
-          try { localStorage.setItem(SHARP_KEY, String(v)); } catch { /* no storage */ }
-        }
-      }
-      moving = false;
       dirty = false; simDirty = false; drawnAt = t;
       draw();
       frames++;
@@ -785,7 +786,6 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       return;
     }
     if (drag) {
-      moving = true;
       view.cx -= (e.clientX - drag.x) * dpr / view.scale; view.cy -= (e.clientY - drag.y) * dpr / view.scale;
       drag = { x: e.clientX, y: e.clientY };
       dirty = true;
@@ -810,7 +810,10 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     dirty = true;
   };
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-  window.addEventListener("resize", () => { size(); dirty = true; });
+  window.addEventListener("resize", () => {
+    if (sharp) { sharp.still = still(); view.scale *= sharp.still / dpr; dpr = sharp.still; world!.fine = 1; }
+    size(); dirty = true;
+  });
   // hover: what is under the pointer (layer 8 ids)
   const toMap = (x: number, y: number): [number, number] => {
     const r = canvas.getBoundingClientRect();

@@ -26,20 +26,28 @@ view; timetable, streets and index are some 24 MB to download before the traffic
 Done on 31 December 2026 (rules 16 and 17 of the spec): the page rests when left alone, opens once on a whole picture, has stand-ins for what has
 not arrived, and draws fewer pixels where a device cannot keep up.
 
-| Imitated device | Opens (s) | Pictures a second in a drag |
+The owner's own window (2552 x 1321, dense screen, winter), moved by hand; "even on laptop is too heavy" was said of the left column:
+
+| Scale | Before (pictures a second) | Now |
 |---|---|---|
-| Laptop, dense screen, files on the same machine | 1.1 (was 3.9, in layers) | 36 to 40 (was 24) |
-| Office laptop, processor 4 times slower, 50 Mbit/s | 6.8 (was 8.1, in layers) | 50 (was 4) |
-| Phone, processor 4 times slower, 20 Mbit/s | 10.1 (was 10.4, in layers) | 29 (was 29) |
+| 0.043, the whole city | 11 | 66 to 71 |
+| 0.1 to 0.14 | 3 | 45 to 59 |
+| 0.2 to 0.25 | 6 | 41 to 57 |
+| 0.29 | not measured | 32 to 54 |
+| 0.5 | 9 | 52 to 65 |
+
+Graphics memory went from 1 to 6.5 GB to 0.3 to 1.1 GB. "Before" moved the map by script, "now" by pointer (`scripts/three_hand.mjs`). A still map with traffic
+keeps the graphics chip busy for a quarter to a half of the time.
 
 Still to do, in this order:
 
-1. **A real phone.** A slower graphics chip cannot be imitated. The page holds about 560 MB of its own and up to 770 MB on the graphics chip of a computer
-   (290 MB is the limit kept on a phone, what is in view apart): an iPhone may close it.
+1. **A real phone.** A slower graphics chip cannot be imitated (`scripts/phone.mjs` serves the built page to one and writes down what it tells).
+   An iPhone may close the page for its memory.
 2. **Memory.** Find what the 340 MB of arrays are; the traffic's streets by place.
 3. **A quicker opening on a phone.** The page's code built and packed (3.8 MB as served now), fewer shadow pages (about 5 MB), smaller height boxes.
 4. **Cars sooner.** They come some 40 s after the start on the imitated phone, all at once.
-5. **Fewer triangles.** 4 to 10 million a picture, most of them leaves.
+5. **Windows on the far view's fronts**, drawn by the shader, so that it can be used sooner without being seen.
+6. **A cheaper still picture:** only what moves drawn again, not the light and lines of the whole map.
 
 ## Next steps for the city
 

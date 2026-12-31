@@ -1,34 +1,40 @@
-// How sharp a device can draw the map (v2/docs/specs/three-viewer.md rule 17): screen pixels for each CSS pixel, a step fewer when the
-// map does not keep up with the reader's hand. After the three.js forum's "Adaptive pixel ratio on phones": the time
-// between pictures is judged by its slower quarter, over a window, and a step that did not help is undone for good.
+// How sharp the map is drawn (v2/docs/specs/three-viewer.md rule 17): screen pixels for each CSS pixel. A picture has a most, whatever
+// the window: most of its cost is by the pixel. While the reader moves the map it has fewer, as many as the device keeps up with, and all
+// of them again once it rests (as Google's model-viewer does).
 
-export const SHARP = { step: 0.8, least: 1, window: 30, settle: 6, slow: 28, helps: 0.93, gap: 700 };
+export const SHARP = { pixels: 3.6e6, first: 0.75, least: 0.45, window: 10, slow: 24, quick: 13, stuck: 45, gap: 400, restMs: 220 };
+
+/** The most a picture of this size (CSS px) may have. */
+export function stillSharpness(dpr: number, w: number, h: number): number { return Math.min(dpr, 2, Math.sqrt(SHARP.pixels / Math.max(1, w * h))); }
 
 export class Sharpness {
-  now: number;
-  private top: number;
+  /** While it moves, as a share of the still picture's. */
+  share: number;
+  private next: number;
   private seen: number[] = [];
-  private skip = SHARP.settle;
-  private tried: { from: number; ms: number } | null = null;
-  private closed = false;
-  constructor(top: number, start = top) { this.top = top; this.now = Math.max(Math.min(SHARP.least, top), Math.min(top, start)); }
-  /** ms: since the picture before, while the reader moves the map. The new sharpness if it changes now, else null. */
-  feed(ms: number): number | null {
-    if (this.closed) return null;
-    if (ms > SHARP.gap) { this.seen = []; this.skip = SHARP.settle; return null; }       // (a rest, or a hidden tab)
-    if (this.skip > 0) { this.skip--; return null; }
-    this.seen.push(ms);
-    if (this.seen.length < SHARP.window) return null;
-    const p75 = this.seen.sort((a, b) => a - b)[Math.floor(SHARP.window * 0.75)], t = this.tried;
-    this.seen = [];
-    if (t && p75 > t.ms * SHARP.helps) { this.closed = true; return this.to(t.from); }  // (not the pixels are what is slow)
-    this.tried = null;
-    const least = Math.min(SHARP.least, this.top), down = this.now * SHARP.step, next = down < least * 1.1 ? least : down;
-    if (p75 <= SHARP.slow || next >= this.now) return null;
-    this.tried = { from: this.now, ms: p75 };
-    return this.to(next);
+  private movedAt = -Infinity;
+  private last = -Infinity;
+  still: number;
+  constructor(still: number, share = SHARP.first) { this.still = still; this.share = this.next = Math.min(1, Math.max(SHARP.least, share)); }
+  /** At each turn of the page's loop: t (ms), whether the view has moved since the last. The sharpness to draw with now. */
+  at(t: number, moved: boolean): number {
+    if (moved) {
+      if (t - this.movedAt > SHARP.restMs) { this.share = this.next; this.seen = []; } else this.feed(t - this.last);
+      this.movedAt = this.last = t;
+    }
+    return t - this.movedAt < SHARP.restMs ? this.still * this.share : this.still;
   }
-  private to(v: number) { this.skip = SHARP.settle; this.now = v; return v; }
+  /** What it found is for the next move: a change in the midst of one is seen. Only a device far behind changes at once. */
+  private feed(ms: number) {
+    if (ms > SHARP.gap) return;
+    this.seen.push(ms);
+    if (this.seen.length < SHARP.window) return;
+    const m = this.seen.sort((a, b) => a - b)[SHARP.window >> 1];
+    this.seen = [];
+    if (m > SHARP.slow) this.next = Math.max(SHARP.least, this.share * (m > SHARP.stuck ? 0.7 : 0.87));
+    else if (m < SHARP.quick) this.next = Math.min(1, this.share * 1.1);
+    if (m > SHARP.stuck) this.share = this.next;
+  }
 }
 
 /** A phone or a computer with little memory: less is kept beyond the view. */
