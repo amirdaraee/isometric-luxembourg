@@ -80,6 +80,10 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
       same 900 cars; the timetable's buses are put in where they are due there, out of sight unless the view has just moved.
     - *The rented run* (`rented.py`; the money's rules are `away.md`'s). Code and private inputs go to the private bucket under their own hash. The
       machine's end is set with its provider when it is rented, and refused if it would pass the cap.
+16. **The page rests** (`three/pace.ts`; the owner, 31 Dec 2026: "this is not runnable on peoples devices"). What the reader does is drawn at
+    once. What moves by itself (traffic, water, rain, birds, lights) is drawn 30 times a second while the map is in use, 15 times after
+    20 seconds without a touch, and not at all after a minute: any touch, key or pointer over the map wakes it, and it goes on where it
+    stopped. Under a scale of 0.03, where a car is smaller than a pixel, traffic and water stand. Today's viewer is unchanged.
 
 **Checks** (by script; not gates while this is a trial).
 - **T1** Today's viewer is unchanged: 0 pixels differ from the commit before, over six states of light, weather and layers.

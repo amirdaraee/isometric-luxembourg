@@ -4,6 +4,7 @@
 import { WORLD, fetchBin, fetchBytes, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { visiblePages } from "./windows.ts";
 import { readRegion, shadowRegion } from "./heightmap.ts";
+import { MOVES_FROM, Pace } from "./three/pace.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
 import type { WorldCompositor } from "./three/world.ts";
 import { clampTilt, FIRST, shortWay, wrapHeading } from "./three/camera.ts";
@@ -527,38 +528,22 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   // at once.
   const SIM_FRAME_MS = 16;
   let simDirty = false, drawnAt = 0;
+  // The three.js page rests when it is left alone (pace.ts). Today's viewer goes on as it was.
+  const pace = world ? new Pace(performance.now()) : null;
+  if (pace) for (const n of ["pointermove", "pointerdown", "wheel", "keydown", "input", "touchstart", "focus"])
+    window.addEventListener(n, () => pace.touch(performance.now()), { capture: true, passive: true });
+  hooks.pace = pace;
   const loop = () => {
     const t = performance.now();
-    const dt = Math.min((t - lastT) / 1000, 0.1);
+    const due = pace ? pace.due(t) : Math.min((t - lastT) / 1000, 0.1);
     lastT = t;
-    if (veh && vehOn && !params.nosim && !off.has("vehicles")) {
-      if (hourOverride === null && t - sunAt >= SUN_MS) { sunAt = t; updateSun(); }
-      const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (t - t0) / 1000) % 86400;
-      veh.step(dt, st.hour, sec, luxDayMask(now()), looking(veh.data.unit_m));
-      veh.update(sec, luxDayMask(now()));
-      simDirty = true;
-    }
-    // an event's points of light: lights in trees, torches, fireworks (those that move ask for frame after frame)
-    if (eventsNow.length && !off.has("events")) {
-      const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (params.nosim ? 0 : (t - t0) / 1000)) % 86400;
-      comp.setSparks(sparkData, eventSparks(eventsNow, sec, idx.camera.origin_en, sparkData));
-      if (!params.nosim && eventsMove(eventsNow, sec)) simDirty = true;
-    } else comp.setSparks(null);
-    // what turns and twinkles goes by the page's own clock too; with ?nosim it stands
-    if (objectsMove && !params.nosim) { st.clock = (t - t0) / 1000; simDirty = true; }
-    // what falls (rain, snow) goes by it too
-    if (st.weather && (st.weather.rain > 0 || st.weather.snowfall > 0) && !off.has("weather") && !params.nosim) {
-      st.weatherClock = (t - t0) / 1000; simDirty = true;
-    } else st.weatherClock = undefined;
+    if (due !== null) living(t, pace ? pace.clock(t) : t, due);
     if (first && idx.light.page) void loadShadows();
     if (first && idx.night.grid && t >= retryWindows) {
       const stamp = [view.cx, view.cy, view.scale, comp.W, comp.H, heading, getTilt()].join("/");
       if (stamp !== windowView) { windowView = stamp; void loadWindows(); }
     }
-    drawBirds(t);
-    // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
-    if (flowing) { st.water = (t - t0) / 1000; simDirty = true; }
-    if (dirty || (simDirty && t - drawnAt >= SIM_FRAME_MS)) {
+    if (dirty || (simDirty && (pace || t - drawnAt >= SIM_FRAME_MS))) {
       dirty = false; simDirty = false; drawnAt = t;
       draw();
       frames++;
@@ -579,6 +564,32 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     hooks.frames = frames;
     requestAnimationFrame(loop);
   };
+  // What moves by itself: at page time t, by the clock c (which stands while the map rests), dt seconds after the last.
+  function living(t: number, c: number, dt: number) {
+    const near = !world || view.scale / dpr >= MOVES_FROM;
+    if (veh && vehOn && near && !params.nosim && !off.has("vehicles")) {
+      if (hourOverride === null && t - sunAt >= SUN_MS) { sunAt = t; updateSun(); }
+      const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (c - t0) / 1000) % 86400;
+      veh.step(dt, st.hour, sec, luxDayMask(now()), looking(veh.data.unit_m));
+      veh.update(sec, luxDayMask(now()));
+      simDirty = true;
+    }
+    // an event's points of light: lights in trees, torches, fireworks (those that move ask for frame after frame)
+    if (eventsNow.length && !off.has("events")) {
+      const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (params.nosim ? 0 : (c - t0) / 1000)) % 86400;
+      comp.setSparks(sparkData, eventSparks(eventsNow, sec, idx.camera.origin_en, sparkData));
+      if (!params.nosim && eventsMove(eventsNow, sec)) simDirty = true;
+    } else comp.setSparks(null);
+    // what turns and twinkles goes by the page's own clock too; with ?nosim it stands
+    if (objectsMove && !params.nosim) { st.clock = (c - t0) / 1000; simDirty = true; }
+    // what falls (rain, snow) goes by it too
+    if (st.weather && (st.weather.rain > 0 || st.weather.snowfall > 0) && !off.has("weather") && !params.nosim) {
+      st.weatherClock = (c - t0) / 1000; simDirty = true;
+    } else st.weatherClock = undefined;
+    drawBirds(c);
+    // the water moves by the page's own clock (it is not the hour's business), while there is a simulation at all
+    if (flowing && near) { st.water = (c - t0) / 1000; simDirty = true; }
+  }
   requestAnimationFrame(loop);
   // ------------------------------------------------------------------ birds (birds.ts), by day, over named places
   const birdsEl = document.getElementById("birds") as HTMLCanvasElement;
