@@ -38,6 +38,7 @@ v1's painted art and warp outputs (reference only; PLAN_V2 section 11).
 | OSM platforms, open roofs, stairs, water towers, public places, gardens, fountains, flagpoles and shops (for the extras beside the 3D city: `v2/docs/specs/extras.md`) | `python -m v2.three.extras <area> --fetch` → `data/v2/<area>/extras-raw/` | Overpass API, **ODbL** | the file's name has its date | see the file | see the file |
 | Aircraft landing at Findel and leaving it, live | nothing is kept: asked while somebody looks (`v2/web/src/planes/findel.ts`) | adsb.lol, **ODbL** (read on its own page, 1 Jan 2027); credited in the panel | now | a few KB an answer | the planes (`v2/docs/specs/extras.md` rule 10) |
 | The typeface Gabarito, Latin (the visitor's page) | `v2/web/src/visitor/gabarito.woff2` (in git) | The Gabarito Project Authors, by way of Fontsource, **SIL Open Font License 1.1** | 1 Jan 2027 | 33 KB | 33 KB |
+| Recordings for the city's sound: trams, a train, planes, bells, birds, water, rain, wind, people | `python -m v2.data.sounds fetch` → `data/v2/sounds/raw`; `make` → `v2/web/src/sounds/*.mp3` (in git) | Wikimedia Commons; each file's page, maker and licence in `v2/data/sounds.json` and on the page under its sources: public domain, CC0, **CC BY**, **CC BY-SA** (the cut files stay under their own) | 1 Jan 2027 | about 150 MB | under 5 MB |
 
 Downloads ran one at a time (the whole set in about 7 minutes at ~40 MB/s); the LiDAR COGs are read by HTTP ranges
 (only the tiles of the window, one request per tile row). Total stored: ~0.9 GB of fetches, ~2 GB with the

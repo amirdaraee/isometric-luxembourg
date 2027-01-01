@@ -8,7 +8,9 @@ export type PlaceRow = [string, string, number, number, number, number];
 const WHAT: Record<string, string> = { street: "Street", quarter: "Quarter", landmark: "Landmark", history: "History", culture: "Culture", park: "Park", transport: "Transport",
   church: "Church", fortification: "Fortification", bridge: "Bridge", education: "School or university", government: "Government", "eu-institution": "European institution", square: "Square",
   sport: "Sport", viewpoint: "Viewpoint", modern: "Modern building", religion: "Place of worship" };
-const PLACE: Record<string, string> = { petrol: "Petrol station", public: "Public place", garden: "Garden" };
+const PLACE: Record<string, string> = { petrol: "Petrol station", public: "Public place", garden: "Garden", sign: "Building" };
+/** A sign's capitals as a name is written: STADE DE LUXEMBOURG is Stade de Luxembourg, CGDIS stays. */
+const asName = (s: string): string => s.length > 6 && s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s-])(?!de |du |des |la |le |les |et |d')(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : s;
 
 /** As it is compared: small letters, no accents, one space for anything else. */
 export const plain = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ß/g, "ss").replace(/œ/g, "oe").replace(/[^a-z0-9]+/g, " ").trim();
@@ -22,7 +24,7 @@ export function gather(labels: Named[], places: PlaceRow[] = [], local: Record<s
     if (!PLACE[kind] || !name) continue;
     let z = 300, near = Infinity;                       // (the nearest name's height: these rows have none)
     for (const l of at) { const d = (l.e! - e) ** 2 + (l.n! - n) ** 2; if (d < near) { near = d; z = l.z!; } }
-    all.push({ name, what: PLACE[kind], e, n, z, rank: 3 });
+    all.push({ name: asName(name), what: PLACE[kind], e, n, z, rank: 3 });
   }
   all.sort((a, b) => a.rank - b.rank);
   const seen = new Map<string, Found[]>(), out: Found[] = [];

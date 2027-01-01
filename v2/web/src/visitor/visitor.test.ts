@@ -6,10 +6,10 @@ import { sunPosition } from "../sun.ts";
 
 const L = (name: string, cat: string, src: string, e = 0, n = 0, slug?: string): Named => ({ name, cat, src, prio: 1, e, n, z: 300, slug });
 const all = gather([L("Place d'Armes", "square", "place", 10), L("Place d'Armes", "square", "landmark", 0, 0, "place-d-armes"), L("Rue de l'Église", "street", "osm"), L("Rue de l'Église", "street", "osm", 900),
-  L("Église Saint-Michel", "church", "landmark", 500, 0, "st-michael"), L("LB004", "history", "place"), L("Gare", "quarter", "quarter", 2000)], [["petrol", "SHELL", 50, 50, 1, 0], ["signal", "x", 0, 0, 1, 0]], { "st-michael": "Kierch St. Michel" });
+  L("Église Saint-Michel", "church", "landmark", 500, 0, "st-michael"), L("LB004", "history", "place"), L("Gare", "quarter", "quarter", 2000)], [["petrol", "SHELL", 50, 50, 1, 0], ["signal", "x", 0, 0, 1, 0], ["sign", "STADE DE LUXEMBOURG", 90, 90, 1, 0]], { "st-michael": "Kierch St. Michel" });
 
 test("every name once, the landmark's own first", () => {
-  assert.equal(all.length, 5); assert.equal(all.find((f) => f.name === "Place d'Armes")!.slug, "place-d-armes"); assert.ok(!all.some((f) => f.name === "LB004"));
+  assert.equal(all.length, 6); assert.equal(search(all, "stade")[0].name, "Stade de Luxembourg"); assert.equal(all.find((f) => f.name === "Place d'Armes")!.slug, "place-d-armes"); assert.ok(!all.some((f) => f.name === "LB004"));
 });
 test("found without accents, by any word, and by the local name", () => {
   assert.equal(plain("  L'Église  "), "l eglise");

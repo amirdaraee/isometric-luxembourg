@@ -13,7 +13,7 @@ export function skyColour(el: number): string {
 /** The strip's background, midnight to midnight. */
 export const skyStrip = (at: (hour: number) => number, n = 48): string => `linear-gradient(90deg, ${Array.from({ length: n + 1 }, (_, i) => `${skyColour(at(Math.min(23.99, (i / n) * 24)))} ${((i / n) * 100).toFixed(1)}%`).join(", ")})`;
 /** How high the sun stands in the strip: 0 at its foot, 1 at its top; the horizon at a third. */
-export const heightIn = (el: number): number => Math.max(0.08, Math.min(0.94, el >= 0 ? 0.34 + 0.6 * (el / 64) : 0.34 + 0.26 * (el / 40)));
+export const heightIn = (el: number): number => Math.max(0.08, Math.min(0.78, el >= 0 ? 0.34 + 0.44 * (el / 64) : 0.34 + 0.26 * (el / 40)));
 export const clock = (hour: number): string => { const m = Math.floor(hour * 60 + 1e-6); return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 /** In words, for those who hear the page. */
 export const partOfDay = (el: number, hour: number): string => el < -6 ? "night" : el < 4 ? (hour < 12 ? "dawn" : "dusk") : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";

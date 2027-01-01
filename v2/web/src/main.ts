@@ -21,6 +21,8 @@ import type { Map3 } from "./visitor/page.ts";
 import type { Found, Named, PlaceRow } from "./visitor/search.ts";
 import { declutter, type Label } from "./labels.ts";
 import { Ambience } from "./sound.ts";
+import { Recorded, type Clip, type Source } from "./sounds/play.ts";
+import SOUNDS from "./sounds/list.json";
 import { pick, render as renderInfo, type Info } from "./infobox.ts";
 import { BIRDS_FROM_PX_M, birdShare, birdsAt, drawBird, makeFlocks, type Flock } from "./birds.ts";
 import { noteLink, notesText, parseNotes, viewQuery, type Note } from "./notes.ts";
@@ -797,7 +799,9 @@ const SIM_FRAME_MS = 16;
   // ------------------------------------------------------------------ sound (sound.ts): off until turned on
   const soundBtn = document.getElementById("sound") as HTMLButtonElement;
   const volumeIn = document.getElementById("volume") as HTMLInputElement;
-  const amb = new Ambience();
+  // the three.js page plays recordings (sounds/play.ts); today's flat viewer the sounds it makes itself
+  const rec = world ? new Recorded(SOUNDS.clips as Clip[], (f) => new URL(`./sounds/${f}.mp3`, import.meta.url).href) : null, made = rec ? null : new Ambience();
+  const amb = (rec ?? made)!;
   hooks.ambience = amb;
   try { const v = localStorage.getItem("v2.volume"); if (v !== null) { amb.volume = +v; volumeIn.value = v; } } catch { /* no storage */ }
   const showSound = () => { soundBtn.textContent = amb.on ? "on" : "off"; soundBtn.setAttribute("aria-pressed", String(amb.on)); };
@@ -808,6 +812,34 @@ const SIM_FRAME_MS = 16;
     try { localStorage.setItem("v2.volume", volumeIn.value); } catch { /* no storage */ }
   });
   /** What the screen shows (a grid of points read for their kind), and the hour's weather and traffic, to the sound. */
+  const PLACES: [string, number, number][] = [["bell", 77322, 75042]];            // the cathedral; ... and the squares with terraces and the fountains, when they are in (x/places.json)
+  let placesAsked = false, was = new Set<string>();
+  const sources = (): Source[] => {
+    const o = idx.camera.origin_en, out: Source[] = [], half = comp.W / 2 / view.scale, k = view.scale / dpr / idx.camera.mpp, near = Math.max(0, Math.min(1, (Math.log2(Math.max(k, 0.05)) + 1.5) / 4));
+    if (!placesAsked && hooks.extras) {
+      placesAsked = true;
+      fetch(headingUrl(0, "x/places.json")).then((r) => r.json()).then((rows: [string, string, number, number][]) => { for (const [kind, , e, n] of rows) if (kind === "fountain" || kind === "street") PLACES.push([kind === "street" ? "crowd" : kind, e, n]); }, () => {});
+      for (const l of labels as unknown as Named[]) if (l.cat === "square" && l.src === "landmark" && l.e !== undefined) PLACES.push(["crowd", l.e, l.n!]);
+    }
+    /** How loud and from which side a thing at a place is heard; `reach`: as far beyond the middle as is half a screen or so many metres, whichever is more. */
+    const hear = (kind: string, e: number, n: number, z: number, reach: number, full: number) => {
+      const [x, y] = project(e - o[0], n - o[1], z, heading, idx.camera.frame, idx.camera.mpp), dx = x - view.cx, dy = y - view.cy, R = Math.max(half, reach / idx.camera.mpp), far = Math.hypot(dx, dy * 1.6) / R;
+      if (far < 1) out.push({ kind, pan: Math.max(-0.85, Math.min(0.85, dx / half)), loud: full * (1 - far) ** 0.8 });
+    };
+    for (const [kind, e, n] of PLACES) hear(kind, e, n, 300, kind === "bell" ? 1500 : 60, kind === "bell" ? 0.35 + 0.65 * near : 1);
+    // trams and trains that move (one at its stop is silent): a car of it where none stood a second ago
+    const now = new Set<string>();
+    if (veh && vehOn && !off.has("vehicles") && near > 0) for (let i = 0; i < veh.count; i++) {
+      const name = models?.[veh.model[i]]?.kind ?? "", kind = name.startsWith("tram") ? "tram" : /^(train|loco|coach|rail)/.test(name) ? "train" : "";
+      if (!kind || veh.deep[i]) continue;
+      const e = veh.inst[i * 4], n = veh.inst[i * 4 + 1], key = `${Math.round(e * 2)},${Math.round(n * 2)}`;
+      now.add(key);
+      if (!was.has(key)) hear(kind, e + o[0], n + o[1], veh.inst[i * 4 + 2], kind === "train" ? 300 : 80, near);
+    }
+    was = now;
+    for (const p of planes?.now ?? []) hear("plane", p.e, p.n, Math.min(p.z, 400), 2500, Math.max(0.15, 1 - (p.z - 376) / 1800));
+    return out;
+  };
   const hearScene = () => {
     if (!amb.on) return;
     const n = { water: 0, trees: 0, streets: 0, green: 0 }, N = 6 * 4;
@@ -820,10 +852,13 @@ const SIM_FRAME_MS = 16;
       else if (w === "ground") n.green++;
     }
     const w = off.has("weather") ? null : st.weather;
-    amb.update({ pxPerM: view.scale / dpr / idx.camera.mpp, hour: st.hour, el: st.el, month: now().getMonth() + 1,
+    const scene = { pxPerM: view.scale / dpr / idx.camera.mpp, hour: st.hour, el: st.el, month: now().getMonth() + 1,
       wind: w ? Math.hypot(w.wind[0], w.wind[1]) : 1.5, rain: w ? w.rain : 0, traffic: busyAt(st.hour),
-      share: { water: n.water / N, trees: n.trees / N, streets: n.streets / N, green: n.green / N } });
+      share: { water: n.water / N, trees: n.trees / N, streets: n.streets / N, green: n.green / N } };
+    if (made) made.update(scene);
+    else rec!.update({ ...scene, storm: w?.kind === "storm", snow: !!st.snow && (w?.snowfall ?? 0) > 0, from: sources() });
   };
+  hooks.sources = sources;
   window.setInterval(hearScene, 1000);
   // ------------------------------------------------------------------ navigation
   let drag: { x: number; y: number } | null = null;

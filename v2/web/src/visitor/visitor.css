@@ -74,7 +74,8 @@ html:not(.owner) #panel, html:not(.owner) #turn, html.owner #visitor, html.noui 
 #visitor #vSources { position: absolute; left: var(--l); bottom: calc(var(--b) + 76px); pointer-events: auto; font-size: 13px; font-weight: 500; color: #1c2340; background: rgb(255 255 255 / 0.82); border-radius: 7px; padding: 2px 8px; }
 :root.night #visitor #vSources { color: #e6eaff; background: rgb(31 38 80 / 0.82); }
 #vAbout { left: var(--l); bottom: calc(var(--b) + 108px); width: min(360px, calc(100vw - 2 * var(--edge))); border-radius: 16px; padding: 4px 16px 14px; font-size: 15px; font-weight: 400; }
-#vAbout p { margin: 10px 0 0; } #vAbout a { color: inherit; }
+#vAbout { max-height: min(460px, 60vh); overflow: auto; }
+#vAbout p, #vAbout details { margin: 10px 0 0; } #vAbout summary { cursor: pointer; } #vAbout ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; } #vAbout a { color: inherit; }
 
 /* a landmark's card, in the same hand */
 html:not(.owner) #info { background: var(--sheet); color: var(--ink); border: var(--line) solid var(--ink); border-radius: 16px; box-shadow: none; font: 400 15px/1.45 Gabarito, system-ui, sans-serif; box-sizing: border-box;

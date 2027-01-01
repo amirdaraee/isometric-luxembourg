@@ -1,0 +1,442 @@
+{
+ "clips": [
+  {
+   "kind": "traffic",
+   "file": "traffic",
+   "s": 76,
+   "gain": 0.5,
+   "bed": true
+  },
+  {
+   "kind": "rain",
+   "file": "rain",
+   "s": 68,
+   "gain": 0.8,
+   "bed": true
+  },
+  {
+   "kind": "river",
+   "file": "river",
+   "s": 68,
+   "gain": 0.8,
+   "bed": true
+  },
+  {
+   "kind": "crowd",
+   "file": "crowd",
+   "s": 70,
+   "gain": 0.55,
+   "bed": true
+  },
+  {
+   "kind": "wind",
+   "file": "wind",
+   "s": 70,
+   "gain": 0.6,
+   "bed": true
+  },
+  {
+   "kind": "tram",
+   "file": "tram-stops",
+   "s": 18,
+   "gain": 0.9
+  },
+  {
+   "kind": "tram",
+   "file": "tram-leaves",
+   "s": 18,
+   "gain": 0.9
+  },
+  {
+   "kind": "tram",
+   "file": "tram-bell",
+   "s": 21,
+   "gain": 0.8
+  },
+  {
+   "kind": "train",
+   "file": "train-arrives",
+   "s": 30,
+   "gain": 0.9
+  },
+  {
+   "kind": "train",
+   "file": "train-leaves",
+   "s": 30,
+   "gain": 0.9
+  },
+  {
+   "kind": "tram",
+   "file": "tram-passes",
+   "s": 14,
+   "gain": 0.8
+  },
+  {
+   "kind": "plane",
+   "file": "plane-over",
+   "s": 32,
+   "gain": 0.9
+  },
+  {
+   "kind": "plane",
+   "file": "plane-low",
+   "s": 30,
+   "gain": 0.9
+  },
+  {
+   "kind": "bell",
+   "file": "bell",
+   "s": 7,
+   "gain": 0.8
+  },
+  {
+   "kind": "peal",
+   "file": "peal",
+   "s": 28,
+   "gain": 0.7
+  },
+  {
+   "kind": "blackbird",
+   "file": "blackbird-1",
+   "s": 4,
+   "gain": 0.5
+  },
+  {
+   "kind": "blackbird",
+   "file": "blackbird-2",
+   "s": 4,
+   "gain": 0.5
+  },
+  {
+   "kind": "blackbird",
+   "file": "blackbird-3",
+   "s": 3.2,
+   "gain": 0.5
+  },
+  {
+   "kind": "blackbird",
+   "file": "blackbird-4",
+   "s": 3.6,
+   "gain": 0.5
+  },
+  {
+   "kind": "tit",
+   "file": "tit-1",
+   "s": 2.9,
+   "gain": 0.4
+  },
+  {
+   "kind": "tit",
+   "file": "tit-2",
+   "s": 4.6,
+   "gain": 0.4
+  },
+  {
+   "kind": "tit",
+   "file": "tit-3",
+   "s": 4,
+   "gain": 0.4
+  },
+  {
+   "kind": "sparrow",
+   "file": "sparrow-1",
+   "s": 6,
+   "gain": 0.35
+  },
+  {
+   "kind": "sparrow",
+   "file": "sparrow-2",
+   "s": 6,
+   "gain": 0.35
+  },
+  {
+   "kind": "sparrow",
+   "file": "sparrow-3",
+   "s": 2.8,
+   "gain": 0.35
+  },
+  {
+   "kind": "owl",
+   "file": "owl-1",
+   "s": 3.6,
+   "gain": 0.45
+  },
+  {
+   "kind": "owl",
+   "file": "owl-2",
+   "s": 2.6,
+   "gain": 0.45
+  },
+  {
+   "kind": "owl",
+   "file": "owl-3",
+   "s": 2.2,
+   "gain": 0.45
+  },
+  {
+   "kind": "thunder",
+   "file": "thunder-1",
+   "s": 20,
+   "gain": 0.9
+  },
+  {
+   "kind": "thunder",
+   "file": "thunder-2",
+   "s": 20,
+   "gain": 0.9
+  },
+  {
+   "kind": "thunder",
+   "file": "thunder-3",
+   "s": 16,
+   "gain": 0.8
+  },
+  {
+   "kind": "crickets",
+   "file": "crickets",
+   "s": 38,
+   "gain": 0.35,
+   "bed": true
+  },
+  {
+   "kind": "crickets",
+   "file": "crickets-far",
+   "s": 34,
+   "gain": 0.3,
+   "bed": true
+  }
+ ],
+ "credits": [
+  {
+   "file": "traffic",
+   "title": "184809 qubodup first-day-of-urban-spring-in-berlin-2013-04-14.flac",
+   "by": "ubodup",
+   "licence": "CC0",
+   "page": "https://commons.wikimedia.org/wiki/File:184809_qubodup_first-day-of-urban-spring-in-berlin-2013-04-14.flac"
+  },
+  {
+   "file": "rain",
+   "title": "Het kletteren van regen op straat - SoundCloud - Beeld en Geluid.ogg",
+   "by": "Beeld en Geluid",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Het_kletteren_van_regen_op_straat_-_SoundCloud_-_Beeld_en_Geluid.ogg"
+  },
+  {
+   "file": "river",
+   "title": "Brook.ogg",
+   "by": "Onegoodtune",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Brook.ogg"
+  },
+  {
+   "file": "crowd",
+   "title": "Cafe ambiance.ogg",
+   "by": "Marble Toast",
+   "licence": "CC0",
+   "page": "https://commons.wikimedia.org/wiki/File:Cafe_ambiance.ogg"
+  },
+  {
+   "file": "wind",
+   "title": "Wind sounds 2020-05-10 1625.mp3",
+   "by": "Robert EA Harvey",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Wind_sounds_2020-05-10_1625.mp3"
+  },
+  {
+   "file": "tram-stops",
+   "title": "Tram sound in Lyon, France.ogg",
+   "by": "Glaneur de sons",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Tram_sound_in_Lyon,_France.ogg"
+  },
+  {
+   "file": "tram-leaves",
+   "title": "Tram sound in Lyon, France.ogg",
+   "by": "Glaneur de sons",
+   "licence": "CC BY 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Tram_sound_in_Lyon,_France.ogg"
+  },
+  {
+   "file": "tram-bell",
+   "title": "Melbourne trams - 2018-09-15 - Andy Mabbett.oga",
+   "by": "Andy Mabbett",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Melbourne_trams_-_2018-09-15_-_Andy_Mabbett.oga"
+  },
+  {
+   "file": "train-arrives",
+   "title": "WWS TrainStoppingAtTheTrainStation.ogg",
+   "by": "Work With Sounds / Werstas",
+   "licence": "CC BY 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:WWS_TrainStoppingAtTheTrainStation.ogg"
+  },
+  {
+   "file": "train-leaves",
+   "title": "WWS TrainStoppingAtTheTrainStation.ogg",
+   "by": "Work With Sounds / Werstas",
+   "licence": "CC BY 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:WWS_TrainStoppingAtTheTrainStation.ogg"
+  },
+  {
+   "file": "tram-passes",
+   "title": "Brzdící a skákající tramvaj (BxB - JdV).ogg",
+   "by": "Juan de Vojníkov",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Brzd%C3%ADc%C3%AD_a_sk%C3%A1kaj%C3%ADc%C3%AD_tramvaj_(BxB_-_JdV).ogg"
+  },
+  {
+   "file": "plane-over",
+   "title": "428086 inspectorj airplane-boeing-flyby-right-to-left-a.wav",
+   "by": "InspectorJ",
+   "licence": "CC BY 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:428086_inspectorj_airplane-boeing-flyby-right-to-left-a.wav"
+  },
+  {
+   "file": "plane-low",
+   "title": "2011-06-05 19-32 Berlin TXL Airplane Flyover plus Wingtip Vortex.ogg",
+   "by": "Fritz Schlüter",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:2011-06-05_19-32_Berlin_TXL_Airplane_Flyover_plus_Wingtip_Vortex.ogg"
+  },
+  {
+   "file": "bell",
+   "title": "Ozoir-la-Ferrière - Cloche de l'église Saint-Pierre-Saint-Paul.ogg",
+   "by": "Litlok",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Ozoir-la-Ferri%C3%A8re_-_Cloche_de_l%27%C3%A9glise_Saint-Pierre-Saint-Paul.ogg"
+  },
+  {
+   "file": "peal",
+   "title": "Luxembourg-Hostert (Niederanven)-Church-80ASD.ogg",
+   "by": "Asurnipal",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Luxembourg-Hostert_(Niederanven)-Church-80ASD.ogg"
+  },
+  {
+   "file": "blackbird-1",
+   "title": "Male Blackbird song 01.ogg",
+   "by": "Tony Wills",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Male_Blackbird_song_01.ogg"
+  },
+  {
+   "file": "blackbird-2",
+   "title": "Male Blackbird song 01.ogg",
+   "by": "Tony Wills",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Male_Blackbird_song_01.ogg"
+  },
+  {
+   "file": "blackbird-3",
+   "title": "Turdus merula 2.ogg",
+   "by": "Oona Räisänen (Mysid)",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Turdus_merula_2.ogg"
+  },
+  {
+   "file": "blackbird-4",
+   "title": "Turdus merula 2.ogg",
+   "by": "Oona Räisänen (Mysid)",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Turdus_merula_2.ogg"
+  },
+  {
+   "file": "tit-1",
+   "title": "Parus major - Great Tit XC527981.mp3",
+   "by": "Benoît Van Hecke",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Parus_major_-_Great_Tit_XC527981.mp3"
+  },
+  {
+   "file": "tit-2",
+   "title": "Parus major - Great Tit XC538934.mp3",
+   "by": "Benoît Van Hecke",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Parus_major_-_Great_Tit_XC538934.mp3"
+  },
+  {
+   "file": "tit-3",
+   "title": "Parus major - Great Tit XC538934.mp3",
+   "by": "Benoît Van Hecke",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Parus_major_-_Great_Tit_XC538934.mp3"
+  },
+  {
+   "file": "sparrow-1",
+   "title": "Passer domesticus - House Sparrow XC543237.mp3",
+   "by": "Benoît Van Hecke",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Passer_domesticus_-_House_Sparrow_XC543237.mp3"
+  },
+  {
+   "file": "sparrow-2",
+   "title": "Passer domesticus - House Sparrow XC543237.mp3",
+   "by": "Benoît Van Hecke",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Passer_domesticus_-_House_Sparrow_XC543237.mp3"
+  },
+  {
+   "file": "sparrow-3",
+   "title": "Joseph Sardin - Passer domesticus tschilp call.oga",
+   "by": "Joseph Sardin",
+   "licence": "CC0",
+   "page": "https://commons.wikimedia.org/wiki/File:Joseph_Sardin_-_Passer_domesticus_tschilp_call.oga"
+  },
+  {
+   "file": "owl-1",
+   "title": "Strix aluco - Tawny Owl XC493358.mp3",
+   "by": "Alvaro Ortiz Troncoso",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Strix_aluco_-_Tawny_Owl_XC493358.mp3"
+  },
+  {
+   "file": "owl-2",
+   "title": "Strix aluco - Tawny Owl XC586703.mp3",
+   "by": "Benoît Van Hecke",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Strix_aluco_-_Tawny_Owl_XC586703.mp3"
+  },
+  {
+   "file": "owl-3",
+   "title": "Strix aluco - Tawny Owl XC586703.mp3",
+   "by": "Benoît Van Hecke",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Strix_aluco_-_Tawny_Owl_XC586703.mp3"
+  },
+  {
+   "file": "thunder-1",
+   "title": "Thunder Claps.ogg",
+   "by": "Jonathan Hunt",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Thunder_Claps.ogg"
+  },
+  {
+   "file": "thunder-2",
+   "title": "Thunderstorm after hot summer day 17 minutes 02 of 04.ogg",
+   "by": "stephan",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Thunderstorm_after_hot_summer_day_17_minutes_02_of_04.ogg"
+  },
+  {
+   "file": "thunder-3",
+   "title": "Thunderstorm after hot summer day 17 minutes 02 of 04.ogg",
+   "by": "stephan",
+   "licence": "Public domain",
+   "page": "https://commons.wikimedia.org/wiki/File:Thunderstorm_after_hot_summer_day_17_minutes_02_of_04.ogg"
+  },
+  {
+   "file": "crickets",
+   "title": "Audio Hörbild Grillenzirpen - nachts um 3 im Föhrenwald Mödling.ogg",
+   "by": "DrTrumpet",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Audio_H%C3%B6rbild_Grillenzirpen_-_nachts_um_3_im_F%C3%B6hrenwald_M%C3%B6dling.ogg"
+  },
+  {
+   "file": "crickets-far",
+   "title": "Atmo – Grillen mit Hummeln.mp3",
+   "by": "Burkhard Mücke",
+   "licence": "CC BY-SA 4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Atmo_%E2%80%93_Grillen_mit_Hummeln.mp3"
+  }
+ ]
+}

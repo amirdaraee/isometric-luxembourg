@@ -1,6 +1,7 @@
 // The visitor's page (v2/docs/specs/visitor-page.md): find a place, zoom, turn, sound, the time of day, the weather and the season. All else is on the owner's (?owner).
 import type { Season } from "../params.ts";
 import type { WeatherKind } from "../weather.ts";
+import SOUNDS from "../sounds/list.json";
 import { search, type Found } from "./search.ts";
 import { clock, heightIn, partOfDay, riseSet, skyStrip } from "./sky.ts";
 
@@ -127,6 +128,13 @@ export function open(map: Map3) {
     window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !p.hidden) { set(false); b.focus(); } });
   };
   fold(btn, box); fold(src, about);
+  // who made the recordings (each maker asks to be named with the licence)
+  const told = new Set<string>();
+  $("vSounds").replaceChildren(...SOUNDS.credits.filter((c) => !told.has(c.page) && told.add(c.page)).map((c) => {
+    const li = document.createElement("li"), a = document.createElement("a");
+    a.href = c.page; a.target = "_blank"; a.rel = "noopener"; a.textContent = c.title.replace(/\.\w+$/, ""); li.append(a, `, ${c.by} (${c.licence})`);
+    return li;
+  }));
   let asked = false;
   const show = () => { asked = false; showDay(); showSky(); $("vNeedle").style.transform = `rotate(${map.needle()}deg)`; };
   map.changed = () => { if (!asked) { asked = true; requestAnimationFrame(show); } };

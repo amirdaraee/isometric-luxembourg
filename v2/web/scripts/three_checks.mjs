@@ -132,6 +132,17 @@ const tests = {
     await p.click("#vSources"); ok("the sources named", /OpenStreetMap contributors/.test(await p.innerText("#vAbout")));
     await p.close_("visitor");
   },
+  async sound() {
+    const p = await page("?hour=12&weather=rain&season=spring&date=2026-05-06", { visitor: true }), got = [];
+    p.on("request", (r) => { if (/\.mp3/.test(r.url())) got.push(r.url()); });
+    await p.waitForTimeout(1000); ok("no sound is loaded before it is asked for", got.length === 0);
+    await p.click("#vSound"); await p.waitForFunction(() => window.__v2.ambience.played.some((x) => x[0] === "bell"), null, { timeout: 15000 }).catch(() => {});
+    const s = await p.evaluate(() => { const a = window.__v2.ambience; return { rain: a.level.rain, bells: a.played.filter((x) => x[0] === "bell").length, on: a.on }; });
+    ok("then the rain and the hour's strokes", s.on && s.rain > 0.3 && s.bells === 12 && got.length > 1, JSON.stringify(s));
+    const all = await p.evaluate(() => performance.getEntriesByType("resource").filter((r) => /\.mp3/.test(r.name)).length); ok("and only what is to be heard", all < 9, all);
+    await p.click("#vSound"); await p.waitForTimeout(300); ok("off again", await p.evaluate(() => !window.__v2.ambience.on));
+    await p.close_("sound");
+  },
   async pointing() {
     const p = await page("?hour=13&nosim=1&weather=clear&season=summer");
     const named = () => p.evaluate(() => { const h = window.__v2, out = {}; for (let y = -300; y < 300; y += 12) for (let x = -500; x < 500; x += 12) { const k = h.whatAt(h.view.cx + x / h.view.scale, h.view.cy + y / h.view.scale).split(":")[0]; out[k] = (out[k] ?? 0) + 1; } return out; });
