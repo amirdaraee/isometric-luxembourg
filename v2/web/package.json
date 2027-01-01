@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/*.test.ts src/sim/*.test.ts src/three/*.test.ts",
+    "test": "node --experimental-strip-types --test src/*.test.ts src/sim/*.test.ts src/three/*.test.ts src/planes/*.test.ts",
     "audit": "node --experimental-strip-types scripts/audit.ts",
     "checks": "node scripts/viewer_checks.mjs"
   },

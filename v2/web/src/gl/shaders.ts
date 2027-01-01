@@ -899,7 +899,7 @@ void main() {
 export const CAST_VS = `#version 300 es
 in vec2 aCorner;
 in vec4 aA;              // the box: local E, N of its middle, z of its foot, heading
-in vec4 aB;              // its length, width and height (m); its shape (0 a box, 1 a cone on its foot, 2 a box that moves)
+in vec4 aB;              // its length, width and height (m); its shape (0 a box, 1 a cone on its foot, 2 a box that moves, 4 one high in the air)
 ${CAM_GLSL}
 ${VIEW_GLSL}
 uniform vec3 uSunV;      // towards the sun
@@ -912,6 +912,7 @@ void main() {
   // how far along the sun's ray the top's shadow is thrown, on ground up to 2 m lower than the foot
   float reach = aB.w > 1.5 && aB.w < 2.5 ? min(uReach, uMoving.y * aB.z) : uReach;
   float k = min((aB.z + 2.0) / max(uSunV.z, 1e-3), reach / max(length(uSunV.xy), 1e-3));
+  if (aB.w > 3.5) k = 220.0 / max(uSunV.z, 1e-3);      // (down to the valleys' floor)
   vec2 lo = vec2(1e9), hi = vec2(-1e9);
   for (int i = 0; i < 8; i++) {
     vec2 l = vec2((i & 1) == 0 ? -0.5 : 0.5, (i & 2) == 0 ? -0.5 : 0.5) * aB.xy;
@@ -963,7 +964,8 @@ void main() {
   // own heights along the ground, and fades out over the last part of that.
   // A thing of rods and air (a big wheel, a crane's mast) lets most of the light through: uMoving.w of a shadow.
   float dark = 1.0;
-  if (vB.w > 2.5) dark = uMoving.w;
+  if (vB.w > 3.5) dark = 0.6;                         // a plane: seen on the ground, and no house's
+  else if (vB.w > 2.5) dark = uMoving.w;
   else if (vB.w > 1.5) {
     float R = uMoving.y * vB.z;
     dark = uMoving.x * (1.0 - smoothstep(uMoving.z * R, R, tn * length(uSunV.xy)));

@@ -5,8 +5,11 @@ import { appendFileSync, createReadStream, readFileSync, realpathSync, statSync 
 import { createServer } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
+import { FEED, Sky } from "../src/planes/findel.ts";
 const [dist, area, port, report] = process.argv.slice(2), three = resolve(import.meta.dirname, "../../../data/v2", area, "three");
 const world = join(three, JSON.parse(readFileSync(join(three, "current.json"), "utf8")).folder);
+// the planes of Findel (v2/docs/specs/extras.md rule 10): PLANES_FEED is for a test's own feed
+const sky = new Sky(() => fetch(process.env.PLANES_FEED ?? FEED, { headers: { "User-Agent": "map-build/1.0" }, signal: AbortSignal.timeout(10000) }));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".avif": "image/avif" };
 const TELL = `<script>(()=>{const id=Math.random().toString(36).slice(2,7),E=[];let n=0,last=0,worst=0,drawn=0,s0=performance.now();
 addEventListener("error",e=>E.push(String(e.message)));addEventListener("unhandledrejection",e=>E.push(String(e.reason)));
@@ -33,6 +36,7 @@ createServer((req, res) => {
     req.on("end", () => { try { appendFileSync(report, JSON.stringify(JSON.parse(b)) + "\n"); } catch { /* not a report */ } res.writeHead(204).end(); }); return;
   }
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405).end(); return; }
+  if (path === "/planes") { sky.now().then((a) => res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify(a)), () => res.writeHead(502).end()); return; }
   if (path.startsWith("/world/x/")) {
     let x; try { x = join(three, "extras", JSON.parse(readFileSync(join(three, "extras", "current.json"), "utf8")).folder); } catch { res.writeHead(404).end(); return; }
     send(x, path.slice(8), req, res); return;

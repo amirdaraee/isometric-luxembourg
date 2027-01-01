@@ -57,6 +57,7 @@ export const params = {
   weather: q.has("weather") ? q.get("weather") : null,
   off: new Set((q.get("off") ?? "").split(",").map((s) => s.trim()).filter(Boolean)),
   seed: num("seed"),
+  planes: q.has("planes"),
   x: num("x"), y: num("y"), z: num("z"),
   v1x: num("v1x"), v1y: num("v1y"),
   debug: q.get("debug") ?? "",

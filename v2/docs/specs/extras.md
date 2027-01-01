@@ -40,3 +40,13 @@ of the world with something taken out: only their vertices are new, their pictur
 9. **Trains at rest** (`trains.py`). On yard tracks and sidings only (OpenStreetMap `service`), never within 3.2 m of a track the timetable's trains use, nor within 3.7 m of another track (so clear of every switch), a way
    across, a shed or another train, and none past the map's edge; about two fifths of a yard stay empty. Double-deck sets are the map's own models in CFL's colours, some in those of its neighbours (SNCF's TER, DB, SNCB), and strings of container, hopper
    and tank wagons. Which train stands where is made up; it does not change with the day.
+10. **The planes of Findel, live** (`planes.py` the models; `v2/web/src/planes/` the rest). Only real ones: nothing flies here when nothing flies there.
+    - *Where from*: adsb.lol (ODbL), all within 20 nautical miles of the field. The page never asks it: a service does (`scripts/phone.mjs` on the laptop, `v2/planes/worker.ts` for the published map), only while
+      somebody looks, and all who look share its answer. Without a key it may ask 500 times a day, with a free one 1,000. So it asks every ten seconds while a plane lands or leaves, every minute under an
+      empty sky, and more slowly where what is left would not last (`wait`).
+    - *Which* (`ofFindel`): what comes down towards the field or climbs away from it, within 32 km and under the height a plane bound for it can have there. Not what passes over, stands, or is light (category A1),
+      a glider or a helicopter.
+    - *How*: between two answers a plane goes on by its own speed, course, bend and climb; an answer that differs is met over three seconds. Unheard for 75 s, it is gone. Its height is the satellites' less 47.5 m.
+    - *Picture*: a Cargolux 747, and Luxair's 737, E195 and Dash 8 in their colours by their calls (CLX, ICV, LGL), without letters; all others in the plain shape most like their type. The depth has no room so high:
+      a plane is moved along the look to its near end, which changes nothing on the screen. Its shadow falls where the sun puts it. Cabin and wing tips are lit at night.
+    - The planes are shown on any picked hour too: they are where they are now, in the picked hour's light. `?planes` asks even in a test's browser; `off=planes` hides them.

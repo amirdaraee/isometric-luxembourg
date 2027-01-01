@@ -63,7 +63,9 @@ export interface VehicleInstances { count: number; inst: Float32Array; size: Flo
   /** per vehicle, its lamps: 1 headlamps at its front, 2 tail lamps at its rear, 4 a blue lamp flashing */
   lamps?: Uint8Array;
   /** per vehicle, its model (an index into the release's models) and its own colour (r g b, scale) */
-  model?: Uint8Array; tint?: Float32Array }
+  model?: Uint8Array; tint?: Float32Array;
+  /** more shadows of things that move (the planes': planes/fly.ts), eight floats each as CAST_VS takes them; a vehicle of no size casts none itself */
+  casts?: Float32Array }
 /** A run of instances of one model in an instance buffer (eight floats each: E, N, z, heading; r, g, b, scale). */
 export type ModelRun = [model: number, first: number, count: number];
 /** A model's turning part (v2/layers/models.py, "What turns"): about `axis` through `pivot`, rad_s radians a second;
@@ -690,18 +692,19 @@ export class Compositor {
     const gl = this.gl, cfg = this.cfg, C = cfg.march.cast;
     if (!C || !this.dyn || st.el <= C.min_el_deg || st.off.has("light") || st.off.has("shadows") || st.off.has("cast")) return false;
     const objs = this.objects;
-    let need = (veh ? veh.count : 0) * 8;
+    let need = (veh ? veh.count : 0) * 8 + (veh?.casts?.length ?? 0);
     if (objs) for (const r of objs.runs) need += r[2] * 8 * (this.modelCast[r[0]]?.length ?? 1);
     if (!need && !(this.lamps && this.lampThings)) return false;
     if (this.castData.length < need) this.castData = new Float32Array(need);
     const out = this.castData;
     let n = 0;
     if (veh) for (let i = 0; i < veh.count; i++) {
-      if (veh.deep?.[i]) continue;
+      if (veh.deep?.[i] || !veh.size[i * 4]) continue;
       out.set(veh.inst.subarray(i * 4, i * 4 + 4), n * 8);
       out.set(veh.size.subarray(i * 4, i * 4 + 3), n * 8 + 4);
       out[n * 8 + 7] = 2; n++;          // what moves: a lighter, shorter shadow (CAST_FS)
     }
+    if (veh?.casts) { out.set(veh.casts, n * 8); n += veh.casts.length / 8; }
     // a lamp's post casts a thin shadow
     const posts = this.lampsNear?.cast;
     if (posts && this.lampThings && !st.off.has("lamps")) {

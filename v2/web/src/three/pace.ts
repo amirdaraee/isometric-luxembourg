@@ -17,6 +17,8 @@ export class Pace {
   private touched: number;
   private last: number;
   private stood = 0;
+  /** Left alone for so long that nothing moves. */
+  resting(t: number): boolean { return paceAt(t - this.touched) === Infinity; }
   constructor(t: number) { this.touched = this.last = t; }
   touch(t: number) { this.touched = t; }
   /** Whether what moves is due at t; if so, the seconds since it last was (at most a tenth). */

@@ -9,6 +9,9 @@ import { Sharpness, stillSharpness } from "./three/quality.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
 import type { WorldCompositor, WorldInfo } from "./three/world.ts";
 import { withExtras, type Extras } from "./three/extras.ts";
+import { axes } from "./three/camera.ts";
+import { Planes } from "./planes/fly.ts";
+import type { Reply } from "./planes/findel.ts";
 import { clampTilt, FIRST, shortWay, wrapHeading } from "./three/camera.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { dayShare } from "./gl/style.ts";
@@ -53,7 +56,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   setPacked(idx.packed);
   if (make) {
     const x = await fetchJSON<Extras>("x/index.json").catch(() => null), w = idx as ReleaseIndex & { world: WorldInfo };
-    if (x) w.world = withExtras(w.world, x);
+    if (x) { w.world = withExtras(w.world, x); hooks.extras = true; }
   }
   // the area's own name in the title (it read "test area" over the centre, 6 Dec 2026)
   const areaName = ({ test: "test area", centre: "the centre" } as Record<string, string>)[idx.area] ?? idx.area;
@@ -297,12 +300,36 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     const [info, bytes] = await Promise.all([fetchJSON<{ models: ModelInfo[] }>(idx.models.file), fetchBytes(idx.models.mesh)]);
     for (const f of modelFaults(info.models)) console.error(`models: ${f}`);
     models = info.models;
-    comp.setModels(new Float32Array(bytes), models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind),
+    let mesh = new Float32Array(bytes);
+    // the aircraft come with the extras: their models after the world's own
+    const air = world && "extras" in hooks ? await Promise.all([fetchJSON<{ models: ModelInfo[] }>("x/planes.json"), fetchBytes("x/planes.bin")]).catch(() => null) : null;
+    if (air) {
+      const more = new Float32Array(air[1]), first = mesh.length / 10, both = new Float32Array(mesh.length + more.length);
+      both.set(mesh); both.set(more, mesh.length); mesh = both;
+      models = [...models, ...air[0].models.map((m) => ({ ...m, first: m.first + first }))];
+      planes = new Planes(models); hooks.planes = planes;
+      void askPlanes();
+    }
+    comp.setModels(mesh, models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind),
       models.map((m) => m.turns ?? []), models.map((m) => !!m.cone), models.map((m) => m.cast ?? null));
     if (veh) { veh.setModels(models); veh.update(luxSeconds(now()), luxDayMask(now())); }
     hooks.models = models;
     showEvents();
     dirty = true;
+  };
+  // ------------------------------------------------------------------ the planes of Findel, live (planes/, v2/docs/specs/extras.md rule 10)
+  let planes: Planes | null = null;
+  const askPlanes = async () => {
+    if (!planes || (!mayAsk && !params.planes)) return;
+    let next = 30;
+    if (!document.hidden && !off.has("planes") && !(pace?.resting(performance.now()))) {
+      try {
+        const r = await fetch(new URL(document.querySelector<HTMLMetaElement>("meta[name=planes]")?.content ?? "planes", location.href));
+        if (r.status === 404) return;                                          // (this page's server has no such service)
+        if (r.ok) { const a = (await r.json()) as Reply; planes.take(a.planes, performance.now()); next = a.next; dirty = true; }
+      } catch { /* no line: again later */ }
+    } else next = 3;
+    window.setTimeout(askPlanes, Math.max(2, Math.min(next + 0.5, 300)) * 1000);
   };
   // ------------------------------------------------------------------ events (layer 13)
   let events: EventInfo[] = [];
@@ -517,8 +544,12 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   // ------------------------------------------------------------------ drawing
   const draw = () => {
     const t = performance.now();
-    comp.render(view, st, probes ?? (veh && vehOn && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps, tilt: veh.tilt,
-      ...(models ? { model: veh.model, tint: veh.tint } : {}) } : null));
+    const cars = probes ?? (veh && vehOn && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps, tilt: veh.tilt,
+      ...(models ? { model: veh.model, tint: veh.tint } : {}) } : null);
+    if (planes && !probes && !off.has("planes")) {
+      planes.update(t, [idx.camera.origin_en[0], idx.camera.origin_en[1]], axes(heading).fwd, idx.depth_cm[0] / 100 + 60, st.sun as [number, number, number]);
+      comp.render(view, st, planes.with(cars));
+    } else comp.render(view, st, cars);
     hooks.lastFrameMs = performance.now() - t;
     hooks.xrayDrawn = !!st.xray;
     hooks.cutawayDrawn = (st.cut ?? []).join(",");
@@ -630,6 +661,7 @@ const SIM_FRAME_MS = 16;
       veh.update(sec, luxDayMask(now()));
       simDirty = true;
     }
+    if (planes?.count && !params.nosim) simDirty = true;
     // an event's points of light: lights in trees, torches, fireworks (those that move ask for frame after frame)
     if (eventsNow.length && !off.has("events")) {
       const sec = hourOverride === null ? luxSeconds(now()) : (hourOverride * 3600 + (params.nosim ? 0 : (c - t0) / 1000)) % 86400;
