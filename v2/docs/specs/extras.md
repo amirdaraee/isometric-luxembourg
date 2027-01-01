@@ -64,3 +64,20 @@ of the world with something taken out: only their vertices are new, their pictur
     OpenStreetMap has them. The paint is that of ICAO Annex 14 for a runway this wide: bars at the threshold, aiming points, touchdown
     zone, a middle line of 30 m and 20 m. The runway's number is drawn 1.6 times its size, to be read from above. No aircraft stands
     here that is not really there (rule 10).
+14. **Terminal A and the Skypark** (`findel.py`). The official model pulls Terminal A's roof, which reaches 12 m over its front, straight down to the ground; and it
+    has no Skypark, which was being built when it was flown over (2023). The terminal's roof and pier are where that model has them; glass, columns, roof lights
+    and colours are those of the state's own photos. The Skypark has its architects' measures (two zigzag bars 17 m wide, 372 m long, 30.5 m high in all:
+    [BIG](https://big.dk/projects/skypark-business-center-3716), [Divisare](https://divisare.com/projects/549399-metaform-big-bjarke-ingels-group-jim-clemes-architectes-simon-menges-nino-tugushi-skypark-business-centre)),
+    laid on the walls the aerial photo shows rising. Checked: within 1 m and 3 % of these; nothing of it stands on a road or in another building.
+15. **An airport's halls** (`halls.py`). Within 140 m of an apron, a building of over 1,400 m² and under 31 m that is no office is a hall: it keeps the official walls and
+    roofs, but not the house windows. A wall that looks on an apron gets sliding doors for planes, one on a yard, and every outer wall of a cargo centre, docks for
+    lorries; the others a band of windows. Terminal buildings on the map are walkways: glass between metal, on stilts where the ground is lower. The control tower is a
+    shaft with a wider glass head. Colours are those of the state's wall photos; the number of doors and docks is what fits, not counted from life.
+16. **Life on the aprons** (`stands.py`). Planes are parked on mapped stands: Cargolux's 747s by the cargo centre, Luxair's and others at the terminals, small jets elsewhere. The largest that
+    fits is taken: 3 m clear of the next, off the taxiways and buildings, a jet bridge may just reach it. Round each stand a tug, a loader, dollies with containers, a tanker, stairs where there is room; along
+    the cargo centre stacks of containers, at its docks lorries. All of this is scenery, the same at every visit: which stand is really taken is not known. What moves is real only (rule 10), and
+    that rule shows nothing that taxis or stands, so a live plane never meets a parked one.
+17. **Cars in the car parks** (`carparks.py`, `v2/web/src/parked.ts`). Every open car park on the map (`amenity=parking`, not under ground, not in a house) has bays of 2.6 by 5 m on both sides of its
+    mapped lanes; where none are mapped, rows with lanes between, or one row along a kerb. A bay is left out where it would touch a building, a tree, a way, a parked plane or another bay. How many are taken goes by
+    the hour and by what is round it: homes at night, work and shops by day and less on days of rest, the airport always. The cars are scenery: none is a real one. They stay out of the blocks: twelve bytes a car
+    (`parked.bin`), drawn as copies of one small model, only round the view and from 0.45 screen pixels to a metre on. `off=parked` hides them.

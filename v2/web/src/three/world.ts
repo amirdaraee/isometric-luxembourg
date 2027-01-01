@@ -22,7 +22,7 @@ import { shadowRegion } from "../heightmap.ts";
 import { BLOCK_FS, BLOCK_VS, GROUND_FS, GROUND_VS, INK_FS, PICK_FS, TUFT_FS, TUFT_VS } from "./shaders.ts";
 
 /** A block of things that stand (v2/three/export.py write_pieces). */
-/** Where a ground tile lies, by its name: an n behind it says it is of the world joined to the first (v2/three/join.py). */
+/** Where a ground tile lies, by its name: a letter behind it is the mark of a world joined to the first (v2/three/join.py). */
 export const tileAt = (name: string): [number, number] => name.split("_").map((v) => parseInt(v, 10)) as [number, number];
 export interface BlockInfo { /** its vertices' folder, where they are not the world's own (extras.ts) */ v?: string; f: string; o: [number, number]; lo: V3; hi: V3; n: number; runs: [number, number][]; sheets: [number, number][]; t: number }
 interface PlanInfo { tile_px: number; side_m: number; u0: number; levels: number; tiles: Record<string, Record<string, number>>; k_step: number }
@@ -36,6 +36,7 @@ export interface WorldInfo {
   glass?: GlassRow[];
   /** the extras' word on which part of a far block stands for which square */
   shares?: Record<string, [number, number][]>;
+  joined?: { world: string; mark: string; buildings_from: number }[];
   /** The whole once more in few triangles, for a view under `scale` (v2/three/city.py). */
   far?: { scale: number; /** of the extras, those seen from afar too: they stand in for nothing */ more?: BlockInfo[]; blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] } };
 }
@@ -110,6 +111,9 @@ export class WorldCompositor extends Compositor {
   private terrain: Terrain | null = null;
   private reach: Uint16Array | null = null;           // the terrain's lowest and highest, box by box (paged heights only)
   private terrainFor = ""; private terrainBusy = false; private terrainAgain = 0;
+  /** the marks of the worlds put side by side here, "" the first's (v2/three/join.py) */
+  private get marks(): string[] { return this.marked ??= (this.world.joined ?? [{ mark: "" }]).map((j) => j.mark); }
+  private marked?: string[];
   private heightPages = new Map<string, Uint8Array>();
   private grids: Map<number, THREE.BufferGeometry>;
   private planTiles = new Map<string, Tile>();
@@ -519,7 +523,8 @@ export class WorldCompositor extends Compositor {
     // the plan's squares that the ground in view can lie in (u across the first camera's picture, f away from it)
     const u = [(e0 + n0) * R, (e1 + n1) * R], f = [(n0 - e1) * R, (n1 - e0) * R];
     for (let y = Math.floor(f[0] / side); y <= f[1] / side; y++) for (let x = Math.floor((u[0] - P.u0) / side); x <= (u[1] - P.u0) / side; x++) {
-      for (const name of [`${x}_${y}`, `${x}_${y}n`]) {                // (two worlds side by side: along their border each has its part of a tile)
+      for (const mark of this.marks) {                                // (worlds side by side: along a border each has its part of a tile)
+        const name = `${x}_${y}${mark}`;
         if (has[name] === undefined) continue;
         const p = this.patch(z, name);
         if (this.inView(view, p.lo, p.hi)) out.push([z, name, p]);
@@ -831,7 +836,7 @@ export class WorldCompositor extends Compositor {
     let missing = this.needTerrain(view) ? 0 : 1;
     const patches: THREE.Object3D[] = [];
     for (const [z, name, p] of ground) {
-      const [tx, ty] = tileAt(name), mark = name.endsWith("n") ? "n" : "", stand = Math.min(STAND_IN, this.world.plan.levels - z);
+      const [tx, ty] = tileAt(name), mark = /[a-z]?$/.exec(name)![0], stand = Math.min(STAND_IN, this.world.plan.levels - z);
       let t: Tile | null | undefined;
       for (let d = 0; z + d <= this.world.plan.levels; d++) {
         t = this.planTile(z + d, `${tx >> d}_${ty >> d}${mark}`, split!, d === 0 || d === stand);

@@ -10,12 +10,41 @@
     "findel": {
       "terrain_step_m": 0.5,
       "margin_m": 150
+    },
+    "north": {
+      "terrain_step_m": 0.5,
+      "margin_m": 300
+    },
+    "east": {
+      "terrain_step_m": 0.5,
+      "margin_m": 300
+    },
+    "south": {
+      "terrain_step_m": 0.5,
+      "margin_m": 300
+    },
+    "southeast": {
+      "terrain_step_m": 0.5,
+      "margin_m": 300
+    },
+    "west": {
+      "terrain_step_m": 0.5,
+      "margin_m": 300
+    },
+    "northwest": {
+      "terrain_step_m": 0.5,
+      "margin_m": 300
     }
   },
   "photo_paint": {
     "areas": [
-      "neighbours",
-      "findel"
+      "findel",
+      "north",
+      "east",
+      "south",
+      "southeast",
+      "west",
+      "northwest"
     ]
   }
 }

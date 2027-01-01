@@ -20,12 +20,15 @@ from v2.three.export import newest, write_pieces
 from v2.three.extras import open_roofs, osm
 from v2.three.extras import glass
 from v2.three.extras.airport import airport
+from v2.three.extras.findel import findel
 from v2.three.extras.ground import Ground
+from v2.three.extras.halls import airport_halls
 from v2.three.extras.lines import street_lines
 from v2.three.extras.places import public_places
-from v2.three.extras import planes, signals
+from v2.three.extras import carparks, planes, signals
 from v2.three.extras.shapes import Shapes
 from v2.three.extras.shops import shopping_streets
+from v2.three.extras.stands import apron_life
 from v2.three.extras.trains import standing_trains
 from v2.three.extras.towers import water_towers
 
@@ -46,14 +49,16 @@ class Job:
         self.buildings = json.loads(self.buildings_file.read_text())["buildings"]
         self.graph = json.loads(newest(self.scene_area, "scene_transport", "graph.json").read_text())
         raw = v2_data() / area / "extras-raw"
-        kept = sorted(raw.glob("osm-*.json"))
-        if fetch or not kept:
+        kept, land = sorted(raw.glob("osm-*.json")), sorted(raw.glob("land-*.json"))
+        if fetch or not kept or not land:
             g = max(shapely.get_parts(shapely.geometry.shape(area_geojson(self.scene_area)["features"][0]["geometry"])), key=lambda p: p.area)
             ring = g.buffer(0.002).simplify(0.0008).exterior.coords
-            osm.fetch([(x, y) for x, y in ring], raw / f"osm-{time.strftime('%Y-%m-%d')}.json")
-            kept = sorted(raw.glob("osm-*.json"))
-        self.raw = kept[-1]
-        self.osm = osm.Osm(self.raw)
+            for name, what, there in (("osm", osm.WHAT, kept), ("land", osm.LAND, land)):
+                if fetch or not there:
+                    osm.fetch([(x, y) for x, y in ring], raw / f"{name}-{time.strftime('%Y-%m-%d')}.json", what)
+            kept, land = sorted(raw.glob("osm-*.json")), sorted(raw.glob("land-*.json"))
+        self.raw, self.raw_land = kept[-1], land[-1]
+        self.osm, self.land = osm.Osm(self.raw), osm.Osm(self.raw_land)
         wet = load_polygons(newest(self.scene_area, "scene_water", "water.json"))
         self.water = shapely.union_all([w[0] if isinstance(w, tuple) else w for w in wet])
         self.outline = shapely.Polygon(self.index["polygon_en"])
@@ -172,7 +177,7 @@ def edited(J, folder):
     return out, shares or {}
 
 
-MAKERS = [stations, water_towers, public_places, shopping_streets, street_lines, standing_trains, airport]
+MAKERS = [stations, water_towers, public_places, shopping_streets, street_lines, standing_trains, findel, airport_halls, airport, apron_life, carparks.car_parks]
 
 
 def main(argv=None):
@@ -182,7 +187,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     t0 = time.time()
     J = Job(a.area, a.fetch)
-    h = hashlib.sha256((J.world.name + J.buildings_file.parent.name).encode() + J.raw.read_bytes())
+    h = hashlib.sha256((J.world.name + J.buildings_file.parent.name).encode() + J.raw.read_bytes() + J.raw_land.read_bytes())
     for f in [*sorted(Path(__file__).parent.glob("*.py")), glass.FILE]:
         h.update(f.read_bytes())
     out = J.root / "extras" / h.hexdigest()[:12]
@@ -198,8 +203,9 @@ def main(argv=None):
     J.far.into(pieces)
     far = write_pieces(pieces, folder, "x_far")
     replace, shares = edited(J, folder)
-    J.said["planes"] = planes.write(out, signals.KINDS)
+    J.said["planes"] = planes.write(out, {**signals.KINDS, **carparks.KINDS})
     J.said["signals"] = signals.write(J, out)
+    J.said["parked"] = carparks.write(J, out)
     write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "far": far, "replace": replace, "shares": shares, "glass": glass.glass(J), "said": J.said})
     write_json(out / "places.json", J.at)
     write_json(out.parent / "current.json", {"folder": out.name})

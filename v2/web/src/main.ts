@@ -8,6 +8,7 @@ import { MOVES_FROM, Pace } from "./three/pace.ts";
 import { Sharpness, stillSharpness } from "./three/quality.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
 import type { WorldCompositor, WorldInfo } from "./three/world.ts";
+import { Parked, PARKED_FROM, PARKED_SHADOWS_FROM, type ParkedInfo } from "./parked.ts";
 import { withExtras, type Extras } from "./three/extras.ts";
 import { axes } from "./three/camera.ts";
 import { Planes } from "./planes/fly.ts";
@@ -324,6 +325,12 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       models = [...models, ...air[0].models.map((m) => ({ ...m, first: m.first + first }))];
       planes = new Planes(models); hooks.planes = planes;
       void askPlanes();
+      // (their places after the page stands: it can do without them for a moment)
+      void (async () => {
+        const info = await fetchJSON<ParkedInfo>("x/parked.json"), sets = await Promise.all(info.sets.map((s) => fetchBytes(`x/${s.file}`)));
+        parked = new Parked(info, sets, models!, [idx.camera.origin_en[0], idx.camera.origin_en[1]]);
+        hooks.parked = parked; dirty = true;
+      })().catch(() => { /* made before there were any */ });
     }
     comp.setModels(mesh, models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind),
       models.map((m) => m.turns ?? []), models.map((m) => !!m.cone), models.map((m) => m.cast ?? null));
@@ -334,6 +341,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   };
   // ------------------------------------------------------------------ the planes of Findel, live (planes/, v2/docs/specs/extras.md rule 10)
   let planes: Planes | null = null;
+  let parked: Parked | null = null, parkedShown = false;
   const askPlanes = async () => {
     if (!planes || (!mayAsk && !params.planes)) return;
     let next = 30;
@@ -572,6 +580,16 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     const t = performance.now();
     const cars = probes ?? (veh && vehOn && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps, tilt: veh.tilt,
       ...(models ? { model: veh.model, tint: veh.tint } : {}) } : null);
+    if (parked && !probes) {
+      const k = view.scale / idx.camera.mpp / dpr, on = k >= PARKED_FROM && !off.has("parked");
+      if (!on) { if (parkedShown) comp.setParked(null); parkedShown = false; }
+      else {
+        const q = looking(1)!, more = 150, rest = luxDayMask(now()) !== 1;
+        if (parked.near({ x0: q.x0 - more, y0: -q.y1 - more, x1: q.x1 + more, y1: -q.y0 + more }, st.hour, rest, k >= PARKED_SHADOWS_FROM) || !parkedShown)
+          comp.setParked(parked.inst.subarray(0, parked.count * 8), parked.model, parked.casts, parked.key);
+        parkedShown = true;
+      }
+    }
     let lit = cars;
     if (lightRows && models && veh && vehOn && !probes && view.scale / dpr >= SIGNALS_FROM && !off.has("street") && !off.has("vehicles")) {
       masts ??= new Signals(lightRows, models, [idx.camera.origin_en[0], idx.camera.origin_en[1]]);

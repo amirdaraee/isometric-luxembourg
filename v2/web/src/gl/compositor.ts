@@ -695,7 +695,8 @@ export class Compositor {
     const gl = this.gl, cfg = this.cfg, C = cfg.march.cast;
     if (!C || !this.dyn || st.el <= C.min_el_deg || st.off.has("light") || st.off.has("shadows") || st.off.has("cast")) return false;
     const objs = this.objects;
-    let need = (veh ? veh.count : 0) * 8 + (veh?.casts?.length ?? 0);
+    const still = this.parked?.casts;
+    let need = (veh ? veh.count : 0) * 8 + (veh?.casts?.length ?? 0) + (still?.length ?? 0);
     if (objs) for (const r of objs.runs) need += r[2] * 8 * (this.modelCast[r[0]]?.length ?? 1);
     if (!need && !(this.lamps && this.lampThings)) return false;
     if (this.castData.length < need) this.castData = new Float32Array(need);
@@ -708,6 +709,7 @@ export class Compositor {
       out[n * 8 + 7] = 2; n++;          // what moves: a lighter, shorter shadow (CAST_FS)
     }
     if (veh?.casts) { out.set(veh.casts, n * 8); n += veh.casts.length / 8; }
+    if (still) { out.set(still, n * 8); n += still.length / 8; }
     // a lamp's post casts a thin shadow
     const posts = this.lampsNear?.cast;
     if (posts && this.lampThings && !st.off.has("lamps")) {
@@ -1186,6 +1188,16 @@ export class Compositor {
     this.objects = { buf, runs, key, inst };
   }
 
+  /** The cars standing in car parks round the view (parked.ts): instances of one model, their boxes' shadows, and what they are for the kept shadows. */
+  protected parked: { buf: WebGLBuffer; runs: ModelRun[]; casts: Float32Array; key: string } | null = null;
+  setParked(inst: Float32Array | null, model = -1, casts = new Float32Array(0), key = "") {
+    const gl = this.gl, buf = this.parked?.buf ?? gl.createBuffer()!;
+    if (!inst || model < 0 || !inst.length) { gl.deleteBuffer(buf); this.parked = null; return; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, inst, gl.DYNAMIC_DRAW);
+    this.parked = { buf, runs: [[model, 0, inst.length / 8]], casts, key };
+  }
+
   /** The rise of each box of a VEH_VS draw (an instance's one float; none: level). Returns the attribute. */
   protected tilts(p: Prog, data: Float32Array | null): number {
     const gl = this.gl, a = gl.getAttribLocation(p.p, "aTilt");
@@ -1260,7 +1272,7 @@ export class Compositor {
     const dir = castDir(of === 1 ? st.sun : g.moonDir, this.cfg.march.min_cast_el_deg ?? 0);
     // what a kept value depends on besides the surface it is on
     const key = JSON.stringify([this.shadowVersion, of, dir, this.sources(st), this.zTop, this.cfg.march,
-      this.objects ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : ""]);
+      this.objects ? this.objects.key : "", this.lampThings && !st.off.has("lamps") ? this.lampThings.key : "", this.parked ? this.parked.key : ""]);
     const now = performance.now();
     let keep = 0, sx = 0, sy = 0;
     if (this.keepShadows && sh.view && sh.key === key) {
@@ -1464,6 +1476,7 @@ export class Compositor {
     // view, faded with the rest of the city)
     if (this.objects && this.mesh)
       this.drawModels(view, this.objects.buf, this.objects.runs, 9, 0);
+    if (this.parked && this.mesh) this.drawModels(view, this.parked.buf, this.parked.runs, 9, 0);
     // the street lamps: things that stand in the street (layer 10), part of the map as an event's objects are
     this.nearLamps(view);
     if (this.lampThings && this.mesh && !st.off.has("lamps"))

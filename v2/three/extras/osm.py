@@ -19,11 +19,15 @@ nwr["man_made"~"^(water_tower|storage_tank|flagpole)$"]; nwr["leisure"~"^(stadiu
 nwr["office"~"^(government|diplomatic|international_organization)$"]; nwr["government"]; nwr["historic"]; nwr["emergency"~"^(landing_site|ambulance_station)$"]; nwr["aeroway"];
 node["highway"~"^(traffic_signals|crossing|stop|give_way|bus_stop)$"]; way["highway"="steps"]; way["railway"~"^(rail|tram)$"]; nwr["building"]["name"];"""
 
+# a second list, kept in a file of its own: the car parks with the ways in and round them, and what the land is used for
+LAND = """nwr["amenity"="parking"]; way["highway"]; nwr["landuse"~"^(residential|commercial|retail|industrial|education|institutional|religious|cemetery|farmland|meadow|farmyard|orchard|vineyard|greenhouse_horticulture|plant_nursery)$"];
+nwr["aeroway"="terminal"]; nwr["natural"~"^(grassland|scrub|wood)$"];"""
 
-def fetch(ring_ll, file):
-    """Everything WHAT names inside a ring of (lon, lat), written to `file`."""
+
+def fetch(ring_ll, file, what=WHAT):
+    """Everything `what` names inside a ring of (lon, lat), written to `file`."""
     poly = " ".join(f"{y:.5f} {x:.5f}" for x, y in ring_ll)
-    ask = "".join(f'{p.strip()}(poly:"{poly}");' for p in WHAT.replace("\n", " ").split(";") if p.strip())
+    ask = "".join(f'{p.strip()}(poly:"{poly}");' for p in what.replace("\n", " ").split(";") if p.strip())
     q = f"[out:json][timeout:300];({ask});out body geom;".encode()
     for i in range(4):
         try:

@@ -4,7 +4,9 @@ import zlib
 
 import numpy as np
 import pytest
-from shapely.geometry import box
+from types import SimpleNamespace as World
+
+from shapely.geometry import Polygon, box
 
 from v2.layers.common import pack_bin
 from v2.three import join
@@ -43,11 +45,10 @@ def test_heights_on_the_citys_side_are_the_citys(tmp_path):
         f.mkdir()
         q = np.full((8, 8), z, "<u2")
         (f / "height.bin").write_bytes(pack_bin(q))
-        worlds.append((f, {"world": {"height": grid(e0, 0.0, 8, 8, lo=0.0, hi=65.535, unit=0.001)}}))
+        worlds.append(World(folder=f, own=box(e0, 0, e0 + 3, 4), idx={"world": {"height": grid(e0, 0.0, 8, 8, lo=0.0, hi=65.535, unit=0.001)}}))
     (tmp_path / "out").mkdir()
     (tmp_path / "tmp").mkdir()
-    (a, A), (b, B) = worlds
-    H = join.terrain(a, b, A, B, box(0, 0, 3, 4), tmp_path / "out", tmp_path / "tmp")
+    H = join.terrain(worlds, tmp_path / "out", tmp_path / "tmp")
     assert (H["width"], H["height"]) == (12, 8)
     got = next(join.Grid(tmp_path / "out", H, "height", "", "").tiles())[2] * H["unit"]
     assert np.allclose(got[0], [0.1] * 6 + [0.3] * 6, atol=1e-3)           # three metres are six cells
@@ -66,8 +67,8 @@ def test_night_windows_keep_their_numbers(tmp_path):
         r = np.arange(9 * n, dtype="<f4").reshape(n, 9)
         (tmp_path / name / "windows" / "1_1.bin").write_bytes(zlib.compress(r.tobytes()))
     (tmp_path / "out").mkdir()
-    night = lambda n: {"night": {"windows": n, "grid": {"m": 256.0, "pages": ["1_1"]}}}                   # noqa: E731
-    g, n = join.windows(tmp_path / "a", tmp_path / "b", night(2), night(1), 50, tmp_path / "out")
+    w = [World(folder=tmp_path / f, first=k, idx={"night": {"windows": n, "grid": {"m": 256.0, "pages": ["1_1"]}}}) for f, k, n in (("a", 0, 2), ("b", 50, 1))]
+    g, n = join.windows(w, tmp_path / "out")
     r = np.frombuffer(zlib.decompress((tmp_path / "out/windows/1_1.bin").read_bytes()), "<f4").reshape(-1, 9)
     assert n == 3 and g["pages"] == ["1_1"] and r[:, 6].tolist() == [6, 15, 56] and r[2, 8] == 10
 
@@ -75,6 +76,7 @@ def test_night_windows_keep_their_numbers(tmp_path):
 def test_a_way_both_have_is_the_citys():
     g = lambda *e: {"edges": [{"id": i, "z": z} for i, z in e], "nodes": [{"id": i} for i, _ in e], "portals": [{"edge": i} for i, _ in e]}            # noqa: E731
     got = join.network(g(("w1", 1), ("w2", 1)), g(("w2", 2), ("w3", 2)))
+    assert len(join.network(got, g(("w4", 3)), g(("w4", 4), ("w5", 4)))["edges"]) == 5
     assert [(e["id"], e["z"]) for e in got["edges"]] == [("w1", 1), ("w2", 1), ("w3", 2)] and len(got["nodes"]) == len(got["portals"]) == 3
     assert json.dumps(got)
 
@@ -93,9 +95,14 @@ def test_what_is_added_to_both_keeps_its_own_numbers(tmp_path):
         (tmp_path / w / "places.json").write_text("[1]")
         (tmp_path / w / "lights.json").write_text('{"lights": [1]}')
     o = tmp_path / "o"
-    join.extras(tmp_path / "a", tmp_path / "b", 100, o, "both")
+    join.extras([World(extras=tmp_path / w, mark=m, first=k) for w, m, k in (("a", "", 0), ("b", "n", 100), ("b", "e", 200))], o, "both")
     x = json.loads((o / "index.json").read_text())
     at = lambda f: float(np.frombuffer(zlib.decompress((o / "blocks" / f"{f}.v").read_bytes()), VERTEX)["ext"][0, 0])                                   # noqa: E731
-    assert [b["f"] for b in x["add"]] == ["x_1_1", "x_1_1n"] and set(x["replace"]) == {"b_1_1", "b_1_1n"} and x["glass"] == [[3, 0], [103, 0]]
-    assert (at("x_1_1"), at("x_1_1n"), at("b_1_1"), at("b_1_1n")) == (FIRST + 4, FIRST + 9, 3, 103)
-    assert json.loads((o / "places.json").read_text()) == [1, 1] and json.loads((o / "lights.json").read_text()) == {"lights": [1, 1]}
+    assert [b["f"] for b in x["add"]] == ["x_1_1", "x_1_1n", "x_1_1e"] and set(x["replace"]) == {"b_1_1", "b_1_1n", "b_1_1e"} and x["glass"] == [[3, 0], [103, 0], [203, 0]]
+    assert [at(f"x_1_1{m}") for m in ("", "n", "e")] == [FIRST + 4, FIRST + 9, FIRST + 14] and [at(f"b_1_1{m}") for m in ("", "n", "e")] == [3, 103, 203]
+    assert json.loads((o / "places.json").read_text()) == [1, 1, 1] and json.loads((o / "lights.json").read_text()) == {"lights": [1, 1, 1]}
+
+
+def test_the_outline_of_worlds_that_touch_is_one():
+    g = join.outline([World(own=box(0, 0, 100, 100)), World(own=box(100.5, 0, 200, 100))])
+    assert isinstance(g, Polygon) and abs(g.area - 20000) < 30 and not g.interiors

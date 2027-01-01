@@ -88,7 +88,7 @@ def joined(sources, to):
 
 
 def link(at, to):
-    if not at.exists():
+    if not at.exists() and not at.is_symlink():
         at.parent.mkdir(parents=True, exist_ok=True)
         at.symlink_to(os.path.relpath(to, at.parent))
 
