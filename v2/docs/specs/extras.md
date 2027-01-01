@@ -60,3 +60,7 @@ of the world with something taken out: only their vertices are new, their pictur
     44 of 100, so a new area's likely walls are read too. A side whose photo shows no glass keeps its windows. The shader lays storeys
     of about 3.7 m and posts 1.5 m apart on the wall, and a drawn sky in the panes, in the photo's own tone (dark, blue, green, bronze,
     silver). The posts, the storeys and the reflections are drawn, not measured. At night the lit windows are those the house had.
+13. **The airport** (`airport.py`). Runway, taxiways, aprons, stands, lines to hold at, jet bridges, windsocks and every lamp are where
+    OpenStreetMap has them. The paint is that of ICAO Annex 14 for a runway this wide: bars at the threshold, aiming points, touchdown
+    zone, a middle line of 30 m and 20 m. The runway's number is drawn 1.6 times its size, to be read from above. No aircraft stands
+    here that is not really there (rule 10).

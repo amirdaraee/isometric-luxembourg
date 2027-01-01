@@ -1,0 +1,21 @@
+{
+  "fetch": {
+    "extent_area": "neighbours"
+  },
+  "areas": {
+    "neighbours": {
+      "terrain_step_m": 0.5,
+      "margin_m": 300
+    },
+    "findel": {
+      "terrain_step_m": 0.5,
+      "margin_m": 150
+    }
+  },
+  "photo_paint": {
+    "areas": [
+      "neighbours",
+      "findel"
+    ]
+  }
+}

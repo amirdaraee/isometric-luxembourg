@@ -22,6 +22,8 @@ import { shadowRegion } from "../heightmap.ts";
 import { BLOCK_FS, BLOCK_VS, GROUND_FS, GROUND_VS, INK_FS, PICK_FS, TUFT_FS, TUFT_VS } from "./shaders.ts";
 
 /** A block of things that stand (v2/three/export.py write_pieces). */
+/** Where a ground tile lies, by its name: an n behind it says it is of the world joined to the first (v2/three/join.py). */
+export const tileAt = (name: string): [number, number] => name.split("_").map((v) => parseInt(v, 10)) as [number, number];
 export interface BlockInfo { /** its vertices' folder, where they are not the world's own (extras.ts) */ v?: string; f: string; o: [number, number]; lo: V3; hi: V3; n: number; runs: [number, number][]; sheets: [number, number][]; t: number }
 interface PlanInfo { tile_px: number; side_m: number; u0: number; levels: number; tiles: Record<string, Record<string, number>>; k_step: number }
 export interface WorldInfo {
@@ -432,7 +434,7 @@ export class WorldCompositor extends Compositor {
     const key = `${z}/${name}`;
     let p = this.patches.get(key);
     if (!p) {
-      const [x, y] = name.split("_").map(Number), P = this.world.plan, H = this.terrain ?? this.world.height, side = P.side_m * 2 ** z, o = this.idx.camera.origin_en;
+      const [x, y] = tileAt(name), P = this.world.plan, H = this.terrain ?? this.world.height, side = P.side_m * 2 ** z, o = this.idx.camera.origin_en;
       const u = P.u0 + (x + 0.5) * side, f = (y + 0.5) * side, e = (u - f) * Math.SQRT1_2, n = (u + f) * Math.SQRT1_2, r = side * Math.SQRT1_2;
       const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: GROUND_VS, fragmentShader: GROUND_FS, side: THREE.DoubleSide,
         uniforms: { ...this.shared, uGrid: { value: new THREE.Vector3((e + o[0] - H.e0) / H.step, (n + o[1] - H.n0) / H.step, 1 / H.step) }, uSide: { value: side },
@@ -517,10 +519,11 @@ export class WorldCompositor extends Compositor {
     // the plan's squares that the ground in view can lie in (u across the first camera's picture, f away from it)
     const u = [(e0 + n0) * R, (e1 + n1) * R], f = [(n0 - e1) * R, (n1 - e0) * R];
     for (let y = Math.floor(f[0] / side); y <= f[1] / side; y++) for (let x = Math.floor((u[0] - P.u0) / side); x <= (u[1] - P.u0) / side; x++) {
-      const name = `${x}_${y}`;
-      if (has[name] === undefined) continue;
-      const p = this.patch(z, name);
-      if (this.inView(view, p.lo, p.hi)) out.push([z, name, p]);
+      for (const name of [`${x}_${y}`, `${x}_${y}n`]) {                // (two worlds side by side: along their border each has its part of a tile)
+        if (has[name] === undefined) continue;
+        const p = this.patch(z, name);
+        if (this.inView(view, p.lo, p.hi)) out.push([z, name, p]);
+      }
     }
     return out;
   }
@@ -828,10 +831,10 @@ export class WorldCompositor extends Compositor {
     let missing = this.needTerrain(view) ? 0 : 1;
     const patches: THREE.Object3D[] = [];
     for (const [z, name, p] of ground) {
-      const [tx, ty] = name.split("_").map(Number), stand = Math.min(STAND_IN, this.world.plan.levels - z);
+      const [tx, ty] = tileAt(name), mark = name.endsWith("n") ? "n" : "", stand = Math.min(STAND_IN, this.world.plan.levels - z);
       let t: Tile | null | undefined;
       for (let d = 0; z + d <= this.world.plan.levels; d++) {
-        t = this.planTile(z + d, `${tx >> d}_${ty >> d}`, split!, d === 0 || d === stand);
+        t = this.planTile(z + d, `${tx >> d}_${ty >> d}${mark}`, split!, d === 0 || d === stand);
         if (!t) { if (d === 0) missing++; continue; }
         const k = 1 / 2 ** d, U = p.mat.uniforms;
         (U.uSub.value as THREE.Vector4).set((tx - ((tx >> d) << d)) * k, (ty - ((ty >> d) << d)) * k, k, k);

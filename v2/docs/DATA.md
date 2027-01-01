@@ -11,6 +11,7 @@ et de la topographie), data.public.lu, Administration des transports publics, ©
 | Data | Where | Source, licence | Date | Size | Used for |
 |---|---|---|---|---|---|
 | 3D buildings, LoD2.2, the commune (CityGML + textures) | `raw/bati3d/act2023v2-bati3d-luxembourg.zip` | ACT "Bâtiments 3D" (bati3d) 2023 v2, data.public.lu, **CC0** | file 17 Mar 2026; buildings created 29 Apr 2024 | 6.4 GB zip (1.1 GB GML) | `scene_buildings` (23,373 buildings); its photos: `scene_wall_photos`, `scene_fronts`, `scene_openings`, `scene_photo_paint` |
+| 3D buildings of the six neighbours (Sandweiler, Niederanven, Hesperange, Strassen, Bertrange, Walferdange) | `raw/bati3d/act2023v2-bati3d-<commune>.zip`; as one archive in `v2/ring/data/raw/bati3d/` | the same: ACT "Bâtiments 3D" 2023 v2, data.public.lu, **CC0** | fetched 31 Dec 2026 | 3.5 GB as one | what lies round the city (`v2/data/neighbours.py`, `specs/neighbours.md`): 16,485 buildings |
 | National GTFS timetable | `raw/gtfs/20261104/` | Administration des transports publics / data.public.lu, **CC BY** (as v1 credits it) | feed of 4 Nov 2026 | 85 MB | `scene_transit` |
 | Landmark cards (129) and places (1,035) | `web/public/data/landmarks.json`, `places.json` (in git) | v1's research (`research/`, licences per file) and OSM | v1 | 0.3 MB | `scene_places` |
 | v1 terrain (LiDAR 2019 2 m, fitted) | `work/terrain.npz` | ACT LiDAR 2019 MNT, CC0 (via v1) | 2019 | 22 MB | only to turn v1 pixels back into metres exactly |

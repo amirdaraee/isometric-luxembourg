@@ -5,7 +5,7 @@
 The scene's own reading of fronts knows seven glazed buildings in the city; the state model's wall photos show over a
 hundred. What the detector's vision tower holds of each wall (scene_wall_photos, vectors.npz) is enough to tell a
 curtain wall from a wall with windows: a linear rule, learnt from the walls read by eye in structures/glass_read.json.
-A building read by eye is what it was read as; any other is glass where its rule's number is over SURE. Of a glass
+A building read by eye is what it was read as; one no photo shows is what a named source says ("known"); any other is glass where its rule's number is over SURE. Of a glass
 building each side (SIDES of them) is glass unless the photos show that side to be something else. Its tone is the
 photo's own. Written to structures/glass.json, {area: {building: [tone, sides]}}: sides, a bit a side from the east
 anticlockwise. It is a tool, not a stage: nothing of the scene depends on it."""
@@ -19,13 +19,14 @@ import numpy as np
 from PIL import Image
 from scipy.optimize import minimize
 
-from v2.config import v2_data
+from v2.config import REPO
 from v2.data.scene.wallphotos import load_photos, load_vectors
 from v2.three.export import newest
 
 HERE = Path(__file__).parent / "structures"
 SIDES, SURE, DOUBT = 16, 1.0, -0.8           # (of a glass building, a side is glass over DOUBT)
 LEAST = {"m2": 250, "height": 7, "L": 10, "H": 6, "open": 0.6}              # what is looked at: a large building's large open walls
+TAUGHT = REPO / "data" / "v2" / "commune" / "glass-taught.npz"
 TONES = ("dark", "blue", "green", "bronze", "silver")
 
 
@@ -40,9 +41,25 @@ def learn(X, y, lam=1e-3):
     return minimize(f, np.zeros(X.shape[1] + 1), jac=True, method="L-BFGS-B").x
 
 
-def scaled(V):
-    V = V / np.linalg.norm(V, axis=1, keepdims=True)
-    return (V - V.mean(0)) * 8
+def unit(V):
+    return V / np.linalg.norm(V, axis=1, keepdims=True)
+
+
+def large_walls(area):
+    """An area's buildings, its walls' photos, and of its large buildings the walls' names with what the detector holds of each."""
+    blds = {b["id"]: b for b in json.loads(newest(area, "scene_buildings", "buildings.json").read_text())["buildings"]}
+    folder = newest(area, "scene_wall_photos", "walls.json").parent
+    walls, _, pics = load_photos(folder)
+    vec = load_vectors(folder)
+    names = [n for n, w in walls.items() if n in vec and blds[w["building"]]["footprint_m2"] >= LEAST["m2"]
+             and blds[w["building"]]["height"] >= LEAST["height"]]
+    return blds, walls, pics, names, unit(np.stack([vec[n] for n in names]))
+
+
+def taught():
+    """What the rule is learnt from, kept for the areas whose data lie elsewhere (v2/data/neighbours.py): the walls read by
+    eye in the city, and the middle of all its walls."""
+    return dict(np.load(TAUGHT))
 
 
 def checked(X, y, folds=5):
@@ -80,18 +97,18 @@ def side(ring):
 
 
 def find(area):
-    blds = {b["id"]: b for b in json.loads(newest(area, "scene_buildings", "buildings.json").read_text())["buildings"]}
-    folder = newest(area, "scene_wall_photos", "walls.json").parent
-    walls, _, pics = load_photos(folder)
-    vec = load_vectors(folder)
-    names = [n for n, w in walls.items() if n in vec and blds[w["building"]]["footprint_m2"] >= LEAST["m2"]
-             and blds[w["building"]]["height"] >= LEAST["height"]]
-    X = scaled(np.stack([vec[n] for n in names]))
+    blds, walls, pics, names, V = large_walls(area)
     read = {(b, w): v for b, w, v in json.loads((HERE / "glass_read.json").read_text())["walls"]}
     y = np.array([read.get((walls[n]["building"], walls[n]["wall"]), -1) for n in names])
     k = y >= 0
-    print("on walls it has not seen: %.2f of what it calls glass is, %.2f of the glass is found" % checked(X[k], y[k].astype(float)))
-    t = learn(X[k], y[k].astype(float))
+    if area == "commune":
+        TAUGHT.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(TAUGHT, X=V[k], y=y[k], mean=V.mean(0))
+    T = taught()
+    X, A, b = ((q - T["mean"]) * 8 for q in (V, T["X"], V[k]))
+    A, b = (A, T["y"]) if area == "commune" else (np.concatenate([A, b]), np.concatenate([T["y"], y[k]]))
+    print("on walls it has not seen: %.2f of what it calls glass is, %.2f of the glass is found" % checked(A, b.astype(float)))
+    t = learn(A, b.astype(float))
     s = X @ t[:-1] + t[-1]
     of = {}
     for i, n in enumerate(names):
@@ -117,7 +134,8 @@ def find(area):
                 bits &= ~(1 << q)
         if bits and px:
             out[bid] = [tone(np.concatenate(px)), bits]
-    return out
+    known = json.loads((HERE / "glass_read.json").read_text())["known"]
+    return {**out, **{b: [t, (1 << SIDES) - 1] for b, (t, _) in known.items() if b in blds}}
 
 
 def main(argv=None):
