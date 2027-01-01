@@ -223,6 +223,69 @@ void main() {
   oColor = s / w;
 }`;
 
+/** The soft focus (v2/docs/specs/three-viewer.md "Soft focus"): the widest spot's radius (CSS px), by day and by night how much more a bright spot weighs, and the scale
+ * (screen px a map px) from which there is any and at which it is whole. */
+export const FOCUS = { radius: 4.5, bright: [1, 7], from: 0.35, whole: 1.1 };
+/** How strong the soft focus is at a scale: none from afar. */
+export const focusAt = (scale: number): number => { const t = Math.min(1, Math.max(0, (scale - FOCUS.from) / (FOCUS.whole - FOCUS.from))); return t * t * (3 - 2 * t); };
+/** How deep the middle of the picture lies (m along the look), from a grid of its pixels: what is looked at, and sharp. */
+export const FOCUS_VS = `#version 300 es
+precision highp float;
+in vec2 aCorner;
+uniform highp sampler2D uDepth;
+uniform vec2 uDepthRange;
+flat out float vFocus;
+void main() {
+  ivec2 n = textureSize(uDepth, 0);
+  float d[25]; float s = 0.0, k = 0.0;
+  for (int i = 0; i < 25; i++) {
+    vec2 at = vec2(0.5) + (vec2(float(i % 5), float(i / 5)) - 2.0) * vec2(0.07, 0.05);
+    float v = texelFetch(uDepth, ivec2(at * vec2(n)), 0).r;
+    d[i] = v >= 1.0 ? -1.0 : v;
+    if (v < 1.0) { s += v; k += 1.0; }
+  }
+  // twice: without what stands far before the rest (a plane that passes)
+  float m = k > 0.0 ? s / k : 0.5, near = 30000.0 / (uDepthRange.y - uDepthRange.x);
+  s = 0.0; k = 0.0;
+  for (int i = 0; i < 25; i++) if (d[i] >= 0.0 && abs(d[i] - m) < near) { s += d[i]; k += 1.0; }
+  vFocus = (uDepthRange.x + (k > 0.0 ? s / k : m) * (uDepthRange.y - uDepthRange.x)) / 100.0;
+  gl_Position = vec4(aCorner * 2.0 - 1.0, 0.0, 1.0);
+}`;
+/** The soft focus (half the frame's size each way): each pixel a round spot of its neighbours, as wide as it lies out of focus; bright ones weigh more, so a lamp far off is a disc. */
+export const FOCUS_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform highp sampler2D uDepth;
+uniform vec2 uDepthRange;
+uniform vec2 uOut;         // the target's size (px)
+uniform vec4 uFocus;       // the widest spot's radius (px of the source), the depth from the middle to the picture's top (m), how much more a bright spot weighs
+flat in float vFocus;
+out vec4 oColor;
+float soft(vec2 uv) {
+  float v = texture(uDepth, uv).r;
+  if (v >= 1.0) return 0.0;
+  float d = (uDepthRange.x + v * (uDepthRange.y - uDepthRange.x)) / 100.0 - vFocus;
+  return d < -1200.0 ? 0.0 : smoothstep(0.38, 1.15, abs(d) / uFocus.y);      // (a plane is drawn far before all: sharp)
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uOut, px = 1.0 / vec2(textureSize(uSrc, 0));
+  float own = soft(uv);
+  vec4 c = texture(uSrc, uv);
+  if (own <= 0.004) { oColor = vec4(c.rgb, 0.0); return; }
+  float R = own * uFocus.x, w = 1.0;
+  vec3 s = c.rgb;
+  for (int i = 1; i < 24; i++) {
+    float r = sqrt(float(i) / 23.0) * R, a = float(i) * 2.39996323;
+    vec2 q = uv + vec2(cos(a), sin(a)) * r * px;
+    vec3 v = texture(uSrc, q).rgb;
+    float l = dot(v, vec3(0.299, 0.587, 0.114));
+    // (what is sharp does not run out into what is soft)
+    float k = (1.0 + uFocus.z * l * l * l) * smoothstep(-0.05, 0.6, soft(q) * uFocus.x / max(r, 0.5));
+    s += v * k; w += k;
+  }
+  oColor = vec4(s / w, own);
+}`;
+
 /** To the canvas: the edges smoothed, the night's glow, and a soft top and foot (a miniature's lens). */
 export const STYLE_POST_FS = `#version 300 es
 precision highp float;
@@ -231,6 +294,8 @@ uniform sampler2D uSrc;
 uniform sampler2D uBlur;
 ${VIEW_GLSL}
 uniform float uLens;       // the lens's strength (0: none)
+uniform sampler2D uSoft;
+uniform float uSoftOn;     // 1: the soft focus (FOCUS_FS) in its place
 out vec4 oColor;
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main() {
@@ -250,8 +315,8 @@ void main() {
     c = l2 < lo || l2 > hi ? r1 : r2;
   }
   vec4 bl = texture(uBlur, uv);
-  float t = uLens * smoothstep(0.26, 0.56, abs(uv.y - 0.47));
-  c = mix(c, bl.rgb, t);
+  if (uSoftOn > 0.5) { vec4 f = texture(uSoft, uv); c = mix(c, f.rgb, smoothstep(0.06, 0.4, f.a)); }
+  else c = mix(c, bl.rgb, uLens * smoothstep(0.26, 0.56, abs(uv.y - 0.47)));
   c += vec3(1.0, 0.62, 0.28) * bl.a * 0.32;
   oColor = vec4(min(c, 1.0), 1.0);
 }`;

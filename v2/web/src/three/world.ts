@@ -12,6 +12,7 @@ import { TUFT_BYTES, VERTEX_BYTES, type Tris, type Tufts } from "./unblock.ts";
 import type { CutLandmark } from "../cutaways.ts";
 import { Compositor, type Cut, LAYER_ID, type LightState, type Prog, type View } from "../gl/compositor.ts";
 import { CAM_GLSL, FULL_VS, SHADOW_FS } from "../gl/shaders.ts";
+import { FOCUS_FS, FOCUS_VS } from "../gl/style.ts";
 import { getTilt, headingCS, project, setTilt, tiltSC, unproject } from "../heading.ts";
 import { retryWaitMs, Stale, type Rank } from "../loadq.ts";
 import type { TunnelsData } from "../tunnels.ts";
@@ -136,6 +137,7 @@ export class WorldCompositor extends Compositor {
     this.three.sortObjects = false;
     this.three.debug.checkShaderErrors = !!new URLSearchParams(location.search).get("glsl");      // (asking stops the page until the driver has compiled)
     this.inkProg = this.make(FULL_VS, INK_FS);
+    if (!small()) { this.softFocus = true; this.progFocus = this.make(FOCUS_VS, FOCUS_FS); }
     this.pickProg = this.make(FULL_VS, PICK_FS);
     this.camera.matrixAutoUpdate = false;
     this.scene.matrixWorldAutoUpdate = true;

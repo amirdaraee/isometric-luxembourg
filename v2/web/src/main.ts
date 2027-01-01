@@ -971,7 +971,7 @@ const SIM_FRAME_MS = 16;
   snowShown = (on) => { snowIn.checked = on; };
   snowIn.addEventListener("change", () => { snowPicked = snowIn.checked; st.snow = snowIn.checked; dirty = true; });
   const toggles = document.getElementById("toggles") as HTMLDivElement;
-  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "street", "style", "look", "labels", "birds", "wind"];
+  const names = [...Object.keys(LAYER_ID), "light", "night", "seasons", "weather", "vehicles", "events", "works", "monuments", "street", "style", "look", "labels", "birds", "wind", ...(world?.softFocus ? ["focus"] : [])];
   if (xrayCan && idx.tunnels!.casemates) names.push("casemates");
   for (const n of names) {
     const lab = document.createElement("label");

@@ -24,7 +24,7 @@ import type { LightConfig, ReleaseIndex } from "../data.ts";
 import type { Weather } from "../weather.ts";
 import { fetchBin, fetchImage, levelScale } from "../data.ts";
 import { rankOf, retryWaitMs, Stale, type Rank } from "../loadq.ts";
-import { BLUR_FS, INKS, dayShare, STYLE_LIGHT_CUT_FS, STYLE_LIGHT_FS, STYLE_LOOK_FS, STYLE_POST_FS, WINMASK_FS, WINMASK_VS } from "./style.ts";
+import { BLUR_FS, FOCUS, FOCUS_FS, FOCUS_VS, focusAt, INKS, dayShare, STYLE_LIGHT_CUT_FS, STYLE_LIGHT_FS, STYLE_LOOK_FS, STYLE_POST_FS, WINMASK_FS, WINMASK_VS } from "./style.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
 import { coarseTops, TOP_CELLS } from "../heightmap.ts";
@@ -32,7 +32,7 @@ import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, SPARK_FS, SPARK_VS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
-import { headingCS, project, turnIn } from "../heading.ts";
+import { headingCS, project, tiltSC, turnIn } from "../heading.ts";
 
 export const LAYER_ID: Record<string, number> = { ground: 1, relief: 2, water: 3, transport: 4, buildings: 5, structures: 6, trees: 7 };
 const DRAW_ORDER = ["water", "transport", "buildings", "structures", "trees"];
@@ -141,7 +141,10 @@ export class Compositor {
   /** The art style (style.ts): its light, the windows' mask, its lines, its blur and its print. */
   protected sty: { light: Prog; mask: Prog; look: Prog; blur: Prog; post: Prog };
   protected stybuf: { fb: WebGLFramebuffer; color: WebGLTexture; maskFb: WebGLFramebuffer; mask: WebGLTexture;
-    small: { fb: WebGLFramebuffer; tex: WebGLTexture }[]; w: number; h: number } | null = null;
+    small: { fb: WebGLFramebuffer; tex: WebGLTexture }[]; w: number; h: number; half: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null } | null = null;
+  /** The soft focus in place of the style's lens (the three.js viewer, where the device is strong enough): what lies nearer or further than what is looked at is soft. */
+  softFocus = false;
+  protected progFocus: Prog | null = null;
   protected progWin: Prog; protected progLamp: Prog; protected progLook: Prog; protected progLights: Prog; protected progCast: Prog;
   /** The shadows of the vehicles and of an event's objects this frame (CAST_FS): a mask the size of the frame; the
    * boxes that cast them (eight floats each); the models' sizes and kinds (a fir casts a cone's shadow). */
@@ -338,8 +341,8 @@ export class Compositor {
     {
       const old = this.stybuf;
       if (old) {
-        for (const t of [old.color, old.mask, ...old.small.map((x) => x.tex)]) gl.deleteTexture(t);
-        for (const f of [old.fb, old.maskFb, ...old.small.map((x) => x.fb)]) gl.deleteFramebuffer(f);
+        for (const t of [old.color, old.mask, ...old.small.map((x) => x.tex), ...(old.half ? [old.half.tex] : [])]) gl.deleteTexture(t);
+        for (const f of [old.fb, old.maskFb, ...old.small.map((x) => x.fb), ...(old.half ? [old.half.fb] : [])]) gl.deleteFramebuffer(f);
       }
       const target = (t: WebGLTexture, z: WebGLTexture | null = null) => {
         const f = gl.createFramebuffer()!;
@@ -360,7 +363,7 @@ export class Compositor {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         return { fb: target(t), tex: t };
       });
-      this.stybuf = { fb: target(c), color: c, maskFb: target(m, depth), mask: m, small, w: sw, h: sh };
+      this.stybuf = { fb: target(c), color: c, maskFb: target(m, depth), mask: m, small, w: sw, h: sh, half: null };
     }
     if (this.progShadow) {
       // per pixel 8 bytes, twice: the depth as a float (it says which surface a value is for), the value and the normal
@@ -1087,7 +1090,8 @@ export class Compositor {
       p.f("uFog", w?.fog ?? 0, 0, W?.fog_low_m ?? 250, W?.fog_high_m ?? 300);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    const lens = (1 - 0.35 * day) * Math.min(1, Math.max(0, view.scale / dpr - 0.4));
+    const focus = this.softFocus && !st.off.has("focus") ? focusAt(view.scale / dpr) : 0;
+    const lens = focus > 0 || this.softFocus ? 0 : (1 - 0.35 * day) * Math.min(1, Math.max(0, view.scale / dpr - 0.4));
     if (day < 1 || lens > 0) {
       const p = this.sty.blur;
       gl.useProgram(p.p);
@@ -1102,11 +1106,36 @@ export class Compositor {
       });
       gl.viewport(0, 0, this.W, this.H);
     }
+    if (focus > 0) {
+      B.half ??= (() => {
+        const t = gl.createTexture()!, f = gl.createFramebuffer()!, w = Math.max(1, this.W >> 1), h = Math.max(1, this.H >> 1);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR);
+        for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+        return { fb: f, tex: t, w, h };
+      })();
+      const p = this.progFocus ??= this.make(FOCUS_VS, FOCUS_FS), [S, C] = tiltSC();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, B.half.fb);
+      gl.viewport(0, 0, B.half.w, B.half.h);
+      gl.useProgram(p.p);
+      this.setCam(p); this.bindQuad(p);
+      from(p, ["uSrc", "uDepth"], [B.color, this.gbuf.depth]);
+      p.f("uOut", B.half.w, B.half.h);
+      // (the ground runs away from the picture's middle to its top by so much depth; looked at from right above, houses' heights count instead)
+      const up = this.H / 2 / view.scale * this.idx.camera.mpp;
+      p.f("uFocus", FOCUS.radius * dpr * focus, up * Math.max(C / S, 0.5), FOCUS.bright[0] * day + FOCUS.bright[1] * (1 - day), 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.viewport(0, 0, this.W, this.H);
+    }
     const p = this.sty.post;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.useProgram(p.p);
     this.setView(p, view); this.bindQuad(p);
-    from(p, ["uSrc", "uBlur"], [B.color, B.small[1].tex]);
+    from(p, ["uSrc", "uBlur", "uSoft"], [B.color, B.small[1].tex, focus > 0 ? B.half!.tex : B.small[1].tex]);
+    p.f("uSoftOn", focus > 0 ? 1 : 0);
     p.f("uLens", lens);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

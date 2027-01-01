@@ -134,3 +134,10 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
 Each tree moves by itself (the owner, 31 December 2026): its beat, strength and way come from its own number (written beside its normal, `shaders.ts` TUFT_FS), its tufts lag behind each other, a
 conifer is stiffer, and gusts cross the city at three paces in three ways, so no front of them is straight. A tree's pixel takes colour from its own tree only. Checked on pictures over ten
 seconds on Place Guillaume: how alike squares of neighbouring crowns brighten and darken fell from 0.62 to 0.25 (the middle of all pairs; 0 is not alike, 1 is the same).
+
+## Soft focus
+
+(The owner, 1 Jan 2027: "I want boke effect to be visible for the parts that are not in foucus of user (not too strong)".) In this viewer, in place of the style's soft top and foot, which went by the screen's
+height alone. What is looked at is the depth of the picture's middle (a grid of 25 pixels; a plane passing before it does not count). What lies nearer or further than that, from 0.38 of the way the ground runs off to
+the picture's edge, is drawn as round spots up to 4.5 CSS px in radius (`gl/style.ts` FOCUS, FOCUS_FS, at half the size each way); by night bright spots weigh more, so a far lamp is a disc. What is sharp does not
+run out into what is soft; names stay sharp; planes too. None from afar (under a scale of 0.35), whole from 1.1. A phone, or a device of 4 GB or less, keeps the old, cheaper lens instead. *Measured*: 1 to 2 ms a picture (1512 x 860 at two pixels a CSS pixel). `off=focus` switches it off.
