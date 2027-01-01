@@ -50,3 +50,7 @@ of the world with something taken out: only their vertices are new, their pictur
     - *Picture*: a Cargolux 747, and Luxair's 737, E195 and Dash 8 in their colours by their calls (CLX, ICV, LGL), without letters; all others in the plain shape most like their type. The depth has no room so high:
       a plane is moved along the look to its near end, which changes nothing on the screen. Its shadow falls where the sun puts it. Cabin and wing tips are lit at night.
     - The planes are shown on any picked hour too: they are where they are now, in the picked hour's light. `?planes` asks even in a test's browser; `off=planes` hides them.
+11. **Traffic lights that work** (`signals.py` the masts; `v2/web/src/signals.ts`, `sim/traffic.ts`). Lights are where OpenStreetMap has them, and nowhere else: a mast stands beside each line to wait at (rule 8), on the
+    right of those who drive, on no street; at a bridge on the road's own edge. It shows what the cars of its lane obey (two phases in 70 seconds: 31 green, 3 amber, 1 all red), and the walkers' light under it the
+    opposite. Cars stop at the painted line, each looking at the light itself. Lights that lead to no junction of the traffic's (walkers' own) stay green. The junctions' turns are the drawing's, not the city's own
+    programme. *Measured* (1 Jan 2027, ten minutes in the centre and at Kirchberg): 290 junctions, 14,070 passes, none through a standing red; 41 were over the line as it changed. Traffic flows as before.

@@ -191,3 +191,26 @@ test("a lane that leaves what is drawn is a way out: no car on it turns back", (
     assert.equal(back.size > 0, turned, r ? "none comes back" : "without an outline they turn back (v1)");
   }
 });
+
+test("with mapped lights, lights are there only, and no car passes its line at red", () => {
+  const roads = [...pieces(0, 0, 0, 300, 0, 1, { k: "primary" }), ...pieces(1, 300, 0, 600, 0, 1, { k: "primary" }), ...pieces(2, 300, -300, 300, 0, 1, { k: "primary" }), ...pieces(3, 300, 0, 300, 300, 1, { k: "primary" })];
+  assert.equal(new Traffic(roads, { seed: 5, mpp: U, emergency: false, buses: false, lights: [] }).size.signals, 0, "none mapped, none there");
+  // the line of those who drive east is 18 m before the middle of the crossroads, those driving north have theirs at 15 m
+  const t = new Traffic(roads, { seed: 5, mpp: U, emergency: false, buses: false, lights: [{ x: 282, y: 1.6, tx: 1, ty: 0 }, { x: 301.6, y: 15, tx: 0, ty: -1 }, { x: 100, y: 200, tx: 1, ty: 0 }] });
+  assert.equal(t.size.signals, 1);
+  const seen = new Set<number>(), was = new Map<number, number>();
+  let passed = 0, red = 0, waits = 0;
+  const over = run(t, 900, (b) => {
+    const s = t.lightOf(0); seen.add(s); assert.equal(t.lightOf(2), 0, "a light of no junction stays green");
+    if (s === 0) assert.notEqual(t.lightOf(1), 0, "never both green");
+    for (const c of b) if (Math.abs(c.h) < 0.2 && c.x < 300 && c.y < 0) {
+      const nose = c.x + c.L / 2, before = was.get(c.id);
+      if (before !== undefined && before < 282.5 && nose >= 282.5) { passed++; if (s === 2) red++; }
+      if (s === 2 && nose > 278 && nose < 282.6) waits++;
+      was.set(c.id, nose);
+    }
+  });
+  assert.deepEqual([...seen].sort(), [0, 1, 2]);
+  assert.ok(passed > 10 && waits > 10, `cars passed (${passed}) and waited (${waits})`);
+  assert.equal(red, 0, "passed at red"); assert.equal(over, 0, "seconds of overlap");
+});

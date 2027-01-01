@@ -158,9 +158,10 @@ for _k, _col in (("_luxair", LG_BLUE), ("", PLAIN)):
 KINDS["plane_wide"] = lambda: twin(63.7, 60.3, 30, 5.7, 11.0, 2.4, 8.0, PLAIN, 1.6, 6.6, 9.6, 10.0, 9.0)
 
 
-def write(folder):
+def write(folder, more=None):
+    """planes.bin and planes.json: the aircraft, and whatever else moves or changes (more: signals.py)."""
     out, info, first = [], [], 0
-    for kind, make in KINDS.items():
+    for kind, make in {**KINDS, **(more or {})}.items():
         H, L, span = make()
         M = np.array(H.rows, np.float32)
         info.append({"kind": kind, "first": first, "count": len(M), "size": [L, span, round(float(np.ptp(M[:, 2])), 2)], "colours": [], "box": np.round([M[:, :3].min(0), M[:, :3].max(0)], 3).tolist()})

@@ -21,7 +21,7 @@ from v2.three.extras import open_roofs, osm
 from v2.three.extras.ground import Ground
 from v2.three.extras.lines import street_lines
 from v2.three.extras.places import public_places
-from v2.three.extras import planes
+from v2.three.extras import planes, signals
 from v2.three.extras.shapes import Shapes
 from v2.three.extras.shops import shopping_streets
 from v2.three.extras.trains import standing_trains
@@ -196,7 +196,8 @@ def main(argv=None):
     J.far.into(pieces)
     far = write_pieces(pieces, folder, "x_far")
     replace, shares = edited(J, folder)
-    J.said["planes"] = planes.write(out)
+    J.said["planes"] = planes.write(out, signals.KINDS)
+    J.said["signals"] = signals.write(J, out)
     write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "far": far, "replace": replace, "shares": shares, "said": J.said})
     write_json(out / "places.json", J.at)
     write_json(out.parent / "current.json", {"folder": out.name})

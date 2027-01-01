@@ -352,7 +352,7 @@ def street_lines(J):
     ways = {e["id"]: e["tags"] for e in json.loads(files[-1].read_text())["elements"] if e["type"] == "way" and "highway" in e.get("tags", {})}
     T = Lines(J, ways)
     T.F = kit.Fronts(J, [footprint(b) for b in J.buildings])
-    J.waits = []
+    J.waits, J.streets = [], T.E                                                          # (a line to wait at names its street by its place in T.E)
     J.shapes.thing(None, "transport")
     J.shapes.bias = 0.25
     for i in range(len(T.E)):

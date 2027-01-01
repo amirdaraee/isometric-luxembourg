@@ -3,7 +3,7 @@
 // road it is on; a tram or train section's is its track edge's profile. The boxes are depth-tested per pixel by
 // the compositor (rule 2). No DOM here, so the headless audit (scripts/audit.ts) runs it in Node.
 
-import { Traffic, type RoadLine, type Service } from "./sim/traffic.ts";
+import { Traffic, type RoadLine, type Service, type TrafficOptions } from "./sim/traffic.ts";
 import { at, prepareShapes, transitSections, wayAt, type Shape, type TransitData } from "./sim/transit.ts";
 import type { TunnelIndex } from "./tunnels.ts";
 
@@ -215,7 +215,8 @@ export class Vehicles {
   /** ring: the area's outline in local metres (E, N from the camera origin), when known from the start: beyond it
    * the traffic leaves (Traffic's ring). slow: `making` is run by the caller, a little at a time: a city's streets
    * take seconds, and the page would stand still. Nothing else may be asked before it is done. */
-  constructor(data: VehiclesData, transit: TransitData, seed = 20240607, ring: [number, number][] | null = null, slow = false) {
+  constructor(data: VehiclesData, transit: TransitData, seed = 20240607, ring: [number, number][] | null = null, slow = false, lights?: TrafficOptions["lights"]) {
+    this.lights = lights;
     this.ring = ring;
     this.data = data;
     this.transit = transit;
@@ -223,6 +224,7 @@ export class Vehicles {
     if (!slow) while (!this.making.next().done);
   }
   readonly making: Generator<void>;
+  private lights: TrafficOptions["lights"];
 
   private *make(seed: number, ring: [number, number][] | null): Generator<void> {
     const { data, transit } = this;
@@ -245,7 +247,7 @@ export class Vehicles {
     // the buses are the timetable's when it has any (v1: one vehicle in twenty on a main road, by chance)
     const rails = this.streetRails();
     yield;
-    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: rails.lines, railZ: rails.z, buses: !this.busTrips.length, slow: true,
+    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: rails.lines, railZ: rails.z, buses: !this.busTrips.length, slow: true, lights: this.lights,
       level: (rid, x, y) => this.roadZ(rid, x, y),
       ring: ring ? ring.map(([e, n]) => [e / data.unit_m, -n / data.unit_m] as [number, number]) : undefined });
     yield* this.traffic.making;

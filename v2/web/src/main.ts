@@ -11,6 +11,7 @@ import type { WorldCompositor, WorldInfo } from "./three/world.ts";
 import { withExtras, type Extras } from "./three/extras.ts";
 import { axes } from "./three/camera.ts";
 import { Planes } from "./planes/fly.ts";
+import { joined, Signals, SIGNALS_FROM, type LightRow } from "./signals.ts";
 import type { Reply } from "./planes/findel.ts";
 import { clampTilt, FIRST, shortWay, wrapHeading } from "./three/camera.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
@@ -389,6 +390,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   };
   // ------------------------------------------------------------------ vehicles
   let veh: Vehicles | null = null;
+  let lightRows: LightRow[] | null = null, masts: Signals | null = null;
   let vehOn = false;                           // the warm-up done: the vehicles are shown and step
   const WARM_MS = 8;
   /** The ground in view, as a box in the traffic's units (vehicles.ts step); only the three.js page's large areas need it. */
@@ -401,8 +403,11 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   };
   const loadVehicles = async () => {
     const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json").then(unshare)]);
+    // the mapped lights, and the masts that show what the cars obey (signals.ts)
+    const rows = world && "extras" in hooks ? (await fetchJSON<{ lights: LightRow[] }>("x/lights.json").catch(() => null))?.lights : undefined;
+    lightRows = rows ?? null;
     const made = new Vehicles(vd, td, params.seed ?? 20240607,
-      idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]), true);
+      idx.polygon_en.map(([e, n]) => [e - idx.camera.origin_en[0], n - idx.camera.origin_en[1]] as [number, number]), true, rows ? new Signals(rows, [], [idx.camera.origin_en[0], idx.camera.origin_en[1]]).forTraffic() : undefined);
     for (let over = false; !over;) {
       const s0 = performance.now();
       while (!over && performance.now() - s0 < WARM_MS) over = !!made.making.next().done;
@@ -546,10 +551,18 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     const t = performance.now();
     const cars = probes ?? (veh && vehOn && !off.has("vehicles") ? { count: veh.count, inst: veh.inst, size: veh.size, deep: veh.deep, lamps: veh.lamps, tilt: veh.tilt,
       ...(models ? { model: veh.model, tint: veh.tint } : {}) } : null);
+    let lit = cars;
+    if (lightRows && models && veh && vehOn && !probes && view.scale / dpr >= SIGNALS_FROM && !off.has("street") && !off.has("vehicles")) {
+      masts ??= new Signals(lightRows, models, [idx.camera.origin_en[0], idx.camera.origin_en[1]]);
+      const q = looking(1)!, more = 150;                                      // (that box is for ground 300 m high: the plateaus' is further off)
+      masts.update({ x0: q.x0 - more, y0: q.y0 - more, x1: q.x1 + more, y1: q.y1 + more }, (i) => veh!.traffic.lightOf(i));
+      hooks.signals = masts;
+      lit = joined(masts, cars);
+    }
     if (planes && !probes && !off.has("planes")) {
       planes.update(t, [idx.camera.origin_en[0], idx.camera.origin_en[1]], axes(heading).fwd, idx.depth_cm[0] / 100 + 60, st.sun as [number, number, number]);
-      comp.render(view, st, planes.with(cars));
-    } else comp.render(view, st, cars);
+      comp.render(view, st, joined(planes, lit));
+    } else comp.render(view, st, lit);
     hooks.lastFrameMs = performance.now() - t;
     hooks.xrayDrawn = !!st.xray;
     hooks.cutawayDrawn = (st.cut ?? []).join(",");

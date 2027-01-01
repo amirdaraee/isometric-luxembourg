@@ -62,6 +62,8 @@ export interface Service {
   stops: { i: number; x: number; y: number; leave: number }[];
 }
 export interface TrafficOptions {
+  /** v2: the lines to wait at before a mapped light (m, y to the south) and the way one drives to them. Where given, lights are there and nowhere else, and cars stop at these lines. */
+  lights?: { x: number; y: number; tx: number; ty: number }[];
   /** Only roads inside these rectangles carry traffic (meta.painted). Omit for everywhere. */
   areas?: { x0: number; y0: number; w: number; h: number }[];
   /** Seed for the random choices, so a run can be repeated. */
@@ -188,7 +190,7 @@ interface Lane extends Path {
   kind: 0; id: number; edge: Edge; fwd: boolean; idx: number;
   from: Junction; to: Junction; outs: Conn[]; ins: Conn[];
   v0: number; rank: number; density: number; hStart: number; hEnd: number;
-  cars: Car[]; phase: number; entry: boolean; bx0: number; by0: number; bx1: number; by1: number;
+  cars: Car[]; phase: number; /** v2: its light's line to wait at is so far (m) before its end */ back: number; entry: boolean; bx0: number; by0: number; bx1: number; by1: number;
   /** v2: how far along its edge (m, in the lane's direction) the lane begins: it is cut back at a box. */
   cut: number;
   /** v2: the lane turns by more than half a radian somewhere within 8 m (a hairpin, a sharp corner). */
@@ -492,6 +494,7 @@ export class Traffic {
     this.fitted = opts.fitted ?? true;
     this.chanceBuses = opts.buses ?? true;
     this.ring = opts.ring ?? null;
+    this.lights = opts.lights ?? null;
     this.making = this.build(roads, opts.areas, opts.rails, opts.railZ, opts.level);
     if (!opts.slow) while (!this.making.next().done);
   }
@@ -726,7 +729,7 @@ export class Traffic {
           const dens = acc & A_CAR ? (DENSITY[e.kind] ?? 5) * (acc & A_DEST ? DEST_SHARE : 1) : acc & A_BUS && this.chanceBuses ? 1.2 : 0;
           const lane: Lane = { kind: 0, id: this.lanes.length, edge: e, fwd, idx, x: lx, y: ly, cum, len: Math.max(cum[cum.length - 1], 0.05),
             from, to, outs: [], ins: [], v0: (V0_KMH[e.kind] ?? 30) / 3.6, rank: RANK[e.kind] ?? 1, density: dens,
-            hStart: 0, hEnd: 0, cars: [], phase: -1, entry: false, bx0: e.bx0, by0: e.by0, bx1: e.bx1, by1: e.by1, cut: t0, acc, off };
+            hStart: 0, hEnd: 0, cars: [], phase: -1, back: 0, entry: false, bx0: e.bx0, by0: e.by0, bx1: e.bx1, by1: e.by1, cut: t0, acc, off };
           lane.hStart = headingNear(lane, false); lane.hEnd = headingNear(lane, true);
           this.lanes.push(lane); e.lanes.push(lane);
           from.outs.push(lane); to.ins.push(lane);
@@ -839,6 +842,7 @@ export class Traffic {
     // 6. Traffic lights where two major streets cross or meet: three or more streets of tertiary or above, two of
     // them major, and a street of tertiary or above on each of the two phases (a side street off a boulevard takes
     // turns instead). The phase of an approach is its direction: along the most important street, or across it.
+    const lit = this.lights ? this.findLights() : null;
     for (const j of this.junctions) {
       if (!j.box || !j.ins.length) continue;
       const streets = new Set<Edge>();
@@ -846,14 +850,14 @@ export class Traffic {
       for (const l of j.outs) streets.add(l.edge);
       let major = 0, big = 0;
       for (const e of streets) { if (MAJOR.has(e.kind)) major++; if ((RANK[e.kind] ?? 1) >= 2) big++; }
-      if (big < 3 || major < 2) continue;
+      if (lit ? !lit.has(j) : big < 3 || major < 2) continue;
       let axis = j.ins[0];
       for (const l of j.ins) if (l.rank > axis.rank || (l.rank === axis.rank && l.edge.len > axis.edge.len)) axis = l;
       const phase = j.ins.map((l) => {
         const d = Math.abs(wrap(l.hEnd - axis.hEnd));
         return Math.min(d, Math.PI - d) < Math.PI / 4 ? 0 : 1;
       });
-      if (!j.ins.some((l, i) => phase[i] === 1 && l.rank >= 2)) continue;
+      if (!lit && !j.ins.some((l, i) => phase[i] === 1 && l.rank >= 2)) continue;
       j.ins.forEach((l, i) => { l.phase = phase[i]; });
       // All lights on one clock (a few seconds apart), so a boulevard tends to show green together.
       j.sig = (j.id * 1.37) % 4;
@@ -1178,6 +1182,34 @@ export class Traffic {
 
   // -------------------------------------------------------------------------------------------------------------
   // Signals
+
+  private lights: NonNullable<TrafficOptions["lights"]> | null = null;
+  private lightLane: (Lane | null)[] = [];
+  /** Which lanes come to which mapped light, and where on them its line is; the junctions that have any. */
+  private findLights(): Set<Junction> {
+    const C = 40, grid = new Map<number, number[]>(), out = new Set<Junction>(), o = { x: 0, y: 0, h: 0 }, L = this.lights!, best = L.map(() => Infinity);
+    this.lightLane = L.map(() => null);
+    L.forEach((p, i) => { const k = ck(Math.floor(p.x / C), Math.floor(p.y / C)); (grid.get(k) ?? grid.set(k, []).get(k)!).push(i); });
+    for (const j of this.junctions) if (j.box) for (const l of j.ins) {
+      let near = Infinity;
+      for (let b = 0; b <= Math.min(45, l.len); b += 1.5) {
+        sample(l, l.len - b, o);
+        const c = Math.cos(o.h), s = Math.sin(o.h), cx = Math.floor(o.x / C), cy = Math.floor(o.y / C);
+        for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const i of grid.get(ck(cx + u, cy + v)) ?? []) {
+          const p = L[i], dx = p.x - o.x, dy = p.y - o.y, on = dx * c + dy * s, off = Math.abs(dy * c - dx * s);
+          // (at the lane's own end the line may lie further on, in the junction's box)
+          if (p.tx * c + p.ty * s < 0.75 || off > (l.edge.wid || 6.5) / 2 + 1.5 || on < -1 || on > (b ? 1 : 18)) continue;
+          const score = b + off;
+          if (score < near) { near = score; l.back = Math.max(0, b - on); }
+          if (score < best[i]) { best[i] = score; this.lightLane[i] = l; }
+        }
+      }
+      if (near < Infinity) out.add(j);
+    }
+    return out;
+  }
+  /** What a mapped light shows now: 0 green, 1 amber, 2 red. One that leads to no junction of the traffic's (walkers' own lights) stays green: no car passes another colour. */
+  lightOf(i: number): number { const l = this.lightLane[i]; return l && l.phase >= 0 && l.to.sig >= 0 ? this.light(l.to, l.phase) : 0; }
 
   /** 0 green, 1 amber, 2 red for a phase at a junction. */
   private light(j: Junction, phase: number): number {
@@ -1547,8 +1579,9 @@ export class Traffic {
     // On a call: through red lights, but only into an empty path (the checks on cars in the box below still apply).
     // So does a car with a siren behind it on a narrow one-way street, to clear the way.
     if (j.sig >= 0 && cn.from.phase >= 0 && !c.siren && !(c.flee > this.t)) {
-      const st = this.light(j, cn.from.phase);
-      if (st === 2 || (st === 1 && dist > (c.v * c.v) / (2 * IDM_B) + 1)) { c.why = Why.Signal; return false; }
+      const st = this.light(j, cn.from.phase), line = dist - cn.from.back;
+      // (v2: who is over the line already drives on)
+      if ((!cn.from.back || line > -0.3) && (st === 2 || (st === 1 && line > (c.v * c.v) / (2 * IDM_B) + 1))) { c.why = Why.Signal; return false; }
     }
     for (let i = 0; i < j.occCar.length; i++) {
       if (j.occCar[i] === c) continue;
@@ -1620,6 +1653,11 @@ export class Traffic {
       }
       else gap = Math.min(gap, Math.max(sv.s - c.s, 0) + IDM_S0);
     }
+    // v2: a mapped light's line lies before the lane's end, and the car ahead may be over it: each looks at the light itself
+    if (el.kind === 0 && el.back > 0 && el.phase >= 0 && el.to.sig >= 0 && !c.siren && !(c.flee > this.t) && c.res?.from !== el) {
+      const line = el.len - c.s - el.back, st = line > -0.3 && line < 30 + c.v * 5 ? this.light(el.to, el.phase) : 0;
+      if (st === 2 || (st === 1 && line > (c.v * c.v) / (2 * IDM_B) + 1)) gap = Math.min(gap, line + IDM_S0 - 0.8);
+    }
     // The car ahead, passing over any a siren may share the lane with (see ghost).
     let li = i - 1;
     while (li >= 0 && this.ghost(c, arr[li])) li--;
@@ -1641,7 +1679,7 @@ export class Traffic {
             // Only the box at the end of the car's own lane is reserved; boxes further on are checked again later.
             const first = el.kind === 0 && ri === 0;
             if (!this.mayEnter(c, cn, dist)) {
-              gap = dist + IDM_S0 - 0.8; lv = 0; atLine = first;
+              gap = dist + IDM_S0 - 0.8 - (c.why === Why.Signal && dist > cn.from.back - 0.3 ? cn.from.back : 0); lv = 0; atLine = first;
               break;
             }
             if (first && dist <= (c.v * c.v) / 7 + 2) this.reserve(c, cn);

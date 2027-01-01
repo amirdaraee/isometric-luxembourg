@@ -3,7 +3,7 @@
 import type { Plane } from "./findel.ts";
 import { FIELD_M } from "./findel.ts";
 import type { ModelInfo } from "../vehicles.ts";
-import type { VehicleInstances } from "../gl/compositor.ts";
+import type { More } from "../signals.ts";
 
 type V3 = [number, number, number];
 const RAD = Math.PI / 180, MEET_S = 3, GONE_S = 75, TURN_S = 25;
@@ -28,7 +28,7 @@ export function look(name: string, type: string): [string, number] {
 }
 
 interface Flying { p: Plane; /** the page's time it was there at (ms) */ t0: number; /** how far off the picture was when this was heard (m, degrees), and when (ms) */ off: [number, number, number, number]; met: number }
-export class Planes {
+export class Planes implements More {
   private all = new Map<string, Flying>();
   private kinds = new Map<string, { i: number; size: number[] }>();
   count = 0;
@@ -82,14 +82,5 @@ export class Planes {
       box(0, 0, 0, L * 0.94, L * 0.09); box(-L * 0.06, W * 0.25, 0.5, L * 0.13, W * 0.55); box(-L * 0.06, -W * 0.25, -0.5, L * 0.13, W * 0.55); box(-L * 0.45, 0, 0, L * 0.07, W * 0.34);
     }
     this.casts = new Float32Array(casts);
-  }
-  /** The planes and the vehicles together, as one list for the picture: the planes first, as the picture takes so many and no more (a whole city's traffic is more). */
-  with(v: VehicleInstances | null): VehicleInstances | null {
-    if (!this.count) return v;
-    const n = v?.count ?? 0, c = this.count, N = n + c, join = (a: Float32Array | undefined, b: Float32Array, k: number) => { const o = new Float32Array(N * k); o.set(b.subarray(0, c * k)); if (a) o.set(a.subarray(0, n * k), c * k); return o; };
-    const model = new Uint8Array(N), bytes = (a?: Uint8Array) => { const o = new Uint8Array(N); if (a) o.set(a.subarray(0, n), c); return o; };
-    model.set(this.model.subarray(0, c));
-    if (v?.model) model.set(v.model.subarray(0, n), c);
-    return { count: N, inst: join(v?.inst, this.inst, 4), size: join(v?.size, this.size, 4), tint: join(v?.tint, this.tint, 4), tilt: join(v?.tilt, this.tilt, 1), model, deep: bytes(v?.deep), lamps: bytes(v?.lamps), casts: this.casts };
   }
 }

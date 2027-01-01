@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { metres, ofFindel, Sky, wait, type Heard, type Plane } from "./findel.ts";
 import { look, onward, Planes } from "./fly.ts";
+import { joined } from "../signals.ts";
 
 const near = (a: number, b: number, d: number) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b} (within ${d})`);
 /** Six kilometres out on the way in to runway 06, 3 degrees down. */
@@ -71,7 +72,7 @@ test("an answer that differs is met without a jump, and the picture keeps its pl
   P.take([{ ...p, e: p.e + 300, age: 5 }], 5000); P.update(5000, [74000, 70000], fwd, -9000, sun); near(P.now[0].e, was.e, 0.5);
   P.update(20000, [74000, 70000], fwd, -9000, sun); near(P.now[0].e, onward({ ...p, e: p.e + 300 }, 20).e, 3);
   assert.equal(P.casts.length, 32); near(P.casts[2], 420, 0.01);
-  const all = P.with({ count: 1, inst: new Float32Array([1, 2, 3, 4]), size: new Float32Array([4, 2, 1, 0]), model: new Uint8Array([0]), tint: new Float32Array(4) })!;
+  const all = joined(P, { count: 1, inst: new Float32Array([1, 2, 3, 4]), size: new Float32Array([4, 2, 1, 0]), model: new Uint8Array([0]), tint: new Float32Array(4) })!;
   assert.equal(all.count, 2); assert.equal(all.size[0], 0); assert.equal(all.size[4], 4); assert.deepEqual([...all.inst.slice(4)], [1, 2, 3, 4]);
   P.update(90_000, [74000, 70000], fwd, -9000, sun); assert.equal(P.count, 0);
 });
