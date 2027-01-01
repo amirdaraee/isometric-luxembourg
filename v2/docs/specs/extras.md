@@ -72,7 +72,9 @@ of the world with something taken out: only their vertices are new, their pictur
 15. **An airport's halls** (`halls.py`). Within 900 m of the terminal steep ground is drawn as concrete walls, not as natural rock (`concrete` in the extras' index). Within 140 m of an apron, a building of over 1,400 m² and under 31 m that is no office is a hall: it keeps the official walls and
     roofs, but not the house windows. A wall that looks on an apron gets sliding doors for planes, one on a yard, and every outer wall of a cargo centre, docks for
     lorries; the others a band of windows. Terminal buildings on the map are walkways: glass between metal, on stilts where the ground is lower. The control tower is a
-    shaft with a wider glass head. Colours are those of the state's wall photos; the number of doors and docks is what fits, not counted from life.
+    shaft with a wider glass head. Colours are those of the state's wall photos; the number of doors and docks is what fits, not counted from life. A hangar over 31 m (Cargolux's) has its doors in its foremost
+    wall as the wall photo shows them: two, red, with six strips of light each; its other high walls are pale glazing. A mapped hangar the model has not yet
+    (Luxair's, built since 2023) stands on its mapped outline, 18 m high where the map gives no height.
 16. **Life on the aprons** (`stands.py`). Planes are parked on mapped stands: Cargolux's 747s by the cargo centre, Luxair's and others at the terminals, small jets elsewhere. The largest that
     fits is taken: 3 m clear of the next, off the taxiways and buildings, a jet bridge may just reach it. Round each stand a tug, a loader, dollies with containers, a tanker, stairs where there is room; along
     the cargo centre stacks of containers, at its docks lorries. All of this is scenery, the same at every visit: which stand is really taken is not known. What moves is real only (rule 10), and

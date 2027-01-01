@@ -32,8 +32,9 @@ class Ground:
             return self.whole[y, x].astype(float)
         s, out = H["page"], np.empty(x.shape)
         key = (y // s) * 100_000 + x // s
-        for k in np.unique(key):
-            m = key == k
+        order = np.argsort(key, kind="stable")
+        for m in np.split(order, np.flatnonzero(np.diff(key[order])) + 1) if len(order) else []:
+            k = key[m[0]]
             out[m] = self.page(int(k % 100_000), int(k // 100_000))[y[m] % s, x[m] % s]
         return out
 

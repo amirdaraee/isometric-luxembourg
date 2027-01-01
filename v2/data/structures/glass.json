@@ -461,6 +461,16 @@
 48127
 ]
 },
+"east": {
+"ACT_a0c4d055-f078-44dc-8bc8-f7871f2f3d2e": [
+"blue",
+65535
+],
+"ACT_fb5c3d70-978e-4a4e-a9df-baeac9c7dab5": [
+"green",
+65535
+]
+},
 "findel": {
 "ACT_a0c4d055-f078-44dc-8bc8-f7871f2f3d2e": [
 "blue",
@@ -468,6 +478,38 @@
 ],
 "ACT_fb5c3d70-978e-4a4e-a9df-baeac9c7dab5": [
 "green",
+65535
+]
+},
+"north": {},
+"northwest": {
+"ACT_d741a54e-7732-4a10-aae9-625344095917": [
+"blue",
+65279
+],
+"ACT_dc1d27df-8fba-40c5-905f-b73dcc92988d": [
+"blue",
+65279
+],
+"ACT_e12c660b-c000-42c5-b45a-6926c1199424": [
+"blue",
+32631
+]
+},
+"south": {
+"ACT_ddf593a6-dfb3-4c9a-b96b-9f7f9d2ac6c4": [
+"blue",
+65535
+]
+},
+"southeast": {},
+"west": {
+"ACT_93e71d03-259a-4419-a0bf-ee85860add8e": [
+"blue",
+48894
+],
+"ACT_d4dd54d2-11f3-4df2-9923-2990859b6aa1": [
+"blue",
 65535
 ]
 }

@@ -44,10 +44,15 @@ def end_paint(wide, name):
     return shapely.union_all([*bars, *aim, *zone, shapely.affinity.scale(shapely.affinity.translate(number(name), 0, 48), 1.6, 1.6, origin=(0, 48))])
 
 
-def squares(X, Y, ground):
-    """Squares of CELL as x0, y0, x1, y1, each in four again while the ground in it lies off the plane of its corners."""
+def squares(X, Y, ground, on=None):
+    """Squares of CELL as x0, y0, x1, y1, each in four again while the ground in it lies off the plane of its corners; only those that touch `on`."""
     out, side = [], CELL
     while len(X):
+        if on is not None:
+            there = shapely.intersects(on, shapely.box(X - LAP, Y - LAP, X + side + LAP, Y + side + LAP))
+            X, Y = X[there], Y[there]
+            if not len(X):
+                break
         k = np.linspace(0, 1, 7)
         U, V = (a.ravel() for a in np.meshgrid(k, k))
         z = ground(np.column_stack([(X[:, None] + U * side).ravel(), (Y[:, None] + V * side).ravel()])).reshape(len(X), -1)
@@ -67,14 +72,19 @@ def sheet(S, g, J, col, bias):
         x0, y0, x1, y1 = p.bounds
         xs, ys = np.arange(np.floor(x0 / CELL), np.ceil(x1 / CELL)) * CELL, np.arange(np.floor(y0 / CELL), np.ceil(y1 / CELL)) * CELL
         X, Y = (a.ravel() for a in np.meshgrid(xs, ys))
-        a, b, c, d = squares(X, Y, J.ground.at)
-        q = shapely.box(a - LAP, b - LAP, c + LAP, d + LAP)          # (a large square's edge and the small ones' at it are not of one height)
         shapely.prepare(p)
+        a, b, c, d = squares(X, Y, J.ground.at, p)
+        q = shapely.box(a - LAP, b - LAP, c + LAP, d + LAP)          # (a large square's edge and the small ones' at it are not of one height)
         q = q[shapely.intersects(p, q)]
         whole = shapely.contains_properly(p, q)
         parts = np.concatenate([q[whole], shapely.intersection(q[~whole], p)])
-        for c in parts:
-            S.flat(c, lambda at: J.ground.at(at) + 0.12, col, cls="road")
+        t = shapely.get_coordinates(shapely.get_parts(shapely.constrained_delaunay_triangles(parts))).reshape(-1, 4, 2)[:, :3]
+        if not len(t):
+            continue
+        d, e = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        back = d[:, 0] * e[:, 1] - d[:, 1] * e[:, 0] < 0
+        t[back] = t[back][:, ::-1]
+        S.tri(np.dstack([t, J.ground.at(t.reshape(-1, 2)).reshape(-1, 3) + 0.12]), col, "road")   # (all at once: the ground is asked for 25,000 times otherwise)
     S.bias = 0.0
 
 
