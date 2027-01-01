@@ -73,12 +73,50 @@ def test_night_windows_keep_their_numbers(tmp_path):
     assert n == 3 and g["pages"] == ["1_1"] and r[:, 6].tolist() == [6, 15, 56] and r[2, 8] == 10
 
 
-def test_a_way_both_have_is_the_citys():
-    g = lambda *e: {"edges": [{"id": i, "z": z} for i, z in e], "nodes": [{"id": i} for i, _ in e], "portals": [{"edge": i} for i, _ in e]}            # noqa: E731
-    got = join.network(g(("w1", 1), ("w2", 1)), g(("w2", 2), ("w3", 2)))
-    assert len(join.network(got, g(("w4", 3)), g(("w4", 4), ("w5", 4)))["edges"]) == 5
-    assert [(e["id"], e["z"]) for e in got["edges"]] == [("w1", 1), ("w2", 1), ("w3", 2)] and len(got["nodes"]) == len(got["portals"]) == 3
-    assert json.dumps(got)
+def edge(i, way, a, b, *en, **more):
+    s = [0.0]
+    for p, q in zip(en, en[1:]):
+        s.append(s[-1] + float(np.hypot(q[0] - p[0], q[1] - p[1])))
+    return {"id": i, "way": way, "a": a, "b": b, "en": [list(p) for p in en], "s": s, "z": list(range(len(en))), "length": s[-1], "mode": "road", "cls": "primary", "layer": 0, **more}
+
+
+def graph(*edges, portals=()):
+    return {"edges": list(edges), "nodes": [{"id": n} for n in sorted({e[k] for e in edges for k in "ab"})], "portals": list(portals)}
+
+
+def line(a, b, step=2):
+    return [(x, 0) for x in range(a, b + step, step)]
+
+
+def test_a_piece_of_a_way_both_have_is_the_citys():
+    """Each network numbers its pieces for itself: the way and its two ends tell which is which."""
+    got = join.network(graph(edge("w1_7", 1, 10, 11, *line(0, 100), who="city")), graph(edge("w1_3", 1, 10, 11, *line(0, 100), who="other"), edge("w2_4", 2, 11, 12, (100, 0), (100, 50))))
+    assert [(e["id"], e.get("who")) for e in got["edges"]] == [("w1_7", "city"), ("w2_4", None)] and [n["id"] for n in got["nodes"]] == [10, 11, 12]
+    again = join.network(got, graph(edge("w2_9", 2, 11, 12, (100, 0), (100, 50))), graph(edge("w1_7", 5, 20, 21, (0, 90), (50, 90))))
+    assert len(again["edges"]) == 3 and len({e["id"] for e in again["edges"]}) == 3            # (a number another piece has: both stay)
+    assert json.dumps(again)
+
+
+def test_of_a_way_cut_elsewhere_only_what_is_not_there_is_added():
+    city = graph(edge("w1_1", 1, 10, 11, *line(0, 100)))
+    got = join.network(city, graph(edge("w1_1", 1, 10, 12, *line(0, 160))))
+    new, = got["edges"][1:]
+    assert (new["a"], new["b"]) == (11, 12) and new["en"][0] == [100, 0] and new["en"][-1] == [160, 0] and new["s"][0] == 0 and new["length"] == 60 and len(new["z"]) == len(new["en"]) == len(new["s"])
+    assert len(join.network(city, graph(edge("w1_1", 1, 13, 14, *line(20, 80))))["edges"]) == 1
+
+
+def test_a_way_with_another_number_since_is_still_one():
+    city = graph(edge("w1_1", 1, 10, 11, *line(0, 100)))
+    assert len(join.network(city, graph(edge("w9_1", 9, 30, 31, *line(0, 100))))["edges"]) == 1
+    assert len(join.network(city, graph(edge("w9_1", 9, 30, 31, *line(0, 100), layer=1)))["edges"]) == 2                 # a bridge over it
+    assert len(join.network(city, graph(edge("w9_1", 9, 30, 31, (50, -50), (50, 50))))["edges"]) == 2                     # a street across it
+
+
+def test_a_tunnels_mouth_goes_by_its_edges_name_in_the_whole():
+    gate = lambda n, e: {"node": n, "edge": e, "mode": "rail"}                                       # noqa: E731
+    got = join.network(graph(edge("w1_7", 1, 10, 11, *line(0, 100)), portals=[gate(10, "w1_7")]),
+                       graph(edge("w1_3", 1, 10, 11, *line(0, 100)), portals=[gate(10, "w1_3"), gate(11, "w1_3")]))
+    assert [(p["node"], p["edge"]) for p in got["portals"]] == [(10, "w1_7"), (11, "w1_7")]
 
 
 def test_what_is_added_to_both_keeps_its_own_numbers(tmp_path):

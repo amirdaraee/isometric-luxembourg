@@ -14,6 +14,7 @@ import os
 import tempfile
 import time
 import zlib
+from collections import defaultdict
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -275,15 +276,87 @@ def extras(worlds, out, name):
 
 
 # ------------------------------------------------------------------------------------------------ ways
+def piece(e):
+    """What a piece of a way is known by in every network: each numbers its pieces for itself."""
+    return e["way"], e["a"], e["b"]
+
+
+def beyond(e, there, ends, near=1.0, least=5.0):
+    """What of a piece of a way is not there yet: the whole, nothing, or the stretches beyond. Networks of another day cut a way elsewhere.
+    there: the way's lines in the first network; ends: {node: (e, n)} of them, for a stretch to begin where they end."""
+    p = np.array(e["en"], float)
+    mid = (p[1:] + p[:-1]) / 2
+    long = np.hypot(*np.diff(p, axis=0).T)
+    has = shapely.distance(shapely.points(mid), shapely.union_all(there)) < near
+    if long[has].sum() < least:
+        return [e]
+    out, i = [], 0
+    while i < len(has):
+        if has[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(has) and not has[j]:
+            j += 1
+        if long[i:j].sum() >= least:
+            x = {**e, "id": f"{e['id']}_{i}", **{k: list(e[k][i:j + 1]) for k in ("en", "s", "z", "ground") if isinstance(e.get(k), list) and len(e[k]) == len(p)}}
+            for end, at, cut in (("a", 0, i > 0), ("b", -1, j < len(has))):
+                if cut:
+                    node, spot = min(ends.items(), key=lambda q: np.hypot(q[1][0] - x["en"][at][0], q[1][1] - x["en"][at][1]))
+                    if np.hypot(spot[0] - x["en"][at][0], spot[1] - x["en"][at][1]) < 15:
+                        x[end], x["en"][at] = node, list(spot)
+            if "s" in x:
+                x["s"] = [round(v - x["s"][0], 2) for v in x["s"]]
+            x["length"] = round(float(np.hypot(*np.diff(np.array(x["en"], float), axis=0).T).sum()), 2)
+            out.append(x)
+        i = j
+    return out
+
+
+def renumbered(edges, new, near=1.0):
+    """The new pieces that lie for most of their length on one of the same kind and level: a way that has got another number since."""
+    lines = [shapely.LineString(e["en"]) if "en" in e else shapely.LineString() for e in edges]
+    tree, out = shapely.STRtree(lines), set()
+    kind = lambda e: (e.get("mode"), e.get("cls"), e.get("layer"), e.get("structure"))                    # noqa: E731
+    for e in new:
+        if "en" not in e:
+            continue
+        a = shapely.LineString(e["en"])
+        on = [lines[i] for i in tree.query(a, "dwithin", near) if kind(edges[i]) == kind(e)]
+        if on and a.intersection(shapely.union_all(on).buffer(near)).length > a.length / 2 and a.length > 5:
+            out.add(e["id"])
+    return out
+
+
 def network(one, *more):
-    """Graphs as one: a way or a node several have is the first's (OpenStreetMap's numbers are the same in all)."""
+    """Graphs as one: a piece of a way or a node several have is the first's (OpenStreetMap's numbers are the same in all)."""
     if not more:
         return one
     two = more[0]
-    ids, nodes = {e["id"] for e in one["edges"]}, {n["id"] for n in one["nodes"]}
-    new = [e for e in two["edges"] if e["id"] not in ids]
-    both = {**one, "edges": one["edges"] + new, "nodes": one["nodes"] + [n for n in two["nodes"] if n["id"] not in nodes],
-            "portals": one["portals"] + [p for p in two["portals"] if p["edge"] not in ids]}
+    have, ids, nodes = {piece(e): e["id"] for e in one["edges"]}, {e["id"] for e in one["edges"]}, {n["id"] for n in one["nodes"]}
+    there, ends = defaultdict(list), defaultdict(dict)
+    for e in one["edges"]:
+        if "en" in e:
+            there[e["way"]].append(shapely.LineString(e["en"]))
+            ends[e["way"]].update({e["a"]: e["en"][0], e["b"]: e["en"][-1]})
+    new, now = [], {}                                                # now: what a piece of the second is called in the whole
+    for e in two["edges"]:
+        if piece(e) in have:
+            now[e["id"]] = have[piece(e)]
+            continue
+        for x in beyond(e, there[e["way"]], ends[e["way"]]) if there.get(e["way"]) else [e]:
+            if x["id"] in ids:
+                x = {**x, "id": f"{x['id']}_{len(ids)}"}
+            ids.add(x["id"])
+            now.setdefault(e["id"], x["id"])
+            new.append(x)
+    gone = renumbered(one["edges"], new)
+    new = [e for e in new if e["id"] not in gone]
+    now = {k: v for k, v in now.items() if v not in gone}
+    known = {(p.get("node"), p.get("mode")) for p in one["portals"]}
+    gates = [{**p, **{k: now[p[k]] for k in ("edge", "at_edge") if p.get(k) in now}} for p in two["portals"]
+             if p["edge"] in now and (p.get("node"), p.get("mode")) not in known]
+    both = {**one, "edges": one["edges"] + new, "nodes": one["nodes"] + [n for n in two["nodes"] if n["id"] not in nodes], "portals": one["portals"] + gates}
     return network(both, *more[1:])
 
 
@@ -301,10 +374,21 @@ def opened(d, first=0):
                            count=len(json.loads(Path(d["buildings"]).read_text())["buildings"]), extras=Path(d["extras"]) if d.get("extras") else None)
 
 
-def join(what, out, log=print):
+def roads(worlds, ways, edge, out, say=print):
+    """vehicles.json and transit.json: cars, trams, trains and buses on the networks of all as one."""
     from v2.config import params
     from v2.data.scene.access import way_tags
     from v2.layers import data
+    sc = SimpleNamespace(graph=network(*(json.loads(w.graph.read_text()) for w in worlds)), polygon=edge)
+    write_json(out / "vehicles.json", data.vehicles_data(sc, way_tags(json.loads(Path(ways).read_text())["elements"]),
+                                                         json.loads((worlds[0].folder / "vehicles.json").read_text())["closed"]))
+    say("ways", len(sc.graph["edges"]))
+    sc.transit = timetable(sc.graph, ways, edge)
+    write_json(out / "transit.json", data.transit_data(sc, params()["transit"]))
+    say("timetable", len(sc.transit["shapes"]))
+
+
+def join(what, out, log=print):
     t0 = time.time()
     say = lambda *s: log(f"[{time.time() - t0:5.0f} s]", *s)                                            # noqa: E731
     worlds = [opened(what["city"])]
@@ -357,13 +441,7 @@ def join(what, out, log=print):
     (out / "lamps.bin").write_bytes(b"".join((w.folder / "lamps.bin").read_bytes() for w in worlds))
     say("water, night")
     edge = outline(worlds)
-    ways = json.loads(Path(what["ways"]).read_text())["elements"]
-    sc = SimpleNamespace(graph=network(*(json.loads(w.graph.read_text()) for w in worlds)), polygon=edge)
-    write_json(out / "vehicles.json", data.vehicles_data(sc, way_tags(ways), json.loads((a / "vehicles.json").read_text())["closed"]))
-    say("ways", len(sc.graph["edges"]))
-    sc.transit = timetable(sc.graph, what["ways"], edge)
-    write_json(out / "transit.json", data.transit_data(sc, params()["transit"]))
-    say("timetable", len(sc.transit["shapes"]))
+    roads(worlds, what["ways"], edge, out, say)
     labels, tubes, known, theirs = [], [], set(), before(worlds)
     for w, g in zip(worlds, theirs):
         labels += [x for x in json.loads((w.folder / "labels.json").read_text()) if not g.contains(shapely.Point(x["e"], x["n"]))]

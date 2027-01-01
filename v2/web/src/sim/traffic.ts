@@ -263,6 +263,16 @@ function mulberry32(a: number) {
   };
 }
 /** Key of a grid cell. */
+const RING_ROW = 400;
+/** An outline's sides (each by its second point) by the rows of RING_ROW they reach. */
+function sidesByRow(ring: [number, number][]): Map<number, number[]> {
+  const rows = new Map<number, number[]>();
+  for (let i = 0; i < ring.length; i++) {
+    const y0 = ring[i][1], y1 = ring[i ? i - 1 : ring.length - 1][1];
+    for (let k = Math.floor(Math.min(y0, y1) / RING_ROW); k <= Math.floor(Math.max(y0, y1) / RING_ROW); k++) (rows.get(k) ?? rows.set(k, []).get(k)!).push(i);
+  }
+  return rows;
+}
 const ck = (cx: number, cy: number) => (cx + 20000) * 40000 + (cy + 20000);
 const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
@@ -448,14 +458,18 @@ export class Traffic {
   private readonly fitted: boolean;
   private readonly chanceBuses: boolean;
   private readonly ring: [number, number][] | null;
+  private ringRows: Map<number, number[]> | null = null;
   /** v2: is the point (m) inside what is drawn? (Everywhere is, without an outline.) */
   private inRing(x: number, y: number): boolean {
     const R = this.ring;
     if (!R) return true;
     x /= this.mpp; y /= this.mpp;
     let c = false;
-    for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
-      const [xi, yi] = R[i], [xj, yj] = R[j];
+    // (only the sides that reach the point's row: a large area's outline has thousands, and every street asks)
+    const rows = this.ringRows ??= sidesByRow(R), row = rows.get(Math.floor(y / RING_ROW));
+    if (!row) return false;
+    for (const i of row) {
+      const [xi, yi] = R[i], [xj, yj] = R[i ? i - 1 : R.length - 1];
       if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
     }
     return c;

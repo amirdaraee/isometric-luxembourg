@@ -17,8 +17,12 @@ The ring's box is 18 by 14 km, a billion cells of terrain, more than a laptop ho
    names of its own. Along a border both worlds have tiles; each shows nothing outside its own outline, so they are drawn one over the
    other. The terrain, the shadow map, the water's flow and the night windows are put together anew: on a world's own ground its word
    counts, the city's first of all. Buildings are numbered on from world to world. Extras' numbers start at 40,000, over all of them.
-5. **Ways go over the border.** Both networks carry OpenStreetMap's numbers; a way both have is the city's. Traffic and timetable are
-   made from the one network, so a train to Bettembourg or a bus to Sandweiler does not end at the border.
+5. **Ways go over the border.** Both networks carry OpenStreetMap's numbers of ways and nodes, but each numbers the pieces of a way
+   for itself: a piece is known by its way and its two ends, and one both have is the city's. Where a network of another day cuts a
+   way elsewhere, only the stretches not there yet are added, from the other's node on; a way that lies on one of the same kind and
+   level is that one, whatever its number. No street is there twice: doubled, all its points were crossings, whole streets became
+   one junction, and the cars' network was never finished. Traffic and timetable are made from the one network, so a train to
+   Bettembourg or a bus to Sandweiler does not end at the border.
 6. **The airport** has its own ground and paint (extras.md rule 13), for the stages know no runway.
 7. **Made on rented machines**, for the owner's laptop must stay free (1 Jan 2027: "computer is unusable"): the scenes on a graphics card's
    (`v2/three/rented_read.py`), the worlds on 32 processors (`v2/three/rented_worlds.py`), by the rules of away.md. Each part is sent when it
