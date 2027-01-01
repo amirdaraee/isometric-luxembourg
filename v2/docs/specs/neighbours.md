@@ -22,6 +22,6 @@ The ring's box is 18 by 14 km, a billion cells of terrain, more than a laptop ho
 6. **The airport** has its own ground and paint (extras.md rule 13), for the stages know no runway.
 7. **Made on rented machines**, for the owner's laptop must stay free (1 Jan 2027: "computer is unusable"): the scenes on a graphics card's
    (`v2/three/rented_read.py`), the worlds on 32 processors (`v2/three/rented_worlds.py`), by the rules of away.md. Each part is sent when it
-   is done. The card first reads the airport's walls, which the laptop has read too, and stops if it reads them otherwise.
+   is done, and a world that fails does not stop the others. The card first reads the airport's walls, which the laptop has read too, and stops if it reads them otherwise.
 
-Checks: `v2/three/tests/test_join.py`, `test_airport.py`; `v2.build commune g0 --list` shows the city's stages under their old keys.
+Checks: `v2/three/tests/test_join.py`, `test_airport.py`, `test_rented_read.py`, `test_rented_worlds.py`; `v2.build commune g0 --list` shows the city's stages under their old keys.

@@ -6,8 +6,8 @@
     python -m v2.three.rented_worlds take <machine> north                  here: a finished world
     python -m v2.three.rented_worlds run                                   there
 
-Made as the city's was (rented.py), one area after another, the smallest first; each world is sent when it is done, so a
-run that must stop loses one at most. The paint's surfaces are made here beforehand: they need the photos and a screen."""
+Made as the city's was (rented.py), one area after another in the order packed; each world is sent when it is done, so a
+run that must stop loses one at most, and a part that fails does not stop the others. The paint's surfaces are made here beforehand: they need the photos and a screen."""
 from __future__ import annotations
 
 import argparse
@@ -30,7 +30,17 @@ from v2.config import REPO, params, raw_dir, v2_data                            
 from v2.three import rented, rented_read                                                                # noqa: E402
 
 PREFIX = rented_read.PREFIX
-BOOT = rented_read.BOOT.replace("v2.three.rented_read'", "v2.three.rented_worlds'")
+BOOT = """import hashlib,os,tarfile,json,sys,boto3
+os.environ.update(json.loads(os.environ.pop('RENDER_CONFIG')))
+c=boto3.client('s3',endpoint_url=os.environ['R2_ENDPOINT'],region_name='auto')
+os.makedirs('/work/repo',exist_ok=True)
+c.download_file(os.environ['R2_PRIVATE_BUCKET'],'%s/bundles/'+os.environ['BUNDLE'],'/work/bundle.tar')
+with open('/work/bundle.tar','rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==os.environ['BUNDLE']
+tarfile.open('/work/bundle.tar').extractall('/work/repo',filter='data')
+os.remove('/work/bundle.tar')
+os.chdir('/work/repo')
+os.execvp(sys.executable,[sys.executable,'-u','-m','v2.three.rented_worlds','run'])
+""" % PREFIX
 HERE = REPO / "scenes.json"
 
 
@@ -62,7 +72,6 @@ def needs(area):
 def pack(areas):
     from v2.bakeoff.obj.pack import client
     from v2.build import away
-    from v2.build.archive import store
     s3, bucket = client()
     send = sorted({d for a in areas for d in needs(a)})
     at = v2_data() / "packed.tar"
@@ -90,9 +99,30 @@ def pack(areas):
         tar.addfile(info, io.BytesIO(text))
     with open(at, "rb") as f:
         name = hashlib.file_digest(f, "sha256").hexdigest()
-        store(s3, bucket, f"{PREFIX}/bundles/{name}", f)
+    s3.upload_file(str(at), bucket, f"{PREFIX}/bundles/{name}")            # (in pieces: one piece may not pass 5 GB)
+    with s3.get_object(Bucket=bucket, Key=f"{PREFIX}/bundles/{name}")["Body"] as there:
+        sha = hashlib.sha256()
+        for b in iter(lambda: there.read(1 << 22), b""):
+            sha.update(b)
+    if sha.hexdigest() != name:
+        raise ValueError("what was sent is not what is here")
     print(name, f"{at.stat().st_size / 1e6:.0f} MB", areas)
     at.unlink()
+
+
+def one(a, s3, bucket, key, file):
+    """One part's world, made and sent."""
+    from v2.build import archive
+    t = time.time()
+    with file.open("ab") as log:
+        subprocess.run([sys.executable, "-u", "-c", "import sys; from v2.data import neighbours; neighbours.settle(); from v2.three.export import main; main(sys.argv[1:])",
+                        a["area"], "--scene", a["scene"], "--paged", "--workers", os.environ["V2_WORKERS"]], stdout=log, stderr=log, check=True)
+    home = v2_data() / a["area"] / "three"
+    world = home / json.loads((home / "current.json").read_text())["folder"]
+    took = time.time() - t
+    archive.upload(s3, bucket, f"{key}/{a['area']}", world)
+    shutil.rmtree(home)                                                  # (room on the disk for the next)
+    return {"world": world.name, "seconds": round(took), "sent": round(time.time() - t - took)}
 
 
 def run():
@@ -107,15 +137,13 @@ def run():
             away.swap(v2_data() / d, away.HERE, str(v2_data().parent))
         for a in plan["areas"]:
             state["phase"], t = a["area"], time.time()
-            with file.open("ab") as log:
-                subprocess.run([sys.executable, "-u", "-c", "import sys; from v2.data import neighbours; neighbours.settle(); from v2.three.export import main; main(sys.argv[1:])",
-                                a["area"], "--scene", a["scene"], "--paged", "--workers", os.environ["V2_WORKERS"]], stdout=log, stderr=log, check=True)
-            home = v2_data() / a["area"] / "three"
-            world = home / json.loads((home / "current.json").read_text())["folder"]
-            took = time.time() - t
-            archive.upload(s3, bucket, f"{key}/{a['area']}", world)
-            state["areas"][a["area"]] = {"world": world.name, "seconds": round(took), "sent": round(time.time() - t - took)}
-            shutil.rmtree(home)                                          # (room on the disk for the next)
+            try:
+                state["areas"][a["area"]] = one(a, s3, bucket, key, file)
+            except Exception as e:                                       # (one part's fault does not cost the others)
+                state["areas"][a["area"]] = {"failed": f"{type(e).__name__}: {e}"[:300], "seconds": round(time.time() - t)}
+        bad = [n for n, x in state["areas"].items() if "failed" in x]
+        if bad:
+            raise RuntimeError("not made: " + ", ".join(bad))
         state["phase"] = "done"
     except BaseException as e:
         state.update(failed=state["phase"], phase="failed", error=f"{type(e).__name__}: {e}"[:400])
