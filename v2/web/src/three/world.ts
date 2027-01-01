@@ -35,6 +35,8 @@ export interface WorldInfo {
   blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] };
   /** the buildings of glass (glass.ts) */
   glass?: GlassRow[];
+  /** where steep ground is walls of concrete (an airport): place and reach (extras) */
+  concrete?: V3[];
   /** the extras' word on which part of a far block stands for which square */
   shares?: Record<string, [number, number][]>;
   joined?: { world: string; mark: string; buildings_from: number }[];
@@ -161,6 +163,7 @@ export class WorldCompositor extends Compositor {
       uCells: { value: new THREE.Vector2(this.world.height.width, this.world.height.height) }, uCutN: { value: 0 }, uCutIdx: { value: new Float32Array(16).fill(-1) } };
     const G = glassTable(this.world.glass ?? [], idx.camera.origin_en), table = new THREE.DataTexture(G.data, GLASS_W, G.h, THREE.RGBAFormat, THREE.FloatType);
     table.needsUpdate = true;
+    this.shared.uConcrete = { value: [0, 1, 2, 3].map((i) => new THREE.Vector3(...(this.world.concrete?.[i] ?? [0, 0, 0]))) };
     Object.assign(this.shared, { uGlass: { value: table }, uGlassAt: { value: new THREE.Vector2(...idx.camera.origin_en) } });
     this.grids = new Map([GRID, GRID * 2].map((n) => {
       const g = new THREE.BufferGeometry(), at: number[] = [], ix: number[] = [];

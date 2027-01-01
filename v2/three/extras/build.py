@@ -207,7 +207,7 @@ def main(argv=None):
     J.said["signals"] = signals.write(J, out)
     J.said["parked"] = carparks.write(J, out)
     write_json(out / "farms.json", J.farms)
-    write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "far": far, "replace": replace, "shares": shares, "glass": glass.glass(J), "said": J.said})
+    write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "far": far, "replace": replace, "shares": shares, "glass": glass.glass(J), "concrete": getattr(J, "concrete", []), "said": J.said})
     write_json(out / "places.json", J.at)
     write_json(out.parent / "current.json", {"folder": out.name})
     size = sum(f.stat().st_size for f in folder.iterdir())

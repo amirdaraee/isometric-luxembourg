@@ -232,6 +232,7 @@ def findel(J):
         J.said["findel"] = {}
         return
     hall = Polygon(ROOF_AT).buffer(-3)
+    J.concrete = [[*(round(float(v), 1) for v in np.asarray(hall.centroid.coords)[0]), 900.0]]      # the forecourt's and the roads' steep ground is retaining walls, no rock
     foot = J.footprints()
     J.gone |= {j for j, f in enumerate(foot) if f is not None and f.intersection(hall).area > 0.5 * hall.area}
     said = {"terminal": terminal(J.shapes, J.far, J.ground.at)}

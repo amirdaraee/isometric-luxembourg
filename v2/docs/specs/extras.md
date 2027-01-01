@@ -69,7 +69,7 @@ of the world with something taken out: only their vertices are new, their pictur
     and colours are those of the state's own photos. The Skypark has its architects' measures (two zigzag bars 17 m wide, 372 m long, 30.5 m high in all:
     [BIG](https://big.dk/projects/skypark-business-center-3716), [Divisare](https://divisare.com/projects/549399-metaform-big-bjarke-ingels-group-jim-clemes-architectes-simon-menges-nino-tugushi-skypark-business-centre)),
     laid on the walls the aerial photo shows rising. Checked: within 1 m and 3 % of these; nothing of it stands on a road or in another building.
-15. **An airport's halls** (`halls.py`). Within 140 m of an apron, a building of over 1,400 m² and under 31 m that is no office is a hall: it keeps the official walls and
+15. **An airport's halls** (`halls.py`). Within 900 m of the terminal steep ground is drawn as concrete walls, not as natural rock (`concrete` in the extras' index). Within 140 m of an apron, a building of over 1,400 m² and under 31 m that is no office is a hall: it keeps the official walls and
     roofs, but not the house windows. A wall that looks on an apron gets sliding doors for planes, one on a yard, and every outer wall of a cargo centre, docks for
     lorries; the others a band of windows. Terminal buildings on the map are walkways: glass between metal, on stilts where the ground is lower. The control tower is a
     shaft with a wider glass head. Colours are those of the state's wall photos; the number of doors and docks is what fits, not counted from life.

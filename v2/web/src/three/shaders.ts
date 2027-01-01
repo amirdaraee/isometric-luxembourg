@@ -159,6 +159,12 @@ int classAt(ivec2 p) {
   return v / 32 == 1 ? v % 32 : 0;
 }
 bool face(int k) { return k >= 14 && k != 16; }
+uniform vec3 uConcrete[4];        // where no steep ground is natural rock: a place, LUREF, and how far round it (0: none)
+/** A retaining wall: slabs of concrete, their joints, and the rain's streaks. */
+vec3 concrete(float a, float z) {
+  float j = max(cover(a, 3.0, 0.07, max(uPx, 0.0625)), cover(z, 2.4, 0.07, max(uPx, 0.0625)));
+  return vec3(0.72, 0.73, 0.74) * (1.0 - 0.22 * j) * (1.0 + (ihash(floor(a / 3.0), floor(z / 2.4)) - 0.5) * 0.07) * (1.0 - 0.07 * ihash(floor(a / 0.35), 3.0));
+}
 void main() {
   vec2 uv = uSub.xy + vUV * uSub.zw;
   ivec2 p = clamp(ivec2(uv * 512.0), ivec2(0), ivec2(511));
@@ -205,7 +211,10 @@ void main() {
   if (layer == 1 && face(k)) {                                  // a face: its stone by its place, not the plan's smear of it
     float a = (uAbs.x + uAbs.y + vAt.x + vAt.y) * 0.7071067811865476;
     float near = near0;
-    if (near > 0.0) c = mix(c, k == 14 ? (opening(vAt) ? uTones[12] : rock(a, vAt.z)) : k == 15 ? dryStone(a, vAt.z) : masonry(a, 0.0, vAt.z), near);
+    bool walled = false;
+    for (int i = 0; i < 4; i++) walled = walled || distance(uAbs + vAt.xy, uConcrete[i].xy) < uConcrete[i].z;
+    if (walled && k == 14) c = concrete(a, vAt.z);
+    else if (near > 0.0) c = mix(c, k == 14 ? (opening(vAt) ? uTones[12] : rock(a, vAt.z)) : k == 15 ? dryStone(a, vAt.z) : masonry(a, 0.0, vAt.z), near);
     if (k > 16) k -= 3;                                         // (plan.py TOWN_K: a built face, rock or dry stone to the light)
   }
   c = mix(c, uInk, 0.4 * near0 * (1.0 - edge));

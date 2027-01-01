@@ -253,6 +253,7 @@ def extras(worlds, out, name):
             got[k] = {**got[k], **{f + W.mark: v for f, v in B[k].items()}}
         got["glass"] = got["glass"] + [[r[0] + W.first, *r[1:]] for r in B["glass"]]
         got["said"][W.mark] = B["said"]
+        got["concrete"] = got.get("concrete", []) + B.get("concrete", [])
         if (W.extras / "farms.json").exists():
             c = json.loads((W.extras / "farms.json").read_text())
             fields = {"crops": fields["crops"] or c["crops"], "fields": fields["fields"] + c["fields"]}

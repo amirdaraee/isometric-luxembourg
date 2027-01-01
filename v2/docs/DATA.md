@@ -26,6 +26,8 @@ v1's painted art and warp outputs (reference only; PLAN_V2 section 11).
 | Data | Stage | Source, licence | Date | Download | Stored |
 |---|---|---|---|---|---|
 | Commune boundary (relation 407489) and its 24 quarters (admin_level 9) | `python -m v2.data.fetch.boundary` → `v2/config/areas/*.geojson` (in git) | OpenStreetMap, **ODbL** | OSM of 9 Nov 2026 07:26 UTC | < 1 MB | 0.4 MB in git |
+| Car parks, ways, fields and meadows for the extras (`land-*.json`) | `python -m v2.three.extras <area>` (`v2/three/extras/osm.py` LAND) | OpenStreetMap, **ODbL** | OSM of 1 Jan 2027 | 0.5 to 20 MB an area | not in git |
+| How much of each crop is grown (shares only, no outlines) | typed into `v2/three/extras/farms.py` | Ministry of agriculture, [our agriculture in figures](https://agriculture.public.lu/dam-assets/veroeffentlichungen/infografiken/unsere-landwirtschaft-in-zahlen-en-20251112.pdf): figures, quoted with their source | November 2025 | | |
 | OSM transport: highways, railways, aerialways, bridges and bridge outlines, tunnels, with node ids | `fetch_osm_transport` (shared) | Overpass API, **ODbL** | OSM of 9 Nov 2026 07:34 UTC | 12.7 MB | 12.7 MB |
 | OSM ground: land use, leisure, natural, water, walls, cliffs, squares, pedestrian areas, street lamps | `fetch_osm_ground` (shared) | Overpass API, **ODbL** | same | 13.8 MB | 13.8 MB |
 | LiDAR 2024 terrain (MNT) and surface (MNS) | `fetch_lidar` (per area) | ACT "Lidar 2024 – Relevé 3D", COGs `MNT_Lidar2024.tif`, `MNS_Lidar2024.tif`, data.public.lu, **CC0** | survey 2024, published 23 Dec 2024 | test: 96 MB (0.5 m, full resolution); commune: 2.3 GB (the 0.5 m tiles, reduced to 1 m as they arrive: terrain by mean, surface by max) | test 46 MB, commune 541 MB (compressed float32) |
