@@ -68,7 +68,8 @@ const STYLE_MAIN = `
     vec3 F = flatColour(fc, alb.rgb, layer, n);
     bool roof = (layer == 5 || (layer == 6 && k < 2)) && abs(n.z) > 0.2;      // a steep mansard is a roof too; an added thing (2: v2/three/extras) has its own colour
     float la = lumOf(alb.rgb);
-    bool glass = layer == 5 && win > 0.1 && (alb.b > alb.r + 0.05 || la < 0.32);
+    bool pane = layer == 5 && texelFetch(uNormal, fc, 0).a > 0.5;             // a wall of glass (three/glass.ts) has its own sky in it
+    bool glass = pane || layer == 5 && win > 0.1 && (alb.b > alb.r + 0.05 || la < 0.32);
     // lying ground takes the light of a level: under a low sun its hollows would be blotches
     float ndl = layer >= 1 && layer <= 4 && n.z > 0.7 ? mix(dot(n, sv), sv.z, 0.85) : dot(n, sv);
     float castS = sh * (1.0 - 0.8 * uWeather.x);
@@ -97,7 +98,8 @@ const STYLE_MAIN = `
         if (roof) b = mix(b, mix(satur(b, 0.75), ${v3(INKS.slate)} * (0.6 + 1.5 * min(la, 0.36)), 0.35 + 0.4 * smoothstep(0.3, 0.6, la)), 1.0 - smoothstep(0.17, 0.23, chroma));
       }
       day = b * mix(${v3(INKS.shade)}, ${v3(INKS.sun)}, s) * (1.0 - 0.5 * shut);
-      if (glass) day = mix(day, ${v3(INKS.glass)} * (0.5 + 0.9 * la), 0.45);
+      if (pane) day = b * mix(vec3(0.74, 0.80, 0.92), vec3(1.06), s) * (1.0 - 0.3 * shut);
+      else if (glass) day = mix(day, ${v3(INKS.glass)} * (0.5 + 0.9 * la), 0.45);
       day = clamp(day, 0.0, 1.0);
       day = mix(day, day * day * (3.0 - 2.0 * day), 0.45);
       day = satur(pow(day, vec3(0.84)), 1.08);
@@ -107,6 +109,7 @@ const STYLE_MAIN = `
     }
     if (uDay < 1.0) {
       vec3 s = snowy ? c : clamp(mix(vec3(lumOf(alb.rgb)), crown || green ? c : mix(alb.rgb, F, 0.5), 1.25), 0.0, 1.0);
+      if (pane) s = mix(s, vec3(lumOf(s)), 0.6) * 0.8;      // dark glass, not a blue lamp
       float rose = smoothstep(-7.0, 1.0, uSun.w);      // the sky just after the sun has gone
       vec2 sky = turnOut(vec2(0.5, -0.45));
       float face = 0.35 + 0.65 * clamp(dot(n, vec3(sky, 0.55)), 0.0, 1.0);

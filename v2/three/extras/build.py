@@ -18,6 +18,7 @@ from v2.three import world
 from v2.three.bake import VERTEX, write_deflated, write_json
 from v2.three.export import newest, write_pieces
 from v2.three.extras import open_roofs, osm
+from v2.three.extras import glass
 from v2.three.extras.ground import Ground
 from v2.three.extras.lines import street_lines
 from v2.three.extras.places import public_places
@@ -181,7 +182,7 @@ def main(argv=None):
     t0 = time.time()
     J = Job(a.area, a.fetch)
     h = hashlib.sha256((J.world.name + J.buildings_file.parent.name).encode() + J.raw.read_bytes())
-    for f in sorted(Path(__file__).parent.glob("*.py")):
+    for f in [*sorted(Path(__file__).parent.glob("*.py")), glass.FILE]:
         h.update(f.read_bytes())
     out = J.root / "extras" / h.hexdigest()[:12]
     for make in MAKERS:
@@ -198,7 +199,7 @@ def main(argv=None):
     replace, shares = edited(J, folder)
     J.said["planes"] = planes.write(out, signals.KINDS)
     J.said["signals"] = signals.write(J, out)
-    write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "far": far, "replace": replace, "shares": shares, "said": J.said})
+    write_json(out / "index.json", {"world": J.world.name, "osm": J.osm.date, "add": add, "far": far, "replace": replace, "shares": shares, "glass": glass.glass(J), "said": J.said})
     write_json(out / "places.json", J.at)
     write_json(out.parent / "current.json", {"folder": out.name})
     size = sum(f.stat().st_size for f in folder.iterdir())

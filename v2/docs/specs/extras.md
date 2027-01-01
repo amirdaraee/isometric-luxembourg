@@ -54,3 +54,9 @@ of the world with something taken out: only their vertices are new, their pictur
     right of those who drive, on no street; at a bridge on the road's own edge. It shows what the cars of its lane obey (two phases in 70 seconds: 31 green, 3 amber, 1 all red), and the walkers' light under it the
     opposite. Cars stop at the painted line, each looking at the light itself. Lights that lead to no junction of the traffic's (walkers' own) stay green. The junctions' turns are the drawing's, not the city's own
     programme. *Measured* (1 Jan 2027, ten minutes in the centre and at Kirchberg): 290 junctions, 14,070 passes, none through a standing red; 41 were over the line as it changed. Traffic flows as before.
+12. **Buildings of glass** (`v2/data/glass.py` finds them, `glass.py` lists them, `v2/web/src/three/glass.ts` draws them). Which they are is read from
+    the state model's own wall photos: 542 walls were read by eye, a linear rule on what the detector holds of each wall ranks the
+    rest, and every likely building of the city over 250 m² was looked at. Left to itself the rule is right 72 times of 100 and finds
+    44 of 100, so a new area's likely walls are read too. A side whose photo shows no glass keeps its windows. The shader lays storeys
+    of about 3.7 m and posts 1.5 m apart on the wall, and a drawn sky in the panes, in the photo's own tone (dark, blue, green, bronze,
+    silver). The posts, the storeys and the reflections are drawn, not measured. At night the lit windows are those the house had.

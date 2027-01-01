@@ -1,0 +1,464 @@
+{
+"commune": {
+"ACT_034fe1a2-4735-48b0-832b-0bee3b36b8f2": [
+"blue",
+65407
+],
+"ACT_08c80965-77bd-4a54-9562-ca016153ce32": [
+"green",
+65023
+],
+"ACT_0aa0b522-1f67-4eb9-baa9-677a690e45cf": [
+"green",
+48127
+],
+"ACT_1003d1cd-87cf-4b16-a7e2-ca929ec7b1f3": [
+"silver",
+49147
+],
+"ACT_10a45dd5-95f3-4003-951b-a253847d3f26": [
+"blue",
+65535
+],
+"ACT_17ef965f-3a46-4e91-a9f4-91c86d0455e4": [
+"dark",
+63483
+],
+"ACT_18cec937-1a55-4825-8867-4af692d224b2": [
+"green",
+61423
+],
+"ACT_1a4f24f4-23cd-4a9e-894e-6d973854cee7": [
+"blue",
+65535
+],
+"ACT_213e0f99-6958-4cd9-a195-88ed2806f9e5": [
+"green",
+65535
+],
+"ACT_21f9b80f-84b9-40eb-b7d8-40c985234c04": [
+"blue",
+61183
+],
+"ACT_226d498c-40f0-419c-8afa-2bf58aa2e054": [
+"blue",
+65518
+],
+"ACT_22e89767-3481-4838-a9fa-673ff7c48387": [
+"blue",
+64989
+],
+"ACT_26ca2c00-ecff-4e8e-b502-62e291583eea": [
+"green",
+65535
+],
+"ACT_27c76064-9ce4-4194-8cc7-054d159a4e01": [
+"blue",
+24447
+],
+"ACT_29b9d44d-49b4-4a2b-8554-be1f470add0c": [
+"green",
+65535
+],
+"ACT_29c7f2f4-0444-4663-b6b9-8fa2b3a1effe": [
+"green",
+65535
+],
+"ACT_2a217ca4-db60-4141-95a0-4d7f1eaaeb6f": [
+"dark",
+65535
+],
+"ACT_3190d2f1-fb7e-4efe-9fdf-6f18cad51b6d": [
+"dark",
+48123
+],
+"ACT_3300ec33-eaf6-4a38-94e4-3187c5066239": [
+"green",
+63487
+],
+"ACT_334deb03-90f9-43c4-8360-237ca06b05df": [
+"blue",
+64507
+],
+"ACT_3379a506-20f0-4ab8-9609-34732f971a1d": [
+"silver",
+65534
+],
+"ACT_3507e1f1-10e8-463a-a7e4-0ebc9eed9207": [
+"blue",
+61423
+],
+"ACT_371c43fe-8e08-4aaa-9467-8972a69da63c": [
+"blue",
+65503
+],
+"ACT_3a899219-79cc-40a9-99d6-a70cabf7d8e3": [
+"blue",
+61423
+],
+"ACT_3b5a33e6-3fe9-404a-911e-e844f675d6e7": [
+"silver",
+65471
+],
+"ACT_3cd1ac80-ce68-4fa3-8c0b-87c9aa06971a": [
+"dark",
+32631
+],
+"ACT_3f32c341-40c0-4044-a5b5-2922b5e0ded2": [
+"silver",
+65263
+],
+"ACT_42a7d6d8-8b77-4241-8b37-0fdef5abcc9b": [
+"blue",
+65263
+],
+"ACT_4d04e590-7c3d-47cc-b184-305cf49c24a0": [
+"silver",
+61439
+],
+"ACT_4f73be3e-9123-4639-a97a-0dc41fe4e0f9": [
+"blue",
+65407
+],
+"ACT_4fc0f3bc-90d4-4b92-9999-3a72e3cb741f": [
+"blue",
+30583
+],
+"ACT_50a460a1-e5b6-4472-86b0-acbe1f30d7f0": [
+"blue",
+63351
+],
+"ACT_50fb603e-f1ae-45d7-943c-4cb32f95ae5a": [
+"green",
+65534
+],
+"ACT_510ceb71-0b46-4d65-9a47-d2e47266a7e0": [
+"blue",
+61423
+],
+"ACT_54b63db1-c686-4839-a2a5-9b72f1c52360": [
+"bronze",
+61438
+],
+"ACT_5592e07f-d69a-4d31-80a4-7b3d82b949dd": [
+"blue",
+65262
+],
+"ACT_56a4abbd-e196-42b3-ad02-9427348964de": [
+"blue",
+65531
+],
+"ACT_584b070b-f6db-4d3f-8434-a233bdd5044d": [
+"blue",
+48063
+],
+"ACT_5a70aea0-c0a6-48bb-a5e9-815527c384fa": [
+"blue",
+65518
+],
+"ACT_5c42c5ce-be4b-43c6-b865-3fa37df6fe33": [
+"blue",
+65519
+],
+"ACT_5cf70464-1b9a-4473-9a23-c49751f38d22": [
+"blue",
+64443
+],
+"ACT_5e046d26-7e74-42db-b4cf-342e51b02769": [
+"blue",
+64443
+],
+"ACT_641fe09e-4f01-4f0c-b332-381ccb8ea22b": [
+"blue",
+30711
+],
+"ACT_658a3937-ecd7-49be-8fcc-9ad91ac29d8b": [
+"dark",
+64989
+],
+"ACT_6804a5de-26cc-415a-92c3-bd4cc63ade61": [
+"silver",
+61439
+],
+"ACT_6c2362dd-8c9e-4e82-8ef3-eb47d218b272": [
+"dark",
+64447
+],
+"ACT_6d0fcadd-5ee4-49d6-ba9a-d5adfecc6216": [
+"silver",
+64511
+],
+"ACT_6dc6a4f7-b221-4484-b995-0697730fa58a": [
+"blue",
+64511
+],
+"ACT_70ede839-6a6a-4d1b-ae7c-8dc83ef4077b": [
+"green",
+65531
+],
+"ACT_73812824-99b7-49dc-bf4b-9bb84282f0b6": [
+"green",
+57215
+],
+"ACT_7469931c-0838-47e1-81e3-e040d9c5526f": [
+"blue",
+65535
+],
+"ACT_796b21f6-fd1c-4fb3-95e9-72c9ce6e03b6": [
+"blue",
+65535
+],
+"ACT_7c5aaa4a-74ca-441a-972a-03c807a6c7f8": [
+"blue",
+65535
+],
+"ACT_7c7bfa3f-16f3-4046-8bf0-0d6e4ad2a207": [
+"green",
+65535
+],
+"ACT_7d6550d3-8459-4b1a-aad3-77c124f68b18": [
+"silver",
+65471
+],
+"ACT_7e08149f-b8f8-4e9e-abbb-60d3b4389732": [
+"blue",
+57343
+],
+"ACT_7f02deb8-2fc8-4789-97e0-f56543707ee8": [
+"dark",
+48063
+],
+"ACT_858af102-99c8-445d-9d05-a6e035343975": [
+"blue",
+65534
+],
+"ACT_859e9c47-9f68-4a37-92ae-bf879d403828": [
+"dark",
+65279
+],
+"ACT_85ffab66-b327-44d1-84c8-3c4314222ab7": [
+"green",
+65527
+],
+"ACT_87dc8357-6340-42a2-95d1-61ed0d1f14d8": [
+"blue",
+65531
+],
+"ACT_8c5dd716-0b84-4c1b-8184-dab265989bd6": [
+"green",
+65262
+],
+"ACT_8e1d007d-d966-45c0-adf3-779bb3086251": [
+"blue",
+64989
+],
+"ACT_9099d0a9-186e-4c46-9127-28cf6e0a6b69": [
+"dark",
+30719
+],
+"ACT_90a775e6-cab2-43ff-8817-dfc27898d4fe": [
+"blue",
+61422
+],
+"ACT_91eb0ed6-96e2-4928-834e-6ca8b029c305": [
+"silver",
+30583
+],
+"ACT_92124937-7e65-4ccd-a84c-b1d9877579a6": [
+"blue",
+56799
+],
+"ACT_96db4df0-66fb-4508-a7ed-25d14e29586c": [
+"blue",
+65535
+],
+"ACT_96eb02e8-d4b5-4fb3-af62-f2d540fbec94": [
+"blue",
+65021
+],
+"ACT_9730d096-b579-434d-885b-f7e64feb4ab5": [
+"green",
+65535
+],
+"ACT_9a2dc00b-1c73-4d9d-ac84-873783b18006": [
+"blue",
+61422
+],
+"ACT_9de81203-1101-4552-9ed3-9789f8c18f67": [
+"blue",
+65535
+],
+"ACT_9e13f3f1-2079-4da0-9b8f-2934a6885647": [
+"silver",
+56829
+],
+"ACT_9e55e29c-1783-451a-99b6-936277fdfd49": [
+"silver",
+64507
+],
+"ACT_a49e928a-0959-4225-ae53-8bf1ac867df0": [
+"dark",
+56279
+],
+"ACT_a63daed5-1c5d-4052-a242-d3473f82bd12": [
+"blue",
+48127
+],
+"ACT_a66ed448-7612-40ea-a053-3028e3bc62ff": [
+"silver",
+65535
+],
+"ACT_aa0bda10-6056-426e-840a-19d096ea04d9": [
+"silver",
+64511
+],
+"ACT_aa0c4c08-5da8-44c6-bcda-eeb8366212cd": [
+"silver",
+65531
+],
+"ACT_ad5e08f2-8bd3-467a-b72c-174347de884e": [
+"green",
+64443
+],
+"ACT_afed05fe-a61e-483e-9216-edbc313307bd": [
+"green",
+61439
+],
+"ACT_b0ab1d45-783d-4f90-ae0a-8338503fdc37": [
+"dark",
+49083
+],
+"ACT_b33a3829-f9e1-4185-a8e0-421bb5578667": [
+"green",
+65535
+],
+"ACT_b8869303-1653-430b-ba0a-eacc7fd5db5e": [
+"dark",
+65471
+],
+"ACT_bd48df8f-4dd5-4355-8814-b72273692f6e": [
+"blue",
+65535
+],
+"ACT_c2dcc3c6-57ad-4623-8043-04d48f4964ef": [
+"green",
+65519
+],
+"ACT_c636b99b-67e5-4dfe-8007-648818c60c5d": [
+"green",
+60895
+],
+"ACT_cad12100-7405-4b0d-8071-26fb545fecf3": [
+"green",
+47095
+],
+"ACT_ccc59621-5351-42d9-8286-dbb8c0ed77d9": [
+"silver",
+65467
+],
+"ACT_cea99004-080e-4df9-863b-829075ab569f": [
+"blue",
+65531
+],
+"ACT_d2e3a570-2900-4b59-9fb1-96dd4b0ed444": [
+"blue",
+65535
+],
+"ACT_d74f58dd-4cd9-4dcc-8c30-06e1a55b375c": [
+"green",
+48127
+],
+"ACT_d9092249-38c8-4bfa-834f-78ea71668b69": [
+"blue",
+64447
+],
+"ACT_df9b9553-45a2-48bc-8647-20194b388995": [
+"green",
+65407
+],
+"ACT_e101b4c1-e754-46c7-a458-efb6d9a25b19": [
+"blue",
+64443
+],
+"ACT_e2110570-2996-4992-8d28-bcf18d1d0d90": [
+"blue",
+65531
+],
+"ACT_e47c7b7e-da24-47ec-b00d-d099f06f1db0": [
+"green",
+49151
+],
+"ACT_e4d0c53b-2af7-4375-aeb4-b868eb33155f": [
+"blue",
+65535
+],
+"ACT_e64e10f5-1037-4379-9ba1-289886deb270": [
+"dark",
+48123
+],
+"ACT_ea1fc34f-a3e3-4dec-a76b-c372f5aa1bdd": [
+"blue",
+65533
+],
+"ACT_eb26c57b-64c2-4b39-b5d1-a6d5b3bdef90": [
+"green",
+65535
+],
+"ACT_eb8aab28-9102-4576-bd56-04d9493c4836": [
+"blue",
+32631
+],
+"ACT_ebfe0dbc-ce1e-495e-a62d-1f695b3dc99b": [
+"blue",
+49151
+],
+"ACT_ed6929b4-1288-496e-b8d1-1e2fcd053ff6": [
+"dark",
+65471
+],
+"ACT_ed727301-331a-4df3-b7fe-64e4d71b3c5c": [
+"blue",
+63487
+],
+"ACT_f034299c-7d99-4bd0-a2ff-44260a735adf": [
+"bronze",
+61166
+],
+"ACT_f0a889cc-c5a1-45cb-8a36-a8b83e9a33a6": [
+"blue",
+64443
+],
+"ACT_f1304476-0fa7-48b0-b55a-2dd966d4f52b": [
+"blue",
+65535
+],
+"ACT_f5a9239d-df26-4e2e-9e7f-900654986682": [
+"blue",
+61183
+],
+"ACT_f5b6cc0c-20fe-4646-a4a7-62c236236683": [
+"green",
+65535
+],
+"ACT_f65235f7-8711-4340-b8dd-477d1cdc467d": [
+"silver",
+65535
+],
+"ACT_f790a27c-fa55-44b1-a904-5c4531fe8860": [
+"silver",
+65535
+],
+"ACT_fc863858-41c4-44ed-b9a3-7e9ba64c8af9": [
+"blue",
+65535
+],
+"ACT_fd643f2b-45e1-4b81-9a19-a9168e8daf1c": [
+"blue",
+57309
+],
+"ACT_fff5ac5a-180e-43a5-b332-51b7ede1fa5b": [
+"green",
+48127
+]
+}
+}

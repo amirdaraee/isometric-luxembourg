@@ -1,6 +1,7 @@
 // GLSL of the three.js viewer's G-pass (v2/docs/specs/three-viewer.md): the map's own geometry into the same buffers
 // the tiles fill in today's viewer (its colour and layer, its normal and class), and a third with what each pixel is.
 // Nothing of the light is here: the light, the night, the weather and the style are gl/shaders.ts's and gl/style.ts's.
+import { GLASS_GLSL } from "./glass.ts";
 import { CAM_GLSL, OCT_GLSL, VIEW_GLSL, WORLD_GLSL } from "../gl/shaders.ts";
 
 const OUT = `
@@ -248,7 +249,7 @@ void main() {
   if (!stands(aCell)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const BLOCK_FS = `${FRAG}${HASH}${STONE}
+export const BLOCK_FS = `${FRAG}${HASH}${STONE}${GLASS_GLSL}
 flat in vec3 vN;
 flat in vec4 vCol;
 flat in vec4 vMeta;
@@ -293,8 +294,9 @@ void main() {
     c = near <= 0.0 ? far : mix(far, mat == 5 ? masonry(vUV.x, vExt.y, vUV.y)
       : rock((uAbs.x + uAbs.y + vP.x + vP.y) * 0.7071067811865476, vP.z), near);
   }
+  float pane = layer == 5 && curtain((uAbs - uGlassAt) + vP.xy, vP.z, n, vExt.x, c) ? 1.0 : 0.0;
   oAlbedo = vec4(c, vMeta.x / 255.0);
-  oNormal = vec4(octEncode(n), vMeta.y / 255.0, 0.0);
+  oNormal = vec4(octEncode(n), vMeta.y / 255.0, pane);          // 1: a wall of glass (gl/style.ts)
   oId = idOf(vExt.x, vMeta.z, 0.0);
 }`;
 

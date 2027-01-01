@@ -3,6 +3,7 @@
 // compositor's own passes, on buffers of the same meaning. three.js holds the scene, the camera, the textures and the
 // G-pass's target; the two share one WebGL context, and each finds it as it expects it (hand, take).
 import { placesOpen } from "./extras.ts";
+import { GLASS_W, glassTable, type GlassRow } from "./glass.ts";
 import { small } from "./quality.ts";
 import { FAR_M, NEAR_M, SIDE, squareOf, waiting, waits } from "./standin.ts";
 import * as THREE from "three";
@@ -29,6 +30,8 @@ export interface WorldInfo {
     /** a large area's: in pages of this many cells (height/), and the lowest and highest of each box of `box` cells */
     page?: number; box?: number; boxes?: [number, number] };
   blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] };
+  /** the buildings of glass (glass.ts) */
+  glass?: GlassRow[];
   /** the extras' word on which part of a far block stands for which square */
   shares?: Record<string, [number, number][]>;
   /** The whole once more in few triangles, for a view under `scale` (v2/three/city.py). */
@@ -148,6 +151,9 @@ export class WorldCompositor extends Compositor {
       uHoleAt: { value: new THREE.Vector2(...this.world.holes.at) }, uHoleSize: { value: this.world.holes.size }, uOff: { value: 0 }, uOpen: { value: new THREE.Vector2(1, 1) }, uFwd: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
       uPx: { value: 1 }, uWait: { value: ALL }, uGrow: { value: 1 }, uZPerM: { value: 1 }, uTones: { value: tones }, uPaper: { value: rgb("ink", "paper") }, uInk: { value: rgb("ink", "line_soft") }, uZ: { value: null }, uSlope: { value: null },
       uCells: { value: new THREE.Vector2(this.world.height.width, this.world.height.height) }, uCutN: { value: 0 }, uCutIdx: { value: new Float32Array(16).fill(-1) } };
+    const G = glassTable(this.world.glass ?? [], idx.camera.origin_en), table = new THREE.DataTexture(G.data, GLASS_W, G.h, THREE.RGBAFormat, THREE.FloatType);
+    table.needsUpdate = true;
+    Object.assign(this.shared, { uGlass: { value: table }, uGlassAt: { value: new THREE.Vector2(...idx.camera.origin_en) } });
     this.grids = new Map([GRID, GRID * 2].map((n) => {
       const g = new THREE.BufferGeometry(), at: number[] = [], ix: number[] = [];
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) at.push(i / n, j / n);
