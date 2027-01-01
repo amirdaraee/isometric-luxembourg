@@ -2,8 +2,10 @@
 <html lang="en" data-base="/world/">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <title>Isometric Luxembourg v2 (three.js)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Isometric Luxembourg</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%231c2340' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M16 3l12 7-12 7L4 10z' fill='%235b7f9f'/%3E%3Cpath d='M4 10v12l12 7V17z' fill='%23ffd24a'/%3E%3Cpath d='M28 10v12l-12 7V17z' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E">
+  <script>(() => { const q = new URLSearchParams(location.search), c = document.documentElement.classList; if (q.has("owner") || q.has("review")) c.add("owner"); if (q.has("noui")) c.add("noui"); })();</script>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #efe8dc; font: 13px system-ui, sans-serif; color: #2e2824; }
     #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
@@ -95,6 +97,7 @@
     .err { position: absolute; bottom: 0; left: 0; right: 0; max-height: 40%; overflow: auto; background: #fee; color: #900; margin: 0; padding: 8px; }
     @media (max-width: 520px) { #panel { max-width: 180px; font-size: 12px; } }
   </style>
+  <link rel="stylesheet" href="/src/visitor/visitor.css">
 </head>
 <body>
   <div id="curtain" role="status" aria-label="The map is loading"><b>Isometric Luxembourg</b><span><i></i></span></div>
@@ -109,6 +112,48 @@
     <input id="tilt" type="range" min="15" max="89" step="1" value="30" aria-label="Tilt (R and F)">
   </div>
   <div id="tip"></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.2 4.2 0 0 1-.4-8.4A5.8 5.8 0 0 1 17.7 9a4.8 4.8 0 0 1-.5 9.5z"/></symbol>
+    <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 7h12M8 11h12M3 15h13M8 19h10"/></symbol>
+    <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.2 5.6a4.5 4.5 0 0 1-.4 8.9zM8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2.5v19M3.8 7.2l16.400 9.6M20.2 7.2L3.8 16.8M9.5 4l2.5 2 2.5-2M9.5 20l2.5-2 2.5 2"/></symbol>
+    <symbol id="i-storm" viewBox="0 0 24 24"><path d="M7 14.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.2 5.6a4.5 4.5 0 0 1-.4 8.9M12.5 11l-3 5h4l-2.5 5"/></symbol>
+  </svg>
+  <div id="visitor" hidden>
+    <search id="vFind" class="box">
+      <div class="in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+        <input id="vAsk" type="search" placeholder="Find a street or a place" aria-label="Find a street or a place" autocomplete="off" spellcheck="false" enterkeyhint="search"
+          role="combobox" aria-expanded="false" aria-controls="vList" aria-autocomplete="list">
+        <button id="vClear" type="button" aria-label="Clear" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <ul id="vList" role="listbox" aria-label="Places found" hidden></ul>
+      <p id="vNone" role="status" hidden></p>
+    </search>
+    <div id="vMove" class="box" role="group" aria-label="Move the map">
+      <button id="vIn" type="button" aria-label="Zoom in" title="Zoom in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="vOut" type="button" aria-label="Zoom out" title="Zoom out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button id="vLeft" type="button" aria-label="Turn left" title="Turn left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.8 10A8 8 0 1 1 4 14"/></svg></button>
+      <button id="vNorth" type="button" aria-label="Back to the first view" title="Back to the first view"><svg id="vNeedle" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2l5 11H8z" fill="var(--red)"/><path d="M13 24l5-11H8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+      <button id="vRight" type="button" aria-label="Turn right" title="Turn right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6M19.2 10A8 8 0 1 0 20 14"/></svg></button>
+    </div>
+    <button id="vSources" type="button" aria-expanded="false" aria-controls="vAbout">© OpenStreetMap and others</button>
+    <div id="vAbout" class="box" hidden>
+      <p>Streets, places and names: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL).</p>
+      <p>Buildings, ground and trees: <a href="https://data.public.lu/" target="_blank" rel="noopener">Administration du cadastre et de la topographie</a> (CC0). City trees and works: Ville de Luxembourg.</p>
+      <p>Timetables: Administration des transports publics (CC BY). Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Planes: <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol</a> (ODbL).</p>
+      <p>Trains, buses and trams follow the timetable. Cars and people are made up.</p>
+    </div>
+    <div id="vSkyBox" class="box" role="group" aria-label="Weather and season" hidden>
+      <fieldset><legend>Weather</legend><div id="vWeathers" class="opts"></div></fieldset>
+      <fieldset><legend>Season</legend><div id="vSeasons" class="opts"></div></fieldset>
+    </div>
+    <div id="vBar" class="box">
+      <button id="vSound" type="button" aria-label="Sound" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="vWaves" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path id="vMute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <div id="vDay"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="vWay"/></svg><div id="vLand"></div><div id="vDisc"></div><div id="vTime"></div>
+        <input id="vHour" type="range" min="0" max="23.983" step="0.0833" aria-label="Time of day"><button id="vNow" type="button" aria-label="Back to the time now">Now</button></div>
+      <button id="vSkyBtn" type="button" aria-expanded="false" aria-controls="vSkyBox"><svg class="ic" aria-hidden="true"><use id="vSkyIcon" href="#i-sun"/></svg><span><b></b><small></small></span></button>
+    </div>
+  </div>
   <aside id="info" hidden aria-live="polite"></aside>
   <div id="notes"></div>
   <form id="noteBox" hidden><input id="noteText" type="text" maxlength="300" placeholder="What is wrong here?" aria-label="Note for this place">

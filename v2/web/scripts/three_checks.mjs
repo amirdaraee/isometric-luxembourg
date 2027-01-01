@@ -12,7 +12,7 @@ const page = async (q, opt = {}) => {
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(String(e)));
   p.on("console", (m) => { if (m.type() === "error" && !/404/.test(m.text())) p.errors.push(m.text()); });
-  await p.goto(base + q); await ready(p);
+  await p.goto(base + q + (opt.visitor ? "" : "&owner")); await ready(p);
   p.close_ = async (name) => { const e = await p.evaluate(() => [window.__v2.error, window.__v2.comp.gl.getError()]); ok(`${name}: no error`, !p.errors.length && !e[0] && !e[1], [...p.errors, ...e.filter(Boolean)].join(" | ").slice(0, 300)); await c.close(); };
   return p;
 };
@@ -107,6 +107,31 @@ const tests = {
     ok("the sound's button", (await p.click("#sound"), await p.getAttribute("#sound", "aria-pressed")) === "true"); await p.click("#sound");
     await p.close_("panel");
   },
+  async visitor() {
+    // the page a visitor sees (visitor-page.md): found, moved, turned and set by the keyboard and the mouse, nothing technical in sight
+    const p = await page("?hour=13&weather=clear&season=summer", { visitor: true });
+    ok("none of the owner's switches", await p.isHidden("#panel") && await p.isHidden("#turn") && await p.isVisible("#vFind"));
+    await p.keyboard.press("/"); await p.keyboard.type("cathedrale"); await p.waitForSelector("#vList li"); await p.keyboard.press("Enter");
+    await p.waitForTimeout(3500); ok("a place found by its local name, by keyboard, with its card", await p.evaluate(() => window.__v2.infoOpen) === "notre-dame-cathedral" && await p.isVisible("#info"));
+    const at = await p.evaluate(() => { const h = window.__v2, l = [...document.querySelectorAll(".lab")].find((x) => x.textContent === "Notre-Dame Cathedral")?.getBoundingClientRect(); return l ? [l.x + l.width / 2, l.y + l.height] : [h.view.cx, -1]; });
+    ok("and it is in the middle of what the card leaves", near(at[0], 370, 60) && near(at[1], 375, 60), at.map(Math.round).join());
+    await p.keyboard.press("Escape"); ok("Escape closes the card", await p.isHidden("#info"));
+    await p.keyboard.press("/"); await p.keyboard.type("qqqq"); await p.waitForSelector("#vNone:not([hidden])"); ok("says so where nothing is found", /qqqq/.test(await p.innerText("#vNone"))); await p.click("#vClear"); await p.keyboard.press("Escape");
+    // (the scale is in screen pixels, and there are fewer while the map moves: what is seen is the scale by CSS pixel)
+    const css = () => p.evaluate(() => { const h = window.__v2; return h.view.scale * document.getElementById("map").clientWidth / h.comp.W; });
+    const comes = async (v) => { for (let i = 0; i < 60; i++) { if (near(await css() / v, 1, 0.01)) return true; await p.waitForTimeout(100); } return false; };
+    const a = await css(); await p.click("#vIn"); ok("zoom in", await comes(a * 1.6)); await p.click("#vOut"); ok("and out", await comes(a));
+    await p.evaluate(() => { document.getElementById("vIn").click(); document.getElementById("vIn").click(); }); ok("two quick presses are two steps", await comes(a * 2.56));
+    await p.click("#vRight"); await p.waitForTimeout(1100); ok("turn", (await V(p)).h === 1); await p.click("#vNorth"); await p.waitForTimeout(1100); ok("and back", (await V(p)).h === 0);
+    await p.focus("#vHour"); await p.keyboard.press("End"); await p.waitForTimeout(300); ok("the time by keyboard: night", await p.evaluate(() => window.__v2.state.el < -6) && /23:5\d, night/.test(await p.getAttribute("#vHour", "aria-valuetext")));
+    await p.click("#vNow"); await p.waitForTimeout(200); ok("and back to now", await p.isHidden("#vNow"));
+    await p.click("#vSkyBtn"); await p.click('#vSeasons label:has-text("Winter")'); await p.click('#vWeathers label:has-text("Snow")'); await p.waitForTimeout(200);
+    const s = await p.evaluate(() => ({ s: window.__v2.state.season, snow: window.__v2.state.snow, q: location.search })); ok("winter and snow, kept in the address", s.s === "winter" && s.snow && /season=winter/.test(s.q) && /weather=snow/.test(s.q), s.q);
+    await p.keyboard.press("Escape"); ok("Escape closes the choices", await p.isHidden("#vSkyBox"));
+    await p.click("#vSound"); await p.waitForTimeout(300); ok("sound on", await p.getAttribute("#vSound", "aria-pressed") === "true"); await p.click("#vSound");
+    await p.click("#vSources"); ok("the sources named", /OpenStreetMap contributors/.test(await p.innerText("#vAbout")));
+    await p.close_("visitor");
+  },
   async pointing() {
     const p = await page("?hour=13&nosim=1&weather=clear&season=summer");
     const named = () => p.evaluate(() => { const h = window.__v2, out = {}; for (let y = -300; y < 300; y += 12) for (let x = -500; x < 500; x += 12) { const k = h.whatAt(h.view.cx + x / h.view.scale, h.view.cy + y / h.view.scale).split(":")[0]; out[k] = (out[k] ?? 0) + 1; } return out; });
@@ -156,7 +181,9 @@ const tests = {
     await p.close_("living");
   },
 };
-await Promise.all(Object.entries(tests).filter(([k]) => k.includes(only)).map(async ([k, f]) => { try { await f(); } catch (e) { ok(k, false, String(e).slice(0, 400)); } }));
+const run = (list) => Promise.all(list.map(async ([k, f]) => { try { await f(); } catch (e) { ok(k, false, String(e).slice(0, 400)); } }));
+const all = Object.entries(tests).filter(([k]) => k.includes(only)), half = Math.ceil(all.length / 2);
+await run(all.slice(0, half)); await run(all.slice(half));             // (all at once were more pages than a laptop draws in time)
 await browser.close();
 console.log(`${n - bad} of ${n} checks`);
 process.exit(bad ? 1 : 0);

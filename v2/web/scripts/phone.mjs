@@ -10,7 +10,7 @@ const [dist, area, port, report] = process.argv.slice(2), three = resolve(import
 const world = join(three, JSON.parse(readFileSync(join(three, "current.json"), "utf8")).folder);
 // the planes of Findel (v2/docs/specs/extras.md rule 10): PLANES_FEED is for a test's own feed
 const sky = new Sky(() => fetch(process.env.PLANES_FEED ?? FEED, { headers: { "User-Agent": "map-build/1.0" }, signal: AbortSignal.timeout(10000) }));
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".avif": "image/avif" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".avif": "image/avif", ".woff2": "font/woff2" };
 const TELL = `<script>(()=>{const id=Math.random().toString(36).slice(2,7),E=[];let n=0,last=0,worst=0,drawn=0,s0=performance.now();
 addEventListener("error",e=>E.push(String(e.message)));addEventListener("unhandledrejection",e=>E.push(String(e.reason)));
 const f=t=>{if(last)worst=Math.max(worst,t-last);last=t;n++;requestAnimationFrame(f)};requestAnimationFrame(f);

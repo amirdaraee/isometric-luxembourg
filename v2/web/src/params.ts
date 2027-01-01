@@ -25,6 +25,7 @@
 //   ?heading=1             the camera turned (heading.ts): 1 to 3 quarter turns counter-clockwise from the south-east
 //                          (the map turned clockwise on the screen); the ↺ ↻ buttons and Q and E turn it
 //                          In the three.js viewer (three.html) any number of quarter turns: ?heading=0.5
+//   ?owner                 three.html with every switch (the panel); without it the visitor's page (visitor-page.md)
 //   ?tilt=60               the three.js viewer only: the camera's height above the horizon, 15 to 89 degrees (30)
 //
 // The address follows the view: once the view rests, x, y and z (and hour, when it was set, and the heading, when it
@@ -67,6 +68,7 @@ export const params = {
   cutaway: q.get("cutaway"),          // null: off; "": every landmark; "a,b": those
   ui: !q.has("noui"),
   review: q.has("review"),
+  owner: !WORLD || q.has("owner") || q.has("review"),          // false: the visitor's page (visitor/page.ts)
   event: q.get("event") || null,
   heading: WORLD ? (((num("heading") ?? 0) % 4) + 4) % 4 : [1, 2, 3].includes(num("heading") ?? 0) ? (num("heading") as number) : 0,
   tilt: WORLD ? Math.max(15, Math.min(89, num("tilt") ?? 30)) : 30,

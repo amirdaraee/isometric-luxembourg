@@ -17,6 +17,8 @@ import { clampTilt, FIRST, shortWay, wrapHeading } from "./three/camera.ts";
 import { Compositor, DEBUG_XDEPTH, DEBUG_XID, LAYER_ID, grade, type LightState, type View } from "./gl/compositor.ts";
 import { dayShare } from "./gl/style.ts";
 import { BUILDING_CLASSES, cutawayParam, depthWithCutaways, parseCutaway, tileMeets } from "./cutaways.ts";
+import type { Map3 } from "./visitor/page.ts";
+import type { Found, Named, PlaceRow } from "./visitor/search.ts";
 import { declutter, type Label } from "./labels.ts";
 import { Ambience } from "./sound.ts";
 import { pick, render as renderInfo, type Info } from "./infobox.ts";
@@ -61,7 +63,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   }
   // the area's own name in the title (it read "test area" over the centre, 6 Dec 2026)
   const areaName = ({ test: "test area", centre: "the centre" } as Record<string, string>)[idx.area] ?? idx.area;
-  document.title = `Isometric Luxembourg v2 (${areaName})`;
+  if (params.owner) document.title = `Isometric Luxembourg v2 (${areaName})`;
   const h1 = document.querySelector("#panel h1");
   if (h1) h1.textContent = `Isometric Luxembourg v2 · ${areaName}`;
   if (make) idx.camera.heading = heading;
@@ -89,6 +91,11 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     const k = idx.camera.mpp > 0 ? 0.25 / idx.camera.mpp : 2;
     view.cx = (params.v1x + idx.camera.v1_offset_px[0]) * k; view.cy = (params.v1y + idx.camera.v1_offset_px[1]) * k;
     view.scale = 0.5;
+  }
+  // a visitor who comes by no link to a place begins over the old town, not far above it all
+  const START = [77330, 75170, 300, 0.62];
+  if (!params.owner && params.ui && params.x === null && params.v1x === null) {
+    [view.cx, view.cy] = project(START[0] - idx.camera.origin_en[0], START[1] - idx.camera.origin_en[1], START[2], heading, idx.camera.frame, idx.camera.mpp); view.scale = START[3] * dpr;
   }
   if (params.x !== null) view.cx = params.x;
   if (params.y !== null) view.cy = params.y;
@@ -124,9 +131,13 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     dirty = true;
   };
   let dayChanged: () => void = () => {};
+  /** A visitor's season is a day in its midst, so the sun stands as it then does. */
+  const SEASON_DAY = (s: Season) => ({ y: new Date().getFullYear(), ...{ spring: { m: 4, d: 22 }, summer: { m: 7, d: 12 }, autumn: { m: 10, d: 18 }, winter: { m: 1, d: 17 } }[s] });
+  let visitorSees: () => void = () => {};
   const now = () => {
+    if (hourOverride === null && !params.owner && season && !params.date) { const t = new Date(), d = SEASON_DAY(season), s = luxSeconds(t) / 3600; return luxDate(d.y, d.m, d.d, s); }
     if (hourOverride === null) return params.date ? today() : new Date();
-    const d = params.date ?? (() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; })();
+    const d = params.date ?? (!params.owner && season ? SEASON_DAY(season) : null) ?? (() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; })();
     return luxDate(d.y, d.m, d.d, hourOverride);
   };
   // names are light once the style's blue hour is what shows (index.html #labels.dark)
@@ -148,6 +159,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     weatherShown();
     snowShown(st.snow);
     dayChanged();                             // the events are the day's
+    visitorSees();
   };
   updateSun();
   comp.zTop = idx.config ? 0 : 0;
@@ -523,7 +535,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   const measureCtx = document.createElement("canvas").getContext("2d")!;
   // The labels are placed when what they depend on changes (the view, the window, the labels, the depth tiles that
   // hide them, what is switched off, the cutaways), not at every frame: with vehicles moving every frame is drawn.
-  let labelsFor = "";
+  let labelsFor = "", chosen: Found | null = null;           // (the place a visitor looked for: marked whatever stands before it)
   const placeLabels = () => {
     const key = [view.cx, view.cy, view.scale, heading, getTilt(), comp.W, comp.H, labels.length, depthsAt, [...off].join(), cutOn.join()].join("|");
     if (key === labelsFor) return;
@@ -536,12 +548,19 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       return measureCtx.measureText(l.name).width;
     }, (l) => labelHidden(l.px, l.py, l.depth, z), { w: comp.W / dpr, h: comp.H / dpr });
     hooks.labelsShown = shown.map((s) => ({ name: s.l.name, box: s.box }));
+    if (chosen) {
+      const [x, y] = project(chosen.e - idx.camera.origin_en[0], chosen.n - idx.camera.origin_en[1], chosen.z, heading, idx.camera.frame, idx.camera.mpp);
+      const X = (x - view.cx) * view.scale / dpr + comp.W / dpr / 2, Y = (y - view.cy) * view.scale / dpr + comp.H / dpr / 2, w = chosen.name.length * 5 + 20;
+      const clear = shown.filter((s) => s.l.name !== chosen!.name && !(Math.abs(s.x - X) < w + (s.box.x1 - s.box.x0) / 2 && s.box.y0 < Y + 6 && s.box.y1 > Y - 52));
+      shown.splice(0, shown.length, ...clear);
+      shown.push({ l: { name: chosen.name, cat: "chosen", src: "chosen", px: x, py: y, depth: 0, prio: 1 }, x: X, y: Y, box: { x0: X - w, y0: Y - 52, x1: X + w, y1: Y } });
+    }
     labelsEl.replaceChildren(...shown.map((s) => {
       const d = document.createElement("div");
       d.className = `lab p${Math.min(s.l.prio, 5)}`;
       d.dataset.cat = s.l.cat;
       d.style.left = `${s.x}px`; d.style.top = `${s.y}px`;
-      if (s.l.prio <= 2) d.appendChild(document.createElement("i")).className = "pin";
+      if (s.l.cat === "chosen") d.classList.add("chosen"); else if (s.l.prio <= 2) d.appendChild(document.createElement("i")).className = "pin";
       d.appendChild(document.createElement("span")).textContent = s.l.name;
       return d;
     }));
@@ -752,7 +771,7 @@ const SIM_FRAME_MS = 16;
     if (infoOpen) closeInfo();
     infoOpen = slug;
     // its cutaway, when it has one, opens with it (and closes with it, as it was before)
-    const cut = cutNames.find((n) => idx.cutaways!.landmarks[n].slug === slug);
+    const cut = params.owner ? cutNames.find((n) => idx.cutaways!.landmarks[n].slug === slug) : undefined;     // (a visitor's buildings stay whole)
     if (cut && !cutOn.includes(cut)) { cutBefore = [...cutOn]; setCutaway([...cutOn, cut]); showCutaway(); dirty = true; }
     renderInfo(infoEl, info, (f) => headingUrl(0, f), closeInfo, !!cut);
     hooks.infoOpen = slug;
@@ -895,7 +914,8 @@ const SIM_FRAME_MS = 16;
   };
   hooks.whatAt = whatAt;
   const hover = (x: number, y: number) => {
-    const text = whatAt(...toMap(x, y));
+    let text = whatAt(...toMap(x, y));
+    if (!params.owner) text = /^[a-z ]+: (.+)$/.exec(text)?.[1] ?? "";          // (a visitor is told a street's name, not what a thing is made of)
     tipEl.textContent = text;
     tipEl.style.display = text ? "block" : "none";
     tipEl.style.left = `${x + 12}px`; tipEl.style.top = `${y + 12}px`;
@@ -1011,7 +1031,7 @@ const SIM_FRAME_MS = 16;
       || (t instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(t.type));
   };
   window.addEventListener("keydown", (e) => {
-    if (e.key.toLowerCase() !== "x" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (!params.owner || e.key.toLowerCase() !== "x" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     xrayHeld = true; setXray();
   });
   window.addEventListener("keyup", (e) => { if (e.key.toLowerCase() === "x" && xrayHeld) { xrayHeld = false; setXray(); } });
@@ -1036,7 +1056,7 @@ const SIM_FRAME_MS = 16;
   // the compass: north on the plan (the ground as if seen from straight above), a quarter turn a heading
   let needleDeg = 45 + 90 * heading;
   if (world) needle.style.transition = "none";              // it follows the hand
-  const showNeedle = () => { needle.style.transform = `rotate(${needleDeg}deg)`; };
+  const showNeedle = () => { needle.style.transform = `rotate(${needleDeg}deg)`; visitorSees(); };
   showNeedle();
   const findHeadings = async () => {
     if (world) { have = HEADINGS; hooks.headings = have; turnEl.hidden = !params.ui; return; }
@@ -1201,6 +1221,74 @@ const SIM_FRAME_MS = 16;
   }
   hooks.turn = (dir: 1 | -1) => turn(dir);
   hooks.heading = () => heading;
+  // ------------------------------------------------------------------ the visitor's page (visitor/page.ts)
+  if (world && params.ui && !params.owner) {
+    /** The view carried to a place or a scale: out a little and in again over a long way. Any hand on the map ends it. */
+    let flight = 0, zooming: { flight: number; to: number } | null = null;
+    for (const n of ["pointerdown", "wheel"] as const) canvas.addEventListener(n, () => { flight++; }, { passive: true });
+    const fly = (to: () => [number, number], s1: number, ms?: number) => {
+      const mine = ++flight, x0 = view.cx, y0 = view.cy, s0 = view.scale / dpr, [x1, y1] = to(), far = Math.hypot(x1 - x0, y1 - y0) * Math.min(s0, s1) / Math.max(400, comp.W / dpr);
+      const T = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms ?? Math.min(2400, 700 + 380 * Math.log2(1 + far)), out = Math.min(5, far * 0.45), t0_ = performance.now();
+      const step = () => {
+        if (mine !== flight) return;
+        const k = T ? Math.min(1, (performance.now() - t0_) / T) : 1, e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2, [x, y] = to();
+        view.cx = x0 + (x - x0) * e; view.cy = y0 + (y - y0) * e;
+        view.scale = Math.exp(Math.log(s0) + (Math.log(s1) - Math.log(s0)) * e) / (1 + out * Math.sin(Math.PI * k) ** 2) * dpr;
+        dirty = true;
+        if (k < 1) requestAnimationFrame(step);
+      };
+      step();
+    };
+    let found: Promise<Found[]> | null = null;
+    const file = (u: string) => fetch(u).then((r) => r.ok ? r.json() : null, () => null);
+    const names = () => found ??= (async () => {
+      const [{ gather }, places] = await Promise.all([import("./visitor/search.ts"), hooks.extras ? file(headingUrl(0, "x/places.json")) : null]);
+      if (!infos && idx.info) infos = await file(headingUrl(0, idx.info.file)) ?? {};
+      while (!labels.length) await new Promise((ok) => setTimeout(ok, 200));
+      return gather(labels as unknown as Named[], (places ?? []) as PlaceRow[], Object.fromEntries(Object.entries(infos ?? {}).map(([k, v]) => [k, v.local])));
+    })();
+    const api: Map3 = {
+      names,
+      forget: () => { chosen = null; labelsFor = ""; dirty = true; },
+      go: (f) => {
+        chosen = f; labelsFor = "";
+        if (infoOpen) closeInfo();
+        const card = f.slug && infos?.[f.slug];
+        if (card) openInfo(f.slug!);
+        const wide = innerWidth > 640, s1 = f.what === "Quarter" ? 0.45 : Math.max(0.9, Math.min(1.4, view.scale / dpr));
+        // what the card does not cover is the middle
+        const dx = card && wide ? 180 : 0, dy = card && !wide ? innerHeight * 0.22 : 0;
+        fly(() => { const [x, y] = project(f.e - idx.camera.origin_en[0], f.n - idx.camera.origin_en[1], f.z, heading, idx.camera.frame, idx.camera.mpp); return [x + dx / s1, y + dy / s1]; }, s1);
+      },
+      zoom: (k) => {                                     // (a second press counts from where the first is going)
+        const from = zooming?.flight === flight ? zooming.to : view.scale / dpr, s = Math.max(0.03, Math.min(4, from * k)), x = view.cx, y = view.cy;
+        fly(() => [x, y], s, 260);
+        zooming = { flight, to: s };
+        setTimeout(() => { if (zooming?.to === s && Math.abs(view.scale / dpr / s - 1) < 1e-3) zooming = null; }, 400);
+      },
+      turn: (d) => { flight++; void turn(d); },
+      north: () => { flight++; void swing(heading + shortWay(heading, FIRST.heading), FIRST.tilt); },
+      needle: () => needleDeg,
+      hour: () => ({ hour: st.hour, el: st.el, now: hourOverride === null }),
+      setHour: (h) => { hourOverride = h; updateSun(); dirty = true; },
+      sunAt: (h) => { const t = now(), d = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number); return sunPosition(luxDate(d[0], d[1], d[2], h)).el; },
+      season: () => ({ picked: season, is: st.season as Season }),
+      setSeason: (s) => { season = s; keepPicked("season", s); updateSun(); dirty = true; },
+      weather: () => ({ picked: weatherPick, is: st.weather?.kind ?? null, temp: weatherPick === "live" ? st.weather?.temp : undefined }),
+      setWeather: (w) => { weatherPick = w; keepPicked("weather", w === "live" ? null : w); updateSun(); dirty = true; },
+      sound: () => amb.on,
+      setSound: async (on) => { if (on) { await amb.start(); hearScene(); } else await amb.stop(); },
+      changed: () => {},
+    };
+    const keepPicked = (name: string, v: string | null) => {
+      const u = new URL(location.href);
+      if (v === null) u.searchParams.delete(name); else u.searchParams.set(name, v);
+      history.replaceState(null, "", u.pathname + u.search.replace(/=(?=&|$)/g, "") + u.hash);
+    };
+    visitorSees = () => api.changed();
+    hooks.visitor = api;
+    void import("./visitor/page.ts").then((m) => m.open(api));
+  }
   turnL.addEventListener("click", () => { turn(-1); });
   turnR.addEventListener("click", () => { turn(1); });
   window.addEventListener("keydown", (e) => {

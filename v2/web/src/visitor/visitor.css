@@ -1,0 +1,98 @@
+/* The visitor's page (v2/docs/specs/visitor-page.md): the map is an inked comic, and so are its controls: flat shapes with a firm outline.
+   One thing is bold, the strip of the day's sky; all else is quiet. The owner's page (?owner) keeps its own panel (three.html). */
+@font-face { font-family: Gabarito; src: url("./gabarito.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+:root { --ink: #1c2340; --sheet: #ffffff; --soft: #5a6383; --pick: #ffd24a; --touch: #e9eef9; --red: #d8322c; --line: 2px; --edge: 14px; }
+:root.night { --ink: #e6eaff; --sheet: #1f2650; --soft: #aab3dd; --pick: #ffd24a; --touch: #313a70; --red: #ff8a7a; }
+html, body { font-family: Gabarito, system-ui, sans-serif; }
+#curtain { background: #58b8ec; color: #1c2340; }
+#curtain b { font: 700 34px/1.1 Gabarito, system-ui, sans-serif; letter-spacing: -0.01em; text-align: center; }
+#curtain span { width: 200px; height: 10px; border: 2px solid #1c2340; border-radius: 6px; background: #fff; box-sizing: border-box; }
+#curtain i { background: #ffd24a; border-radius: 0; }
+html:not(.owner) #panel, html:not(.owner) #turn, html.owner #visitor, html.noui #visitor { display: none !important; }
+.lab { font-family: Gabarito, system-ui, sans-serif; }
+/* the place looked for: a sign on a stick, before all else */
+#labels .lab.chosen { z-index: 2; padding: 4px 11px 5px; margin-top: -16px; background: #ffd24a; color: #1c2340; border: 2px solid #1c2340; border-radius: 10px; font-size: 16px; font-weight: 600; text-shadow: none; }
+.lab.chosen::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 16px; margin-left: -1px; background: #1c2340; }
+
+#visitor { position: absolute; inset: 0; pointer-events: none; color: var(--ink); font: 500 16px/1.3 Gabarito, system-ui, sans-serif;
+  --l: max(var(--edge), env(safe-area-inset-left, 0px)); --r: max(var(--edge), env(safe-area-inset-right, 0px)); --t: max(var(--edge), env(safe-area-inset-top, 0px)); --b: max(var(--edge), env(safe-area-inset-bottom, 0px)); }
+#visitor .box { position: absolute; pointer-events: auto; background: var(--sheet); border: var(--line) solid var(--ink); box-sizing: border-box; }
+#visitor button, #visitor input { font: inherit; color: inherit; }
+#visitor button { cursor: pointer; background: none; border: 0; padding: 0; }
+#visitor svg.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+#visitor :focus-visible { outline: 3px solid #1f7fe0; outline-offset: 2px; }
+:root.night #visitor :focus-visible { outline-color: #8fc9ff; }
+
+#vFind { top: var(--t); left: var(--l); width: min(340px, calc(100vw - 2 * var(--edge))); border-radius: 12px; overflow: hidden; }
+#vFind .in { display: flex; align-items: center; height: 46px; padding-left: 13px; gap: 10px; }
+#vAsk { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 17px; }
+#visitor #vAsk:focus-visible { outline: none; }
+#vFind:focus-within { box-shadow: 0 0 0 3px #1f7fe0; }
+#vAsk::placeholder { color: var(--soft); opacity: 1; }
+#vAsk::-webkit-search-cancel-button { display: none; }
+#visitor #vClear { width: 44px; height: 44px; display: grid; place-items: center; }
+#vList { list-style: none; margin: 0; padding: 0 0 6px; max-height: min(420px, 55vh); overflow: auto; }
+#vList li { padding: 8px 14px; cursor: pointer; }
+#vList li small { display: block; color: var(--soft); font-size: 14px; font-weight: 400; }
+#vList li[aria-selected="true"], #vList li:hover { background: var(--touch); }
+#vNone { margin: 0; padding: 4px 14px 14px; color: var(--soft); font-weight: 400; }
+
+#vMove { right: var(--r); bottom: calc(var(--b) + 84px); width: 46px; border-radius: 23px; overflow: hidden; display: flex; flex-direction: column; }
+#vMove button { width: 42px; height: 44px; display: grid; place-items: center; }
+#vMove button:hover, #vSound:hover, #vSkyBtn:hover { background: var(--touch); }
+#visitor #vMove button:focus-visible { outline-offset: -4px; border-radius: 20px; }
+#vNeedle { width: 26px; height: 26px; }
+
+#vBar { left: 50%; bottom: var(--b); width: min(860px, calc(100vw - 2 * var(--edge))); height: 68px; transform: translateX(-50%); display: flex; border-radius: 16px; overflow: hidden; }
+#visitor #vSound { flex: 0 0 62px; display: grid; place-items: center; border-right: var(--line) solid var(--ink); }
+#vSound[aria-pressed="true"] { background: var(--pick); color: #1c2340; }
+#vDay { position: relative; flex: 1; min-width: 0; }
+#vDay svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#vWay { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 1 7; stroke-linecap: round; opacity: 0.85; vector-effect: non-scaling-stroke; }
+#vLand { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: #3f8f46; border-top: 2px solid #1c2340; box-sizing: border-box; }
+#vDisc { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #ffd24a; border: 2px solid #1c2340; box-sizing: border-box; pointer-events: none; }
+#vDisc.moon { background: #eef1ff; box-shadow: inset -6px -2px 0 #aab3dd; }
+#vTime { position: absolute; top: 7px; padding: 0 8px; border-radius: 9px; background: #1c2340; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+#vHour { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
+#vDay:has(#vHour:focus-visible) { box-shadow: inset 0 0 0 3px #1f7fe0; }
+#visitor #vNow { position: absolute; right: 8px; bottom: 4px; padding: 1px 9px 2px; border-radius: 9px; background: #fff; color: #1c2340; border: 2px solid #1c2340; font-size: 14px; font-weight: 600; line-height: 1.2; }
+#visitor #vNow.left { right: auto; left: 8px; }
+#visitor #vSkyBtn { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-left: var(--line) solid var(--ink); text-align: left; line-height: 1.15; min-width: 148px; }
+#vSkyBtn b { display: block; font-weight: 600; } #vSkyBtn small { font-size: 14px; color: var(--soft); font-weight: 400; }
+
+#vSkyBox { right: max(var(--r), calc(50% - 430px)); bottom: calc(var(--b) + 80px); width: 300px; border-radius: 16px; padding: 14px; }
+#vSkyBox fieldset { border: 0; margin: 0 0 14px; padding: 0; } #vSkyBox fieldset:last-child { margin: 0; }
+#vSkyBox legend { padding: 0 0 7px; font-weight: 600; }
+#vSkyBox .opts { display: flex; flex-wrap: wrap; gap: 7px; }
+#vSkyBox label { position: relative; padding: 7px 12px; border: var(--line) solid var(--ink); border-radius: 10px; cursor: pointer; line-height: 1.2; }
+#vSkyBox label:hover { background: var(--touch); }
+#vSkyBox label:has(:checked) { background: var(--pick); color: #1c2340; border-color: #1c2340; }
+:root.night #vSkyBox label:has(:checked) { border-color: var(--pick); }
+#vSkyBox label:has(:focus-visible) { outline: 3px solid #1f7fe0; outline-offset: 2px; }
+#vSkyBox input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+#visitor #vSources { position: absolute; left: var(--l); bottom: calc(var(--b) + 76px); pointer-events: auto; font-size: 13px; font-weight: 500; color: #1c2340; background: rgb(255 255 255 / 0.82); border-radius: 7px; padding: 2px 8px; }
+:root.night #visitor #vSources { color: #e6eaff; background: rgb(31 38 80 / 0.82); }
+#vAbout { left: var(--l); bottom: calc(var(--b) + 108px); width: min(360px, calc(100vw - 2 * var(--edge))); border-radius: 16px; padding: 4px 16px 14px; font-size: 15px; font-weight: 400; }
+#vAbout p { margin: 10px 0 0; } #vAbout a { color: inherit; }
+
+/* a landmark's card, in the same hand */
+html:not(.owner) #info { background: var(--sheet); color: var(--ink); border: var(--line) solid var(--ink); border-radius: 16px; box-shadow: none; font: 400 15px/1.45 Gabarito, system-ui, sans-serif; box-sizing: border-box;
+  max-height: calc(100% - 330px); z-index: 6; }
+html:not(.owner) #info figure { background: none; }
+html:not(.owner) #info h2 { font-size: 21px; font-weight: 700; }
+html:not(.owner) #info :is(.sub, .facts, .visit, figcaption) { color: var(--soft); font-style: normal; }
+html:not(.owner) #info .links a { color: var(--ink); font-weight: 600; }
+html:not(.owner) #info img { border-radius: 0; }
+html:not(.owner) #info :is(.x, .prev, .next) { background: #fff; color: #1c2340; border: 2px solid #1c2340; width: 36px; height: 36px; }
+html:not(.owner) #tip { font-family: Gabarito, system-ui, sans-serif; font-size: 14px; background: var(--sheet); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; }
+
+@media (max-width: 640px) {
+  #vBar { height: 62px; } #visitor #vSound { flex-basis: 52px; }
+  #visitor #vSkyBtn { min-width: 0; padding: 0 13px; } #vSkyBtn span { display: none; }
+  #vSkyBox { right: var(--r); left: var(--l); width: auto; bottom: calc(var(--b) + 72px); }
+  #visitor #vSources { bottom: calc(var(--b) + 68px); } #vMove { bottom: calc(var(--b) + 76px); }
+  html:not(.owner) #info { left: 0; right: 0; bottom: 0; width: 100%; max-height: 52%; border-width: 2px 0 0; border-radius: 16px 16px 0 0; }
+  html:not(.owner) #info img { aspect-ratio: auto; height: 21vh; }
+}
+@media (max-height: 520px) { #vMove { bottom: auto; top: var(--t); } html:not(.owner) #info { max-height: calc(100% - 28px); right: 74px; } }
