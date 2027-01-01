@@ -81,3 +81,11 @@ of the world with something taken out: only their vertices are new, their pictur
     mapped lanes; where none are mapped, rows with lanes between, or one row along a kerb. A bay is left out where it would touch a building, a tree, a way, a parked plane or another bay. How many are taken goes by
     the hour and by what is round it: homes at night, work and shops by day and less on days of rest, the airport always. The cars are scenery: none is a real one. They stay out of the blocks: twelve bytes a car
     (`parked.bin`), drawn as copies of one small model, only round the view and from 0.45 screen pixels to a metre on. `off=parked` hides them.
+18. **The fields** (`farms.py`, `farm_models.py`; `v2/web/src/crops.ts`, `farm.ts`). Every mapped field has one crop; areas over 6.5 ha are cut into the fields they are farmed in. The crops have the shares the country grows
+    them in (ministry of agriculture, November 2025), within three points; which field has which is not published, so that is invented, as is how the cereals divide and which meadows are grazed. A field is a
+    face on the ground with an edge; the viewer colours it in rows along its long side and raises it by what grows there on that day of the year, each field up to a week early or late.
+    - *The year*: winter cereals green, gold in July (barley in June), cut, stubble with bales, ploughed, sown; rape in flower in late April and May; maize over two metres in August, cut at the end of September; grass
+      mown two or three times; snow lies on all of it.
+    - *Who is there*: machines in the weeks their work is done, by day and not in rain or snow, three in four of those fields; bales after the harvest; cattle out from mid-April to early November. They go by
+      the day and the field's number, so all who look see the same. `off=farm` hides them.
+    - *Checks*: nothing is cut that did not stand, no bale lies in a standing crop (`farm.test.ts`); shares, faces on the ground within 0.6 m (`test_farms.py`).

@@ -8,6 +8,8 @@ import { MOVES_FROM, Pace } from "./three/pace.ts";
 import { Sharpness, stillSharpness } from "./three/quality.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
 import type { WorldCompositor, WorldInfo } from "./three/world.ts";
+import { dayOf } from "./crops.ts";
+import { Farm, FARM_FROM, type FarmInfo } from "./farm.ts";
 import { Parked, PARKED_FROM, PARKED_SHADOWS_FROM, type ParkedInfo } from "./parked.ts";
 import { withExtras, type Extras } from "./three/extras.ts";
 import { axes } from "./three/camera.ts";
@@ -153,6 +155,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     st.hour = luxSeconds(t) / 3600;
     st.season = season ?? seasonOf(t);
     st.terraces = terraceSeason(t);
+    { const [, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number); st.day = dayOf(m, d); }
     // leafless by the day; a season chosen by hand: in winter, and in no other
     st.bare = season ? season === "winter" : bareOf(t);
     // the weather: picked, or live while the map shows today (a date picked is drawn clear)
@@ -331,6 +334,10 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
         parked = new Parked(info, sets, models!, [idx.camera.origin_en[0], idx.camera.origin_en[1]]);
         hooks.parked = parked; dirty = true;
       })().catch(() => { /* made before there were any */ });
+      void (async () => {
+        const info = await fetchJSON<FarmInfo>("x/farms.json");
+        if (info.fields.length) { farm = new Farm(info, models!, [idx.camera.origin_en[0], idx.camera.origin_en[1]]); hooks.farm = farm; dirty = true; }
+      })().catch(() => { /* the same */ });
     }
     comp.setModels(mesh, models.map((m) => m.first), models.map((m) => m.count), models.map((m) => m.size), models.map((m) => m.kind),
       models.map((m) => m.turns ?? []), models.map((m) => !!m.cone), models.map((m) => m.cast ?? null));
@@ -341,6 +348,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   };
   // ------------------------------------------------------------------ the planes of Findel, live (planes/, v2/docs/specs/extras.md rule 10)
   let planes: Planes | null = null;
+  let farm: Farm | null = null;
   let parked: Parked | null = null, parkedShown = false;
   const askPlanes = async () => {
     if (!planes || (!mayAsk && !params.planes)) return;
@@ -597,6 +605,11 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       masts.update({ x0: q.x0 - more, y0: q.y0 - more, x1: q.x1 + more, y1: q.y1 + more }, (i) => veh!.traffic.lightOf(i));
       hooks.signals = masts;
       lit = joined(masts, cars);
+    }
+    if (farm && models && !probes && view.scale / idx.camera.mpp / dpr >= FARM_FROM && !off.has("farm") && !off.has("vehicles")) {
+      const q = looking(1)!, more = 150;
+      farm.update({ x0: q.x0 - more, y0: -q.y1 - more, x1: q.x1 + more, y1: -q.y0 + more }, st.day ?? 180, luxSeconds(now()), !st.snow && !(st.weather && (st.weather.rain > 0 || st.weather.snowfall > 0)));
+      lit = joined(farm, lit);
     }
     if (planes && !probes && !off.has("planes")) {
       planes.update(t, [idx.camera.origin_en[0], idx.camera.origin_en[1]], axes(heading).fwd, idx.depth_cm[0] / 100 + 60, st.sun as [number, number, number]);

@@ -36,6 +36,14 @@ def test_one_row_along_a_kerb():
     assert 8 <= len(P) <= 10 and np.allclose(np.abs(P[:, 2]), 1)
 
 
+def test_a_strip_that_bends_with_its_street():
+    a = np.linspace(0, 1.4, 30)
+    bow = np.column_stack([60 * np.cos(a), 60 * np.sin(a)])
+    P = C.places([LineString(bow).buffer(1.15, cap_style="flat")], [], [], [], np.zeros((0, 2)))
+    R = shapes(P)
+    assert len(P) >= 6 and apart(R) and all(abs(r.centroid.distance(Point(0, 0)) - 60) < 0.8 for r in R)
+
+
 def test_nothing_stands_in_a_house_a_street_or_a_tree():
     house, street, tree = box(20, 0, 30, 12), LineString([(45, -10), (45, 50)]), np.array([[5.0, 5.0]])
     P = C.places([box(0, 0, 60, 33)], [], [(street, 3.4)], [house], tree)

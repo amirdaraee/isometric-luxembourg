@@ -56,49 +56,65 @@ def without_lanes(g):
             yield o + u * BAY_W * (k + 0.5) + v * y, v * (1 if i % 2 == 0 else -1)
 
 
+def beside(g, kerb):
+    """Cars along a car park's own edge, however it bends: in line with it (kerb), or with their noses to it."""
+    depth, pitch = (1.05, 5.9) if kerb else (BAY_L / 2 + 0.2, BAY_W)
+    c = shapely.get_coordinates(shapely.geometry.polygon.orient(g).exterior.simplify(0.25))
+    for a, b in zip(c[:-1], c[1:]):
+        L = np.hypot(*(b - a))
+        u = (b - a) / max(L, 1e-9)
+        v = np.array([-u[1], u[0]])                                          # (inwards)
+        for k in range(int(L // pitch)):
+            yield a + u * (pitch * (k + 0.5) + (L % pitch) / 2) + v * depth, u if kerb else -v
+
+
 def places(lots, lanes, roads, built, trunks):
-    """Every car's place: (e, n, way x, way y, lot). lots: polygons; lanes: lines; roads: (line, half width); built: shapes; trunks: (n, 2)."""
+    """Every car's place: (e, n, way x, way y, lot). lots: polygons; lanes: lines; roads: (line, half width); built: shapes; trunks: (n, 2).
+    Of the ways to fill a car park the one that takes most cars is used; along its mapped lanes, unless that leaves it all but empty."""
     tree, out = shapely.STRtree(lanes), []
     rt, bt = shapely.STRtree([r for r, _ in roads]), shapely.STRtree(built)
     half = np.array([w for _, w in roads])
     tt = shapely.STRtree(shapely.points(trunks)) if len(trunks) else None
-    done = []
-    for i, g in enumerate(lots):
-        mine = [x for k in tree.query(g, "intersects") for x in shapely.get_parts(lanes[k].intersection(g)) if x.geom_type == "LineString" and x.length > 5]
-        found = [q for x in mine for q in rows(x)] if sum(x.length for x in mine) > 8 else list(without_lanes(g))
+
+    def fitting(found, g, kerb=False):
         if not found:
-            continue
+            return np.zeros((0, 4)), np.zeros(0, object)
         p, w = np.array([q[0] for q in found]), np.array([q[1] for q in found])
-        R = np.array([rect(a, b, BAY_L - 0.5, BAY_W - 0.35) for a, b in zip(p, w)])
-        ok = shapely.contains_properly(g.buffer(0.45 if g.area > 200 else 0.9), R)
-        k, r = rt.query(R, "intersects")
-        ok[k] = False
+        R = np.array([rect(a, b, *((4.7, 1.9) if kerb else (BAY_L - 0.5, BAY_W - 0.35))) for a, b in zip(p, w)])
+        ok = shapely.contains_properly(g.buffer(0.25 if kerb else 0.45 if g.area > 200 else 0.9), R)
+        ok[rt.query(R, "intersects")[0]] = False
         near, r = rt.query(R, "dwithin", 8.0)
-        bad = shapely.distance(R[near], np.array([x for x, _ in roads], object)[r]) < half[r] if len(near) else np.zeros(0, bool)
-        ok[near[bad]] = False
+        if len(near):
+            ok[near[shapely.distance(R[near], np.array([x for x, _ in roads], object)[r]) < half[r] - (0.9 if kerb else 0)]] = False
         ok[bt.query(R, "dwithin", 0.25)[0]] = False
         if tt is not None:
             ok[tt.query(R, "dwithin", 0.3)[0]] = False
         k = np.flatnonzero(ok)
         if not len(k):
-            continue
-        a, b = shapely.STRtree(R[k]).query(R[k], "intersects")                                   # of two bays in one place the earlier stays
+            return np.zeros((0, 4)), np.zeros(0, object)
         meets = {}
-        for x, y in zip(a, b):
-            if x < y:
-                meets.setdefault(y, []).append(x)
+        for x, y in zip(*shapely.STRtree(R[k]).query(R[k], "intersects")):                        # of two bays in one place the earlier stays
+            meets.setdefault(max(x, y), []).append(min(x, y))
         taken = np.ones(len(k), bool)
         for y in range(len(k)):
-            taken[y] = not any(taken[x] for x in meets.get(y, ()))
+            taken[y] = not any(taken[x] for x in meets.get(y, ()) if x != y)
         k = k[taken]
-        out.append(np.column_stack([p[k], w[k], np.full(len(k), i)]))
-        done.append(R[k])
+        return np.column_stack([p[k], w[k]]), R[k]
+    done = []
+    for i, g in enumerate(lots):
+        mine = [x for k in tree.query(g, "intersects") for x in shapely.get_parts(lanes[k].intersection(g)) if x.geom_type == "LineString" and x.length > 5]
+        best = fitting([q for x in mine for q in rows(x)], g) if sum(x.length for x in mine) > 8 else (np.zeros((0, 4)), None)
+        if len(best[0]) < g.area / 120:
+            best = max([best, fitting(list(without_lanes(g)), g), fitting(list(beside(g, False)), g), fitting(list(beside(g, True)), g, True)], key=lambda q: len(q[0]))
+        if len(best[0]):
+            out.append(np.column_stack([best[0], np.full(len(best[0]), i)]))
+            done.append(best[1])
     if not out:
         return np.zeros((0, 5))
     P, R = np.concatenate(out), np.concatenate(done)
     a, b = shapely.STRtree(R).query(R, "intersects")                                             # car parks drawn one over another
     drop = np.zeros(len(P), bool)
-    drop[b[(a < b) & (P[a, 4] != P[b, 4])]] = True
+    drop[np.maximum(a, b)[(a != b) & (P[a, 4] != P[b, 4])]] = True
     return P[~drop]
 
 

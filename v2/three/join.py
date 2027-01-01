@@ -235,6 +235,7 @@ def extras(worlds, out, name):
     for f in city_.extras.glob("parked*.bin"):
         link(f, out / f.name)
     cars = json.loads((city_.extras / "parked.json").read_text()) if (city_.extras / "parked.json").exists() else {"sets": [], "paint": []}
+    fields = json.loads((city_.extras / "farms.json").read_text()) if (city_.extras / "farms.json").exists() else {"crops": [], "fields": []}
     got, top = {**A, "world": name, "said": {"city": A["said"]}}, over(city_.extras, A)
     for W in others:
         B = index(W.extras)
@@ -252,6 +253,9 @@ def extras(worlds, out, name):
             got[k] = {**got[k], **{f + W.mark: v for f, v in B[k].items()}}
         got["glass"] = got["glass"] + [[r[0] + W.first, *r[1:]] for r in B["glass"]]
         got["said"][W.mark] = B["said"]
+        if (W.extras / "farms.json").exists():
+            c = json.loads((W.extras / "farms.json").read_text())
+            fields = {"crops": fields["crops"] or c["crops"], "fields": fields["fields"] + c["fields"]}
         if (W.extras / "parked.json").exists():
             c = json.loads((W.extras / "parked.json").read_text())
             for s in c["sets"]:
@@ -264,6 +268,7 @@ def extras(worlds, out, name):
             lists[f] = p + q if isinstance(p, list) else {k: p[k] + q[k] for k in p}
     write_json(out / "index.json", got)
     write_json(out / "parked.json", cars)
+    write_json(out / "farms.json", fields)
     for f, p in lists.items():
         write_json(out / f, p)
 

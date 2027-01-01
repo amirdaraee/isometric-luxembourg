@@ -9,6 +9,7 @@ from v2.layers.common import CLASS
 from v2.three.bake import MAT
 from v2.three.world import BLOCK_M, L
 
+FIELD = 7                          # what it is made of: a field (v2/web/src/three/shaders.ts; the world's own are bake.py MAT)
 FIRST = 40_000                     # the numbers of what is added: over any building's
 
 
@@ -22,6 +23,7 @@ class Shapes:
 
     def __init__(self, first=FIRST):
         self.V, self.col, self.obj, self.cls, self.by, self.lay, self.how, self.near = [], [], [], [], [], [], [], []
+        self.crops = []                       # fields: faces that rise with what grows on them (farms.py)
         self.bias = 0.0                       # how much nearer to the camera it is drawn (m): paint on a road
         self.glow = self.guests = self.outside = False       # what follows shines at night; is there only while places are open; only from April to October
         self.n, self.place, self.layer = first, None, "structures"
@@ -118,6 +120,11 @@ class Shapes:
     def into(self, pieces):
         """All of it into a world's blocks. k 2: its level faces keep their own colour (the style makes a structure's roofs slate); 3: it shines at
         night as well. The flag 4: only while places are open; 8: only from April to October (shaders.ts uOpen)."""
+        for V, up, who, obj, near in self.crops:                                    # colour: the crop, the way of its rows, its own number
+            n = len(V)
+            by = (np.floor(V.mean(1)[:, :2] / (3 * BLOCK_M)) + 0.5) * 3 * BLOCK_M
+            pieces.put(V.reshape(-1, 3), np.arange(3 * n).reshape(-1, 3), who, FIELD, (1, 2, CLASS["structure"], 0), ext=(obj, 0), by=by, bias=near,
+                       uv=np.dstack([np.zeros((n, 3)), up]))
         if not self.V:
             return
         V = np.concatenate(self.V)

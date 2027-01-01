@@ -242,10 +242,13 @@ out vec3 vP;
 in float aCell;                   // which of a far block's squares it is of (0 in any other block)
 uniform uvec2 uWait;              // of a block seen from afar: the squares it stands in for now (three/standin.ts)
 bool stands(float c) { uint i = uint(c + 0.5); return (((i < 32u ? uWait.x : uWait.y) >> (i & 31u)) & 1u) == 1u; }
+uniform highp sampler2D uCrops;   // what grows on the fields today (crops.ts table)
 void main() {
-  gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0));
+  vec3 at = position;
+  if (int(aCol.a * 255.0 + 0.5) == 7) at.z += aUV.y * texelFetch(uCrops, ivec2(int(aCol.r * 255.0 + 0.5) * 8 + int(aCol.b * 255.0 + 0.5) / 32, 0), 0).a;
+  gl_Position = projectionMatrix * (modelViewMatrix * vec4(at, 1.0));
   gl_Position.z -= aNrm.w * 4.0 * 2.0 * uZPerM;
-  vN = aNrm.xyz; vCol = aCol; vMeta = aMeta; vExt = aExt; vUV = aUV; vP = position;
+  vN = aNrm.xyz; vCol = aCol; vMeta = aMeta; vExt = aExt; vUV = aUV; vP = at;
   if (!stands(aCell)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
@@ -261,6 +264,27 @@ uniform vec3 uSheetSize;          // the sheet's whole size (texels); texels of 
 uniform vec2 uAbs;                // the block's corner, LUREF
 uniform int uCutN;                // the buildings a cutaway replaces now
 uniform float uCutIdx[16];
+uniform highp sampler2D uCrops;   // what grows on the fields today (crops.ts table)
+float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(ihash(i.x, i.y), ihash(i.x + 1.0, i.y), f.x), mix(ihash(i.x, i.y + 1.0), ihash(i.x + 1.0, i.y + 1.0), f.x), f.y); }
+/** A field: its crop's colour in rows along it, a tractor's lanes, and darker and paler places. who: the crop, the way of its rows, pace and number. */
+vec3 field(vec3 who, vec2 p, float side) {
+  int own = int(who.b * 255.0 + 0.5), x = int(who.r * 255.0 + 0.5) * 8 + own / 32;
+  vec4 top = texelFetch(uCrops, ivec2(x, 0), 0), gap = texelFetch(uCrops, ivec2(x, 1), 0);
+  float rows = texelFetch(uCrops, ivec2(x, 2), 0).r, a = who.g * 3.14159265, across = dot(p, vec2(-sin(a), cos(a))), n = float(own % 32);
+  if (top.a < 0.03 && side > 0.5) discard;
+  across += (soft(p / 23.0) - 0.5) * 0.7;                                     // no row is ruled with a ruler
+  float seen = 1.0 - smoothstep(0.22, 0.6, uPx / gap.a), w = abs(fract(across / gap.a) - 0.5) * 2.0;
+  vec3 c = mix(top.rgb, gap.rgb, rows * mix(0.42, smoothstep(0.45, 0.8, w), seen));
+  if (gap.a < 1.5) {                                                          // the lanes that are driven again and again
+    float l = abs(mod(across + n, 24.0) - 12.0), lane = smoothstep(0.35 + uPx * 0.7, 0.2, abs(l - 1.1));
+    c = mix(c, gap.rgb * 0.86, 0.55 * lane * (1.0 - smoothstep(0.5, 1.4, uPx)));
+  }
+  c *= 1.0 + (soft(p / 17.0 + n) - 0.5) * 0.16 + (soft(p / 61.0 + n) - 0.5) * 0.14 + (n / 31.0 - 0.5) * 0.1;
+  c *= 1.0 + (ihash(floor(p.x / 0.4), floor(p.y / 0.4)) - 0.5) * 0.12 * (1.0 - smoothstep(0.2, 0.6, uPx));
+  c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.6) * 0.93;                // (the style makes ground vivid: gl/style.ts)
+  return side > 0.5 ? c * 0.8 : c;
+}
 uniform vec2 uOpen;               // 1: shops and terraces have their people; the terraces stand
 void main() {
   int layer = int(vMeta.x + 0.5), flags = int(vMeta.w + 0.5), mat = int(vCol.a * 255.0 + 0.5);
@@ -294,6 +318,7 @@ void main() {
     c = near <= 0.0 ? far : mix(far, mat == 5 ? masonry(vUV.x, vExt.y, vUV.y)
       : rock((uAbs.x + uAbs.y + vP.x + vP.y) * 0.7071067811865476, vP.z), near);
   }
+  else if (mat == 7) c = field(vCol.rgb, uAbs + vP.xy, n.z < 0.5 ? 1.0 : 0.0);
   float pane = layer == 5 && curtain((uAbs - uGlassAt) + vP.xy, vP.z, n, vExt.x, c) ? 1.0 : 0.0;
   oAlbedo = vec4(c, vMeta.x / 255.0);
   oNormal = vec4(octEncode(n), vMeta.y / 255.0, pane);          // 1: a wall of glass (gl/style.ts)
