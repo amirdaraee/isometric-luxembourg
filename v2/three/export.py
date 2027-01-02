@@ -404,12 +404,13 @@ def main(argv=None):
                      "tones": tones, "holes": gaps, "ink": P["photo_paint"]["ink"] if sc.paint is not None else 0.65}}
     import zlib
     for f in ("transit.json", "vehicles.json", "models.bin", *([] if grid else ["windows.bin"]), "labels.json", "events.json", "tunnels.json", "models.json"):
-        if f == "transit.json":
-            light_files.deflated(out / (f + ".z"), light_files.lines(json.loads((out / f).read_text())))
+        if f in light_files.PACKED:
+            light_files.deflated(out / (f + ".z"), light_files.PACKED[f](json.loads((out / f).read_text())))
         else:
             (out / (f + ".z")).write_bytes(zlib.compress((out / f).read_bytes(), 9))
         idx["packed"].append(f)
     write_json(out / "index.json", idx)
+    light_files.lanes(out)
     light_files.deflated(out / "index.json.z", idx)
     (home / "three" / "current.json").write_text(json.dumps({"folder": key}))
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file() and not f.is_symlink())

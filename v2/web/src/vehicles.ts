@@ -3,12 +3,30 @@
 // road it is on; a tram or train section's is its track edge's profile. The boxes are depth-tested per pixel by
 // the compositor (rule 2). No DOM here, so the headless audit (scripts/audit.ts) runs it in Node.
 
-import { Traffic, type RoadLine, type Service, type TrafficOptions } from "./sim/traffic.ts";
+import { Traffic, type RoadLine, type Service, type TrafficOptions, type Spread } from "./sim/traffic.ts";
 import { at, prepareShapes, transitSections, wayAt, type Shape, type TransitData } from "./sim/transit.ts";
 import type { TunnelIndex } from "./tunnels.ts";
 
 export interface EdgeProfile { m: string; st: string; s: number[]; z: number[]; id: string }
-export interface VehiclesData { unit_m: number; origin_en: [number, number]; edges: EdgeProfile[]; roads: RoadLine[] }
+export interface VehiclesData { unit_m: number; origin_en: [number, number]; edges: EdgeProfile[]; roads: RoadLine[]; /** kept in a world's packed file (scripts/lanes.ts) */ spread?: Spread }
+
+/** Lists of numbers as how each step changes, in hundredths (v2/three/light_files.py wound). */
+interface Wound { dim: number; n: number[]; d: number[] }
+/** The lists again. */
+function unwind({ dim, n, d }: Wound): number[][] {
+  let at = 0;
+  return n.map((len) => {
+    const out = new Array<number>(len), v = [0, 0], s = [0, 0];
+    for (let i = 0; i < len; i++) { const a = i % dim; s[a] += d[at++]; v[a] += s[a]; out[i] = v[a] / 100; }
+    return out;
+  });
+}
+/** The streets with their lines and heights written out: a three.js world's are packed (v2/three/light_files.py streets). */
+export function unpackStreets(d: VehiclesData & { wound?: { p: Wound; s: Wound; z: Wound } }): VehiclesData {
+  if (!d.wound) return d;
+  const { wound, ...rest } = d, p = unwind(wound.p), s = unwind(wound.s), z = unwind(wound.z);
+  return { ...rest, roads: d.roads.map((r, i) => ({ ...r, p: p[i] })), edges: d.edges.map((e, i) => ({ ...e, s: s[i], z: z[i] })) };
+}
 
 /** Parking (Vehicles.setParking): the kinds of street, the room a car takes along the kerb, the share of places
  * taken, how far from a way's ends none park, how far outside the lanes a parked car's middle is, the least width of
@@ -245,13 +263,11 @@ export class Vehicles {
     this.prepareBuses();
     yield;
     // the buses are the timetable's when it has any (v1: one vehicle in twenty on a main road, by chance)
-    const rails = this.streetRails();
-    yield;
-    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: rails.lines, railZ: rails.z, buses: !this.busTrips.length, slow: true, lights: this.lights,
+    this.traffic = new Traffic(data.roads, { seed, mpp: data.unit_m, maxCars: 900, rails: () => this.streetRails(), buses: !this.busTrips.length, slow: true, lights: this.lights, spread: data.spread,
       level: (rid, x, y) => this.roadZ(rid, x, y),
       ring: ring ? ring.map(([e, n]) => [e / data.unit_m, -n / data.unit_m] as [number, number]) : undefined });
     yield* this.traffic.making;
-    this.crossings = this.findCrossings();
+    this.crossings = yield* this.findCrossings();
     yield;
     this.traffic.setCrossings(this.crossings);
   }
@@ -305,10 +321,12 @@ export class Vehicles {
   /** Where rails cross a road at the road's own height (sim units), with the rails' direction: level crossings. */
   crossings: { x: number; y: number; tx: number; ty: number }[] = [];
 
-  private findCrossings(): { x: number; y: number; tx: number; ty: number }[] {
+  private *findCrossings(): Generator<void, { x: number; y: number; tx: number; ty: number }[]> {
+    let turn = 0;
     const cell = 200, grid = new Map<number, number[]>(), segs: number[] = [];      // road segments: x0 y0 x1 y1 rid
     const key = (cx: number, cy: number) => (cx + 50000) * 100000 + (cy + 50000);
     for (const r of this.data.roads) for (let i = 0; i + 3 < r.p.length; i += 2) {
+      if (++turn % 2000 === 0) yield;
       const k = segs.length / 5;
       segs.push(r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], r.id);
       for (let cx = Math.floor(Math.min(r.p[i], r.p[i + 2]) / cell); cx <= Math.floor(Math.max(r.p[i], r.p[i + 2]) / cell); cx++)
@@ -322,6 +340,7 @@ export class Vehicles {
       if (!this.railShapes.has(si)) continue;
       const q = sh.q;
       for (let i = 0; i + 3 < q.length; i += 2) {
+        if (++turn % 200 === 0) yield;
         const ax = q[i], ay = q[i + 1], bx = q[i + 2], by = q[i + 3];
         const seen = new Set<number>();
         for (let cx = Math.floor(Math.min(ax, bx) / cell); cx <= Math.floor(Math.max(ax, bx) / cell); cx++)

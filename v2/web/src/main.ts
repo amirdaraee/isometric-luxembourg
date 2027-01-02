@@ -35,9 +35,11 @@ import { sunPosition, sunVector } from "./sun.ts";
 import type { TransitData } from "./sim/transit.ts";
 import { luxDayMask, luxSeconds, unshare } from "./sim/transit.ts";
 import { TunnelIndex, type TunnelsData } from "./tunnels.ts";
-import { Vehicles, busyAt, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
+import { Vehicles, busyAt, modelFaults, unpackStreets, type ModelInfo, type VehiclesData } from "./vehicles.ts";
 import { day, type Day } from "./calendar.ts";
 import { eventSparks, eventsMove, eventsOn, instances, SPARK_FLOATS, type EventInfo } from "./events.ts";
+
+const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" });     // (made once: a day's sunrise asks hundreds of times)
 
 const t0 = performance.now();
 const canvas = document.getElementById("map") as HTMLCanvasElement;
@@ -422,7 +424,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   let veh: Vehicles | null = null;
   let lightRows: LightRow[] | null = null, masts: Signals | null = null;
   let vehOn = false;                           // the warm-up done: the vehicles are shown and step
-  const WARM_MS = 8;
+  const WARM_MS = 8, LATER = -20;              // (LATER: fetched after what is in view, before the land round it; three/world.ts NEAR_RANK)
   /** The ground in view, as a box in the traffic's units (vehicles.ts step); only the three.js page's large areas need it. */
   const looking = (unit: number) => {
     if (!world) return undefined;
@@ -432,7 +434,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     return { x0: (e - r) / unit, x1: (e + r) / unit, y0: (-n - r) / unit, y1: (-n + r) / unit };
   };
   const loadVehicles = async () => {
-    const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json"), fetchJSON<TransitData>("transit.json").then(unshare)]);
+    const [vd, td] = await Promise.all([fetchJSON<VehiclesData>("vehicles.json", LATER).then(unpackStreets), fetchJSON<TransitData>("transit.json", LATER).then(unshare)]);
     // the mapped lights, and the masts that show what the cars obey (signals.ts)
     const rows = world && "extras" in hooks ? (await fetchJSON<{ lights: LightRow[] }>("x/lights.json").catch(() => null))?.lights : undefined;
     lightRows = rows ?? null;
@@ -672,6 +674,7 @@ const SIM_FRAME_MS = 16;
     setTimeout(() => curtain.remove(), 700);
   };
   if (world) { void loadShadows(); void loadLabels().finally(() => { named = true; }); }
+  let alive = false;                           // what moves and what happens is being loaded
   const loop = () => {
     const t = performance.now();
     const due = pace ? pace.due(t) : Math.min((t - lastT) / 1000, 0.1);
@@ -705,6 +708,10 @@ const SIM_FRAME_MS = 16;
         void loadShadows();
         loadNight();
         if (!world) loadLabels();
+      }
+      // (a 3D map is open before its last fine piece is there: what moves need not wait for that)
+      if (!alive && (first || (world && opened))) {
+        alive = true;
         loadModels();
         loadEvents();
         loadVehicles();
@@ -1337,7 +1344,7 @@ const SIM_FRAME_MS = 16;
       needle: () => needleDeg,
       hour: () => ({ hour: st.hour, el: st.el, now: hourOverride === null }),
       setHour: (h) => { hourOverride = h; updateSun(); dirty = true; },
-      sunAt: (h) => { const t = now(), d = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number); return sunPosition(luxDate(d[0], d[1], d[2], h)).el; },
+      sunAt: (h) => { const d = DAY.format(now()).split("-").map(Number); return sunPosition(luxDate(d[0], d[1], d[2], h)).el; },
       season: () => ({ picked: season, is: st.season as Season }),
       setSeason: (s) => { season = s; keepPicked("season", s); updateSun(); dirty = true; },
       weather: () => ({ picked: weatherPick, is: st.weather?.kind ?? null, temp: weatherPick === "live" ? st.weather?.temp : undefined }),

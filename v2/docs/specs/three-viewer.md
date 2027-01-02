@@ -107,6 +107,13 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
       minute. Neither changes a pixel. A block's numbers are not kept once the GPU has them.
     - *Files* (`v2/three/light_files.py`). The index is deflated (7.2 to 1.3 MB); the bus lines' two million points are kept once each (16.3 to 2.8 MB),
       with no number changed. The export makes these; `python -m v2.three.light_files <area>` makes them for an older world.
+    - *Traffic soon after the map* (2 Jan 2027; the joined map's cars came after a minute on an office laptop). Its files are asked for once
+      the map is open, after what is in view. The streets' lines and heights are kept as how each step changes (`light_files.py` `streets`: 10.6 to
+      2.4 MB, no number changed). How far lanes that lie over one another are moved apart is the longest sum and always the same: it is worked
+      out when a world is made (`web/scripts/lanes.ts`, needs Node) and kept with the streets; the viewer does it itself where it is missing or was
+      found for other streets. No step of making the network may hold the page long: each pauses on its way (`Traffic.making`).
+      The joined map, before and after, until everything is there: this laptop 14.2 and 5.1 s, an office laptop 61.5 and 25 s, a phone 66 and 29 s;
+      an office laptop's drag 17 and 38 pictures a second.
     - *Measured* (`scripts/three_speed.mjs`; on the owner's laptop, others imitated by a slowed processor and line, not by a slower graphics chip):
       see `ROADMAP.md`. A real phone has not been tried.
     - *From others*: Cesium holds 512 MB of tiles and fetches where a flight will end; the three.js forum's "Adaptive pixel ratio on phones" is where the

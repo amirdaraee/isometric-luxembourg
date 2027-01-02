@@ -214,3 +214,16 @@ test("with mapped lights, lights are there only, and no car passes its line at r
   assert.ok(passed > 10 && waits > 10, `cars passed (${passed}) and waited (${waits})`);
   assert.equal(red, 0, "passed at red"); assert.equal(over, 0, "seconds of overlap");
 });
+
+test("lanes moved apart once and kept are where the sum puts them; kept for other streets, they are worked out again", () => {
+  // two streets 4 m apart, each of two lanes: their lanes lie over one another
+  const roads = [...pieces(0, 0, 0, 200, 0, 4), ...pieces(10, 0, 4, 200, 4, 4)], opts = { mpp: U, seed: 1 };
+  const own = new Traffic(roads, opts), kept = own.spreadFound!;
+  const at = (t: Traffic) => t.laneLines({ x0: -1e5, y0: -1e5, x1: 1e5, y1: 1e5 });
+  assert.ok(kept.over.length > 0);
+  const again = new Traffic(roads, { ...opts, spread: JSON.parse(JSON.stringify(kept)) });
+  assert.deepEqual(at(again), at(own));
+  const other = [...roads, ...pieces(20, 0, 60, 300, 60, 3)], asked = new Traffic(other, { ...opts, spread: kept });
+  assert.notEqual(asked.spreadFound, kept);
+  assert.deepEqual(at(asked), at(new Traffic(other, opts)));
+});

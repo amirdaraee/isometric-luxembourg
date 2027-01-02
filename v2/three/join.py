@@ -462,10 +462,11 @@ def join(what, out, log=print):
            "world": {**WA, "plan": plan, "height": high, "z": [f(w.W["z"][i] for w in worlds) for i, f in enumerate((min, max))], "blocks": blocks, "trees": trees, "far": far,
                      "joined": [{"world": w.folder.name, "mark": w.mark, "buildings_from": w.first} for w in worlds]}}
     for f in ("transit.json", "vehicles.json", "labels.json", "tunnels.json"):
-        if f == "transit.json":
-            light_files.deflated(out / (f + ".z"), light_files.lines(json.loads((out / f).read_text())))
+        if f in light_files.PACKED:
+            light_files.deflated(out / (f + ".z"), light_files.PACKED[f](json.loads((out / f).read_text())))
         else:
             (out / (f + ".z")).write_bytes(zlib.compress((out / f).read_bytes(), 9))
+    light_files.lanes(out)
     write_json(out / "index.json", idx)
     light_files.deflated(out / "index.json.z", idx)
     if all(w.extras for w in worlds):

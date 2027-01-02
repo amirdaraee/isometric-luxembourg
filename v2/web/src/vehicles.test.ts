@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { declutter, overlaps, type Label } from "./labels.ts";
-import { insideOf, SIZES, Vehicles, inside, modelFaults, type ModelInfo, type VehiclesData } from "./vehicles.ts";
+import { insideOf, SIZES, Vehicles, inside, modelFaults, unpackStreets, type ModelInfo, type VehiclesData } from "./vehicles.ts";
 import type { TransitData } from "./sim/transit.ts";
 
 const U = 0.25;
@@ -263,4 +263,13 @@ test("in a wide area only the streets round the view have traffic", () => {
   const all = { x0: v.area.x0, y0: v.area.y0, x1: v.area.x1, y1: v.area.y1 };
   v.step(0.1, 13, undefined, 1, all);
   assert.equal(v.traffic.busyRoad(far.id), true);
+});
+
+test("packed streets come back as they were (v2/three/light_files.py streets)", () => {
+  const wound = { p: { dim: 2, n: [6, 0], d: [3558800, -3827976, -3558232, 3827480, 0, 0] }, s: { dim: 1, n: [3], d: [0, 752, 4] }, z: { dim: 1, n: [3], d: [29963, -29959, -2] } };
+  const d = unpackStreets({ unit_m: 0.25, origin_en: [0, 0], roads: [{ id: 0, k: "primary" }, { id: 1 }], edges: [{ m: "road", st: "ground", id: "a" }], wound } as unknown as VehiclesData);
+  assert.deepEqual(d.roads, [{ id: 0, k: "primary", p: [35588, -38279.76, 35593.68, -38284.72, 35599.36, -38289.68] }, { id: 1, p: [] }]);
+  assert.deepEqual(d.edges[0].s, [0, 7.52, 15.08]);
+  assert.deepEqual(d.edges[0].z, [299.63, 299.67, 299.69]);
+  assert.equal("wound" in d, false);
 });

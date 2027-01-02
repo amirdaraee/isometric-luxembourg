@@ -29,3 +29,14 @@ def test_far_shares_say_whose_each_vertex_is(tmp_path):
     blocks = [block("a", 8, 16, 3), block("b", 9, 16, 1), block("c", 15, 23, 2), block("d", 16, 16, 1)]
     far = city.far_blocks(tmp_path, blocks, 1)
     assert city.far_shares(tmp_path, blocks, far, 1) == {"far_1_2": [[0, 9], [1, 3], [63, 6]], "far_2_2": [[0, 3]]}
+
+
+def test_streets_come_back_to_the_last_number_and_odd_ones_stay():
+    d = {"unit_m": 0.25, "closed": [3], "roads": [{"id": 0, "p": [35588.0, -38279.76, 35593.68, -38284.72, 35599.36, -38289.68]}, {"id": 1, "p": []}],
+         "edges": [{"id": "a", "s": [0.0, 7.52, 15.08], "z": [299.63, 299.67, 299.69]}, {"id": "b", "s": [0.0], "z": [-0.01]}]}
+    q = light_files.streets(d)
+    assert q["closed"] == [3] and "p" not in q["roads"][0] and "z" not in q["edges"][0]
+    assert light_files.unwound(q["wound"]["p"]) == [r["p"] for r in d["roads"]]
+    assert light_files.unwound(q["wound"]["z"]) == [e["z"] for e in d["edges"]]
+    d["edges"][0]["z"][1] = 299.6712
+    assert light_files.streets(d) is d
