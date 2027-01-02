@@ -114,6 +114,10 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
       found for other streets. No step of making the network may hold the page long: each pauses on its way (`Traffic.making`).
       The joined map, before and after, until everything is there: this laptop 14.2 and 5.1 s, an office laptop 61.5 and 25 s, a phone 66 and 29 s;
       an office laptop's drag 17 and 38 pictures a second.
+    - *A picture's own sums go by what is in view* (2 Jan 2027). What a whole area has is looked up, never walked through for a picture: the blocks' and
+      ground tiles' places are in tables (`three/world.ts` `inBox`, `tilesAt`), and only the objects whose shadow can fall into the view are sent to the
+      shadows' pass (`compositor.ts` `objectCasts`; it was 14,000 a picture). A clock's formatter is made once. With the page slowed four times, a drag went
+      from 40 to 79 pictures a second; in eight views the pictures are the same but for the few pixels that differ from one run to the next anyway.
     - *Measured* (`scripts/three_speed.mjs`; on the owner's laptop, others imitated by a slowed processor and line, not by a slower graphics chip):
       see `ROADMAP.md`. A real phone has not been tried.
     - *From others*: Cesium holds 512 MB of tiles and fetches where a flight will end; the three.js forum's "Adaptive pixel ratio on phones" is where the

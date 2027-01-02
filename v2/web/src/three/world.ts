@@ -522,15 +522,31 @@ export class WorldCompositor extends Compositor {
     return t.ready ? t : undefined;
   }
 
+  private tiled = new Map<number, Map<number, string[]>>();
+  /** The names of a level's tiles by their place, those of the worlds side by side in the order of these. */
+  private tilesAt(z: number, has: Record<string, unknown>): Map<number, string[]> {
+    let T = this.tiled.get(z);
+    if (!T) {
+      this.tiled.set(z, T = new Map());
+      const rank = new Map(this.marks.map((m, i) => [m, i]));
+      const of = (name: string) => rank.get(name.replace(/^-?\d+_-?\d+/, "")) ?? -1;
+      for (const name of Object.keys(has)) {
+        if (of(name) < 0) continue;
+        const [x, y] = tileAt(name), k = x * 65536 + y, at = T.get(k);
+        if (at) at.push(name); else T.set(k, [name]);
+      }
+      for (const at of T.values()) if (at.length > 1) at.sort((a, b) => of(a) - of(b));
+    }
+    return T;
+  }
+
   private wantedGround(view: View, z = this.level(view)): [number, string, ReturnType<WorldCompositor["patch"]>][] {
     const out: [number, string, ReturnType<WorldCompositor["patch"]>][] = [];
     const P = this.world.plan, side = P.side_m * 2 ** z, has = P.tiles[String(z)], [e0, n0, e1, n1] = this.box2(view), R = Math.SQRT1_2;
     // the plan's squares that the ground in view can lie in (u across the first camera's picture, f away from it)
     const u = [(e0 + n0) * R, (e1 + n1) * R], f = [(n0 - e1) * R, (n1 - e0) * R];
     for (let y = Math.floor(f[0] / side); y <= f[1] / side; y++) for (let x = Math.floor((u[0] - P.u0) / side); x <= (u[1] - P.u0) / side; x++) {
-      for (const mark of this.marks) {                                // (worlds side by side: along a border each has its part of a tile)
-        const name = `${x}_${y}${mark}`;
-        if (has[name] === undefined) continue;
+      for (const name of this.tilesAt(z, has).get(x * 65536 + y) ?? []) {      // (worlds side by side: along a border each has its part of a tile)
         const p = this.patch(z, name);
         if (this.inView(view, p.lo, p.hi)) out.push([z, name, p]);
       }
@@ -686,14 +702,27 @@ export class WorldCompositor extends Compositor {
     return NEAR_RANK + 10 * (1 - Math.min(1, 2 * Math.hypot(x - view.cx, y - view.cy) * view.scale / Math.hypot(this.W, this.H)));
   }
 
+  private boxes = new WeakMap<BlockInfo[], Float64Array>();
+  /** Which of a list's blocks lie in a box of the ground, in their order: a city has 40,000, and each picture asks several times. */
+  private inBox(L: BlockInfo[], g: ArrayLike<number>): number[] {
+    let B = this.boxes.get(L);
+    if (!B) {
+      const O = this.idx.camera.origin_en; B = new Float64Array(L.length * 4);
+      L.forEach((b, i) => { const x = b.o[0] - O[0], y = b.o[1] - O[1]; B!.set([b.lo[0] + x, b.lo[1] + y, b.hi[0] + x, b.hi[1] + y], i * 4); });
+      this.boxes.set(L, B);
+    }
+    const out: number[] = [], g0 = g[0], g1 = g[1], g2 = g[2], g3 = g[3];
+    for (let i = 0, k = 0; k < B.length; i++, k += 4) if (!(B[k] > g2 || B[k + 2] < g0 || B[k + 1] > g3 || B[k + 3] < g1)) out.push(i);
+    return out;
+  }
+
   private wantedBlocks(view: View, off: Set<string>, cuts: Cut[], afar = this.afar(view)): BlockInfo[] {
     const W = (this.idx as WorldIndex).world, out: BlockInfo[] = [];
     const F = W.far && afar ? W.far : W, g = this.box2(view);
     const lists = [F.blocks, (F as WorldInfo["far"])?.more ?? [], off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
     const O = this.idx.camera.origin_en;
-    for (const L of lists) for (const b of L) {
-      const x = b.o[0] - O[0], y = b.o[1] - O[1];
-      if (b.lo[0] + x > g[2] || b.hi[0] + x < g[0] || b.lo[1] + y > g[3] || b.hi[1] + y < g[1]) continue;      // (a city has 40,000)
+    for (const L of lists) for (const i of this.inBox(L, g)) {
+      const b = L[i], x = b.o[0] - O[0], y = b.o[1] - O[1];
       if (this.inView(view, [b.lo[0] + x, b.lo[1] + y, b.lo[2]], [b.hi[0] + x, b.hi[1] + y, b.hi[2]])) out.push(b);
     }
     return out;
@@ -703,10 +732,9 @@ export class WorldCompositor extends Compositor {
   private farBlocks(view: View, off: Set<string>, rank = FAR_RANK): Map<string, Block> {
     const F = this.world.far, out = new Map<string, Block>();
     if (!F || !this.shares || (rank === FAR_RANK && this.afar(view))) return out;
-    const g = this.box2(view), O = this.idx.camera.origin_en;
-    for (const [kind, L] of [["b", F.blocks], ["t", off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer]] as const) for (const b of L) {
-      const x = b.o[0] - O[0], y = b.o[1] - O[1];
-      if (b.lo[0] + x > g[2] || b.hi[0] + x < g[0] || b.lo[1] + y > g[3] || b.hi[1] + y < g[1]) continue;
+    const g = this.box2(view);
+    for (const [kind, L] of [["b", F.blocks], ["t", off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer]] as const) for (const i of this.inBox(L, g)) {
+      const b = L[i];
       out.set(`${kind}${Math.round(b.o[0] / FAR_M)}_${Math.round(b.o[1] / FAR_M)}`, this.block(b, rank));
     }
     return out;

@@ -116,10 +116,13 @@ export function stretch(s: Shape, d0: number, d1: number): number[] {
   return out;
 }
 
+// (made once each: they are asked for with every picture, and making one is the dear part)
+const CLOCK = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Luxembourg", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Luxembourg", year: "numeric", month: "numeric", day: "numeric", weekday: "short" });
+
 /** Seconds since midnight, Luxembourg time. */
 export function luxSeconds(now = new Date()): number {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Luxembourg", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
-    .formatToParts(now).reduce((o, p) => ({ ...o, [p.type]: p.value }), {} as Record<string, string>);
+  const parts = CLOCK.formatToParts(now).reduce((o, p) => ({ ...o, [p.type]: p.value }), {} as Record<string, string>);
   return +parts.hour * 3600 + +parts.minute * 60 + +parts.second + now.getMilliseconds() / 1000;
 }
 
@@ -133,8 +136,7 @@ function easter(y: number): [number, number] {
 
 /** Today's day type in Luxembourg (or that of ?date=): 1 weekday, 2 Saturday, 4 Sunday or public holiday. */
 export function luxDayMask(now = today()): number {
-  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Luxembourg", year: "numeric", month: "numeric", day: "numeric", weekday: "short" })
-    .formatToParts(now).reduce((o, x) => ({ ...o, [x.type]: x.value }), {} as Record<string, string>);
+  const p = DATE.formatToParts(now).reduce((o, x) => ({ ...o, [x.type]: x.value }), {} as Record<string, string>);
   const y = +p.year, mo = +p.month, da = +p.day;
   const [em, ed] = easter(y);
   const eDay = Date.UTC(y, em - 1, ed), today = Date.UTC(y, mo - 1, da), day = 86400000;

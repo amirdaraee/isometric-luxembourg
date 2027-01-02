@@ -33,6 +33,7 @@ import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, SPARK_FS, SPARK_VS,
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
 import { tubeMesh, VERTEX_FLOATS, type TunnelsData } from "../tunnels.ts";
 import { headingCS, project, tiltSC, turnIn } from "../heading.ts";
+import { groundBox } from "../three/camera.ts";
 
 export const LAYER_ID: Record<string, number> = { ground: 1, relief: 2, water: 3, transport: 4, buildings: 5, structures: 6, trees: 7 };
 const DRAW_ORDER = ["water", "transport", "buildings", "structures", "trees"];
@@ -688,6 +689,40 @@ export class Compositor {
     T.runs = runs;
   }
 
+  private objCasts: { of: object; sizes: object; data: Float32Array; z: [number, number]; wide: number } | null = null;
+  /** The boxes of all the day's objects as CAST_FS takes them, worked out when they change: their heights, and the widest of them. */
+  private objectCasts(objs: NonNullable<typeof this.objects>, cones: string[]) {
+    if (this.objCasts?.of === objs && this.objCasts.sizes === this.modelSize) return this.objCasts;
+    let most = 0, n = 0;
+    for (const r of objs.runs) most += r[2] * (this.modelCast[r[0]]?.length || 1);
+    const data = new Float32Array(most * 8);
+    for (const [m, first, count] of objs.runs) {
+      const size = this.modelSize[m];
+      if (!size) continue;
+      const things = this.modelCast[m];
+      for (let i = first; i < first + count; i++) {
+        const k = objs.inst[i * 8 + 7] > 0 ? objs.inst[i * 8 + 7] : 1;
+        if (things) {
+          // each thing of the model where it stands: its middle turned by the model's heading
+          const x = objs.inst[i * 8], y = objs.inst[i * 8 + 1], z = objs.inst[i * 8 + 2], h = objs.inst[i * 8 + 3];
+          const c = Math.cos(h), s = Math.sin(h);
+          for (const t of things) {
+            data.set([x + (t[0] * c - t[1] * s) * k, y + (t[0] * s + t[1] * c) * k, z + (t[6] ?? 0) * k, h, t[2] * k, t[3] * k, t[4] * k, t[5]], n * 8);
+            n++;
+          }
+          continue;
+        }
+        data.set(objs.inst.subarray(i * 8, i * 8 + 4), n * 8);
+        data.set([size[0] * k, size[1] * k, size[2] * k, cones.includes(this.modelKind[m]) || this.modelCone[m] ? 1 : 0], n * 8 + 4);
+        n++;
+      }
+    }
+    const z: [number, number] = [Infinity, -Infinity];
+    let wide = 0;
+    for (let k = 0; k < n * 8; k += 8) { z[0] = Math.min(z[0], data[k + 2]); z[1] = Math.max(z[1], data[k + 2] + data[k + 6]); wide = Math.max(wide, Math.hypot(data[k + 4], data[k + 5]), data[k + 6]); }
+    return this.objCasts = { of: objs, sizes: this.modelSize, data: data.subarray(0, n * 8), z, wide };
+  }
+
   /**
    * The mask of the shadows the vehicles and the events' objects cast this frame (CAST_FS), into this.dyn; false
    * when there is none to draw (the sun down, the light off, nothing there).
@@ -698,8 +733,7 @@ export class Compositor {
     const objs = this.objects;
     const still = this.parked?.casts;
     let need = (veh ? veh.count : 0) * 8 + (veh?.casts?.length ?? 0) + (still?.length ?? 0);
-    if (objs) for (const r of objs.runs) need += r[2] * 8 * (this.modelCast[r[0]]?.length ?? 1);
-    if (!need && !(this.lamps && this.lampThings)) return false;
+    if (!need && !objs?.runs.length && !(this.lamps && this.lampThings)) return false;
     if (this.castData.length < need) this.castData = new Float32Array(need);
     const out = this.castData;
     let n = 0;
@@ -718,24 +752,14 @@ export class Compositor {
       this.castData.set(posts, n * 8);
       n += posts.length / 8;
     }
-    if (objs) for (const [m, first, count] of objs.runs) {
-      const size = this.modelSize[m];
-      if (!size) continue;
-      const things = this.modelCast[m];
-      for (let i = first; i < first + count; i++) {
-        const k = objs.inst[i * 8 + 7] > 0 ? objs.inst[i * 8 + 7] : 1;
-        if (things) {
-          // each thing of the model where it stands: its middle turned by the model's heading
-          const x = objs.inst[i * 8], y = objs.inst[i * 8 + 1], z = objs.inst[i * 8 + 2], h = objs.inst[i * 8 + 3];
-          const c = Math.cos(h), s = Math.sin(h);
-          for (const t of things) {
-            this.castData.set([x + (t[0] * c - t[1] * s) * k, y + (t[0] * s + t[1] * c) * k, z + (t[6] ?? 0) * k, h, t[2] * k, t[3] * k, t[4] * k, t[5]], n * 8);
-            n++;
-          }
-          continue;
-        }
-        this.castData.set(objs.inst.subarray(i * 8, i * 8 + 4), n * 8);
-        this.castData.set([size[0] * k, size[1] * k, size[2] * k, C.cones.includes(this.modelKind[m]) || this.modelCone[m] ? 1 : 0], n * 8 + 4);
+    if (objs && objs.runs.length) {
+      const all = this.objectCasts(objs, C.cones), D = all.data, F = this.idx.camera, m = C.reach_m + all.wide;
+      if (this.castData.length < n * 8 + D.length) { const big = new Float32Array(n * 8 + D.length); big.set(this.castData.subarray(0, n * 8)); this.castData = big; }
+      // (only those whose shadow can fall into the view: a city has thousands)
+      const g = groundBox(view.cx, view.cy, this.W / view.scale, this.H / view.scale, all.z[0] - m, all.z[1] + m, this.heading, F.frame, F.mpp);
+      for (let k = 0; k < D.length; k += 8) {
+        if (D[k] < g[0] - m || D[k] > g[2] + m || D[k + 1] < g[1] - m || D[k + 1] > g[3] + m) continue;
+        for (let q = 0; q < 8; q++) this.castData[n * 8 + q] = D[k + q];
         n++;
       }
     }

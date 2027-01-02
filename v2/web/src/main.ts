@@ -157,7 +157,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     st.hour = luxSeconds(t) / 3600;
     st.season = season ?? seasonOf(t);
     st.terraces = terraceSeason(t);
-    { const [, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number); st.day = dayOf(m, d); }
+    { const [, m, d] = DAY.format(t).split("-").map(Number); st.day = dayOf(m, d); }
     // leafless by the day; a season chosen by hand: in winter, and in no other
     st.bare = season ? season === "winter" : bareOf(t);
     // the weather: picked, or live while the map shows today (a date picked is drawn clear)
@@ -375,7 +375,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   let monuments: EventInfo | null = null;      // the statues and memorials: always on the map, with their own switch
   const sparkData = new Float32Array(SPARK_FLOATS * 2048);
   const luxDay = (t: Date): Day => {
-    const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" }).format(t).split("-").map(Number);
+    const [y, m, d] = DAY.format(t).split("-").map(Number);
     return day(y, m, d);
   };
   let eventsChanged: () => void = () => {};
