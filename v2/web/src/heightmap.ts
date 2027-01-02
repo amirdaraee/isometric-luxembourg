@@ -69,11 +69,37 @@ export function shadowRegion(width: number, height: number, side: number, cx: nu
   return { stride, x, y, w, h, cols, rows, side };
 }
 
-export async function readRegion(r: ReturnType<typeof shadowRegion>, read: (path: string, rows: number) => Promise<Uint8Array | null>) {
+/** The pages of a region that a box on the ground touches ([e0, n0, e1, n1] from the grid's corner, in its finest cells), as cells of
+ *  the region [x0, y0, x1, y1]: what has to be there before the page opens; the rest comes after. */
+export function pagesTouched(r: ReturnType<typeof shadowRegion>, box: ArrayLike<number>): [number, number, number, number] {
+  const lo = (v: number, at: number, size: number) => Math.min(Math.max(0, Math.floor((v / r.stride - at - 2) / r.side)) * r.side, Math.floor((size - 1) / r.side) * r.side);
+  const hi = (v: number, at: number, size: number) => Math.min(size, Math.max(1, Math.ceil((v / r.stride - at + 2) / r.side)) * r.side);
+  return [lo(box[0], r.x, r.w), lo(box[1], r.y, r.h), hi(box[2], r.x, r.w), hi(box[3], r.y, r.h)];
+}
+/** Whether what is there (a key "region" or "region x0,y0,x1,y1": all of it, or those cells) has all of a rectangle of that region. */
+export function covers(there: string | undefined, region: string, need: [number, number, number, number]): boolean {
+  if (there === region) return true;
+  if (!there?.startsWith(region + " ")) return false;
+  const h = there.slice(region.length + 1).split(",").map(Number);
+  return h[0] <= need[0] && h[1] <= need[1] && h[2] >= need[2] && h[3] >= need[3];
+}
+/** Cells of `bpp` bytes outside a rectangle take their nearest one's in it. */
+export function fillOut(a: Uint8Array, w: number, h: number, bpp: number, [x0, y0, x1, y1]: [number, number, number, number]) {
+  for (let j = y0; j < y1; j++) {
+    const o = j * w * bpp;
+    for (let i = 0; i < x0; i++) a.copyWithin(o + i * bpp, o + x0 * bpp, o + (x0 + 1) * bpp);
+    for (let i = x1; i < w; i++) a.copyWithin(o + i * bpp, o + (x1 - 1) * bpp, o + x1 * bpp);
+  }
+  for (let j = 0; j < h; j++) if (j < y0 || j >= y1) { const s = (j < y0 ? y0 : y1 - 1) * w * bpp; a.copyWithin(j * w * bpp, s, s + w * bpp); }
+}
+
+/** `only`: the pages in this rectangle of it (pagesTouched); nothing stands in the others. */
+export async function readRegion(r: ReturnType<typeof shadowRegion>, read: (path: string, rows: number) => Promise<Uint8Array | null>, only?: [number, number, number, number]) {
   const { x, y, w, h, side, stride } = r;
   const A = new Uint8Array(w * h * 4), B = new Uint8Array(A.length);
   const jobs = [];
   for (let j = 0; j < h; j += side) for (let i = 0; i < w; i += side) {
+    if (only && (i < only[0] || j < only[1] || i >= only[2] || j >= only[3])) continue;
     const rows = Math.min(side, h - j), bytes = 4 * Math.min(side, w - i);
     for (const dst of [A, B]) {
       const file = `shadows/${stride}_${x + i}_${y + j}_${dst === A ? "a" : "b"}.bin`;

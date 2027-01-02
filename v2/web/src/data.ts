@@ -130,8 +130,12 @@ export function fetchJSON<T>(name: string, rank = 0): Promise<T> {
 
 /** The world's index, deflated where it is (v2/three/light_files.py): a city's has 7 MB. */
 export async function fetchIndex<T>(): Promise<T> {
-  const r = await retry(() => fetch(BASE + dir + "index.json.z")).catch(() => null);
-  if (!r?.ok) return fetchJSON<T>("index.json");
+  return await fetchDeflated<T>("index.json").catch(() => null) ?? fetchJSON<T>("index.json");
+}
+/** A file that is there deflated only (<name>.z), past the queue: the map waits for it. */
+export async function fetchDeflated<T>(name: string): Promise<T> {
+  const r = await retry(() => fetch(`${BASE}${dir}${name}.z`));
+  if (!r.ok) throw new Error(`${name}: ${r.status}`);
   return JSON.parse(new TextDecoder().decode(await inflate(await r.arrayBuffer()))) as T;
 }
 

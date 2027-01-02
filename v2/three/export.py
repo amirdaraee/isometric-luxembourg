@@ -411,7 +411,7 @@ def main(argv=None):
         idx["packed"].append(f)
     write_json(out / "index.json", idx)
     light_files.lanes(out)
-    light_files.deflated(out / "index.json.z", idx)
+    light_files.index(out, idx)
     (home / "three" / "current.json").write_text(json.dumps({"folder": key}))
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file() and not f.is_symlink())
     log("done", out, f"{size / 1e6:.0f} MB")

@@ -468,7 +468,7 @@ def join(what, out, log=print):
             (out / (f + ".z")).write_bytes(zlib.compress((out / f).read_bytes(), 9))
     light_files.lanes(out)
     write_json(out / "index.json", idx)
-    light_files.deflated(out / "index.json.z", idx)
+    light_files.index(out, idx)
     if all(w.extras for w in worlds):
         to = out.parent / "extras" / out.name
         extras(worlds, to, out.name)

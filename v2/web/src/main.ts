@@ -3,8 +3,9 @@
 
 import { WORLD, fetchBin, fetchBytes, fetchIndex, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { visiblePages } from "./windows.ts";
-import { readRegion, shadowRegion, type Tops } from "./heightmap.ts";
+import { covers, pagesTouched, readRegion, shadowRegion, type Tops } from "./heightmap.ts";
 import { MOVES_FROM, Pace } from "./three/pace.ts";
+import { unlean } from "./three/lean.ts";
 import { KEPT_AREAS, Sharpness, stillSharpness } from "./three/quality.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
 import type { WorldCompositor, WorldInfo } from "./three/world.ts";
@@ -59,6 +60,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   let heading = params.heading;
   if (make) setTilt(params.tilt); else setHeadingDir(heading);
   let idx: ReleaseIndex;
+  const extras = make ? fetchJSON<Extras>("x/index.json").catch(() => null) : null;      // (beside the index, not after it)
   try { idx = make ? await fetchIndex<ReleaseIndex>() : await fetchJSON<ReleaseIndex>("index.json"); } catch (e) {
     if (!heading || make) throw e;
     heading = 0; setHeadingDir(0);
@@ -66,7 +68,9 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   }
   setPacked(idx.packed);
   if (make) {
-    const x = await fetchJSON<Extras>("x/index.json").catch(() => null), w = idx as ReleaseIndex & { world: WorldInfo };
+    const w = idx as ReleaseIndex & { world: WorldInfo };
+    w.world = unlean(w.world);
+    const x = await extras;
     if (x) { w.world = withExtras(w.world, x); hooks.extras = true; }
   }
   // the area's own name in the title (it read "test area" over the centre, 6 Dec 2026)
@@ -227,7 +231,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   const shades = new Map<string, { A: Uint8Array; B: Uint8Array; grid: ReleaseIndex["light"]; tops: Tops }>();
   const shade = (key: string, s: { A: Uint8Array; B: Uint8Array; grid: ReleaseIndex["light"]; tops?: Tops }) => {
     const tops = comp.setHeightMap(s.A, s.B, s.grid, s.tops);
-    shades.delete(key); shades.set(key, { ...s, tops });
+    shades.delete(key); if (!key.includes(" ")) shades.set(key, { ...s, tops });
     if (shades.size > KEPT_AREAS) shades.delete(shades.keys().next().value!);
     hm = s;
     parkedFor = null;
@@ -235,6 +239,17 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     installed = key;
     hooks.shadowsReady = true;
     dirty = true;
+  };
+  const had = new Map<string, Uint8Array>();        // the pages the opening asked for, until the others are there too
+  const SHADE_FROM_M = 200, SHADE_LONGEST_M = 480;  // how much higher than its shadow a thing's top may be, and the longest shadow
+  /** Which pages of the shadows' map the view needs: those under it, and on towards the sun (or the moon) as far as a shadow reaches. */
+  const shadowPages = (region: ReturnType<typeof shadowRegion>) => {
+    const L = idx.light, o = idx.camera.origin_en, b = [...world!.groundIn(view)], G = idx.config.grade.moon_az_el_deg;
+    const [az, el] = st.el > 0 ? [st.az, Math.max(st.el, idx.config.march.min_cast_el_deg ?? 1)] : G;
+    const long = Math.min(SHADE_LONGEST_M, SHADE_FROM_M / Math.tan(el * Math.PI / 180)), a = az * Math.PI / 180, x = long * Math.sin(a), y = long * Math.cos(a), pad = 20;
+    if (st.el < 3 && st.el > -12) { b[0] -= long; b[1] -= long; b[2] += long; b[3] += long; }          // (between the sun's light and the moon's: from all sides)
+    b[0] += Math.min(0, x) - pad; b[1] += Math.min(0, y) - pad; b[2] += Math.max(0, x) + pad; b[3] += Math.max(0, y) + pad;
+    return pagesTouched(region, b.map((v, i) => (v + o[i % 2] - (i % 2 ? L.n0 : L.e0)) / L.step));
   };
   const loadShadows = async () => {
     const L = idx.light;
@@ -244,14 +259,16 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
     const region = L.page && shadowRegion(L.width, L.height, L.page,
       (e + c.origin_en[0] - L.e0) / L.step, (n + c.origin_en[1] - L.n0) / L.step,
       ((comp.W + comp.H / S) * m * Math.SQRT1_2 / view.scale + 480) / L.step);
-    const key = region ? [region.stride, region.x, region.y].join("/") : "whole";
+    const all = region ? [region.stride, region.x, region.y].join("/") : "whole";
+    // (before the page opens, only the pages whose shadows can fall in the view)
+    const part = region && world && !opened ? shadowPages(region) : null, key = part ? `${all} ${part.join()}` : all;
     requested = key;
     if (installed === key) return;
     const kept = shades.get(key);
     if (kept) return shade(key, kept);
     if (loading || performance.now() < retryAt) return;
     loading = true;
-    hooks.shadowsReady = false;
+    hooks.shadowsReady = !!region && !!world && covers(installed, all, shadowPages(region));      // (the view may have its own, and the rest come now)
     try {
       let A, B;
       if (region) {
@@ -259,7 +276,12 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
         const shift = (1 - stride) / 2;
         grid = { ...L, width: w, height: h, step: stride * L.step,
           e0: L.e0 + (x * stride + shift) * L.step, n0: L.n0 + (y * stride + shift) * L.step };
-        ({ A, B } = await readRegion(region, (file, rows) => fetchBin(file, rows, 4, () => requested === key)));
+        ({ A, B } = await readRegion(region, async (file, rows) => {
+          const page = had.get(file) ?? await fetchBin(file, rows, 4, () => requested === key, part ? 45 : 0);
+          if (part && page) had.set(file, page);
+          return page;
+        }, part ?? undefined));
+        if (!part) had.clear();
       } else {
         [A, B] = await Promise.all([fetchBin("shadow_a.bin", L.height, 4), fetchBin("shadow_b.bin", L.height, 4)]);
       }
@@ -273,7 +295,7 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       }
     } finally {
       loading = false;
-      hooks.shadowsReady = requested === installed;
+      if (requested === installed) hooks.shadowsReady = true;
     }
   };
   let flowing = false;
@@ -682,6 +704,7 @@ const SIM_FRAME_MS = 16;
     if (!(lit && ((first && !left) || (age > PATIENCE_MS && world!.whole && frames > 1))) && age < AT_LAST_MS) return;
     opened = true; hooks.open = true; hooks.openMs = age;
     world!.ahead = true; dirty = true;
+    void loadShadows();                          // (the rest of them)
     curtain.classList.add("up");
     setTimeout(() => curtain.remove(), 700);
   };

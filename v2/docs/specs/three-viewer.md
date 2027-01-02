@@ -120,8 +120,13 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
       from 40 to 79 pictures a second; in eight views the pictures are the same but for the few pixels that differ from one run to the next anyway.
     - *A spot come back to is there* (the owner, 2 Jan 2027: "when we move to another spot and come back it has to be loaded again?"). One view of a
       large window took most of what was kept. A computer now keeps 1.4 GB, or 2.2 GB where it says it has 16 GB or more: two to four such views;
-      small devices keep what they did (0.3 GB). What was only fetched ahead goes before what was looked at, then what is longest out of view. The heights and
+      small devices keep what they did (0.3 GB). Fetching ahead stays at its old limit: with more, dragging lost a quarter of its speed. What was only fetched ahead goes before what was looked at, then what is longest out of view. The heights and
       the shadows' map of the last four areas (two on small devices) are kept too. A page hidden for a minute gives back all but one view's worth.
+    - *The opening asks for what it shows* (2 Jan 2027). The index is written short (`light_files.index`): blocks by column, the ground's tiles in strips, each season's
+      trees in a file of their own, of which one is fetched; how high the ground goes in each box a byte a number, outwards. 5.4 MB became 1.7. Of the sixteen pages
+      of heights and of the shadows' map only those under the view, and towards the sun as far as a shadow reaches, are there before the page opens; the others
+      come right after. Held shut and compared with everything loaded, in eight lights and views: the same but for the cars that start once it is open.
+      The six seconds the page waits for a finished picture stay: before, houses have no windows yet, and the owner does not want to see it load layer by layer.
     - *Measured* (`scripts/three_speed.mjs`; on the owner's laptop, others imitated by a slowed processor and line, not by a slower graphics chip):
       see `ROADMAP.md`. A real phone has not been tried.
     - *From others*: Cesium holds 512 MB of tiles and fetches where a flight will end; the three.js forum's "Adaptive pixel ratio on phones" is where the

@@ -5,11 +5,12 @@
 import { CROPS, PHASES, table } from "../crops.ts";
 import { placesOpen } from "./extras.ts";
 import { GLASS_W, glassTable, type GlassRow } from "./glass.ts";
+import { rows, type Columns } from "./lean.ts";
 import { KEPT_AREAS, roomy, small } from "./quality.ts";
 import { FAR_M, NEAR_M, SIDE, squareOf, waiting, waits } from "./standin.ts";
 import * as THREE from "three";
 import type { ReleaseIndex } from "../data.ts";
-import { fetchBin, fetchBlock, fetchImage, fetchJSON } from "../data.ts";
+import { fetchBin, fetchBlock, fetchDeflated, fetchImage, fetchJSON } from "../data.ts";
 import { TUFT_BYTES, VERTEX_BYTES, type Tris, type Tufts } from "./unblock.ts";
 import type { CutLandmark } from "../cutaways.ts";
 import { Compositor, type Cut, LAYER_ID, type LightState, type Prog, type View } from "../gl/compositor.ts";
@@ -19,7 +20,7 @@ import { getTilt, headingCS, project, setTilt, tiltSC, unproject } from "../head
 import { retryWaitMs, Stale, type Rank } from "../loadq.ts";
 import type { TunnelsData } from "../tunnels.ts";
 import { axes, boxOnMap, clampTilt, depthRange, groundBox, squaresIn, type V3 } from "./camera.ts";
-import { shadowRegion } from "../heightmap.ts";
+import { covers, fillOut, pagesTouched, shadowRegion } from "../heightmap.ts";
 import { BLOCK_FS, BLOCK_VS, GROUND_FS, GROUND_VS, INK_FS, PICK_FS, TUFT_FS, TUFT_VS } from "./shaders.ts";
 
 /** A block of things that stand (v2/three/export.py write_pieces). */
@@ -31,8 +32,10 @@ export interface WorldInfo {
   scene: string; release: string; tones: number[][]; holes: { at: [number, number]; size: number[]; list: number[][] }; block_m: number; plan: PlanInfo; z: [number, number]; ink: number;
   height: { file: string; e0: number; n0: number; step: number; width: number; height: number; lo: number; hi: number; unit: number;
     /** a large area's: in pages of this many cells (height/), and the lowest and highest of each box of `box` cells */
-    page?: number; box?: number; boxes?: [number, number] };
+    page?: number; box?: number; boxes?: [number, number]; /** those in a byte each (light_files.py reach) */ reach?: boolean };
   blocks: BlockInfo[]; trees: { summer: BlockInfo[]; bare: BlockInfo[] };
+  /** of the trees in files of their own (light_files.py index): how many; `trees` has them once they are fetched */
+  apart?: { summer?: number; bare?: number };
   /** the buildings of glass (glass.ts) */
   glass?: GlassRow[];
   /** where steep ground is walls of concrete (an airport): place and reach (extras) */
@@ -242,7 +245,22 @@ export class WorldCompositor extends Compositor {
   }
   protected override sameDepth(): number { return 2 / (this.idx.depth_cm[1] - this.idx.depth_cm[0]); }      // 2 cm: the same place rasterised again
   protected override setCam(p: Prog) { super.setCam(p); p.f("uTilt", ...tiltSC()); }
-  protected override hasBare(): boolean { return (this.idx as WorldIndex).world.trees.bare.length > 0; }
+  protected override hasBare(): boolean { return this.world.trees.bare.length > 0 || !!this.world.apart?.bare; }
+  private seasonKnown = false;                         // (from the first picture on)
+  private treesAsked = new Set<string>();
+  /** The season's trees of the near view, fetched when they are first wanted; until they are here the other season's, if those are. */
+  private nearTrees(): BlockInfo[] {
+    const T = this.world.trees, k = this.bare ? "bare" : "summer";
+    if (this.seasonKnown && !this.treesHere() && !this.treesAsked.has(k)) {
+      this.treesAsked.add(k); this.pending++;
+      fetchDeflated<Columns>(`trees_${k}.json`).then((q) => { T[k] = rows(q); this.version++; },
+        (e) => { console.warn("Trees' list failed", e); setTimeout(() => { this.treesAsked.delete(k); this.onTile(); }, 5000); })
+        .finally(() => { this.pending--; this.onTile(); });
+    }
+    return T[k].length ? T[k] : T[this.bare ? "summer" : "bare"];
+  }
+  private treesHere(): boolean { const k = this.bare ? "bare" : "summer"; return this.seasonKnown && (!this.world.apart?.[k] || this.world.trees[k].length > 0); }
+  private treesLack(view: View, off: Set<string>): number { return off.has("trees") || this.treesHere() || this.afar(view) ? 0 : 1; }
   /** On ground seen flat, or a wall seen from above, a pixel holds more depth than at 30 degrees. */
   protected override pixelStep(view: View): number {
     const [S, C] = tiltSC();
@@ -276,9 +294,9 @@ export class WorldCompositor extends Compositor {
     this.pending++;
     try {
       if (H.page) {                                    // (the pages come with the first view: needTerrain)
-        const b = await fetchBin("height_boxes.bin", H.boxes![1], 4, undefined, FAR_RANK + 20);
+        const b = await fetchBin(H.reach ? "height_reach.bin" : "height_boxes.bin", H.boxes![1], H.reach ? 2 : 4, undefined, FAR_RANK + 20);
         if (!b) throw new Error("no terrain");
-        this.reach = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+        this.reach = H.reach ? Uint16Array.from(b, (v, i) => v * 256 + (i & 1) * 255) : new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
         this.patches.clear();
       } else {
         const b = await fetchBin(H.file, H.height, 2);
@@ -297,31 +315,38 @@ export class WorldCompositor extends Compositor {
     const mid = this.midHeight(view), b = this.box2(view, mid - 60, mid + 60), o = this.idx.camera.origin_en;
     const span = Math.max(b[2] - b[0], b[3] - b[1]) / H.step + H.page;
     const r = shadowRegion(H.width, H.height, H.page, ((b[0] + b[2]) / 2 + o[0] - H.e0) / H.step, ((b[1] + b[3]) / 2 + o[1] - H.n0) / H.step, span);
-    const key = [r.stride, r.x, r.y].join("/");
+    const all = [r.stride, r.x, r.y].join("/");
+    if (this.terrain?.key === all) { this.terrainFor = all; return true; }
+    // (before the page opens, only the pages under the view: of the sixteen, four to nine)
+    const seen = this.box2(view).map((v, i) => (v + o[i % 2] - (i % 2 ? H.n0 : H.e0)) / H.step), need = pagesTouched(r, seen), part = this.ahead ? null : need;
+    const key = part ? `${all} ${part.join()}` : all, rank = this.terrain?.key.startsWith(all + " ") ? 0 : FAR_RANK + 10;
     this.terrainFor = key;
     if (this.terrain?.key === key) return true;
+    const enough = covers(this.terrain?.key, all, need);           // (the view has its own; what comes now lies round it)
     const before = this.terrains.get(key);
     if (before) { this.standOn(before); return true; }
-    if (this.terrainBusy || performance.now() < this.terrainAgain) return false;
+    if (this.terrainBusy || performance.now() < this.terrainAgain) return enough;
     this.terrainBusy = true; this.pending++;
     void (async () => {
-      const all = new Uint8Array(r.w * r.h * 2), side = r.side, jobs: Promise<void>[] = [], kept = new Map<string, Uint8Array>();
+      const all_ = new Uint8Array(r.w * r.h * 2), side = r.side, jobs: Promise<void>[] = [], kept = new Map<string, Uint8Array>();
       for (let j = 0; j < r.h; j += side) for (let i = 0; i < r.w; i += side) {
+        if (part && (i < part[0] || j < part[1] || i >= part[2] || j >= part[3])) continue;
         const f = `height/${r.stride}_${r.x + i}_${r.y + j}.bin`, rows = Math.min(side, r.h - j), n = Math.min(side, r.w - i) * 2;
         jobs.push((async () => {
-          const page = this.heightPages.get(f) ?? await fetchBin(f, rows, 2, undefined, FAR_RANK + 10);
+          const page = this.heightPages.get(f) ?? await fetchBin(f, rows, 2, undefined, rank);
           if (page?.length !== rows * n) throw new Error(`Incomplete terrain page ${f}`);
           kept.set(f, page);
-          for (let k = 0; k < rows; k++) all.set(page.subarray(k * n, (k + 1) * n), ((j + k) * r.w + i) * 2);
+          for (let k = 0; k < rows; k++) all_.set(page.subarray(k * n, (k + 1) * n), ((j + k) * r.w + i) * 2);
         })());
       }
       await Promise.all(jobs);
+      if (part) fillOut(all_, r.w, r.h, 2, part);
       this.heightPages = kept;
       const shift = (1 - r.stride) / 2;
-      await this.setTerrain(key, all, H.e0 + (r.x * r.stride + shift) * H.step, H.n0 + (r.y * r.stride + shift) * H.step, H.step * r.stride, r.w, r.h, () => this.terrainFor === key);
+      await this.setTerrain(key, all_, H.e0 + (r.x * r.stride + shift) * H.step, H.n0 + (r.y * r.stride + shift) * H.step, H.step * r.stride, r.w, r.h, () => this.terrainFor === key);
     })().catch((e) => { console.warn("Terrain load failed", e); this.terrainAgain = performance.now() + 5000; })
       .finally(() => { this.terrainBusy = false; this.pending--; this.onTile(); });
-    return false;
+    return enough;
   }
 
   /** Heights (two bytes each) as the textures the ground is drawn from, made a few milliseconds at a time. */
@@ -358,7 +383,7 @@ export class WorldCompositor extends Compositor {
   private standOn(T: NonNullable<WorldCompositor["terrain"]>) {
     const was = this.terrain;
     this.terrain = T;
-    this.terrains.delete(T.key); this.terrains.set(T.key, T);
+    this.terrains.delete(T.key); if (!T.key.includes(" ")) this.terrains.set(T.key, T);
     if (this.terrains.size > KEPT_AREAS) this.terrains.delete(this.terrains.keys().next().value!);
     this.shared.uZ.value = T.z; this.shared.uSlope.value = T.slope;
     (this.shared.uCells.value as THREE.Vector2).set(T.w, T.h);
@@ -373,6 +398,9 @@ export class WorldCompositor extends Compositor {
     const c = this.idx.camera;
     return groundBox(view.cx, view.cy, this.W / view.scale, this.H / view.scale, z0, z1, this.heading, c.frame, c.mpp);
   }
+
+  /** The box on the ground [e0, n0, e1, n1] of all the view can show, whatever its height. */
+  groundIn(view: View) { return this.box2(view); }
 
   /** The pages of night windows the view shows (v2/three/city.py window_pages). They light the far view's plain fronts
    *  too; none from so far off that a house is a few pixels, where the street lamps make the night. */
@@ -732,7 +760,7 @@ export class WorldCompositor extends Compositor {
   private wantedBlocks(view: View, off: Set<string>, cuts: Cut[], afar = this.afar(view)): BlockInfo[] {
     const W = (this.idx as WorldIndex).world, out: BlockInfo[] = [];
     const F = W.far && afar ? W.far : W, g = this.box2(view);
-    const lists = [F.blocks, (F as WorldInfo["far"])?.more ?? [], off.has("trees") ? [] : this.bare ? F.trees.bare : F.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
+    const lists = [F.blocks, (F as WorldInfo["far"])?.more ?? [], off.has("trees") ? [] : F === W ? this.nearTrees() : this.bare ? F.trees.bare : F.trees.summer, ...cuts.map((c) => (c.lm as CutBlocks).blocks ?? [])];
     const O = this.idx.camera.origin_en;
     for (const L of lists) for (const i of this.inBox(L, g)) {
       const b = L[i], x = b.o[0] - O[0], y = b.o[1] - O[1];
@@ -778,10 +806,12 @@ export class WorldCompositor extends Compositor {
     this.farBlocks(wide, off, rank);
     if (split !== null) for (const [k, name] of this.wantedGround(wide, z)) this.planTile(k, name, split, true, GROUND_RANK - 10);
   }
+  /** What a move would show next, while there is little here: the room beyond (MB) is for where the reader has been, and fetching more
+   *  while the map is dragged slowed the dragging by a quarter. */
   private fetchAhead(view: View, off: Set<string>, split: boolean) {
     const wide = { ...view, scale: view.scale / AHEAD };
-    if (this.worldStats.groundMB < MB.ground * 0.7) for (const [z, name] of this.wantedGround(wide, this.level(view))) this.planTile(z, name, split, true, AHEAD_RANK);
-    if (this.worldStats.blocksMB < MB.blocks * 0.7) for (const i of this.wantedBlocks(wide, off, [], this.afar(view))) this.sheetsOf(this.block(i, AHEAD_RANK), view);
+    if (this.worldStats.groundMB < MB_LEAST.ground * 0.7) for (const [z, name] of this.wantedGround(wide, this.level(view))) this.planTile(z, name, split, true, AHEAD_RANK);
+    if (this.worldStats.blocksMB < MB_LEAST.blocks * 0.7) for (const i of this.wantedBlocks(wide, off, [], this.afar(view))) this.sheetsOf(this.block(i, AHEAD_RANK), view);
   }
   /** Which of its squares a far block shows. */
   private standFor(b: Block, m: number[]) {
@@ -795,7 +825,7 @@ export class WorldCompositor extends Compositor {
     const there = this.needTerrain(view);
     if (!this.terrain) return 1;
     const split = this.split(off);
-    let n = there ? 0 : 1;
+    let n = (there ? 0 : 1) + this.treesLack(view, off);
     if (split !== null) for (const [z, name] of this.wantedGround(view)) if (this.planTile(z, name, split) === undefined) n++;
     for (const b of this.wantedBlocks(view, off, this.cutsOn({ off, cut }))) { const k = this.block(b, this.nearness(view, b)); if (!k.ready || !this.sheetsOf(k, view)) n++; }
     return n;
@@ -851,6 +881,7 @@ export class WorldCompositor extends Compositor {
   }
 
   protected override drawMap(view: View, st: LightState, cuts: Cut[]) {
+    this.seasonKnown = true;
     const gl = this.gl;
     this.targets();
     if (st.xray && this.tubes && (this.tubes.heading !== this.heading || this.tubes.tilt !== getTilt())) this.setTunnels(this.tubes.data);
@@ -862,7 +893,7 @@ export class WorldCompositor extends Compositor {
     const far = this.farBlocks(view, st.off), near = this.wantedBlocks(view, st.off, cuts).map((i) => this.block(i, this.nearness(view, i)));
     // a block is drawn once its triangles and a picture of each of its sheets are there; until then its square of the far view is
     const kindOf = (b: Block) => (b.info.f.startsWith("cut-") || b.info.f.startsWith("x_") ? "" : b.info.f.startsWith("summer") || b.info.f.startsWith("bare") ? "t" : "b"), there = (b: Block) => b.ready && b.sheets.every((s) => s.t.some(Boolean));
-    let lacking = this.terrain ? 0 : 1;
+    let lacking = (this.terrain ? 0 : 1) + this.treesLack(view, st.off);
     const blocks: Block[] = [], wait: Record<string, Map<string, [number, number]>> = {};
     if (far.size) for (const k of ["b", "t"]) wait[k] = waiting(near.filter((b) => kindOf(b) === k).map((b) => ({ o: b.info.o, there: there(b) })));
     for (const b of near) {
@@ -879,7 +910,7 @@ export class WorldCompositor extends Compositor {
       this.standFor(b, m);
       blocks.push(b); stands.push(key + m.join());
     }
-    let missing = this.needTerrain(view) ? 0 : 1;
+    let missing = (this.needTerrain(view) ? 0 : 1) + this.treesLack(view, st.off);
     const patches: THREE.Object3D[] = [];
     for (const [z, name, p] of ground) {
       const [tx, ty] = tileAt(name), mark = /[a-z]?$/.exec(name)![0], stand = Math.min(STAND_IN, this.world.plan.levels - z);

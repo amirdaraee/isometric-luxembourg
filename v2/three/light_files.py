@@ -5,6 +5,7 @@ once, its streets' lines and heights as steps, and which part of the far view st
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from v2.layers.common import pack_bin, unpack_bin
 from v2.three import city
 from v2.three.bake import write_json
 
@@ -85,6 +87,86 @@ def streets(vehicles):
     return out
 
 
+COLUMNS = ("f", "o", "lo", "hi", "n", "runs", "sheets", "t")
+
+
+def columns(blocks, name=""):
+    """Blocks' rows by column: names without `name`; corners, and boxes in hundredths, each less the one before (a box's far
+    corner less its near one); a column that says nothing new (one run of all, no sheets) left out. None where it would change a number."""
+    if not blocks or any(tuple(b) != COLUMNS or not b["f"].startswith(name) for b in blocks):
+        return None
+    o, lo, hi = (np.array([b[k] for b in blocks], np.float64) for k in ("o", "lo", "hi"))
+    L, H = np.round(lo * 100).astype(np.int64), np.round(hi * 100).astype(np.int64)
+    if (o != np.round(o)).any() or any((np.float32(q / 100).astype(np.float64) != v).any() for q, v in ((L, lo), (H, hi))):
+        return None
+    out = {"name": name, "f": [b["f"][len(name):] for b in blocks], "n": [b["n"] for b in blocks], "t": [b["t"] for b in blocks]}
+    for k, v in (("o", np.diff(o.astype(np.int64), axis=0, prepend=0)), ("lo", L), ("hi", H - L)):
+        out[k] = v.T.tolist()
+    if any(b["runs"] != [[0, b["n"]]] for b in blocks):
+        out["runs"] = [b["runs"] for b in blocks]
+    if any(b["sheets"] for b in blocks):
+        out["sheets"] = [b["sheets"] for b in blocks]
+    return out
+
+
+def rows(q):
+    """The blocks again (web/src/three/lean.ts rows does the same)."""
+    o, lo = np.cumsum(np.array(q["o"]), axis=1).T, np.array(q["lo"]).T
+    hi = lo + np.array(q["hi"]).T
+    f32 = lambda v: np.float32(v / 100).astype(np.float64).tolist()
+    return [{"f": q["name"] + f, "o": [float(v) for v in o[i]], "lo": f32(lo[i]), "hi": f32(hi[i]), "n": q["n"][i], "runs": q["runs"][i] if "runs" in q else [[0, q["n"][i]]],
+             "sheets": q["sheets"][i] if "sheets" in q else [], "t": q["t"][i]} for i, f in enumerate(q["f"])]
+
+
+def strips(tiles):
+    """A level's tiles {"x_y": a digit}, names one after another up a column together: [x, the first y, what follows the name, the digits]."""
+    out = []
+    for name, v in tiles.items():
+        x, y, more = re.fullmatch(r"(-?\d+)_(-?\d+)(.*)", name).groups()
+        x, y = int(x), int(y)
+        if out and out[-1][0] == x and out[-1][2] == more and out[-1][1] + len(out[-1][3]) == y:
+            out[-1][3] += str(v)
+        else:
+            out.append([x, y, more, str(v)])
+    return out
+
+
+def unstrips(q):
+    return {f"{x}_{y + i}{more}": int(c) for x, y, more, d in q for i, c in enumerate(d)}
+
+
+def reach(b):
+    """The lowest and highest of each box of heights in a byte each (256 of their steps, three quarters of a metre), outwards: they
+    say what can be in view, and nothing is drawn by them. Read again as low * 256 and high * 256 + 255."""
+    return (b >> 8).astype(np.uint8)
+
+
+def index(world, idx):
+    """A world's index as the viewer reads it first: its blocks by column, its ground's tiles in strips, and each season's trees
+    in a file of their own, for only one season shows. What does not come back to the last number stays as it is."""
+    w, trees = dict(idx["world"]), {}
+    q = columns(w["blocks"])
+    if q and rows(q) == w["blocks"]:
+        w["blocks"] = q
+    plan = w.get("plan")
+    if plan:
+        s = {z: strips(t) for z, t in plan["tiles"].items()}
+        if all(list(unstrips(s[z]).items()) == list(t.items()) for z, t in plan["tiles"].items()):
+            w["plan"] = {**{k: v for k, v in plan.items() if k != "tiles"}, "strips": s}
+    if w.get("height", {}).get("boxes"):
+        n, m = w["height"]["boxes"]
+        (world / "height_reach.bin").write_bytes(pack_bin(reach(unpack_bin((world / "height_boxes.bin").read_bytes(), (m, n, 2), "<u2"))))
+        w["height"] = {**w["height"], "reach": True}
+    for season, L in w["trees"].items():
+        q = columns(L, season + "_")
+        if q and rows(q) == L:
+            deflated(world / f"trees_{season}.json.z", q)
+            trees[season] = len(L)
+    if trees:
+        w["trees"], w["apart"] = {k: [] if k in trees else v for k, v in w["trees"].items()}, trees
+    return deflated(world / "index.json.z", {**idx, "world": w})
+
+
 PACKED = {"transit.json": lines, "vehicles.json": streets}      # the files that are packed as well as deflated, and how
 
 
@@ -115,7 +197,7 @@ def main(area, workers=4):
     for f, pack in PACKED.items():
         print(f, deflated(W / (f + ".z"), pack(json.loads((W / f).read_text()))), "bytes")
     lanes(W)
-    print("index", deflated(W / "index.json.z", idx), "bytes")
+    print("index", index(W, idx), "bytes")
 
 
 if __name__ == "__main__":
