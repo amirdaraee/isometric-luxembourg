@@ -5,7 +5,7 @@
 import { CROPS, PHASES, table } from "../crops.ts";
 import { placesOpen } from "./extras.ts";
 import { GLASS_W, glassTable, type GlassRow } from "./glass.ts";
-import { small } from "./quality.ts";
+import { KEPT_AREAS, roomy, small } from "./quality.ts";
 import { FAR_M, NEAR_M, SIDE, squareOf, waiting, waits } from "./standin.ts";
 import * as THREE from "three";
 import type { ReleaseIndex } from "../data.ts";
@@ -53,15 +53,17 @@ const GRID = 64;                 // cells along a ground tile's mesh: half a met
 const STEEP = 0.8, STEEP_BOX = 16;             // over this gradient a tile's mesh is finer (or a cliff has saw teeth); looked up by boxes of cells
 /** A block's sheets, by size: a quarter of it, half, the whole; each from its scale on (screen px a map px). */
 const SIZES = [{ name: "q", k: 0.25, from: 0 }, { name: "h", k: 0.5, from: 0.45 }, { name: "", k: 1, from: 1.1 }] as const;
-const MB = small() ? { ground: 96, blocks: 192 } : { ground: 256, blocks: 512 };       // kept in all, what is in view apart
+/** Kept in all, MB, what is in view apart. One view of a large window fills some 600 of it: with room for no more than that, a place left for
+ *  another was loaded again on coming back (the owner, 2 Jan 2027). So a computer keeps three or four; the rest is given back while the page is hidden. */
+const MB_LEAST = small() ? { ground: 96, blocks: 192 } : { ground: 256, blocks: 512 }, MB = small() ? MB_LEAST : roomy() ? { ground: 960, blocks: 1280 } : { ground: 640, blocks: 768 };
 const REST_MS = 120;             // the view has not changed for this long: what the pointer asks is read back
 const STAND_IN = 3;
 const ABOVE_M = 260, BELOW_M = 60;             // what the depths leave room for over and under the map (fireworks, a tunnel)
 
-interface Tile { tex: Record<string, THREE.Texture>; ready: boolean; rank: number; used: number; bytes: number }
+interface Tile { tex: Record<string, THREE.Texture>; ready: boolean; rank: number; used: number; /** the picture it was last in view in, 0: only fetched ahead */ seen: number; bytes: number }
 interface Block { info: BlockInfo; group: THREE.Group; ready: boolean; mats: THREE.RawShaderMaterial[]; sheets: { t: (THREE.Texture | undefined)[]; asked: number }[]; want: number;
   /** which is fetched first (FAR_RANK and the like) */
-  rank: number; used: number; bytes: number }
+  rank: number; used: number; seen: number; bytes: number }
 /** What the last reading back saw: numbers and depths at half the frame's size, and the view they are of. */
 interface Seen { id: Uint8Array; depth: Uint8Array; w: number; h: number; view: View; W: number; H: number; heading: number; tilt: number; range: [number, number] }
 
@@ -298,6 +300,8 @@ export class WorldCompositor extends Compositor {
     const key = [r.stride, r.x, r.y].join("/");
     this.terrainFor = key;
     if (this.terrain?.key === key) return true;
+    const before = this.terrains.get(key);
+    if (before) { this.standOn(before); return true; }
     if (this.terrainBusy || performance.now() < this.terrainAgain) return false;
     this.terrainBusy = true; this.pending++;
     void (async () => {
@@ -347,10 +351,17 @@ export class WorldCompositor extends Compositor {
     const ts = new THREE.DataTexture(s, w, h, THREE.RGFormat, THREE.HalfFloatType);
     ts.minFilter = ts.magFilter = THREE.LinearFilter;
     tz.needsUpdate = ts.needsUpdate = true;
+    this.standOn({ key, e0, n0, step, w, h, z: tz, slope: ts, data: z, steep });
+  }
+  /** The last few areas' heights, ready to be drawn from: on coming back to one it is there at once. The GPU holds the one in use only. */
+  private terrains = new Map<string, NonNullable<WorldCompositor["terrain"]>>();
+  private standOn(T: NonNullable<WorldCompositor["terrain"]>) {
     const was = this.terrain;
-    this.terrain = { key, e0, n0, step, w, h, z: tz, slope: ts, data: z, steep };
-    this.shared.uZ.value = tz; this.shared.uSlope.value = ts;
-    (this.shared.uCells.value as THREE.Vector2).set(w, h);
+    this.terrain = T;
+    this.terrains.delete(T.key); this.terrains.set(T.key, T);
+    if (this.terrains.size > KEPT_AREAS) this.terrains.delete(this.terrains.keys().next().value!);
+    this.shared.uZ.value = T.z; this.shared.uSlope.value = T.slope;
+    (this.shared.uCells.value as THREE.Vector2).set(T.w, T.h);
     was?.z.dispose(); was?.slope.dispose();
     for (const p of this.patches.values()) p.mat.dispose();
     this.patches.clear();                              // (each knows its place on the grid there was)
@@ -496,7 +507,7 @@ export class WorldCompositor extends Compositor {
     let t = this.planTiles.get(key);
     if (!t) {
       if (!load) return undefined;
-      const tt: Tile = t = { tex: {}, ready: false, rank, used: this.frameNo, bytes: split ? 512 * 512 * 23 : 512 * 512 * 9.4 };
+      const tt: Tile = t = { tex: {}, ready: false, rank, used: this.frameNo, seen: 0, bytes: 512 * 512 * (split ? 2 * 5.34 + 5 + ((has & 1 ? 1 : 0) + (has & 2 ? 1 : 0)) * 5.34 : 9.4) };      // (as the parts below)
       this.planTiles.set(key, tt);
       this.pending++;
       const at = `plan/${z}/${name}.`, wanted = () => this.frameNo - tt.used <= 8, first = () => tt.rank;
@@ -519,6 +530,7 @@ export class WorldCompositor extends Compositor {
         .finally(() => { this.pending--; this.onTile(); });
     }
     t.rank = t.used === this.frameNo ? Math.max(t.rank, rank) : rank; t.used = this.frameNo;
+    if (rank > CLOSE_RANK) t.seen = this.frameNo;
     return t.ready ? t : undefined;
   }
 
@@ -566,7 +578,7 @@ export class WorldCompositor extends Compositor {
     let b = this.blocks.get(info.f);
     if (!b) {
       const O = this.idx.camera.origin_en;
-      const bb: Block = b = { info, group: new THREE.Group(), ready: false, mats: [], sheets: info.sheets.map(() => ({ t: [], asked: 0 })), want: 0, rank, used: this.frameNo,
+      const bb: Block = b = { info, group: new THREE.Group(), ready: false, mats: [], sheets: info.sheets.map(() => ({ t: [], asked: 0 })), want: 0, rank, used: this.frameNo, seen: 0,
         bytes: info.n * VERTEX_BYTES + info.t * TUFT_BYTES };
       bb.group.position.set(info.o[0] - O[0], info.o[1] - O[1], 0);
       this.blocks.set(info.f, bb);
@@ -591,6 +603,7 @@ export class WorldCompositor extends Compositor {
     }
     // (asked for twice in a picture, as in view and as round it: the higher)
     b.rank = b.used === this.frameNo ? Math.max(b.rank, rank) : rank; b.used = this.frameNo;
+    if (rank > AHEAD_RANK) b.seen = this.frameNo;
     return b;
   }
 
@@ -959,28 +972,35 @@ export class WorldCompositor extends Compositor {
     this.readBack(a[0]);
   }
 
-  protected override evict() {
-    const drop = <T extends { used: number; bytes: number }>(m: Map<string, T>, most: number, free: (t: T) => void) => {
+  /** The page is hidden: what is kept beyond the least is given back. */
+  giveBack() {
+    for (const k of this.terrains.keys()) if (k !== this.terrain?.key) this.terrains.delete(k);
+    this.evict(MB_LEAST); this.three.getContext().flush();
+  }
+
+  /** What is longest out of view goes first, and before it what was only fetched ahead and never looked at. */
+  protected override evict(most = MB) {
+    const drop = <T extends { used: number; seen: number; bytes: number }>(m: Map<string, T>, mb: number, free: (t: T) => void) => {
       let held = 0;
       for (const t of m.values()) held += t.bytes;
-      if (held > most * 1e6) for (const [k, t] of [...m].filter(([, v]) => this.frameNo - v.used > 8).sort((x, y) => x[1].used - y[1].used)) {
-        if (held <= most * 1e6) break;
+      if (held > mb * 1e6) for (const [k, t] of [...m].filter(([, v]) => this.frameNo - v.used > 8).sort((x, y) => x[1].seen - y[1].seen || x[1].used - y[1].used)) {
+        if (held <= mb * 1e6) break;
         free(t); m.delete(k); held -= t.bytes;
       }
       return held / 1e6;
     };
-    this.worldStats.groundMB = drop(this.planTiles, MB.ground, (t) => Object.values(t.tex).forEach((x) => x.dispose()));
+    this.worldStats.groundMB = drop(this.planTiles, most.ground, (t) => Object.values(t.tex).forEach((x) => x.dispose()));
     // sheets finer than the view asks for go first
     let held = 0;
     for (const b of this.blocks.values()) held += b.bytes;
-    if (held > MB.blocks * 1e6) for (const b of this.blocks.values()) b.sheets.forEach((s, i) => {
+    if (held > most.blocks * 1e6) for (const b of this.blocks.values()) b.sheets.forEach((s, i) => {
       for (let n = b.want + 1; n < SIZES.length; n++) if (s.t[n] && s.t[b.want]) {
         s.t[n]!.dispose(); s.t[n] = undefined; s.asked &= ~(1 << n);
         const [w, h] = b.info.sheets[i];
         b.bytes -= w * h * SIZES[n].k ** 2 * 5.4;
       }
     });
-    this.worldStats.blocksMB = drop(this.blocks, MB.blocks, (b) => {
+    this.worldStats.blocksMB = drop(this.blocks, most.blocks, (b) => {
       this.scene.remove(b.group);
       for (const m of b.group.children) (m as THREE.Mesh).geometry.dispose();
       b.mats.forEach((m) => m.dispose());

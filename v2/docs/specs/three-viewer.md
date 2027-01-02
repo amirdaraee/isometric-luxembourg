@@ -118,6 +118,10 @@ its parts are kept in `three/parts/`, so that a change to one module makes only 
       ground tiles' places are in tables (`three/world.ts` `inBox`, `tilesAt`), and only the objects whose shadow can fall into the view are sent to the
       shadows' pass (`compositor.ts` `objectCasts`; it was 14,000 a picture). A clock's formatter is made once. With the page slowed four times, a drag went
       from 40 to 79 pictures a second; in eight views the pictures are the same but for the few pixels that differ from one run to the next anyway.
+    - *A spot come back to is there* (the owner, 2 Jan 2027: "when we move to another spot and come back it has to be loaded again?"). One view of a
+      large window took most of what was kept. A computer now keeps 1.4 GB, or 2.2 GB where it says it has 16 GB or more: two to four such views;
+      small devices keep what they did (0.3 GB). What was only fetched ahead goes before what was looked at, then what is longest out of view. The heights and
+      the shadows' map of the last four areas (two on small devices) are kept too. A page hidden for a minute gives back all but one view's worth.
     - *Measured* (`scripts/three_speed.mjs`; on the owner's laptop, others imitated by a slowed processor and line, not by a slower graphics chip):
       see `ROADMAP.md`. A real phone has not been tried.
     - *From others*: Cesium holds 512 MB of tiles and fetches where a flight will end; the three.js forum's "Adaptive pixel ratio on phones" is where the

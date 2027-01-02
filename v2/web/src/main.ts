@@ -3,9 +3,9 @@
 
 import { WORLD, fetchBin, fetchBytes, fetchIndex, fetchJSON, headingUrl, inflate, setHeadingDir, setPacked, undelta, levelScale, type ReleaseIndex } from "./data.ts";
 import { visiblePages } from "./windows.ts";
-import { readRegion, shadowRegion } from "./heightmap.ts";
+import { readRegion, shadowRegion, type Tops } from "./heightmap.ts";
 import { MOVES_FROM, Pace } from "./three/pace.ts";
-import { Sharpness, stillSharpness } from "./three/quality.ts";
+import { KEPT_AREAS, Sharpness, stillSharpness } from "./three/quality.ts";
 import { fromUF, getTilt, HEADINGS, nextHeading, project, setTilt, tiltSC, unproject } from "./heading.ts";
 import type { WorldCompositor, WorldInfo } from "./three/world.ts";
 import { dayOf } from "./crops.ts";
@@ -39,6 +39,7 @@ import { Vehicles, busyAt, modelFaults, unpackStreets, type ModelInfo, type Vehi
 import { day, type Day } from "./calendar.ts";
 import { eventSparks, eventsMove, eventsOn, instances, SPARK_FLOATS, type EventInfo } from "./events.ts";
 
+const HIDDEN_MS = 60000;
 const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg" });     // (made once: a day's sunrise asks hundreds of times)
 
 const t0 = performance.now();
@@ -222,6 +223,19 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
   };
   // ------------------------------------------------------------------ shadows (loaded after the first view)
   let requested = "", installed = "", loading = false, retryAt = 0;
+  // (the last few areas', as they are: on coming back to one it is there at once)
+  const shades = new Map<string, { A: Uint8Array; B: Uint8Array; grid: ReleaseIndex["light"]; tops: Tops }>();
+  const shade = (key: string, s: { A: Uint8Array; B: Uint8Array; grid: ReleaseIndex["light"]; tops?: Tops }) => {
+    const tops = comp.setHeightMap(s.A, s.B, s.grid, s.tops);
+    shades.delete(key); shades.set(key, { ...s, tops });
+    if (shades.size > KEPT_AREAS) shades.delete(shades.keys().next().value!);
+    hm = s;
+    parkedFor = null;
+    park();
+    installed = key;
+    hooks.shadowsReady = true;
+    dirty = true;
+  };
   const loadShadows = async () => {
     const L = idx.light;
     let grid = L;
@@ -232,7 +246,10 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
       ((comp.W + comp.H / S) * m * Math.SQRT1_2 / view.scale + 480) / L.step);
     const key = region ? [region.stride, region.x, region.y].join("/") : "whole";
     requested = key;
-    if (installed === key || loading || performance.now() < retryAt) return;
+    if (installed === key) return;
+    const kept = shades.get(key);
+    if (kept) return shade(key, kept);
+    if (loading || performance.now() < retryAt) return;
     loading = true;
     hooks.shadowsReady = false;
     try {
@@ -247,13 +264,8 @@ export async function main(make?: (canvas: HTMLCanvasElement, idx: ReleaseIndex)
         [A, B] = await Promise.all([fetchBin("shadow_a.bin", L.height, 4), fetchBin("shadow_b.bin", L.height, 4)]);
       }
       if (!A || !B || requested !== key) return;
-      comp.setHeightMap(A, B, grid);
-      hm = { A, B, grid };
-      parkedFor = null;
-      park();
-      installed = key;
+      shade(key, { A, B, grid });
       hooks.shadowsMs = performance.now() - t0;
-      dirty = true;
     } catch (error) {
       if (requested === key) {
         console.warn("Shadow load failed", error);
@@ -674,6 +686,12 @@ const SIM_FRAME_MS = 16;
     setTimeout(() => curtain.remove(), 700);
   };
   if (world) { void loadShadows(); void loadLabels().finally(() => { named = true; }); }
+  // (a page out of sight for a minute keeps only what one view needs: the computer is the reader's)
+  let away = 0;
+  if (world) document.addEventListener("visibilitychange", () => {
+    clearTimeout(away);
+    if (document.hidden) away = window.setTimeout(() => { world!.giveBack(); for (const k of shades.keys()) if (k !== installed) shades.delete(k); }, HIDDEN_MS);
+  });
   let alive = false;                           // what moves and what happens is being loaded
   const loop = () => {
     const t = performance.now();

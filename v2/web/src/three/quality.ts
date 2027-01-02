@@ -41,3 +41,9 @@ export class Sharpness {
 export function small(): boolean {
   return (typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches) || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
 }
+
+/** Whether the computer says it has 16 GB or more; where the browser does not say (or says 8 at most), it is taken for less. */
+export function roomy(): boolean { return ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 16; }
+
+/** Of how many areas the heights and the shadows' map are kept, the one in view among them. */
+export const KEPT_AREAS = small() ? 2 : 4;

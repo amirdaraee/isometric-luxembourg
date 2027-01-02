@@ -67,6 +67,16 @@ const tests = {
     await p.waitForTimeout(500); ok("and the address forgets them", !/heading|tilt/.test((await V(p)).q));
     await p.close_("moving");
   },
+  async returning() {                                          // (the owner, 2 Jan 2027: "when we move to another spot and come back it has to be loaded again")
+    const p = await page("?nosim=1&hour=13&weather=clear&z=0.5"), asked = [];
+    p.on("request", (r) => { if (/\/(blocks|plan|height|shadows)\//.test(r.url())) asked.push(r.url()); });
+    const go = (d) => p.evaluate((d) => { const v = window.__v2.view; v.cx += d; window.__v2.renderNow(); }, d);
+    const whole = () => p.waitForFunction(() => window.__v2.missing() === 0 && window.__v2.shadowsReady, null, { timeout: 40000 });
+    await p.waitForTimeout(1500); await go(-9000); await p.waitForTimeout(300); await whole(); await p.waitForTimeout(1500);
+    const there = asked.length; await go(9000); await p.waitForTimeout(1000);
+    ok("a spot come back to is there at once", there > 0 && asked.length === there && await p.evaluate(() => window.__v2.lacking()) === 0, `${there} files there, ${asked.length - there} back`);
+    await p.close_("returning");
+  },
   async touch() {
     const p = await page("?hour=13&nosim=1&weather=clear", { touch: true }), s = await p.context().newCDPSession(p);
     const t = (type, pts) => s.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });

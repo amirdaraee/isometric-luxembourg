@@ -27,7 +27,7 @@ import { rankOf, retryWaitMs, Stale, type Rank } from "../loadq.ts";
 import { BLUR_FS, FOCUS, FOCUS_FS, FOCUS_VS, focusAt, INKS, dayShare, STYLE_LIGHT_CUT_FS, STYLE_LIGHT_FS, STYLE_LOOK_FS, STYLE_POST_FS, WINMASK_FS, WINMASK_VS } from "./style.ts";
 import { grade, litShare, nightFactor } from "./grade.ts";
 import { duskFactor, streetLamps, vehicleLights } from "../lights.ts";
-import { coarseTops, TOP_CELLS } from "../heightmap.ts";
+import { coarseTops, TOP_CELLS, type Tops } from "../heightmap.ts";
 import { CAST_FS, CAST_VS, CUT_LAYER_FS, FULL_VS, GROUND_FS, SPARK_FS, SPARK_VS, LAMP_FS, LAMP_VS, LAYER_FS, LIGHT_CUT_FS, LIGHT_FS, LIGHTS_FS, LIGHTS_VS, LOOK_FADE_FS, LOOK_FS, MODEL_FS, PRECIP_FS, MODEL_VS, SHADOW_FS, TILE_VS, TUN_FS, TUN_VS, VEH_FS,
   VEH_VS, WIN_CUT_VS, WIN_FS, WIN_VS, XVEH_FS } from "./shaders.ts";
 import { sliceHalfPlanes, tileMeets, type CutLandmark } from "../cutaways.ts";
@@ -571,7 +571,8 @@ export class Compositor {
   protected shadowGrid?: ReleaseIndex["light"];
   protected shadowVersion = 0;
 
-  setHeightMap(A: Uint8Array, B: Uint8Array, L = this.idx.light) {
+  /** `tops`: its coarse tops, where they were made before; they are returned. */
+  setHeightMap(A: Uint8Array, B: Uint8Array, L = this.idx.light, tops?: Tops): Tops {
     const gl = this.gl;
     for (const texture of [this.hmA, this.hmB, this.hmTop]) gl.deleteTexture(texture);
     this.shadowGrid = L;
@@ -586,7 +587,7 @@ export class Compositor {
     this.hmA = up(A); this.hmB = up(B);
     // the coarse tops the light pass asks before it reads the cells (heightmap.ts)
     const E = L.encoding;
-    const C = coarseTops(A, B, L.width, L.height, L.zbase, [E.building_unit_m, E.tree_unit_m, E.structure_unit_m], TOP_CELLS,
+    const C = tops ?? coarseTops(A, B, L.width, L.height, L.zbase, [E.building_unit_m, E.tree_unit_m, E.structure_unit_m], TOP_CELLS,
                          E.cover_steps ?? 0);
     this.hmTop = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.hmTop);
@@ -594,6 +595,7 @@ export class Compositor {
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
     for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
     this.zTop = C.zTop;
+    return C;
   }
 
   setWindows(data: Float32Array, seeded = false) {
