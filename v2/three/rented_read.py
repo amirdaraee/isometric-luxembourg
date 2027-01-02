@@ -2,6 +2,7 @@
 
     python -m v2.three.rented_read pack findel north east ...            here: code, jobs and inputs to the private bucket
     python -m v2.three.rented_read launch <name> --hours 8.5 --cap 2.5   here: rent the card (only after the owner's yes)
+                                                                         (a part with settings of its own alone, with V2_PART=<part> before both)
     python -m v2.three.rented_read status <machine>                      here: how far it is
     python -m v2.three.rented_read take <machine> north ...              here: its stages under this build's keys
     python -m v2.three.rented_read run                                   there
@@ -261,7 +262,7 @@ def request(name, hours, cap, now=None):
     return {"name": "isolux-ring-read", "cloud": "SECURE", "gpu": {"id": CARD, "count": 1, "minCudaVersion": "12.6", "minVcpuCountPerGpu": 8, "minRamPerGpu": 40},
             "disk": 120, "image": "python:3.12-bookworm", "ports": [], "startSsh": False, "startJupyter": False, "restarts": {"policy": "NEVER", "terminateOnExit": True},
             "stopAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(stop)), "entrypoint": ["/bin/bash", "-c"], "cmd": [cmd],
-            "env": {"DEADLINE": str(inside), "V2_STOP_AT": str(inside), "BOOT": BOOT, "RENDER_CONFIG": "{{ RUNPOD_SECRET_ISOLUX_FRONT_R2_20261227 }}", "BUNDLE": name,
+            "env": {"DEADLINE": str(inside), "V2_STOP_AT": str(inside), "BOOT": BOOT, "RENDER_CONFIG": "{{ RUNPOD_SECRET_ISOLUX_FRONT_R2_20261227 }}", "BUNDLE": name, "V2_PART": os.environ.get("V2_PART", ""),
                     "V2_WORKERS": "4", "V2_GPU_PROCS": "3", "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2", "PYTHONDONTWRITEBYTECODE": "1"}}
 
 

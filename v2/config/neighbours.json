@@ -46,5 +46,45 @@
       "west",
       "northwest"
     ]
+  },
+  "apart": {
+    "northeast": {
+      "areas": {
+        "northeast": {
+          "terrain_step_m": 0.5,
+          "margin_m": 300
+        }
+      },
+      "photo_paint": {
+        "areas": [
+          "findel",
+          "north",
+          "east",
+          "south",
+          "southeast",
+          "west",
+          "northwest",
+          "northeast"
+        ]
+      }
+    },
+    "south": {
+      "rivers": {
+        "else_m": 5.0,
+        "least_m": 30.0
+      }
+    },
+    "southeast": {
+      "rivers": {
+        "else_m": 5.0,
+        "least_m": 30.0
+      }
+    },
+    "northwest": {
+      "rivers": {
+        "else_m": 5.0,
+        "least_m": 30.0
+      }
+    }
   }
 }

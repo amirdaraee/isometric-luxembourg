@@ -27,5 +27,12 @@ The ring's box is 18 by 14 km, a billion cells of terrain, more than a laptop ho
 7. **Made on rented machines**, for the owner's laptop must stay free (1 Jan 2027: "computer is unusable"): the scenes on a graphics card's
    (`v2/three/rented_read.py`), the worlds on 32 processors (`v2/three/rented_worlds.py`), by the rules of away.md. Each part is sent when it
    is done, and a world that fails does not stop the others. The card first reads the airport's walls, which the laptop has read too, and stops if it reads them otherwise.
+8. **A river is a river all the way** (`v2/data/rivers.py`). OpenStreetMap has the Alzette above Hesperange and the Mamer as a line
+   only, and they ended dead in a field. What of a river has no surface gets one along its line, as wide as the way says or as the
+   river is where it is drawn, and is one shape with what it meets. Streams, ditches and culverts stay lines.
+9. **A seventh part, `northeast`** (2 Jan 2027): Gruenewald and the piece of Niederanven between Kirchberg and the airport. The six
+   follow the communes' borders, and between two of them lay a hole, in the one view the owner had asked for. Its outer edge is
+   drawn clear of every building. What only one part has for settings stands under `apart` in `neighbours.json` (V2_PART), for a
+   name more in a common list would change every part's keys.
 
-Checks: `v2/three/tests/test_join.py`, `test_airport.py`, `test_rented_read.py`, `test_rented_worlds.py`; `v2.build commune g0 --list` shows the city's stages under their old keys.
+Checks: `v2/three/tests/test_join.py`, `test_airport.py`, `test_rented_read.py`, `test_rented_worlds.py`, `v2/data/tests/test_rivers.py`; `v2.build commune g0 --list` shows the city's stages under their old keys.

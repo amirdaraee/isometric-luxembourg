@@ -10,7 +10,7 @@ and nothing of the city's is touched.
 
 The state publishes its 3D buildings a commune a file (ACT 2023 v2, CC0). The stages read one archive by one name, so
 the six are written as one CityGML with all their sheets; a sheet's name holds its commune's and is its own.
-Settings that differ (v2/config/neighbours.json) are laid over params.json from here: v2.config is part of every
+Settings that differ (v2/config/neighbours.json; under "apart" those of one part only, V2_PART) are laid over params.json from here: v2.config is part of every
 stage's key, and a line changed there would build the city again."""
 from __future__ import annotations
 
@@ -41,6 +41,19 @@ def settle(was=config.load_json):
     """This process (and those it starts, which come by here too) works in the neighbours' root with their settings."""
     os.environ.update(ISOLUX_DATA=str(ROOT), V2_NEIGHBOURS="1", PYTHONPATH=str(Path(__file__).with_name("large_sheets")))
     over = json.loads((config.CONFIG / "neighbours.json").read_text())
+    own = over.pop("apart").get(os.environ.get("V2_PART", ""), {})       # (a part's own settings: put with the others' they would change all keys)
+    rivers = own.pop("rivers", None)
+    over = laid_over(over, own)
+    if rivers:
+        from v2.build import stages
+        from v2.data.rivers import stage
+        made = stages.graph
+
+        def graph():
+            g = made()
+            g.stages = stage(g.stages, rivers)
+            return g
+        stages.graph = graph
     config.load_json = lambda name: laid_over(was(name), over) if name == "params.json" else was(name)
     config.params.cache_clear()
 
@@ -138,6 +151,7 @@ def release(area):
 
 
 def main(argv):
+    os.environ.setdefault("V2_PART", argv[1] if len(argv) > 1 else "")
     if argv[:1] == ["prepare"]:
         return prepare()
     if argv[:1] == ["photo"]:                                         # the aerial photo's tiles: photo <area> [...]
