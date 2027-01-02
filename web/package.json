@@ -29,5 +29,8 @@
     "playwright": "^1.58.2",
     "typescript": "^5.6.3",
     "vite": "^6.0.3"
+  },
+  "overrides": {
+    "glob": "^15.0.21"
   }
 }
