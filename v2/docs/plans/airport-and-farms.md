@@ -23,7 +23,7 @@ and the cargo centre pale with dark docks. The state also publishes every field'
 | 4 | Life on the aprons | Parked planes on mapped stands (Cargolux 747s by the cargo centre, Luxair's planes by the terminals, small ones to the west); loaders, tugs, stairs, tankers, container stacks; trailers at the cargo docks | Every plane stands on a mapped stand that is large enough for it, none touches another or a building. A live plane is never drawn over a parked one: the parked one makes way | 3 |
 | 5 | Cars in the car parks | Cars in every mapped open car park of the city and the ring, in rows with lanes between; fuller by day at offices and shops, by night at homes, always at the airport | No car overlaps another, a building, a tree or a road. At least nine in ten car parks over 300 m² have cars. The speed in the owner's window is not worse than before by more than 5 % | 4 |
 | 6 | Real farms | The real field outlines; each field has one crop, shared out as the country really grows them; rows along the field; the colour and height follow the calendar: ploughed, green, rape in flower, ripe, stubble with bales, snow. Tractors, combines, balers and ploughs at work in the right weeks, cattle on the pastures from spring to autumn | Crop shares within 3 points of the national figures. The twelve months are looked at side by side, and a stranger could order them. A machine only stands in a field whose crop needs it that month | 6 |
-| 7 | One map | The six parts joined to the city: airport, fields, villages and city in one view, with no edge between them; the page opens as before, and zooms out far enough to see both | The borders are looked at on all sides at three times their size. From one view both the Kirchberg and the runway can be seen. Everything that worked in the city still does | 2, 5 |
+| 7 | One map | The seven parts joined to the city: airport, fields, villages and city in one view, with no edge between them; the page opens as before, and zooms out far enough to see both | The borders are looked at on all sides at three times their size. From one view both the Kirchberg and the runway can be seen. Everything that worked in the city still does | 2, 5 |
 
 **What is known and what is shown as likely.** Outlines, heights, stands, car parks and fields are real data. Which crop grows in which field is not published;
 it is shared out by the national figures, and stays the same from visit to visit. The parked planes and cars are scenery: an earlier decision, that only real
@@ -33,3 +33,13 @@ planes are shown, now holds for those that move.
 
 **For every step:** unit tests and the viewer's checks pass; the picture is looked at at three times its size, by day and by night; the speed is measured; the
 step is committed.
+
+**Where it stands (2 January 2027).** All seven steps are done.
+
+- Step 7: the city and seven parts are one map of 135 km2 without a hole. The seventh part, Gruenewald and a piece of Niederanven, was added because the
+  six left a gap between Kirchberg and the airport. Where the national map has the Alzette and the Mamer only as a line, they now have a surface.
+- Checked: every border looked at, no seam found; the 76 browser checks pass on the joined map; the view opens in about 1 s and the cars come after about 10 s,
+  as in the city alone; a picture takes 26.4 ms against 27.2 ms for the city alone (medians at the station, side by side).
+- Cost of the gap and the rivers: about $2.25 of the $4.40 approved.
+- Left as it is: the steep bank beside the motorway's slip road north of the airport is drawn as bare rock, not yet compared with a photo; about 2 km2 in the
+  north-west lie outside the map.

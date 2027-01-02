@@ -193,8 +193,8 @@ const tests = {
   },
 };
 const run = (list) => Promise.all(list.map(async ([k, f]) => { try { await f(); } catch (e) { ok(k, false, String(e).slice(0, 400)); } }));
-const all = Object.entries(tests).filter(([k]) => k.includes(only)), half = Math.ceil(all.length / 2);
-await run(all.slice(0, half)); await run(all.slice(half));             // (all at once were more pages than a laptop draws in time)
+const all = Object.entries(tests).filter(([k]) => k.includes(only));
+await Promise.all([0, 1, 2].map(async () => { while (all.length) await run([all.shift()]); }));   // (three at a time: more pages of the joined map than a laptop's memory holds)
 await browser.close();
 console.log(`${n - bad} of ${n} checks`);
 process.exit(bad ? 1 : 0);
